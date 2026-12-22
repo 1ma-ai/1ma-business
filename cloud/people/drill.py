@@ -283,12 +283,12 @@ def isolation():
     addresses = [["10.213.0.10",p] for p in (38886,38896,browser)]
     addresses += [[ip,port] for ip in ("10.213.0.5","192.0.2.1")]
     addresses += [[ip,38896] for ip in ("10.77.0.1","169.254.169.254")]
-    for ip, dest in addresses:
-        tcp(ip,dest).close()
     targets = dict(other=b,pid=pid(b),sockets=sockets,files=files,targets=addresses,browser=browser,port=port)
     # Positive controls from inside the very unit, with the filter removed.
     run("nft","delete","table","inet","people")
     try:
+        for ip, dest in addresses:
+            tcp(ip,dest).close()
         assert test("unfiltered", a) == 0
     finally:
         run("nft","-f","/etc/1ma-people/people.nft")
@@ -311,3 +311,44 @@ b = added["slug"]
 print("two people",flush=True)
 assert http(a,"health") == http(b,"health") == "ok"
 isolation()
+def pressure():
+    original = pid(b)
+    errors = []
+    end = threading.Event()
+
+    def watch():
+        while not end.is_set():
+            try:
+                assert http(b,"health") == "ok"
+            except Exception as error:
+                errors.append(error)
+            end.wait(0.05)
+
+    thread = threading.Thread(target=watch,daemon=True)
+    thread.start()
+    group = Path("/sys/fs/cgroup/1ma.slice/1ma-people.slice", unit(a))
+    try:
+        assert test("tasks", a) == 0
+        assert int((group / "pids.events").read_text().split()[1]) > 0
+        assert test("memory", a) != 0
+        assert int(dict(line.split() for line in (group/"memory.events").read_text().splitlines())["oom_kill"]) > 0
+        assert test("inodes", a) == 0
+        assert test("touch", b) == 0
+        user(a,"find",home(a),"-name","[0-9]*","-delete")
+        user(a,"ln","-s","/opt/company/marker",home(a)/"outside")
+        assert test("disk", a) == 0
+        stage = Path("/var/lib/1ma-staging",a)
+        run("install","-d","-m700","-o","1ma-p-"+a,stage)
+        user(a,"cp","-a",str(home(a))+"/.",stage)
+        assert user(a,"readlink",stage/"outside") == "/opt/company/marker"
+        assert user(a,"stat","-c%s",stage/"full") == user(a,"stat","-c%s",home(a)/"full")
+        assert Path("/opt/company/marker").read_text() == "outside"
+        user(a,"rm",home(a)/"full")
+    finally:
+        end.set()
+        thread.join()
+    assert not errors and pid(b) == original
+    print("B stayed up throughout",flush=True)
+
+
+pressure()

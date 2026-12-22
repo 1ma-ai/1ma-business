@@ -10,7 +10,8 @@ done
 install -m 644 /dev/null /etc/1ma-managed-sign-in
 state=/var/lib/1ma-people
 homes=/var/lib/1ma-homes
-install -d -m 700 "$state" /var/lib/1ma-staging
+install -d -m 700 "$state"
+install -d -m 711 /var/lib/1ma-staging
 ../../bin/node people.mjs init
 install -d -m 711 "$homes"
 # Half the free space, including room for filesystem metadata. Keep at
