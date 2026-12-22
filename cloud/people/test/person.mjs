@@ -234,6 +234,8 @@ async function browser(slug, code) {
   try {
     const context = await chrome.newContext({ ignoreHTTPSErrors: true });
     const page = await context.newPage();
+    page.on("console", (m) => console.log("page:", m.type(), m.text().slice(0, 300)));
+    page.on("pageerror", (e) => console.log("page error:", e.message));
     const address = `https://${slug}.${host}`;
     await page.goto(address + "/pair#code=" + code);
     await page.waitForURL(address + "/", { timeout: 30000 });

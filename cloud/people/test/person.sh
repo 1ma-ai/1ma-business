@@ -27,7 +27,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=drill.example' \
 mkdir -p "$RUNNER_TEMP/screens"
 drill() {
   sudo env GITHUB_ACTIONS=true TMPDIR="$TMPDIR" RUNNER_TEMP="$RUNNER_TEMP" REST="${REST:-}" \
-    PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright" "$(command -v node)" cloud/people/test/person.mjs
+    DEBUG=${DRILL_DEBUG:-} PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright" "$(command -v node)" cloud/people/test/person.mjs
 }
 if ! REST=60 drill; then
   sudo journalctl -b --no-pager -o cat -u '1ma-*' | tail -80
