@@ -28,8 +28,8 @@ export default experimental_defineHostEntry({
   handlers: {
     prepareReview: (input, ctx) => prepareReview(input, ctx.signal),
     removeReview: (input, ctx) => removeReview(input, ctx.signal),
-    inspectCheckout: ({ environmentPath, checkout }, ctx) =>
-      inspectCheckout(environmentPath, checkout, ctx.signal),
+    inspectCheckout: ({ environmentPath, checkout, projectPaths }, ctx) =>
+      inspectCheckout(environmentPath, checkout, ctx.signal, projectPaths),
     checkoutOrigins: ({ environmentPath }, ctx) => checkoutOrigins(environmentPath, ctx.signal),
     gh: (request, context) => ghRead(request, context.signal),
     ghMerge: (input, context) => ghMerge(input, context.signal),

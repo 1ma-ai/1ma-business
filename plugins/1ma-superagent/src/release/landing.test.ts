@@ -1539,6 +1539,29 @@ describe("shadow", () => {
     expect(f.count("host:merge")).toBe(0);
     expect(f.landings()).toEqual([]);
   });
+
+  it("takes a ready PR no review has seen, which a live target leaves alone", async () => {
+    const f = fixture({ mode: "shadow" });
+    f.claim(7, H);
+    f.db.exec("DELETE FROM release_reviews");
+    await f.pass();
+    expect(f.line()).toBe(text.shadowMerge(7, H));
+    f.setTarget({ mode: "live" });
+    await f.pass();
+    expect(f.count("host:merge")).toBe(0);
+    expect(f.line()).toBe(text.upToDate(f.main()));
+  });
+
+  it("leaves a draft and an unclaimed PR alone", async () => {
+    const f = fixture({ mode: "shadow" });
+    f.claim(7, H);
+    f.claim(8, H8);
+    f.db.exec("DELETE FROM release_reviews");
+    f.db.exec("UPDATE pr_links SET draft = 1 WHERE number = 7");
+    f.db.exec("UPDATE pr_links SET link_kind = NULL WHERE number = 8");
+    await f.pass();
+    expect(f.line()).toBe(text.shadow(text.upToDate(f.main())));
+  });
 });
 
 describe("31, 43: a refused target", () => {

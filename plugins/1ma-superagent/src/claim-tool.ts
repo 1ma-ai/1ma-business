@@ -19,8 +19,7 @@ export function registerClaimTool(
   onClaimed: (threadId: string) => void,
   inspect: (
     hostId: string,
-    environmentPath: string,
-    checkout: string,
+    input: { environmentPath: string; checkout: string; projectPaths: string[] },
     signal: AbortSignal,
   ) => Promise<Checkout | null>,
   now: () => number = Date.now,
@@ -54,7 +53,18 @@ export function registerClaimTool(
       const fromCheckout = project.gitRemoteUrl === null;
       if (fromCheckout) {
         const confirmed = environment?.path
-          ? await inspect(environment.hostId, environment.path, checkout ?? ".", ctx.signal)
+          ? await inspect(
+              environment.hostId,
+              {
+                environmentPath: environment.path,
+                checkout: checkout ?? ".",
+                projectPaths: project.sources
+                  .filter((source) => source.hostId === environment.hostId)
+                  .map((source) => source.path)
+                  .slice(0, 32),
+              },
+              ctx.signal,
+            )
           : null;
         if (confirmed === null) return refuse(strings.claimNeedsCheckout);
         projectRepo = repoFromRemoteUrl(confirmed.origin);

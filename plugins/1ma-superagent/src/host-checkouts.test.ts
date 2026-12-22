@@ -83,3 +83,20 @@ it("refuses a checkout with an internal Git directory and external common direct
   await writeFile(join(gitDir, "commondir"), `${join(app, ".git")}\n`);
   expect(await inspectCheckout(environment, "linked", signal)).toBeNull();
 });
+
+it("reads a worktree outside the project's folder whose repository is the project's", async () => {
+  const outside = join(temp, "outside");
+  expect(await inspectCheckout(outside, ".", signal)).toBeNull();
+  expect(await inspectCheckout(outside, ".", signal, [root])).toEqual({
+    origin,
+    branch: "outside",
+  });
+  expect(await inspectCheckout(outside, "../folder/app", signal, [root])).toBeNull();
+});
+
+it("refuses a worktree of a repository outside the project's folders", async () => {
+  const outside = join(temp, "outside");
+  const other = join(temp, "other-project");
+  await mkdir(other);
+  expect(await inspectCheckout(outside, ".", signal, [other, join(temp, "gone")])).toBeNull();
+});

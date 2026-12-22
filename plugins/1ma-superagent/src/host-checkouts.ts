@@ -12,10 +12,13 @@ function contains(root: string, path: string): boolean {
   return offset !== ".." && !offset.startsWith(".." + sep) && !isAbsolute(offset);
 }
 
+// `projectPaths`: the project's own folders on this machine. A task's worktree keeps its Git
+// directory there, outside the environment.
 export async function inspectCheckout(
   environmentPath: string,
   checkout: string,
   signal: AbortSignal,
+  projectPaths: readonly string[] = [],
 ): Promise<Checkout | null> {
   try {
     if (!isAbsolute(environmentPath)) return null;
@@ -39,12 +42,17 @@ export async function inspectCheckout(
         })
       ).stdout.replace(/\n$/, "");
     if ((await realpath(await git("rev-parse", "--show-toplevel"))) !== cwd) return null;
-    const gitDir = await realpath(await git("rev-parse", "--absolute-git-dir"));
-    if (!contains(root, gitDir)) return null;
+    const places = [root];
+    for (const path of projectPaths) {
+      const place = isAbsolute(path) ? await realpath(path).catch(() => null) : null;
+      if (place !== null) places.push(place);
+    }
+    const known = (path: string) => places.some((place) => contains(place, path));
+    if (!known(await realpath(await git("rev-parse", "--absolute-git-dir")))) return null;
     const commonDir = await realpath(
       await git("rev-parse", "--path-format=absolute", "--git-common-dir"),
     );
-    if (!contains(root, commonDir)) return null;
+    if (!known(commonDir)) return null;
     const origin = await git("remote", "get-url", "origin");
     const ref = await git("symbolic-ref", "--quiet", "HEAD").catch(() => null);
     return {

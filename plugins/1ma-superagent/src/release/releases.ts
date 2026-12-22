@@ -171,6 +171,8 @@ export class Releases {
   }
 
   queue(target: Target, observedAt: number): QueuedHead[] {
+    if (target.landing === "github" && target.mode === "shadow")
+      return this.unreviewed(target, observedAt);
     return this.db
       .prepare<[string, number, string], QueuedHead>(
         `SELECT p.number AS pr, p.head_sha AS sha, r.attempt_id AS review FROM pr_links p
@@ -188,6 +190,18 @@ export class Releases {
       )
       .all(target.repo, observedAt, target.id)
       .filter((head) => this.reviews.releases(target.repo, head.pr, head.sha));
+  }
+
+  // A shadow target starts no reviews, so it takes every ready head: what it would merge once
+  // the review passed.
+  private unreviewed(target: Target, observedAt: number): QueuedHead[] {
+    return this.db
+      .prepare<[string, number], QueuedHead>(
+        `SELECT number AS pr, head_sha AS sha FROM pr_links
+         WHERE repo = ? AND observed_at = ? AND link_confirmed_at IS NOT NULL AND ${ready}
+         ORDER BY number`,
+      )
+      .all(target.repo, observedAt);
   }
 
   async pass(observedAt: number, admitted: () => boolean): Promise<void> {

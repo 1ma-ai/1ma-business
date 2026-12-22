@@ -31,6 +31,7 @@ async function setup(
       expect(method).toBe("inspectCheckout");
       const { environmentPath, checkout } = input as { environmentPath: string; checkout: string };
       expect(environmentPath).toBe("/folder");
+      expect(input).toMatchObject({ projectPaths: ["/project"] });
       if (checkout === ".")
         return rootRepo ? { origin: "https://github.com/example/app", branch: "feat-a" } : null;
       if (checkout === "detached")
@@ -48,7 +49,14 @@ async function setup(
             gitRemoteUrl: null,
             sources: [{ hostId: "host_folder", path: "/" + name }],
           })),
-        get: async () => ({ id: "proj_app", gitRemoteUrl: remoteUrl }),
+        get: async () => ({
+          id: "proj_app",
+          gitRemoteUrl: remoteUrl,
+          sources: [
+            { hostId: "host_folder", path: "/project" },
+            { hostId: "host_other", path: "/elsewhere" },
+          ],
+        }),
       },
       threads: {
         get: async () => makeThreadResponse({ id: "thr_1", environmentId: "env_1" }),
