@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { mkdir, open, opendir, realpath, rm, stat } from "node:fs/promises";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import {
   CHAIN_LENGTH,
   PLUGIN_LIST_LIMIT,
@@ -216,9 +216,12 @@ export async function releaseInstalled(
   const record = text === null ? null : parseRecord(text);
   if (!input.plugins) return releaseInstalledOutput.parse({ record });
   const listed = await (deps.listPlugins ?? pluginList)(signal);
+  // The release owns the plugins in its own folders; bb may list them by the real path.
+  const releases = dirname(input.installRecord);
+  const owned = [releases, await realpath(releases).catch(() => releases)];
   return releaseInstalledOutput.parse({
     record,
-    plugins: listed === null ? null : livePlugins(listed),
+    plugins: listed === null ? null : livePlugins(listed, owned),
   });
 }
 
