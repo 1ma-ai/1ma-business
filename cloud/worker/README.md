@@ -57,22 +57,29 @@ account. There is no route from that process to the host network.
   It verifies the real path and opened file, refuses symlinks and never follows a worker
   workspace path as the service user. The worker sees only read-only copies.
 - The model accepts text. The worker can extract text from a PDF with `pdftotext` in the
-  sandbox. Image interpretation and OCR are outside this profile.
+  sandbox. Image interpretation and OCR are outside this profile. Provisioning adds
+  `python3-docx` and `python3-openpyxl`, so it can read and make Word and Excel files.
 - Each launch gets a private read-only mount with two Unix sockets. A private loopback
   listener forwards to the configured model endpoint through one socket. The other serves
   tool discovery and calls, one request at a time. The launcher checks the parent-supplied
   MCP server's thread binding. It takes names, descriptions and schemas from that server's
-  `tools/list`, keeping only `bot_read`, `bot_memory_update`, `bot_propose_email` and
-  `bot_propose_webhook`. It checks the current list again before each call on the same
+  `tools/list`, keeping only `bot_read`, `bot_memory_update`, `bot_propose_email`,
+  `bot_propose_webhook`, `bot_propose_task` and `bot_send_file`. It checks the current list
+  again before each call on the same
   MCP connection. A call contains only a name and a JSON object with fields declared by
   the tool. The entire socket request including its newline is limited to 32 KiB.
+- `bot_send_file` reads the task's folder on the host, which the worker cannot see. The
+  adapter therefore reads the file as the worker, from `/workspace` only, and sends its bytes
+  (up to 25 MiB) after the request. The launcher writes them to a new directory in the task's
+  folder, using only the last part of the worker's path as the name, calls the tool with that
+  copy and deletes it. Bots decides which chat receives the file.
 - Bots validates arguments and grants again. Proposals request approval for the supplied
   payload (including the proposed email address). Bots selects the approval chat and
   recipient and controls delivery. The worker cannot provide a command, bridge descriptor,
   thread ID or Telegram recipient. The launcher allows 40 seconds per request, including
   the 20-second Telegram request timeout. The adapter waits 45 seconds. Plugin results,
   including `isError`, pass through unchanged. There is no
-  service CLI, shared attachment directory, direct Telegram access or arbitrary file bridge.
+  service CLI, shared attachment directory or direct Telegram access.
 - This is a boundary against model-driven execution. The administrator, kernel, bundle,
   server and plugins remain trusted. Whole-company isolation still requires one VM per
   company. Set resource limits for worker processes in provisioning.
