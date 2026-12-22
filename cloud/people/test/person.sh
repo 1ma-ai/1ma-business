@@ -18,8 +18,18 @@ sudo apt-get install -y --no-install-recommends nftables quota
 sudo systemctl enable --now nftables
 sudo sed -i '/^mib=\$(( mib/c mib=8192' "$root/cloud/people/install"
 sudo "$root/cloud/people/install"
+# No company and no bots share this machine, so the people get their memory.
+sudo systemctl set-property --runtime 1ma-people.slice MemoryMax=6G
 npm install --prefix "$TMPDIR" --no-audit --no-fund playwright@1.55.0
 "$TMPDIR/node_modules/.bin/playwright" install --with-deps chromium
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=drill.example' \
   -keyout "$TMPDIR/door.key" -out "$TMPDIR/door.crt" 2>/dev/null
 mkdir -p "$RUNNER_TEMP/screens"
+drill() {
+  sudo env GITHUB_ACTIONS=true TMPDIR="$TMPDIR" RUNNER_TEMP="$RUNNER_TEMP" REST="${REST:-}" \
+    PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright" "$(command -v node)" cloud/people/test/person.mjs
+}
+if ! REST=60 drill; then
+  sudo journalctl -b --no-pager -o cat -u '1ma-*' | tail -80
+  exit 1
+fi

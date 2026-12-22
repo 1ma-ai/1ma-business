@@ -64,9 +64,7 @@ export function withAgent(setting) {
     /* empty or broken */
   }
   if (!Array.isArray(saved)) saved = [];
-  return saved.some((entry) => entry?.id === agent.id)
-    ? saved.map((entry) => (entry?.id === agent.id ? agent : entry))
-    : [...saved, agent];
+  return [agent, ...saved.filter((entry) => entry?.id !== agent.id)];
 }
 
 async function general(sdk, change) {

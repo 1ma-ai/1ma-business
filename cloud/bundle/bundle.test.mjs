@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { coreCommit } from "./core.mjs";
 import { inventory, verify } from "./manifest.mjs";
+import { agent, apply, checkAnonymous, dropAddress, withAgent } from "./person.mjs";
 import { checkPolicy, checkResponse, pluginsReady, routes } from "./policy.mjs";
 import { answered } from "./telegram.mjs";
 
@@ -153,4 +155,64 @@ test("the launcher must return ACP version 1 and create a real session without a
   assert.deepEqual(calls, ["initialize", "session/new"]);
   await assert.rejects(startSession(async () => ({ protocolVersion: 2 })));
   await assert.rejects(startSession(async () => ({ protocolVersion: 1, sessionId: "" })));
+});
+
+test("only the address leaves the person's settings files", () => {
+  const data = mkdtempSync(join(tmpdir(), "person-"));
+  const other = "https://other.example";
+  const saved = (name) => JSON.parse(readFileSync(join(data, name), "utf8"));
+  writeFileSync(
+    join(data, "config.json"),
+    JSON.stringify({ config: { BB_APP_URL: other, BB_LOG_LEVEL: "debug" }, serverUrl: other }),
+  );
+  writeFileSync(join(data, "env.json"), JSON.stringify({ env: { BB_APP_URL: other, MINE: "1" } }));
+  dropAddress(data);
+  assert.deepEqual(saved("config.json"), { config: { BB_LOG_LEVEL: "debug" }, serverUrl: other });
+  assert.deepEqual(saved("env.json"), { env: { MINE: "1" } });
+  dropAddress(mkdtempSync(join(tmpdir(), "person-")));
+});
+
+test("our agent is put back whatever the person made of the list", () => {
+  const theirs = { id: "theirs", displayName: "Theirs", command: "/bin/theirs", args: [] };
+  const changed = { ...agent, command: "/bin/other" };
+  assert.deepEqual(JSON.parse(JSON.stringify(withAgent(JSON.stringify([theirs, changed, changed])))), [
+    agent,
+    theirs,
+  ]);
+  for (const broken of [undefined, "", "{", "null", "{}"]) assert.deepEqual(withAgent(broken), [agent]);
+});
+
+test("a setting that cannot be applied does not keep the next one from it", async () => {
+  const done = [];
+  const steps = {
+    first: async () => {
+      throw new Error("refused");
+    },
+    second: async (sdk) => void done.push(sdk),
+  };
+  assert.equal(await apply("sdk", steps), false);
+  assert.deepEqual(done, ["sdk"]);
+  assert.equal(await apply("sdk", { second: steps.second }), true);
+});
+
+test("only 401 for a request and for a WebSocket passes the sign-in check", async () => {
+  let [rest, socket] = [401, 401];
+  const server = createServer((req, res) => res.writeHead(rest).end());
+  server.on("upgrade", (req, client) => client.end(`HTTP/1.1 ${socket} X\r\n\r\n`));
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const base = "http://127.0.0.1:" + server.address().port;
+  try {
+    await checkAnonymous(base, 1000);
+    for ([rest, socket] of [
+      [200, 401],
+      [401, 101],
+      [302, 401],
+      [500, 401],
+    ])
+      await assert.rejects(checkAnonymous(base, 1000), /was not refused/);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+  await assert.rejects(checkAnonymous(base, 1), /got no answer/);
 });

@@ -1,16 +1,19 @@
 #!/bin/bash
 # Temporary: the green run, then every mechanism taken away once.
 set -euo pipefail
-bash cloud/people/test/person.sh
+nproc; free -m
+( while sleep 2; do
+  date +%T; for u in /sys/fs/cgroup/1ma.slice/1ma-people.slice/1ma-person@*; do echo "$(( $(cat "$u/memory.current") / 1048576 )) MiB ${u##*@}"; done
+  ps -eo user:20,rss,etimes,args --sort=-rss | grep '^1ma-p-' | sed 's/--use-system-ca --use-env-proxy//; s#/opt/1ma/node_modules/bb-app/##; s#/var/lib/1ma-homes/##g' | cut -c1-420 | head -24
+done >"$RUNNER_TEMP/ps" 2>/dev/null ) &
+show() { sudo dmesg | grep -iE 'killed process|oom-kill:' | cut -c1-250 | tail -20 || true; }
+if ! bash cloud/people/test/person.sh; then show; tail -150 "$RUNNER_TEMP/ps"; exit 1; fi
 root=/opt/company/service
-( while sleep 2; do date +%T; ps -eo user:20,rss,etimes,args --sort=-rss | grep '^1ma-p-' | cut -c1-170 | head -14; done >"$RUNNER_TEMP/ps" ) &
-drill() { sudo env GITHUB_ACTIONS=true TMPDIR="$TMPDIR" RUNNER_TEMP="$RUNNER_TEMP" PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright" REST="${REST:-}" "$(command -v node)" cloud/people/test/person.mjs; }
-if ! REST=60 drill; then
-  sudo journalctl -b --no-pager -o cat -u '1ma-*' | tail -80
-  sudo dmesg | grep -iE 'oom|killed' | tail -30
-  cat "$RUNNER_TEMP/ps"
-  exit 1
-fi
+drill() {
+  sudo env GITHUB_ACTIONS=true TMPDIR="$TMPDIR" RUNNER_TEMP="$RUNNER_TEMP" REST="${REST:-}" \
+    PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright" "$(command -v node)" cloud/people/test/person.mjs
+}
+show; cat "$RUNNER_TEMP/ps" >"$RUNNER_TEMP/screens/ps.txt"
 cp -r "$RUNNER_TEMP/screens" "$RUNNER_TEMP/screens-green"
 sudo mkdir /opt/saved
 sudo cp -a "$root/person.mjs" "$root/cloud/people" /opt/saved/

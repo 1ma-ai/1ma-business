@@ -161,7 +161,8 @@ today, and `admin-link` refuses until the operator has confirmed the responsible
 service's closed environment plus `BB_APP_URL`. At every start it re-applies only what keeps the product working
 (our model provider on, then waited for; sign-in required; updates by us only; idle sessions closed after 5 minutes);
 everything else is the employee's own setting and never stops the server. Then it checks that an anonymous request gets
-401; only that check can stop it. First run with no network. 1ma's plugins and bb's normal ones are on; bots, routines
+401; only that check can stop it. The first run is no separate mode: the lock closes the server from its first second
+and the door is shut while the person is `adding`. 1ma's plugins and bb's normal ones are on; bots, routines
 and an own Telegram bot work as in the desktop app.
 
 **The sign-in lock** (`desktop/patches/0051`, needs the owner's consent). In bb "require sign-in" is a switch of the
