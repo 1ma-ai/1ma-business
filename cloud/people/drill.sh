@@ -13,7 +13,7 @@ sudo systemctl enable --now nftables
 sudo sed -i '/^mib=\$(( mib/c mib=1024' "$root/cloud/people/install"
 grep MemTotal /proc/meminfo
 sudo mkdir -p /run/systemd/system/1ma-person@.service.d
-sudo tee /run/systemd/system/1ma-person@.service.d/drill.conf >/dev/null <<'UNIT'
+sudo tee /run/systemd/system/1ma-person@.service.d/zz-drill.conf >/dev/null <<'UNIT'
 [Service]
 MemoryHigh=384M
 MemoryMax=512M

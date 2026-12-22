@@ -145,7 +145,6 @@ def probe(t):
             done.set()
         raise AssertionError("no task limit")
     if action == "memory":
-        os.system("true")
         Path("/proc/self/oom_score_adj").write_text("900")
         block = bytearray(600 * 1024 * 1024)
         assert block[0] == 0
@@ -330,6 +329,7 @@ def pressure():
     try:
         assert test("tasks", a) == 0
         assert int((group / "pids.events").read_text().split()[1]) > 0
+        assert int((group/"memory.max").read_text()) == 512 * 1024 * 1024
         assert test("memory", a) != 0
         assert int(dict(line.split() for line in (group/"memory.events").read_text().splitlines())["oom_kill"]) > 0
         assert test("inodes", a) == 0
@@ -352,3 +352,91 @@ def pressure():
 
 
 pressure()
+def change(name, edit):
+    path = state / (name + ".json")
+    data = json.loads(path.read_text())
+    edit(data)
+    path.write_text(json.dumps(data))
+
+
+def relink(slug):
+    return request("link",session=session,slug=slug)["invite"]
+
+
+def pair(invite):
+    redeemed = request("redeem", invite=invite)
+    request("redeem", invite=invite, refused=True)
+    identity = http(redeemed["slug"], "pair", redeemed["code"])
+    assert identity and http(redeemed["slug"], "me", identity) == "ok"
+    http(redeemed["slug"], "pair", redeemed["code"], 401)
+    return identity
+
+
+def no_access(slug):
+    assert not Path("/run/1ma-keys",slug).exists()
+    denied(door,slug)
+    assert not pid(slug)
+    assert subprocess.run(["pgrep","-u","1ma-p-"+slug]).returncode == 1
+
+
+def life():
+    global session
+    print("expiry, reuse, reset",flush=True)
+    request("remove",session=session,slug=a,refused=True)
+    change("links",lambda db: db["invites"][b].update(until=0))
+    request("redeem",invite=added["invite"],refused=True)
+    expired = relink(b)
+    identity = pair(relink(b))
+    request("redeem",invite=expired,refused=True)
+    ws = websocket(b,identity)
+    local = ["ip","netns","exec","1ma-"+b,"setpriv","--reuid=1ma-p-"+b,
+             "--regid=1ma-p-"+b,"--clear-groups","env","HOME="+str(home(b)),
+             root/"bin/node",root/"cloud/people/standin.mjs"]
+    unused = run(*local,"mint")
+    old = pid(b)
+    fresh = relink(b)
+    assert old != pid(b)
+    ended(ws)
+    http(b,"me",identity,401)
+    http(b,"pair",unused,401)
+    identity = pair(fresh)
+    ws = websocket(b,identity)
+    print("remove during recovery",flush=True)
+    lock = os.open("/var/lib/1ma-backup",os.O_RDONLY)
+    fcntl.flock(lock,fcntl.LOCK_EX)
+    for verb in ["list","add","link","admin","redeem"]:
+        reply = request(verb,session=session,slug=b,refused=True)
+        assert reply["error"] == "Updating, try again in a few minutes"
+    request("remove",session=session,slug=b)
+    os.close(lock)
+    ended(ws)
+    no_access(b)
+    run("systemctl","daemon-reexec")
+    run("systemctl","start","1ma-people-sweep.service")
+    no_access(b)
+    assert subprocess.run(["systemctl","start",unit(b)]).returncode
+    assert subprocess.run(["systemctl","start","1ma-person-door@"+b+".socket"]).returncode
+    no_access(b)
+    print("return, erase, never reuse",flush=True)
+    pair(relink(b))
+    http(b,"me",identity,401)
+    user(b,"ln","-s","/opt/company/marker",home(b)/"outside")
+    old = relink(b)
+    request("remove",session=session,slug=b)
+    request("redeem",invite=old,refused=True)
+    change("registry",lambda db: db["people"][b].update(eraseAt=0))
+    request("link",session=session,slug=b,refused=True)
+    run(*node,"sweep")
+    assert not home(b).exists()
+    assert subprocess.run(["id","1ma-p-"+b]).returncode
+    assert Path("/opt/company/marker").read_text() == "outside"
+    tombstone = json.loads((state/"registry.json").read_text())["people"][b]
+    assert tombstone["state"] == "erasing" and "name" not in tombstone
+    assert request("add",session=session,name="B")["slug"] != b
+    request("admin",clear=True)
+    request("list",session=session,refused=True)
+    session = request("redeem",invite=request("admin",slug=a)["invite"])["session"]
+    assert request("list",session=session)["admin"] == a
+
+
+life()
