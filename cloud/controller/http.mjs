@@ -21,7 +21,7 @@ export function api(token, controller) {
         chunks.push(chunk);
       }
       const input = JSON.parse(Buffer.concat(chunks).toString());
-      if (size > 1024 && input?.op !== "connector_add") throw Error();
+      if (size > 1024 && !["connector_add", "ai_key"].includes(input?.op)) throw Error();
       // The loopback fetch client times out after five silent minutes, even
       // with a longer abort deadline. Whitespace keeps one JSON response open.
       const heartbeat = [

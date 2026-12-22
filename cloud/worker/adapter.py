@@ -2,15 +2,40 @@
 import json
 import socket
 import sys
+from pathlib import Path
+
+BRIDGE = "/bridge/tool"
+WORKSPACE = Path("/workspace")
+FILE_LIMIT = 25 * 1024 * 1024
+NOT_SENT = ("Nothing was sent. Pass the path of a file in /workspace, up to 25 MiB, "
+            "outside hidden folders and not hidden itself.")
 
 
-def forward(params):
+def forward(params, data=b""):
     with socket.socket(socket.AF_UNIX) as sock:
         sock.settimeout(45)
-        sock.connect("/bridge/tool")
-        sock.sendall(json.dumps(params, ensure_ascii=False, separators=(",", ":")).encode() + b"\n")
+        sock.connect(BRIDGE)
+        sock.sendall(json.dumps(params, ensure_ascii=False, separators=(",", ":")).encode() + b"\n" + data)
         with sock.makefile("rb") as stream:
             return json.loads(stream.readline())
+
+
+def content(path):
+    file = (WORKSPACE / path).resolve()
+    if (file.is_relative_to(WORKSPACE) and file.is_file() and file.stat().st_size <= FILE_LIMIT
+            and not any(part.startswith(".") for part in file.relative_to(WORKSPACE).parts)):
+        return file.read_bytes()
+
+
+def call(name, arguments):
+    params = {"name": name, "arguments": arguments}
+    if name != "bot_send_file":
+        return forward(params)
+    # The trusted side cannot see this folder, so the bytes follow the request.
+    data = content(arguments["path"])
+    if data is None:
+        return {"content": [{"type": "text", "text": NOT_SENT}], "isError": True}
+    return forward({**params, "size": len(data)}, data)
 
 
 for line in sys.stdin:
@@ -32,7 +57,7 @@ for line in sys.stdin:
                 result = forward({"method": method})
             else:
                 params = msg["params"]
-                result = forward({"name": params["name"], "arguments": params.get("arguments", {})})
+                result = call(params["name"], params.get("arguments", {}))
             if result is None:
                 response["error"] = {"code": -32602, "message": "Denied by worker policy"}
             else:

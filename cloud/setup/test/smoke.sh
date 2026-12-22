@@ -35,7 +35,7 @@ ExecStart=
 ExecStart=/opt/1ma-model/setup/caddy run --config /opt/Caddyfile
 UNIT
 "$release/cloud/proxy/install" <<JSON
-{"company":"Lipa","host":"$host","bot":"42:fixture","policy":{"provider":"Example","endpoint":"https://127.0.0.1:18444/v1/chat/completions","model":"fixture","context":32768,"input":2,"output":3,"limit":99204}}
+{"company":"Lipa","host":"$host","bot":"42:fixture","policy":{"provider":"Example","endpoint":"https://127.0.0.1:18444/v1/chat/completions","model":"fixture","context":32768,"input":2,"output":6,"limit":99204}}
 JSON
 chgrp 1ma-setup /opt/key.pem
 chmod 0640 /opt/key.pem

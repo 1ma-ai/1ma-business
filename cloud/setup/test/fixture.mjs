@@ -20,7 +20,9 @@ createServer({ cert: read("cert.pem"), key: read("key.pem") }, async (req, res) 
   if (
     req.url !== "/v1/chat/completions" ||
     req.headers.authorization !== "Bearer fixture-vendor-never-disclose" ||
-    input.model !== "fixture"
+    input.model !== "fixture" ||
+    !input.stream ||
+    !input.stream_options?.include_usage
   ) {
     res.writeHead(401);
     res.end(req.headers.authorization);
@@ -38,35 +40,38 @@ createServer({ cert: read("cert.pem"), key: read("key.pem") }, async (req, res) 
       ? "RESUMED_ANSWER"
       : "NO_HISTORY"
     : "FIRST_ANSWER";
-  res.setHeader("content-type", "application/json");
+  res.setHeader("content-type", "text/event-stream");
   res.end(
-    JSON.stringify({
-      id: "chatcmpl-fixture",
-      object: "chat.completion",
-      model: "fixture",
-      choices: [
-        readWorkspace
-          ? {
-              index: 0,
-              message: {
-                role: "assistant",
-                content: null,
-                tool_calls: [
-                  {
-                    id: "call_read",
-                    type: "function",
-                    function: {
-                      name: "read",
-                      arguments: JSON.stringify({ filePath: "/workspace" }),
+    "data: " +
+      JSON.stringify({
+        id: "chatcmpl-fixture",
+        object: "chat.completion.chunk",
+        model: "fixture",
+        choices: [
+          readWorkspace
+            ? {
+                index: 0,
+                delta: {
+                  role: "assistant",
+                  content: null,
+                  tool_calls: [
+                    {
+                      index: 0,
+                      id: "call_read",
+                      type: "function",
+                      function: {
+                        name: "read",
+                        arguments: JSON.stringify({ filePath: "/workspace" }),
+                      },
                     },
-                  },
-                ],
-              },
-              finish_reason: "tool_calls",
-            }
-          : { index: 0, message: { role: "assistant", content }, finish_reason: "stop" },
-      ],
-      usage: { prompt_tokens: 12, completion_tokens: 2, total_tokens: 14 },
-    }),
+                  ],
+                },
+                finish_reason: "tool_calls",
+              }
+            : { index: 0, delta: { role: "assistant", content }, finish_reason: "stop" },
+        ],
+        usage: { prompt_tokens: 12, completion_tokens: 1, total_tokens: 13 },
+      }) +
+      "\n\ndata: [DONE]\n\n",
   );
 }).listen(18444, "127.0.0.1");

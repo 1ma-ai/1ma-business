@@ -11,7 +11,7 @@ export const units = [
   "1ma-backup.timer",
   "1ma-backup.service",
 ];
-export const assistantVersion = 2;
+export const assistantVersion = 3;
 export const managed = ["template", "1ma-bots", "1ma-auto-updates", "provider-acp", ...units];
 const count = (n) => Number.isSafeInteger(n) && n >= 0;
 const record = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -21,6 +21,14 @@ const keys = (obj, ...names) =>
 export function forced(input) {
   assert(record(input));
   const { op, lines, phone, template, settings } = input;
+  if (op === "ai_key") {
+    assert(
+      keys(input, "op", "key") &&
+        typeof input.key === "string" &&
+        /^[!-~]{12,512}$/u.test(input.key),
+    );
+    return { op, key: input.key };
+  }
   if (op === "connector_add") {
     const { kind, content } = input;
     assert(keys(input, "op", "kind", "content") && ["email", "webhook"].includes(kind));
@@ -62,9 +70,11 @@ export function forced(input) {
     return { op, phone };
   }
   if (op === "restore_settings") {
+    const version = Number(/^v(\d{1,4})$/u.exec(template)?.[1]);
     assert(
       keys(input, "op", "template", "settings") &&
-        (template === "v1" || template === "v" + assistantVersion) &&
+        version >= 1 &&
+        version <= assistantVersion &&
         record(settings),
     );
     for (const [key, value] of Object.entries(settings)) {
@@ -145,6 +155,10 @@ export function projectHealth(value) {
 export const priorities = ["emergency", "alert", "critical", "error"];
 export function receipt(input, value) {
   switch (input.op) {
+    case "ai_key":
+      if (["key_refused", "limit_reached"].includes(value.reason)) return { reason: value.reason };
+      assert(value.ok === true);
+      return { ok: true };
     case "snapshots":
       assert(Array.isArray(value.snapshots) && value.snapshots.length <= 100);
       return {

@@ -9,6 +9,7 @@ Install only on the owner's server. The [controller installer](../../cloud/contr
 | `1ma cloud connector-add lipa <kind> <ticket>`   | `cloud_connector_add`      |
 | `1ma cloud token-prepare`                        | `cloud_token_prepare`      |
 | `1ma cloud token-add <ticket>`                   | `cloud_token_add`          |
+| `1ma cloud ai-key lipa`                          | `cloud_ai_key`             |
 | `1ma cloud key-link lipa`                        | `cloud_key_link`           |
 | `1ma cloud list`                                 | `cloud_list`               |
 | `1ma cloud status lipa`                          | `cloud_status`             |
@@ -43,7 +44,9 @@ Agents on this host may have the same OS identity as the plugin. The controller 
 
 Use `cloud_change_responsible` or `1ma cloud change-responsible` only if the owner explicitly requested the change in this conversation and specified both the company and the new phone number. The change revokes the current responsible person's approvals and issues a fresh pairing code bound to the new number. Give the pairing code only to the owner. Keep the number private. Command arguments may appear in shell history.
 
-After creation, check status for the bot username and current pairing code. Give the code only to the owner to pass to the responsible person. They send the code privately to the bot and share their own Telegram contact. The bot sends them a private model setup link. If it expires, key-link requests another one. The model key belongs only on that page.
+After creation, check status for the bot username and current pairing code. Give the code only to the owner to pass to the responsible person. They send the code privately to the bot and share their own Telegram contact. The bot sends them a private model setup link. If it expires, key-link requests another one. The responsible person enters their own key on that page.
+
+For a company without its own key, ask the owner first. Run `1ma cloud ai-key lipa` in an owner task on the Linux server. The owner enters the key for the configured provider in the Secrets form. The plugin consumes the single-use form file in private RAM before sending the request. The gateway verifies usage in a one-token stream before replacing the key. The command reports `ok`, `key_refused`, `limit_reached` or `unavailable`. Never request a key in chat or pass it as an argument.
 
 Status includes the running release and a bounded health record for active VMs. Diagnostics reports restart counts, states and error priorities without journal text. Restore-settings returns only changed components. Pause and resume control new work and preserve active turns. `access` opens a local port for five minutes. It cannot be used yet because no operation issues a company sign-in.
 

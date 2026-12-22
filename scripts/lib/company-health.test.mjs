@@ -141,9 +141,10 @@ test("proxy repairs have a rolling cap independent of the server, even on comman
 test("a full new reservation must fit in this UTC month, including outstanding costs", async (t) => {
   const v = fixture(t);
   v.vendor("ok", 330, now - 31 * 86400);
-  v.vendor("ok", 30);
+  // 100 tokens at 2 plus the 50-token answer premium at 1.
+  v.vendor("ok", 80);
   assert.equal((await v.tick()).overall, "ok");
-  v.vendor("reserved", 300);
+  v.vendor("reserved", 1);
   const result = await v.tick(60);
   assert.equal(result.checks.budget.code, "exhausted");
   assert.equal(result.overall, "red");

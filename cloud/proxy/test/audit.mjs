@@ -38,14 +38,14 @@ for (let i = 0; i < remaining; i++) {
   assert.equal(await ask(), 200);
 }
 assert.equal(calls(), 31);
-assert.equal(await ask(), 429);
+assert.equal(await ask(), 402);
 assert.equal(calls(), 31);
 assert.equal(rows().length, 31);
 for (const row of rows()) {
   assert.equal(row.model, "fixture");
   assert.equal(row.outcome, "ok");
   assert.equal(row.input, 12);
-  assert.equal(row.output, 2);
+  assert.equal(row.output, 1);
   assert.equal(row.cost, 30);
 }
 db.close();
