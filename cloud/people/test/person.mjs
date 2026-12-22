@@ -78,7 +78,7 @@ function answer(req, res) {
     const last = body.messages.at(-1);
     const said = [last.content].flat().map((p) => p?.text ?? p).join("\n");
     const order = /run: (.+)/.exec(said)?.[1];
-    const call = last.role === "user" && order && body.tools?.some((t) => t.function.name === "bash");
+    const call = last.role === "user" && order && body.tools?.some((t) => t.function.name === "shell");
     const message = {
       role: "assistant",
       content: call ? "" : last.role === "tool" ? "done: " + said.trim() : "hello from the model",
@@ -89,7 +89,7 @@ function answer(req, res) {
             id: "call_" + asked.length,
             type: "function",
             function: {
-              name: "bash",
+              name: "shell",
               arguments: JSON.stringify({ command: order, description: "Run the command" }),
             },
           },
