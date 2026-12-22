@@ -49,10 +49,12 @@ sudo cp -a node_modules "$target/"
 sudo cp -a plugins/1ma-team "$target/plugins/"
 sudo cp --parents cloud/team/test/{page.mjs,drill.py} core/e2e/lib/servers.mjs core/scripts/lib/test-temp-dir.mjs "$target/"
 sudo chown -R anna "$target/plugins/1ma-team"
-sudo install -d -o anna "$screens"
+# The employee cannot enter the runner's home, so the screenshots are fetched at the end.
+sudo install -d -o anna "$target/screens"
+trap 'mkdir -p "$screens" && cp "$target"/screens/* "$screens/"' EXIT
 # So that the test can also act as the second employee.
 echo 'anna ALL=(boris) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/drill >/dev/null
 cd "$target"
-sudo -Hu anna env GITHUB_ACTIONS=true SCREENS="$screens" PLAYWRIGHT_BROWSERS_PATH="$target/playwright/browsers" \
+sudo -Hu anna env GITHUB_ACTIONS=true SCREENS="$target/screens" PLAYWRIGHT_BROWSERS_PATH="$target/playwright/browsers" \
   PATH="$(dirname "$(command -v node)"):/usr/bin:/bin" \
   node core/scripts/lib/test-temp-dir.mjs node cloud/team/test/page.mjs

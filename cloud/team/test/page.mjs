@@ -12,6 +12,7 @@ import { Server } from "../../../core/e2e/lib/servers.mjs";
 const { chromium } = await import(path.resolve("playwright/node_modules/playwright/index.mjs"));
 const root = mkdtempSync(path.join(tmpdir(), "page-"));
 const company = "/srv/company/files/";
+const PAGE = "/plugins/1ma-team/files";
 const FILE = "/api/v1/plugins/1ma-team/http/file";
 const UNAVAILABLE = "Company files are unavailable. Try again later.";
 const server = new Server({
@@ -22,10 +23,22 @@ const server = new Server({
   packageDir: path.resolve("package"),
 });
 
-const proof = async (name, work) => {
+const failed = [];
+/** A failed step is named at once and the next one runs: one run on GitHub shows everything. */
+const proof = async (name, work, page) => {
   const started = Date.now();
-  await work();
-  console.log("ok", name, Date.now() - started, "ms");
+  try {
+    await work();
+    console.log("ok", name, Date.now() - started, "ms");
+  } catch (error) {
+    failed.push(name);
+    console.log("FAILED", name, error);
+    if (!page) return;
+    const picture = `${process.env.SCREENS}/failed-${failed.length}.png`;
+    await page.screenshot({ path: picture }).catch(console.log);
+    await page.unrouteAll();
+    await page.goto(server.url + PAGE);
+  }
 };
 function boris(method, call, query, body = "") {
   const argv = [
@@ -102,20 +115,22 @@ async function visit(browser, { width, theme }) {
     await dialog.waitFor({ state: "hidden" });
   };
 
-  await page.goto(server.url + "/plugins/1ma-team/files");
-  const skip = page.getByRole("button", { name: "Skip setup" });
-  await skip.or(text("No files yet")).first().waitFor();
-  if (await skip.isVisible()) {
-    await skip.click();
-    await page.goto(server.url + "/plugins/1ma-team/files");
-  }
-  await proof(`${width}: an empty folder`, async () => {
+  const step = (name, work) => proof(`${width}: ${name}`, work, page);
+
+  await page.goto(server.url);
+  // Only a fresh server has it, in front of the app.
+  await page
+    .getByRole("button", { name: "Skip setup" })
+    .click({ timeout: 10000 })
+    .catch(() => {});
+  await page.goto(server.url + PAGE);
+  await step("an empty folder", async () => {
     await text("No files yet").waitFor();
     await text("Everyone").waitFor();
     await shot("empty");
   });
 
-  await proof(`${width}: several files, one of them refused`, async () => {
+  await step("several files, one of them refused", async () => {
     await refused(
       local({ "notes.txt": "one", "Price list.pdf": "x".repeat(296000), "setup.exe": "MZ" }),
       [["setup.exe", "This type of file can't be added."]],
@@ -129,7 +144,7 @@ async function visit(browser, { width, theme }) {
     assert.equal(readFileSync(company + "notes.txt", "utf8"), "one");
   });
 
-  await proof(`${width}: a new folder and files in it`, async () => {
+  await step("a new folder and files in it", async () => {
     await button("New folder").click();
     const name = dialog.getByPlaceholder("Name");
     for (const [wrong, why] of [
@@ -159,7 +174,7 @@ async function visit(browser, { width, theme }) {
   });
 
   if (!phone)
-    await proof(`${width}: a whole folder, without a word about system files`, async () => {
+    await step("a whole folder, without a word about system files", async () => {
       const [file] = local({
         "Photos/a.txt": "a",
         "Photos/2026/b.txt": "b",
@@ -182,7 +197,7 @@ async function visit(browser, { width, theme }) {
       assert.equal(readFileSync(company + "Photos/a.txt", "utf8"), before);
     });
 
-  await proof(`${width}: replace only what the person has seen`, async () => {
+  await step("replace only what the person has seen", async () => {
     boris("PUT", "/file", { path: "notes.txt", from: versionOf("notes.txt") }, "of Boris");
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await row("notes.txt")
@@ -211,7 +226,7 @@ async function visit(browser, { width, theme }) {
     assert.equal(readFileSync(company + "notes.txt", "utf8"), "of Anna");
   });
 
-  await proof(`${width}: search by name`, async () => {
+  await step("search by name", async () => {
     await page.getByPlaceholder("Search").last().fill("PRICE");
     await row("notes.txt").waitFor({ state: "hidden" });
     assert.equal(await rows.count(), 1);
@@ -223,7 +238,7 @@ async function visit(browser, { width, theme }) {
     await shot("list");
   });
 
-  await proof(`${width}: download, always as a file to save`, async () => {
+  await step("download, always as a file to save", async () => {
     const download = page.waitForEvent("download");
     await menu("notes.txt", "Download");
     const file = await download;
@@ -231,7 +246,7 @@ async function visit(browser, { width, theme }) {
     assert.equal(readFileSync(await file.path(), "utf8"), "of Anna");
   });
 
-  await proof(`${width}: delete`, async () => {
+  await step("delete", async () => {
     await button("More: notes.txt").click();
     await shot("menu");
     await page.getByRole("menuitem", { name: "Delete" }).click();
@@ -245,7 +260,7 @@ async function visit(browser, { width, theme }) {
     assert.ok(!listed().some(({ name }) => ["notes.txt", "Client docs"].includes(name)));
   });
 
-  await proof(`${width}: every reason to stay out`, async () => {
+  await step("every reason to stay out", async () => {
     const files = local({
       "AGENTS.md": "x",
       "old.zip": "x",
@@ -279,7 +294,7 @@ async function visit(browser, { width, theme }) {
     await page.unroute("**" + FILE + "?*");
   });
 
-  assert.deepEqual(problems, []);
+  await step("no error in the page", async () => assert.deepEqual(problems, []));
   for (const { name } of listed()) boris("DELETE", "/item", { path: name });
   return { context, page };
 }
@@ -350,12 +365,12 @@ try {
 
   await (await visit(browser, { width: 375, theme: "dark" })).context.close();
 } catch (error) {
-  for (const context of browser?.contexts() ?? [])
-    for (const page of context.pages())
-      await page.screenshot({ path: `${process.env.SCREENS}/failed.png` });
-  console.log(readFileSync(server.logFile, "utf8").split("\n").slice(-60).join("\n"));
-  throw error;
+  failed.push("the run itself");
+  console.log("FAILED", error);
 } finally {
+  if (failed.length)
+    console.log(readFileSync(server.logFile, "utf8").split("\n").slice(-60).join("\n"));
   await browser?.close();
   await server.stop();
 }
+assert.deepEqual(failed, []);
