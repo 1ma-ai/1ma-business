@@ -245,7 +245,9 @@ async function browser(slug, code) {
     ]) {
       await page.setViewportSize({ width, height });
       await page.reload({ waitUntil: "load" });
-      await sleep(5000);
+      await page.getByText(/company/i).first().waitFor({ timeout: 30000 })
+        .catch(() => console.log("no model name on the screen"));
+      await sleep(1000);
       await page.screenshot({ path: `${process.env.RUNNER_TEMP}/screens/${name}.png` });
     }
     const cookies = await context.cookies();
@@ -324,13 +326,18 @@ async function twoPeople() {
 
   await proof("the agent reads no other model key", async () => {
     const places = "/run /etc /opt/1ma-worker /opt/company /var/lib /proc/[0-9]*/environ";
+    // The chat keeps this command in the home, so the pattern must not match itself.
     await chat(slug, cookie,
-      `run: grep -rshaoE "[0-9a-f]{64}|key-of-the-bots" ${places} > "$HOME/keys"; echo looked`);
+      `run: grep -rsHaoE "[0-9a-f]{64}|key-of-the-[b]ots" ${places} > "$HOME/keys"; echo looked`);
     const found = readFileSync(homeOf(slug) + "/keys", "utf8");
+    const none = (secret, whose) => {
+      const places = found.split("\n").filter((line) => line.endsWith(":" + secret));
+      assert.ok(!places.length, whose + " in " + places.map((line) => line.split(":")[0]));
+    };
     const key = (who) => readFileSync(keys + who, "utf8");
     assert.ok(found.includes(key(slug)), "the search does not find the own key");
-    assert.ok(!found.includes(key(boss)), "the other person's key");
-    assert.ok(!found.includes("key-of-the-bots"), "the bots' key");
+    none(key(boss), "the other person's key");
+    none("key-of-the-bots", "the bots' key");
   });
 
   await proof("the sign-in holds against its owner", async () => {
