@@ -1,0 +1,27 @@
+async function firstChats() {
+  const admin = await people({ verb: "admin", name: "Boss" });
+  const { session, code } = await people({ verb: "redeem", invite: admin.invite });
+  await signIn(admin.slug, code);
+  let failures = 0;
+  for (let i = 0; i < 10; i++) {
+    const added = await people({ verb: "add", name: "Worker", session });
+    const { slug } = added;
+    const cookie = await signIn(slug, (await people({ verb: "redeem", invite: added.invite })).code);
+    await sleep((i % 4) * 6000);
+    const { output } = await chat(slug, cookie, "Hello").catch((e) => ({ output: e.message }));
+    console.log("first chat", i, "after", (i % 4) * 6, "s:", output);
+    if (output !== "hello from the model") {
+      failures++;
+      const logs = homeOf(slug) + "/data/logs";
+      for (const file of readdirSync(logs, { recursive: true })) {
+        try {
+          const text = readFileSync(logs + "/" + file, "utf8");
+          console.log("LOG " + file + "\n" + text.split("\n").slice(-60).map((l) => l.slice(0, 500)).join("\n"));
+        } catch {}
+      }
+    }
+    await people({ verb: "remove", slug, session });
+  }
+  assert.fail("always printed, failures: " + failures);
+}
+

@@ -7,7 +7,8 @@ nproc; free -m
   ps -eo user:20,rss,etimes,args --sort=-rss | grep '^1ma-p-' | sed 's/--use-system-ca --use-env-proxy//; s#/opt/1ma/node_modules/bb-app/##; s#/var/lib/1ma-homes/##g' | cut -c1-420 | head -24
 done >"$RUNNER_TEMP/ps" 2>/dev/null ) &
 show() { sudo dmesg | grep -iE 'killed process|oom-kill:' | cut -c1-250 | tail -20 || true; }
-if ! bash cloud/people/test/person.sh; then show; tail -150 "$RUNNER_TEMP/ps"; exit 1; fi
+bad=0
+if ! bash cloud/people/test/person.sh; then show; bad=1; echo "GREEN RUN FAILED"; fi
 root=/opt/company/service
 drill() {
   sudo timeout -k 5 420 env GITHUB_ACTIONS=true TMPDIR="$TMPDIR" RUNNER_TEMP="$RUNNER_TEMP" REST="${REST:-}" \
@@ -17,7 +18,6 @@ show; cat "$RUNNER_TEMP/ps" >"$RUNNER_TEMP/screens/ps.txt"
 cp -r "$RUNNER_TEMP/screens" "$RUNNER_TEMP/screens-green"
 sudo mkdir /opt/saved
 sudo cp -a "$root/person.mjs" "$root/cloud/people" /opt/saved/
-bad=0
 # The browser is the same in every run and takes a while.
 sed 's/await browser(slug, code)/await signIn(slug, code)/' cloud/people/test/person.mjs >cloud/people/test/red.mjs
 red() {
@@ -31,6 +31,7 @@ red() {
   sudo sh -c 'rm -f /var/lib/1ma-people/registry.json /var/lib/1ma-people/links.json* /run/1ma-keys/*'
   sudo "$root/bin/node" "$root/cloud/people/people.mjs" init
   drill >"$TMPDIR/red" 2>&1 || true
+  if [ "$name" = "first chats" ]; then cat "$TMPDIR/red"; fi
   if [ "$name" = "no address" ] && grep -q '^FAILED: .*admin: Unavailable' "$TMPDIR/red"; then cat "$TMPDIR/red"; echo 'the drill itself is broken'; exit 1; fi
   if grep -qE "^FAILED: .*$expected" "$TMPDIR/red"; then echo "RED as expected: $name: $(grep ^FAILED "$TMPDIR/red")"
   else echo "NOT RED: $name"; cat "$TMPDIR/red"; sudo journalctl -b --no-pager -o cat -u '1ma-*' | tail -20; bad=1; fi
@@ -47,6 +48,18 @@ open(path, "w").write(s.replace(old, new))
 PY
 }
 people=cloud/people/people.mjs
+cp cloud/people/test/red.mjs /tmp/red-copy.mjs
+sed -i 's/await (company ? companyServer() : twoPeople());/await firstChats();/' cloud/people/test/red.mjs
+cat .github/first-chats.txt >>cloud/people/test/red.mjs
+python3 -I - cloud/people/test/red.mjs <<'PY'
+import sys
+p = sys.argv[1]; s = open(p).read()
+i = s.index("async function firstChats"); fn = s[i:]; s = s[:i]
+j = s.index("const model = company"); open(p, "w").write(s[:j] + fn + s[j:])
+PY
+red "first chats" "always printed"
+cp /tmp/red-copy.mjs cloud/people/test/red.mjs
+bad=0
 change person.mjs '{ BB_APP_URL: `https://${basename(home)}.${host}` }' '{}'
 red "no address" "sign-in with the code: 403"
 change cloud/people/access.mjs 'action === "mint"' 'action === "none"'

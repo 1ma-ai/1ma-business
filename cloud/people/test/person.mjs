@@ -213,7 +213,12 @@ async function chat(slug, cookie, text) {
   let seen;
   const output = await until("answer in a chat of " + slug, 90000, async () => {
     seen = await api(slug, cookie, "/threads/" + thread.id);
-    if (seen.status === "error") return "failed";
+    if (seen.status === "error") {
+      const events = await api(slug, cookie, `/threads/${thread.id}/events`);
+      for (const event of events.filter((e) => /error|failed/.test(JSON.stringify(e))))
+        console.log("chat failed:", JSON.stringify(event).slice(0, 1500));
+      return "failed";
+    }
     return (await api(slug, cookie, `/threads/${thread.id}/output`)).output;
   }).catch((error) => {
     console.log("chat ended as", seen?.status, "after", asked.length, "model calls");
