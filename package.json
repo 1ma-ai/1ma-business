@@ -16,7 +16,7 @@
     "check:git-install": "node core/scripts/check-git-install.mjs --root=.",
     "design:update": "node scripts/design.mjs",
     "release:linux": "node scripts/release-linux.mjs",
-    "test:scripts": "node core/scripts/lib/test-temp-dir.mjs node --test --test-concurrency=2 cloud/proxy/test/*.test.mjs cloud/setup/test/*.test.mjs scripts/lib/*.test.mjs e2e/lib/*.test.mjs"
+    "test:scripts": "node core/scripts/lib/test-temp-dir.mjs node --test --test-concurrency=2 cloud/people/test/*.test.mjs cloud/proxy/test/*.test.mjs cloud/setup/test/*.test.mjs scripts/lib/*.test.mjs e2e/lib/*.test.mjs"
   },
   "devDependencies": {
     "bb-app": "0.52.0",

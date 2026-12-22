@@ -20,9 +20,9 @@ state = Path("/var/lib/1ma-people")
 def run(*args, **kw):
     return subprocess.check_output(args, text=True, **kw).strip()
 
-def request(verb, *, refused=False, **args):
+def request(verb, *, refused=False, entry=False, **args):
     data = json.dumps(dict(verb=verb, **args)) + "\n"
-    if verb == 'admin':
+    if verb == "admin" and not entry:
         reply = json.loads(run(*node, input=data))
     else:
         reply = json.loads(run("setpriv","--reuid=1ma-entry","--regid=1ma-entry","--clear-groups",
@@ -383,16 +383,28 @@ def no_access(slug):
 def life():
     global session
     print("expiry, reuse, reset",flush=True)
+    request("admin",clear=True,entry=True,refused=True)
     request("remove",session=session,slug=a,refused=True)
     request("link",session=session,refused=True)
     request("list",session="invalid",refused=True)
+    journal = run("journalctl","-b","--no-pager","-o","cat","-u","1ma-*")
     for value in (admin["invite"], added["invite"], session):
+        assert value not in journal
         assert value not in (state/"links.json").read_text()
         assert value not in (state/"registry.json").read_text()
     change("links",lambda db: db["invites"][b].update(until=0))
     request("redeem",invite=added["invite"],refused=True)
     expired = relink(b)
-    identity = pair(relink(b))
+    fresh = relink(b)
+    # A valid token *behind* a link would authenticate if the helper followed it.
+    stage = Path("/var/lib/1ma-staging",b)
+    run("install","-d","-m700","-o","1ma-p-"+b,stage)
+    local_file = home(b)/"local-access-token"
+    user(b,"cp",local_file,stage/"decoy")
+    user(b,"ln","-sf",stage/"decoy",local_file)
+    request("redeem",invite=fresh,refused=True)
+    user(b,"mv","-T",stage/"decoy",local_file)
+    identity = pair(fresh)
     request("redeem",invite=expired,refused=True)
     ws = websocket(b,identity)
     local = ["ip","netns","exec","1ma-"+b,"setpriv","--reuid=1ma-p-"+b,
