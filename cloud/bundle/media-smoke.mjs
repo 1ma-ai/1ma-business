@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { BOT_USER } from "../../core/e2e/bots/telegram.mjs";
 
 // A one-page PDF. The answer occurs only in the file, never in the caption.
 function invoice() {
@@ -22,11 +24,12 @@ function invoice() {
 
 export function mediaReply({ messages, tools }) {
   const history = JSON.stringify(messages);
-  if (!/PHOTO_TURN|INVOICE_TURN|PLAIN_TURN/u.test(history)) return;
+  if (!/PHOTO_TURN|INVOICE_TURN|PLAIN_TURN|TABLE_TURN/u.test(history)) return;
   for (const message of messages) {
     if (Array.isArray(message.content))
       assert.ok(message.content.every((part) => part.type === "text"));
   }
+  if (history.includes("TABLE_TURN")) return tableReply(messages);
   if (history.includes("PLAIN_TURN"))
     return history.includes("PHOTO_TURN") && history.includes("INVOICE_TURN")
       ? "History retained"
@@ -54,6 +57,35 @@ export function mediaReply({ messages, tools }) {
       },
     ],
   };
+}
+
+// The table is made in the sandbox and has to reach the chat from there.
+const TABLE = `python3 -c '
+import docx, openpyxl
+book = openpyxl.Workbook()
+book.active["A1"] = 753
+book.save("/workspace/totals.xlsx")
+'`;
+const READ_CELL = `
+import io, re, sys, zipfile
+book = zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()))
+assert book.testzip() is None
+print(re.search(r"<v>(.*?)</v>", book.read("xl/worksheets/sheet1.xml").decode())[1])
+`;
+function tableReply(messages) {
+  const result = (id) =>
+    JSON.stringify(messages.find((m) => m.role === "tool" && m.tool_call_id === id)?.content);
+  const call = (id, name, input) => ({
+    role: "assistant",
+    content: null,
+    tool_calls: [{ id, type: "function", function: { name, arguments: JSON.stringify(input) } }],
+  });
+  const sent = result("call_send");
+  if (sent) return sent.includes("telegram") ? "Table sent" : "Table refused";
+  if (!result("call_table")) return call("call_table", "shell", { command: TABLE });
+  const code =
+    'return await tools.conversation.bot_send_file({ path: "/workspace/totals.xlsx", caption: "Totals" })';
+  return call("call_send", "execute", { code });
 }
 
 export async function mediaTurns(telegram, owner, until) {
@@ -92,5 +124,33 @@ export async function mediaTurns(telegram, owner, until) {
   telegram.send(owner, "PLAIN_TURN Do you remember both?");
   const third = await wait("follow-up", ["History retained", "Missing history"]);
   assert.deepEqual([first, second, third], ["Photo received", "Total is 753", "History retained"]);
-  console.log("Telegram photo, PDF text extraction and follow-up succeeded in one conversation");
+  console.log("Telegram photo, PDF text and follow-up succeeded in one conversation");
+}
+
+// The file as it was uploaded, without the form around it.
+function uploaded(raw, name) {
+  const boundary = Buffer.concat([Buffer.from("\r\n"), raw.subarray(0, raw.indexOf("\r\n"))]);
+  const start = raw.indexOf("\r\n\r\n", raw.indexOf(`filename="${name}"`)) + 4;
+  return raw.subarray(start, raw.indexOf(boundary, start));
+}
+
+// Asked in the group by someone other than the owner: the file has to come back there.
+export async function tableTurn(telegram, group, staff, until) {
+  telegram.sendIn(group, staff, "@" + BOT_USER.username + " TABLE_TURN Send the totals as a table");
+  const answer = () =>
+    telegram
+      .sent()
+      .find(
+        ({ params }) => params.chat_id === group.id && /^Table (sent|refused)/u.test(params.text),
+      )?.params.text;
+  assert.equal(await until("table", answer, 45000), "Table sent");
+  const [document, ...rest] = telegram.sent("sendDocument");
+  assert.equal(rest.length, 0);
+  assert.match(document.raw.toString("latin1"), /name="chat_id"\r\n\r\n-555\r\n/u);
+  const cell = execFileSync("python3", ["-I", "-c", READ_CELL], {
+    input: uploaded(document.raw, "totals.xlsx"),
+    encoding: "utf8",
+  });
+  assert.equal(cell.trim(), "753");
+  console.log("A table made in the sandbox reached the group that asked for it");
 }

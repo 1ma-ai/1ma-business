@@ -9,6 +9,7 @@ import { once } from "node:events";
 import { Controller, operation } from "../controller/controller.mjs";
 import { FakeHosting, config, desired, seed } from "./fake.mjs";
 import { Hetzner } from "./hetzner.mjs";
+import { assistantVersion } from "./operations.mjs";
 
 const company = "lipa";
 const health = {
@@ -207,8 +208,8 @@ test("managed restore applies only pinned values and detects actual changes", as
         if (method === "bots.v2.list") return { bots: version ? [{ id: "fixture" }] : [] };
         if (method === "bots.v2.exportPackage") return { id: "team-assistant", version, timezone };
         assert.equal(method, "bots.v2.importPackage");
-        if (version === 1) assert.deepEqual(input, { package: "team-assistant", timezone });
-        version = 2;
+        if (version) assert.deepEqual(input, { package: "team-assistant", timezone });
+        version = assistantVersion;
         return { version, conflicts: [] };
       },
     },
@@ -222,14 +223,22 @@ test("managed restore applies only pinned values and detects actual changes", as
   ]);
   assert.equal(settings["1ma-bots"].pauseRoutines, true);
   const { forced } = await import("./operations.mjs");
-  const current = forced({ ...input, template: "v2" });
+  const template = (number) => forced({ ...input, template: "v" + number });
+  const current = template(assistantVersion);
   assert.deepEqual(await manage(current, sdk, []), { changed: [] });
-  version = 1;
-  assert.deepEqual(await manage(input, sdk, []), { changed: ["template"] });
-  version = 3;
+  for (let previous = 1; previous < assistantVersion; previous++) {
+    version = previous;
+    assert.deepEqual(await manage(template(previous), sdk, []), { changed: ["template"] });
+    assert.deepEqual(await manage(current, sdk, []), { changed: [] });
+  }
+  for (const wrong of [0, assistantVersion + 1, "", "x"]) assert.throws(() => template(wrong));
+  version = assistantVersion + 1;
   await assert.rejects(manage(current, sdk, []));
-  version = 2;
-  assert.deepEqual(await manage(input, sdk, []), { changed: [] });
+});
+test("the assistant a company gets is the one in the open part", () => {
+  const source = new URL("../../core/plugins/1ma-bots/src/packages.ts", import.meta.url);
+  const [, version] = /id: "team-assistant",\s+version: (\d+),/u.exec(readFileSync(source, "utf8"));
+  assert.equal(assistantVersion, Number(version));
 });
 test("connect imports the new company's time zone alongside the bundled template", async () => {
   const { manage } = await import("./vm.mjs");
@@ -245,7 +254,7 @@ test("connect imports the new company's time zone alongside the bundled template
         if (method === "bots.v2.list") return { bots: installed ? [{ id: "fixture" }] : [] };
         if (method === "bots.v2.importPackage") {
           installed = input;
-          return { version: 2, conflicts: [] };
+          return { version: assistantVersion, conflicts: [] };
         }
         if (method === "bots.v2.telegramPrepare") return { file, ticket: "fixture" };
         assert.equal(method, "bots.v2.telegramProvision");
@@ -273,10 +282,11 @@ test("connect upgrades the previous company template before handing over the tok
       callRpc: ({ method, input }) => {
         calls.push(method);
         if (method === "bots.v2.list") return { bots: [{ id: "fixture" }] };
-        if (method === "bots.v2.exportPackage") return { id: "team-assistant", version: 1 };
+        if (method === "bots.v2.exportPackage")
+          return { id: "team-assistant", version: assistantVersion - 1 };
         if (method === "bots.v2.importPackage") {
           assert.deepEqual(input, { package: "team-assistant" });
-          return { botId: "fixture", version: 2, conflicts: [] };
+          return { botId: "fixture", version: assistantVersion, conflicts: [] };
         }
         if (method === "bots.v2.telegramPrepare") return { file, ticket: "fixture" };
         assert.equal(method, "bots.v2.telegramProvision");
