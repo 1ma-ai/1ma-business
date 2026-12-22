@@ -1,0 +1,43 @@
+import { defineRpcContract } from "@get-bb/plugin-sdk";
+import { z } from "zod";
+
+const refused = z.object({ code: z.string() });
+export const savedSchema = z.object({
+  version: z.string(),
+  size: z.number(),
+  time: z.string(),
+  who: z.string().nullable(),
+});
+export type Saved = z.infer<typeof savedSchema>;
+
+const row = z.union([
+  z.object({ name: z.string(), folder: z.literal(true) }),
+  savedSchema.extend({ name: z.string(), folder: z.literal(false) }),
+]);
+export type Row = z.infer<typeof row>;
+
+export const listSchema = z.object({ items: z.array(row), next: z.string().nullable() });
+/** `{}`: can be saved. */
+export const checkedSchema = z.union([
+  savedSchema.extend({ code: z.literal("exists") }),
+  refused,
+  z.object({ code: z.undefined().optional() }).strict(),
+]);
+export type Checked = z.infer<typeof checkedSchema>;
+export const checksSchema = z.object({ files: z.array(checkedSchema) });
+
+const done = z.object({ code: z.string().optional() });
+export const filesRpc = defineRpcContract({
+  list: {
+    input: z.object({ path: z.string(), after: z.string().nullable() }).strict(),
+    output: z.union([refused, listSchema]),
+  },
+  check: {
+    input: z
+      .object({ files: z.array(z.object({ path: z.string(), size: z.number() }).strict()) })
+      .strict(),
+    output: z.union([refused, checksSchema]),
+  },
+  createFolder: { input: z.object({ path: z.string() }).strict(), output: done },
+  remove: { input: z.object({ path: z.string() }).strict(), output: done },
+});
