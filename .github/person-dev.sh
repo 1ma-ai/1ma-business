@@ -8,14 +8,18 @@ nproc; free -m
 done >"$RUNNER_TEMP/ps" 2>/dev/null ) &
 show() { sudo dmesg | grep -iE 'killed process|oom-kill:' | cut -c1-250 | tail -20 || true; }
 bad=0
-if ! bash cloud/people/test/person.sh; then show; bad=1; echo "GREEN RUN FAILED"; fi
+if [ "$PART" = green ]; then
+  bash cloud/people/test/person.sh || { show; exit 1; }
+  exit 0
+fi
+# The other parts need the same machine, not the green proof once more.
+sed '/^if ! REST=60 drill/,$d; /playwright/d' cloud/people/test/person.sh >cloud/people/test/setup.sh
+bash cloud/people/test/setup.sh
 root=/opt/company/service
 drill() {
-  sudo timeout -k 5 420 env GITHUB_ACTIONS=true TMPDIR="$TMPDIR" RUNNER_TEMP="$RUNNER_TEMP" REST="${REST:-}" \
+  sudo timeout -k 5 420 env GITHUB_ACTIONS=true TMPDIR="$TMPDIR" RUNNER_TEMP="$RUNNER_TEMP" REST="${REST:-}" PART="$PART" \
     PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright" "$(command -v node)" cloud/people/test/red.mjs
 }
-show; cat "$RUNNER_TEMP/ps" >"$RUNNER_TEMP/screens/ps.txt"
-cp -r "$RUNNER_TEMP/screens" "$RUNNER_TEMP/screens-green"
 sudo mkdir /opt/saved
 sudo cp -a "$root/person.mjs" "$root/cloud/people" /opt/saved/
 # The browser is the same in every run and takes a while.
@@ -32,7 +36,7 @@ red() {
   sudo "$root/bin/node" "$root/cloud/people/people.mjs" init
   drill >"$TMPDIR/red" 2>&1 || true
   if [ "$name" = "first chats" ]; then cat "$TMPDIR/red"; fi
-  if [ "$name" = "no address" ] && grep -q '^FAILED: .*admin: Unavailable' "$TMPDIR/red"; then cat "$TMPDIR/red"; echo 'the drill itself is broken'; exit 1; fi
+  if grep -q '^FAILED: .*admin: Unavailable' "$TMPDIR/red"; then cat "$TMPDIR/red"; echo 'the drill itself is broken'; exit 1; fi
   if grep -qE "^FAILED: .*$expected" "$TMPDIR/red"; then echo "RED as expected: $name: $(grep ^FAILED "$TMPDIR/red")"
   else echo "NOT RED: $name"; cat "$TMPDIR/red"; sudo journalctl -b --no-pager -o cat -u '1ma-*' | tail -20; bad=1; fi
   sudo cp -a /opt/saved/person.mjs "$root/"
@@ -48,7 +52,7 @@ open(path, "w").write(s.replace(old, new))
 PY
 }
 people=cloud/people/people.mjs
-cp cloud/people/test/red.mjs /tmp/red-copy.mjs
+if [[ "$PART" = chats* ]]; then
 sed -i 's/await (company ? companyServer() : twoPeople());/await firstChats();/' cloud/people/test/red.mjs
 cat .github/first-chats.txt >>cloud/people/test/red.mjs
 python3 -I - cloud/people/test/red.mjs <<'PY'
@@ -58,8 +62,9 @@ i = s.index("async function firstChats"); fn = s[i:]; s = s[:i]
 j = s.index("const model = company"); open(p, "w").write(s[:j] + fn + s[j:])
 PY
 red "first chats" "always printed"
-cp /tmp/red-copy.mjs cloud/people/test/red.mjs
-bad=0
+exit $bad
+fi
+if [ "$PART" = red1 ]; then
 change person.mjs '{ BB_APP_URL: `https://${basename(home)}.${host}` }' '{}'
 red "no address" "sign-in with the code: 403"
 change cloud/people/access.mjs 'action === "mint"' 'action === "none"'
@@ -69,6 +74,8 @@ red "no lock file" "anonymous requests"
 sudo mv /opt/saved/1ma-managed-sign-in /etc/
 change person.mjs '      dropAddress(data);' ''
 red "address stays overridden" "a changed 1ma"
+fi
+if [ "$PART" = red2 ]; then
 change person.mjs '"company model": model,' '"company model": (sdk) => existsSync(join(process.env.BB_DATA_DIR, "1ma-defaults")) || model(sdk),'
 red "model only at the first start" "a changed 1ma"
 change person.mjs '  await apply(sdk, always(pluginId));' '  if ((await plugin(sdk, "1ma-theme"))?.enabled !== true) throw new Stopped("strict"); await apply(sdk, always(pluginId));'
@@ -79,6 +86,8 @@ change $people '"$HOME"/data/local-access-token ' ''
 red "local token kept" "old local token lives"
 change $people ' "$HOME"/data/plugins/*/secrets/.http-token' ''
 red "plugin token kept" "plugin.s token lives"
+fi
+if [ "$PART" = red3 ]; then
 change $people '    if (person.state === "resetting") await answers(slug, "revoke", 30000);' ''
 red "no revoke" "link: "
 change $people '    if (person.state === "resetting") await answers(slug, "revoke", 30000);' ''
@@ -101,4 +110,5 @@ opencode=/opt/company/worker/opencode
 if sudo -u cloud-service test -x $opencode; then echo "the company's service can run OpenCode"; bad=1; fi
 sudo chmod 755 /opt/company/worker
 sudo -u cloud-service test -x $opencode && echo "RED as expected: open worker folder"
+fi
 exit $bad

@@ -3,7 +3,8 @@ async function firstChats() {
   const { session, code } = await people({ verb: "redeem", invite: admin.invite });
   await signIn(admin.slug, code);
   let failures = 0;
-  for (let i = 0; i < 10; i++) {
+  const first = process.env.PART === "chats2" ? 5 : 0;
+  for (let i = first; i < first + 5; i++) {
     const added = await people({ verb: "add", name: "Worker", session });
     const { slug } = added;
     const cookie = await signIn(slug, (await people({ verb: "redeem", invite: added.invite })).code);
