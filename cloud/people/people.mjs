@@ -165,7 +165,9 @@ function ensureAccount(slug, person) {
     );
   requireThat(command("id", "-u", user) === id && command("id", "-g", user) === id);
   command("mountpoint", "-q", homes);
-  const [limit,inodes] = readFileSync(state + "/quota", "utf8").trim().split(" ");
+  const [limit, inodes] = readFileSync(state + "/quota", "utf8")
+    .trim()
+    .split(" ");
   command("setquota", "-u", id, limit, limit, inodes, inodes, homes);
   command("install", "-d", "-m", "700", "-o", id, "-g", id, home(slug));
 }

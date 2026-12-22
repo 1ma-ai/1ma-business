@@ -6,15 +6,15 @@ line (up to 4096 characters including newline) on stdin or the socket. Read one
 JSON line. A failure has an `error` field. Keep requests and replies out of
 command arguments and logs.
 
-| verb | other fields | reply fields |
-| --- | --- | --- |
-| admin (root) | name for a new administrator or slug for an existing person | slug, invite |
-| admin (root) | clear set to true before a handover | none |
-| redeem | invite | slug, code, session for the administrator only |
-| list | session | admin, people |
-| add | session, name | slug, invite |
-| link | session, slug | slug, invite |
-| remove | session, slug | none |
+| verb         | other fields                                                | reply fields                                   |
+| ------------ | ----------------------------------------------------------- | ---------------------------------------------- |
+| admin (root) | name for a new administrator or slug for an existing person | slug, invite                                   |
+| admin (root) | clear set to true before a handover                         | none                                           |
+| redeem       | invite                                                      | slug, code, session for the administrator only |
+| list         | session                                                     | admin, people                                  |
+| add          | session, name                                               | slug, invite                                   |
+| link         | session, slug                                               | slug, invite                                   |
+| remove       | session, slug                                               | none                                           |
 
 Only one administrator can hold the Team session. Calling admin again for that
 person performs the same reset as link. The entrance must finish enrollment
