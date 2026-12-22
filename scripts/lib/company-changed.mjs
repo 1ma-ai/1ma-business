@@ -19,19 +19,21 @@ export const PATHS = [
   "!plugins/1ma-cloud/**/*.md",
 ];
 
-// Both a pull request's checkout and a push to main are a merge, so the first
-// parent is main as it was. Anything else runs everything.
-export function companyChanged(repository, event) {
+// A pull request's checkout is a merge into main, and so is a push that brings
+// one pull request: the first parent is main as it was. Anything else, also a
+// push of several merges at once, runs everything.
+export function companyChanged(repository, event, before) {
   const parents = execFileSync("git", ["-C", repository, "rev-list", "--parents", "-n1", "HEAD"], {
     encoding: "utf8",
   });
-  const merge = parents.trim().split(" ").length === 3;
-  if (!["push", "pull_request"].includes(event) || !merge) return null;
+  const [, main, ...merged] = parents.trim().split(" ");
+  if (merged.length !== 1) return null;
+  if (event !== "pull_request" && !(event === "push" && main === before)) return null;
   return changedFiles(repository, PATHS);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const files = companyChanged(process.cwd(), process.env.GITHUB_EVENT_NAME);
+  const files = companyChanged(process.cwd(), process.env.GITHUB_EVENT_NAME, process.env.BEFORE);
   console.log(files === null ? "everything runs" : files.join("\n") || "no company file changed");
   appendFileSync(process.env.GITHUB_OUTPUT, `company=${files === null || files.length > 0}\n`);
 }

@@ -10,7 +10,7 @@ const [root, provenance, tarball, opencode, checksum, executable] = process.argv
 const source = process.env.GITHUB_SHA;
 const { oneMaCommit: core, upstream, version, patches } = json(provenance);
 assert.match(source, /^[0-9a-f]{40}$/);
-assert.equal(core, coreCommit("../.."), "the server was built from another commit of core");
+assert.equal(core, coreCommit("../..", source), "the server was built from another commit of core");
 assert.deepEqual(upstream, json("../../core/desktop/upstream.json"));
 const server = join(root, "node_modules/bb-app");
 assert.equal(json(join(server, "package.json")).version, version);

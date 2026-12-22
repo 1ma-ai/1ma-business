@@ -60,6 +60,7 @@ jobs:
         name: Look for changes of the company bundle
         env:
           COMPANY_BUILD: ${{ vars.COMPANY_BUILD }}
+          BEFORE: ${{ github.event.before }}
         run: |
           node scripts/lib/company-changed.mjs
           if [[ $COMPANY_BUILD != on ]]; then

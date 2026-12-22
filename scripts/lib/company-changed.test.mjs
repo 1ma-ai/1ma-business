@@ -30,20 +30,21 @@ function repository() {
     git("merge", "-q", "--no-ff", "-m", "merge", "side");
     git("branch", "-q", "-D", "side");
   };
-  return { root, gitlink, file, merge };
+  return { root, git, gitlink, file, merge };
 }
 
 test("a merge starts the company jobs for the bundle and for a new core, not for Superagent", () => {
-  const { root, gitlink, file, merge } = repository();
+  const { root, git, gitlink, file, merge } = repository();
+  const pushed = () => companyChanged(root, "push", git("rev-parse", "HEAD^1"));
   merge(() => gitlink("a".repeat(40)));
-  for (const event of ["push", "pull_request"])
-    assert.deepEqual(companyChanged(root, event), ["core"]);
+  assert.deepEqual(companyChanged(root, "pull_request"), ["core"]);
+  assert.deepEqual(pushed(), ["core"]);
   merge(() => file("plugins/1ma-superagent/server.ts"));
-  assert.deepEqual(companyChanged(root, "push"), []);
+  assert.deepEqual(pushed(), []);
   merge(() => file("cloud/README.md"));
-  assert.deepEqual(companyChanged(root, "push"), []);
+  assert.deepEqual(pushed(), []);
   merge(() => file("cloud/bundle/install.sh"));
-  assert.deepEqual(companyChanged(root, "push"), ["cloud/bundle/install.sh"]);
+  assert.deepEqual(pushed(), ["cloud/bundle/install.sh"]);
 });
 
 test("a run by hand and a push without a merge start everything", () => {
@@ -51,4 +52,13 @@ test("a run by hand and a push without a merge start everything", () => {
   assert.equal(companyChanged(root, "push"), null);
   merge(() => file("docs/a.md"));
   assert.equal(companyChanged(root, "workflow_dispatch"), null);
+});
+
+test("a push of several merges starts everything, whatever the last one brought", () => {
+  const { root, git, file, merge } = repository();
+  const before = git("rev-parse", "HEAD");
+  merge(() => file("cloud/bundle/install.sh"));
+  merge(() => file("plugins/1ma-superagent/server.ts"));
+  assert.equal(companyChanged(root, "push", before), null);
+  assert.equal(companyChanged(root, "push", undefined), null);
 });

@@ -49,9 +49,11 @@ test("two revisions built with one commit of core are different releases", () =>
   git("init", "--quiet");
   const [old, shared] = ["1".repeat(40), "2".repeat(40)];
   const [before, first, second] = [commit(old), commit(shared), commit(shared)];
+  assert.equal(coreCommit(root, second), shared);
+  for (const other of [before, first])
+    assert.throws(() => coreCommit(root, other), /not the commit being released/);
+  git("update-ref", "HEAD", before);
   assert.equal(coreCommit(root, before), old);
-  assert.equal(coreCommit(root, first), shared);
-  assert.equal(coreCommit(root), shared);
   const bundle = fixture();
   const release = { ...bundle.manifest, source: first, core: shared };
   verify(bundle.root, release, first);

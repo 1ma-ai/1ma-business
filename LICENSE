@@ -7,9 +7,8 @@ without a written agreement with 1ma.
 Two exceptions:
 
 1. Versions of these files that were published in the public repository
-   https://github.com/1ma-ai/1ma up to commit
-   bb3298f86956a2528bf4bcc8f5a7baf4d1119a3d remain available under the MIT
-   license they were published with (LICENSE-MIT).
+   https://github.com/1ma-ai/1ma remain available under the MIT license they
+   were published with (LICENSE-MIT).
 2. Third-party code keeps its own license and notices. The component copies in
    plugins/1ma-superagent/components/ui and plugins/1ma-superagent/lib come from
    bb (https://github.com/get-bb/bb), MIT. The submodule core is the public
