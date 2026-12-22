@@ -1,0 +1,44 @@
+# Temporary, only on this branch: the bundle of an earlier run with these files.
+name: Person dev
+on:
+  push:
+    branches: [cloud/person-mode]
+concurrency:
+  group: person-dev
+  cancel-in-progress: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  person:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.x"
+      - name: The bundle of main with the files of this branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 51073727120 --repo "$GITHUB_REPOSITORY" --name company-linux-x64 --dir "$RUNNER_TEMP/company"
+          mkdir "$RUNNER_TEMP/payload"
+          tar -xzf "$RUNNER_TEMP/company/company.tgz" -C "$RUNNER_TEMP/payload"
+          cd cloud/bundle
+          root=$RUNNER_TEMP/payload
+          cp manifest.mjs person.mjs policy.mjs provider.mjs service.mjs "$root/"
+          rm -r "$root/cloud/people"; mkdir "$root/cloud/people"
+          cp ../people/{agent,install,limits,network,*.nft,*.socket,*.service,*.timer,*.mjs} "$root/cloud/people/"
+          tar -C "$root" -cf - . | gzip -1 > "$RUNNER_TEMP/company/company.tgz"
+      - run: node core/scripts/lib/test-temp-dir.mjs bash .github/person-dev.sh
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens
+          path: ${{ runner.temp }}/screens-green
+          retention-days: 3

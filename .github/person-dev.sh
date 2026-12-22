@@ -1,0 +1,74 @@
+#!/bin/bash
+# Temporary: the green run, then every mechanism taken away once.
+set -euo pipefail
+bash cloud/people/test/person.sh
+root=/opt/company/service
+drill() { sudo -E env REST="${REST:-}" "$(command -v node)" cloud/people/test/person.mjs; }
+if ! REST=60 drill; then
+  sudo journalctl -b --no-pager -o cat -u '1ma-*' | tail -80
+  exit 1
+fi
+cp -r "$RUNNER_TEMP/screens" "$RUNNER_TEMP/screens-green"
+sudo mkdir /opt/saved
+sudo cp -a "$root/person.mjs" "$root/cloud/people" /opt/saved/
+bad=0
+red() {
+  local name=$1 expected=$2
+  drill >"$TMPDIR/red" 2>&1 || true
+  if grep -qE "^FAILED: .*$expected" "$TMPDIR/red"; then echo "RED as expected: $name: $(grep ^FAILED "$TMPDIR/red")"
+  else echo "NOT RED: $name"; cat "$TMPDIR/red"; sudo journalctl -b --no-pager -o cat -u '1ma-*' | tail -20; bad=1; fi
+  sudo cp -a /opt/saved/person.mjs "$root/"
+  sudo cp -a /opt/saved/people/. "$root/cloud/people/"
+}
+change() { # file, python expression over s
+  sudo python3 -I - "$root/$1" "$2" "$3" <<'PY'
+import sys
+path, old, new = sys.argv[1:]
+s = open(path).read()
+assert s.count(old) == 1, (path, old, s.count(old))
+open(path, "w").write(s.replace(old, new))
+PY
+}
+people=cloud/people/people.mjs
+change person.mjs '{ BB_APP_URL: `https://${basename(home)}.${host}` }' '{}'
+red "no address" "sign-in with the code: 403"
+change cloud/people/access.mjs 'action === "mint"' 'action === "none"'
+red "no code" "redeem: Try again"
+sudo mv /etc/1ma-managed-sign-in /opt/saved/
+red "no lock file" "anonymous requests"
+sudo mv /opt/saved/1ma-managed-sign-in /etc/
+change person.mjs '      dropAddress(data);' ''
+red "address stays overridden" "a changed 1ma"
+change person.mjs '"company model": model,' '"company model": (sdk) => existsSync(join(process.env.BB_DATA_DIR, "1ma-defaults")) || model(sdk),'
+red "model only at the first start" "a changed 1ma"
+change person.mjs '  await apply(sdk, always);' '  if ((await plugin(sdk, "1ma-theme"))?.enabled !== true) throw new Stopped("strict"); await apply(sdk, always);'
+red "strict plugins" "no complete start"
+change $people '    renewAccess(slug);' ''
+red "no private restart" "lives"
+change $people '"$HOME"/data/local-access-token ' ''
+red "local token kept" "old local token lives"
+change $people ' "$HOME"/data/plugins/*/secrets/.http-token' ''
+red "plugin token kept" "plugin.s token lives"
+change $people '    if (person.state === "resetting") await answers(slug, "revoke", 30000);' ''
+red "no revoke" "link: "
+change $people '    if (person.state === "resetting") await answers(slug, "revoke", 30000);' ''
+change $people '    api(slug, "empty");' ''
+red "no revoke and no proof" "the old cookie lives"
+sudo mkdir -p /run/systemd/system/1ma-person@.service.d
+printf '[Service]\nBindReadOnlyPaths=/run/1ma-keys\n' | sudo tee /run/systemd/system/1ma-person@.service.d/zz.conf >/dev/null
+sudo systemctl daemon-reload
+sudo chmod 755 /run/1ma-keys
+change $people '0o440' '0o444'
+red "keys of others visible" "the other person's key"
+sudo chmod 700 /run/1ma-keys
+printf '[Service]\nBindReadOnlyPaths=/opt/1ma-worker\n' | sudo tee /run/systemd/system/1ma-person@.service.d/zz.conf >/dev/null
+sudo systemctl daemon-reload
+sudo chmod 644 /opt/1ma-worker/proxy.json
+red "bots' key visible" "the bots' key"
+sudo rm /run/systemd/system/1ma-person@.service.d/zz.conf
+sudo systemctl daemon-reload
+opencode=/opt/company/worker/opencode
+if sudo -u cloud-service test -x $opencode; then echo "the company's service can run OpenCode"; bad=1; fi
+sudo chmod 755 /opt/company/worker
+sudo -u cloud-service test -x $opencode && echo "RED as expected: open worker folder"
+exit $bad

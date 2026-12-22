@@ -45,7 +45,10 @@ service/cloud/proxy/install <incoming/proxy
 service/cloud/people/install
 rm incoming/proxy
 chgrp 1ma-worker worker/ worker/opencode
-chmod 750 worker/ worker/opencode
+# The folder keeps everyone but the bots' account out. The file itself is
+# bound into the space of each employee.
+chmod 750 worker/
+chmod 755 worker/opencode
 # The worker and proxy installers create accounts and private configuration
 # once. Only release files follow the atomic current link.
 ln -sfnT /opt/company/service/bin/node /opt/1ma-model/node

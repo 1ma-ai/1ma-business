@@ -206,7 +206,7 @@ function api(slug, action) {
       "-n",
       ...asPerson(slug),
       "/opt/1ma/bin/node",
-      "/opt/1ma/cloud/people/standin.mjs",
+      "/opt/1ma/cloud/people/access.mjs",
       action,
     ],
     {
@@ -217,16 +217,26 @@ function api(slug, action) {
     },
   );
 }
-async function ready(slug) {
-  for (const end = Date.now() + 5000; Date.now() < end; await sleep(100)) {
+async function answers(slug, action, limit) {
+  for (const end = Date.now() + limit; Date.now() < end; await sleep(250)) {
     try {
-      api(slug, "health");
-      return;
+      return api(slug, action);
     } catch {
-      /* starting */
+      /* starting, or more to revoke than fits in one call */
     }
   }
   throw new Refused("Try again in a minute");
+}
+// Whatever lets someone in without being on bb's list of sign-ins: unused codes
+// live in the server's memory, its local token and one token per plugin in files.
+function renewAccess(slug) {
+  system("stop", server(slug));
+  command(
+    ...asPerson(slug),
+    "sh",
+    "-c",
+    'rm -rf -- "$HOME"/data/local-access-token "$HOME"/data/plugins/*/secrets/.http-token',
+  );
 }
 function closeDoor(slug) {
   system("stop", door(slug) + ".socket", door(slug) + ".service");
@@ -269,15 +279,16 @@ async function start(slug, person) {
     issueKey(slug, person);
   });
   // An interrupted private restart can exhaust the crash restart budget.
-  if (person.state === "resetting") system("reset-failed", "1ma-person*@" + slug + ".*");
-  system("start", server(slug));
-  await ready(slug);
   if (person.state === "resetting") {
-    api(slug, "revoke");
-    system("restart", server(slug));
-    await ready(slug);
+    system("reset-failed", "1ma-person*@" + slug + ".*");
+    renewAccess(slug);
   }
+  system("start", server(slug));
+  // The root-owned sign-in lock holds from the first second, so an active
+  // person's door does not wait for the server, and neither do the locks.
   if (person.state !== "active") {
+    await answers(slug, "health", 90000);
+    if (person.state === "resetting") await answers(slug, "revoke", 30000);
     api(slug, "empty");
     await change((db) => {
       const current = lookup(db, slug);
@@ -404,7 +415,10 @@ async function erase(slug, person) {
 }
 async function sweep() {
   let failed = false;
-  for (const [slug, person] of Object.entries(read(registry).people)) {
+  const people = Object.entries(read(registry).people);
+  // Nobody waits for a person whose private start is slow.
+  people.sort(([, a], [, b]) => (b.state === "active") - (a.state === "active"));
+  for (const [slug, person] of people) {
     try {
       if (allowed(person, "run")) await start(slug, person);
       else if (

@@ -7,11 +7,12 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { BBSdk } from "bb-app";
 import { provider, servicePath } from "./provider.mjs";
 import { json } from "./manifest.mjs";
+import { person } from "./person.mjs";
 import { checkPolicy, checkRoutes, disabled, pluginsReady } from "./policy.mjs";
 
 const root = import.meta.dirname;
-const url = "http://127.0.0.1:38886";
-const pluginId = "1ma-auto-updates";
+export const url = "http://127.0.0.1:38886";
+export const pluginId = "1ma-auto-updates";
 
 async function configure(sdk, plugins, agents) {
   await sdk.plugins.updateSettings({
@@ -73,6 +74,47 @@ async function running(sdk, manifest, child) {
   throw new Error("timeout waiting for " + waiting);
 }
 
+export function serve(home, extra, stdio = "inherit") {
+  const child = spawn(
+    process.execPath,
+    [
+      join(root, "node_modules/bb-app/dist/bb-app.js"),
+      "--data-dir",
+      join(home, "data"),
+      "--server-bind-host",
+      "127.0.0.1",
+      "--server-port",
+      "38886",
+      "--host-daemon-port",
+      "38896",
+      "--no-in-app-updates",
+      "--bundled",
+    ],
+    {
+      cwd: home,
+      stdio,
+      env: {
+        HOME: home,
+        PATH: servicePath,
+        BB_TELEMETRY: "false",
+        BB_SKIP_ONBOARDING: "1",
+        ...extra,
+      },
+    },
+  );
+  const done = new Promise((resolveExit) => child.once("exit", resolveExit));
+  const terminate = () => child.kill("SIGTERM");
+  for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, terminate);
+  async function stop() {
+    terminate();
+    const timeout = setTimeout(() => child.kill("SIGKILL"), 20000);
+    await done;
+    clearTimeout(timeout);
+    for (const signal of ["SIGTERM", "SIGINT"]) process.off(signal, terminate);
+  }
+  return { child, done, stop };
+}
+
 export async function launch(mode, home, providerFile = join(root, "cloud/worker/provider.json")) {
   assert.notEqual(process.getuid(), 0);
   assert.ok(["bootstrap", "start"].includes(mode));
@@ -96,45 +138,11 @@ export async function launch(mode, home, providerFile = join(root, "cloud/worker
   });
   const manifest = json(join(root, "manifest.json"));
   const sdk = new BBSdk({ baseUrl: url });
-  const child = spawn(
-    process.execPath,
-    [
-      join(root, "node_modules/bb-app/dist/bb-app.js"),
-      "--data-dir",
-      data,
-      "--server-bind-host",
-      "127.0.0.1",
-      "--server-port",
-      "38886",
-      "--host-daemon-port",
-      "38896",
-      "--no-in-app-updates",
-      "--bundled",
-    ],
-    {
-      cwd: home,
-      stdio: "inherit",
-      env: {
-        HOME: home,
-        PATH: process.env.PATH,
-        BB_TELEMETRY: "false",
-        BB_SKIP_ONBOARDING: "1",
-        ...(process.env.E2E_TELEGRAM_API_BASE
-          ? { E2E_TELEGRAM_API_BASE: process.env.E2E_TELEGRAM_API_BASE }
-          : {}),
-      },
-    },
-  );
-  const done = new Promise((resolveExit) => child.once("exit", resolveExit));
-  const terminate = () => child.kill("SIGTERM");
-  for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, terminate);
-  async function stop() {
-    terminate();
-    const timeout = setTimeout(() => child.kill("SIGKILL"), 20000);
-    await done;
-    clearTimeout(timeout);
-    for (const signal of ["SIGTERM", "SIGINT"]) process.off(signal, terminate);
-  }
+  const { child, done, stop } = serve(home, {
+    ...(process.env.E2E_TELEGRAM_API_BASE
+      ? { E2E_TELEGRAM_API_BASE: process.env.E2E_TELEGRAM_API_BASE }
+      : {}),
+  });
   try {
     let plugins = await running(sdk, manifest, child);
     if (mode === "bootstrap") {
@@ -171,6 +179,8 @@ export async function launch(mode, home, providerFile = join(root, "cloud/worker
 }
 
 if (import.meta.main) {
-  const { done } = await launch(process.argv[2], resolve(process.argv[3]));
+  const [mode, folder] = process.argv.slice(2);
+  const home = resolve(folder);
+  const { done } = await (mode === "person" ? person(home) : launch(mode, home));
   process.exitCode = (await done) ?? 1;
 }
