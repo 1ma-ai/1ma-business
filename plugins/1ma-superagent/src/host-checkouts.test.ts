@@ -42,7 +42,10 @@ it.each([
 ])("reads %s at its top level", async (checkout, branch) => {
   expect(await inspectCheckout(root, checkout!, signal)).toEqual({ origin, branch });
 });
-it.each([".", "app/src", "../outside", "escape"])("refuses %s", async (checkout) => {
+it.each(["../outside", "escape"])("reads %s, a worktree outside the folder", async (checkout) => {
+  expect(await inspectCheckout(root, checkout, signal)).toEqual({ origin, branch: "outside" });
+});
+it.each([".", "app/src", "../gone"])("refuses %s", async (checkout) => {
   expect(await inspectCheckout(root, checkout, signal)).toBeNull();
 });
 it("discovers distinct origins in the folder and at the root", async () => {
@@ -91,7 +94,17 @@ it("reads a worktree outside the project's folder whose repository is the projec
     origin,
     branch: "outside",
   });
-  expect(await inspectCheckout(outside, "../folder/app", signal, [root])).toBeNull();
+});
+
+it("reads a worktree by its absolute path when neither it nor its repository is in the environment", async () => {
+  const environment = join(temp, "elsewhere");
+  await mkdir(environment);
+  const outside = join(temp, "outside");
+  expect(await inspectCheckout(environment, outside, signal)).toBeNull();
+  expect(await inspectCheckout(environment, outside, signal, [root])).toEqual({
+    origin,
+    branch: "outside",
+  });
 });
 
 it("refuses a worktree of a repository outside the project's folders", async () => {

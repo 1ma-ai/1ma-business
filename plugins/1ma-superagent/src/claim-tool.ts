@@ -82,6 +82,8 @@ export function registerClaimTool(
         );
       }
       if (fromCheckout && !branch) return refuse(strings.claimNeedsBranch);
+      // The pass drops a claim made off the pull request's branch, and none comes from `main`.
+      if (branch === "main") return refuse(strings.claimOnMain);
       const existing = readClaims(
         await bb.sdk.threads.getPluginMetadata({ threadId: ctx.threadId, signal: ctx.signal }),
       );

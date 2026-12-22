@@ -36,6 +36,8 @@ async function setup(
         return rootRepo ? { origin: "https://github.com/example/app", branch: "feat-a" } : null;
       if (checkout === "detached")
         return { origin: "https://github.com/example/app", branch: null };
+      if (checkout === "on-main")
+        return { origin: "https://github.com/example/app", branch: "main" };
       return {
         origin: `https://github.com/example/${checkout}`,
         branch: checkout === "app" ? "feat-a" : checkout === "site" ? "feat-b" : null,
@@ -298,6 +300,7 @@ describe("folder projects", () => {
     ["private", "private", "excluded"],
     ["other", "other", "watched repository"],
     ["detached", "app", "branch"],
+    ["on-main", "app", "nothing was claimed"],
   ])("refuses checkout %s for %s", async (checkout, repo, problem) => {
     const { harness, metadata } = await setup(null);
     const result = await harness.behavior.callAgentTool(
