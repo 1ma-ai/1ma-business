@@ -12,8 +12,8 @@ function contains(root: string, path: string): boolean {
   return offset !== ".." && !offset.startsWith(".." + sep) && !isAbsolute(offset);
 }
 
-// `projectPaths`: the project's own folders on this machine. A task's worktree keeps its Git
-// directory there, outside the environment.
+// The checkout may be anywhere on this machine; its Git directory must be the environment's or the
+// project's own. `projectPaths`: the project's folders here, where its worktrees keep theirs.
 export async function inspectCheckout(
   environmentPath: string,
   checkout: string,
@@ -24,7 +24,6 @@ export async function inspectCheckout(
     if (!isAbsolute(environmentPath)) return null;
     const root = await realpath(environmentPath);
     const cwd = await realpath(resolve(environmentPath, checkout));
-    if (!contains(root, cwd)) return null;
     // Avoid Git discovering a repository above the supplied folder.
     await lstat(join(cwd, ".git"));
     const git = async (...args: string[]) =>
