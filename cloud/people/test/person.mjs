@@ -2,7 +2,15 @@
 // provisioning drill for "company". The model is a stand-in, the rest is real.
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  chownSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import { connect } from "node:net";
@@ -129,13 +137,12 @@ function answer(req, res) {
       );
     }
     res.setHeader("content-type", "text/event-stream");
-    for (const choice of [
-      { delta: message, finish_reason: null },
-      { delta: {}, finish_reason },
+    for (const part of [
+      { choices: [{ index: 0, delta: message, finish_reason: null }] },
+      { choices: [{ index: 0, delta: {}, finish_reason }] },
+      { choices: [], usage },
     ])
-      res.write(
-        "data: " + JSON.stringify({ ...base, choices: [{ index: 0, ...choice }], usage }) + "\n\n",
-      );
+      res.write("data: " + JSON.stringify({ ...base, ...part }) + "\n\n");
     res.end("data: [DONE]\n\n");
   });
 }
@@ -305,10 +312,14 @@ async function companyServer() {
   await proof("one person on a company server", async () => {
     const boss = await people({ verb: "admin", name: "Boss" });
     slug = boss.slug;
-    // Package 5 gives everybody their own key at the gateway. Until then the
-    // only key the gateway knows is that of the bots.
-    const { key } = JSON.parse(readFileSync("/opt/1ma-worker/proxy.json", "utf8"));
-    writeFileSync(keys + slug, key);
+    // What the helper will do itself with package 5: tell the gateway whose key it is.
+    const gateway = Number(execFileSync("id", ["-g", "1ma-proxy"], { encoding: "utf8" }));
+    const known = "/run/1ma-model-people";
+    mkdirSync(known, { recursive: true, mode: 0o750 });
+    chownSync(known, 0, gateway);
+    const file = known + "/" + createHash("sha256").update(readFileSync(keys + slug)).digest("hex");
+    writeFileSync(file, slug, { mode: 0o640 });
+    chownSync(file, 0, gateway);
     const { code } = await people({ verb: "redeem", invite: boss.invite });
     await access(slug, "health");
     const cookie = await signIn(slug, code);
