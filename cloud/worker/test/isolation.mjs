@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { Fleet, waitFor } from "../../../e2e/lib/servers.mjs";
+import { Fleet, waitFor } from "../../../core/e2e/lib/servers.mjs";
 
 assert.equal(process.env.GITHUB_ACTIONS, "true");
 const root = tmpdir();

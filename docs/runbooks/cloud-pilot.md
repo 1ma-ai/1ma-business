@@ -10,11 +10,11 @@
 4. [Security → API tokens → Generate API token](https://docs.hetzner.com/cloud/api/getting-started/generating-api-token/) → **Read & Write**. Сохраните ключ Hetzner сразу, его покажут один раз.
 5. У выбранного поставщика модели откройте счёт, пополните его на согласованную сумму и нажмите **API keys → Create**. Ключ введите позже на странице из личного сообщения бота.
 6. В Telegram отправьте **/newbot** проверенному **@BotFather**, задайте имя и адрес бота. Вставьте полученный ключ в закрытую форму 1ma. Для второй компании повторите этот шаг.
-7. В своём GitHub [создайте ключ](https://github.com/settings/personal-access-tokens/new) только для **1ma-ai/1ma** с правом **Actions → Read-only**.
+7. В своём GitHub [создайте ключ](https://github.com/settings/personal-access-tokens/new) только для **1ma-ai/1ma-business** с правами **Actions → Read-only** и **Contents → Read-only**.
 
 Попросите администратора проверить две вещи до установки. Папки `/opt/1ma-control` и `/var/lib/1ma-control` должны пережить пересоздание среды. При каждой загрузке должна запускаться команда `/opt/1ma-control/start`.
 
-Агент заполнит блок ниже. Вставьте готовый блок в Bash от имени root. По запросу введите ключ Hetzner, ключ GitHub и пароль хранилища. Ввод скрыт. Если ошиблись в пароле хранилища, вставьте тот же блок снова. Дождитесь «Готово».
+Агент заполнит блок ниже. Вставьте готовый блок в Bash от имени root. По запросу введите ключ GitHub, ключ Hetzner и пароль хранилища. Ввод скрыт. Если ошиблись в пароле хранилища, вставьте тот же блок снова. Дождитесь «Готово».
 
 ```bash
 (
@@ -29,7 +29,11 @@ pin='ssh-ed25519 <verified-base64>'
 state=/var/lib/1ma-control
 root=/opt/1ma-control
 cd "$(mktemp -d /root/control.XXXXXXXX)"
-git clone --no-checkout https://github.com/1ma-ai/1ma.git .
+read -rsp 'GitHub token: ' token </dev/tty
+echo
+token=$token git -c credential.helper= \
+  -c credential.helper='!f() { echo username=x-access-token; echo "password=$token"; }; f' \
+  clone --no-checkout https://github.com/1ma-ai/1ma-business.git .
 git checkout --detach "$sha"
 test "$(git rev-parse HEAD)" = "$sha"
 install -d -m 700 "$state"
@@ -41,8 +45,6 @@ cat >"$state/config.json" <<'JSON'
 JSON
 cloud/controller/install "$ip" '<service-user>' '<absolute-cli-path>' </dev/tty
 controller_user() { runuser -u 1ma-control -- env -i HOME="$state" PATH="$root/bin:/usr/bin:/bin" "$@"; }
-read -rsp 'GitHub token: ' token </dev/tty
-echo
 printf '%s\n' "$token" | controller_user gh auth login --hostname github.com --with-token
 unset token
 printf '[%s]:23 %s\n' "$host" "$pin" >box.hosts

@@ -5,7 +5,12 @@ import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { createServer, request } from "node:https";
 import { setTimeout as sleep } from "node:timers/promises";
-import { BOT_TOKEN, BOT_USER, fakeTelegram, TELEGRAM_API_BASE } from "../../e2e/bots/telegram.mjs";
+import {
+  BOT_TOKEN,
+  BOT_USER,
+  fakeTelegram,
+  TELEGRAM_API_BASE,
+} from "../../core/e2e/bots/telegram.mjs";
 
 const key = "fixture-vendor-never-disclose";
 const phone = "+10000000000";

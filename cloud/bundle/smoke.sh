@@ -5,9 +5,12 @@ root="$TMPDIR"
 digest=$(sha256sum "$artifact/company.tgz" | cut -d' ' -f1)
 worker=$(jq -er .opencodeSha256 "$artifact/manifest.json")
 # Exercise the release installer against the PR ref without relaxing its main-only CLI.
+installer=cloud/bundle/install.sh
+ref=$GITHUB_REF
+revision=$GITHUB_SHA
 run_install() {
-  bash -c 'source cloud/bundle/install.sh; install_bundle "$@"' installer \
-    "$GITHUB_REF" "$1" "$artifact" "$root/$2" "$GITHUB_SHA" "$3"
+  bash -c 'source "$1"; shift; install_bundle "$@"' installer "$installer" \
+    "$ref" "$1" "$artifact" "$root/$2" "$revision" "$3"
 }
 mv "$artifact/attestation.json" "$root/signature"
 if run_install service unsigned "$digest"; then exit 1; fi
@@ -22,6 +25,19 @@ printf '\x00' | dd of="$artifact/company.tgz" bs=1 count=1 conv=notrunc
 if run_install service tampered "$digest"; then exit 1; fi
 test ! -e "$root/tampered"
 printf '\x1f' | dd of="$artifact/company.tgz" bs=1 count=1 conv=notrunc
+# The signature names this repository, this workflow, the ref and the revision.
+refuse_signature() {
+  if run_install service "$1" "$digest" 2>&1 | tee "$root/refusal"; then exit 1; fi
+  test ! -e "$root/$1"
+  grep -q "$2" "$root/refusal"
+}
+ref=refs/heads/other refuse_signature other-ref "expected SourceRepositoryRef to be"
+revision=$(printf '0%.0s' {1..40}) refuse_signature other-revision "expected SourceRepositoryDigest to be"
+sed 's/1ma-business/1ma/g' cloud/bundle/install.sh > "$root/other-repository.sh"
+installer=$root/other-repository.sh refuse_signature other-repository 'verifying with issuer "sigstore.dev"'
+sed 's/ci\.yml/superagent-e2e.yml/' cloud/bundle/install.sh > "$root/other-workflow.sh"
+if cmp -s cloud/bundle/install.sh "$root/other-workflow.sh"; then exit 1; fi
+installer=$root/other-workflow.sh refuse_signature other-workflow 'verifying with issuer "sigstore.dev"'
 run_install service release "$digest"
 run_install worker worker "$worker"
 export XDG_CONFIG_HOME="$root/worker/config"

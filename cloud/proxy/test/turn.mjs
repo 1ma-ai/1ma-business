@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, writeFileSync } from "node:fs";
 import { setInterval as interval } from "node:timers/promises";
 import { join } from "node:path";
-import { Server, waitFor } from "../../../e2e/lib/servers.mjs";
+import { Server, waitFor } from "../../../core/e2e/lib/servers.mjs";
 
 const [release, home] = process.argv.slice(2);
 const { launch } = await import(join(release, "service.mjs"));

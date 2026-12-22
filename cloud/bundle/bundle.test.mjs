@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { coreCommit } from "./core.mjs";
 import { inventory, verify } from "./manifest.mjs";
 import { checkPolicy, checkResponse, pluginsReady, routes } from "./policy.mjs";
 import { answered } from "./telegram.mjs";
@@ -31,6 +33,32 @@ test("refuse a different source revision and links out of the installation", () 
   assert.throws(() => verify(root, manifest, "b".repeat(40)), /source/);
   symlinkSync("../../elsewhere", join(root, "bin/extra"));
   assert.throws(() => inventory(root), /link/);
+});
+
+test("two revisions built with one commit of core are different releases", () => {
+  const { root } = fixture();
+  const git = (...args) =>
+    execFileSync("git", ["-C", root, "-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+      encoding: "utf8",
+    }).trim();
+  const commit = (core) => {
+    git("update-index", "--add", "--cacheinfo", `160000,${core},core`);
+    git("commit", "--quiet", "--allow-empty", "-m", "x");
+    return git("rev-parse", "HEAD");
+  };
+  git("init", "--quiet");
+  const [old, shared] = ["1".repeat(40), "2".repeat(40)];
+  const [before, first, second] = [commit(old), commit(shared), commit(shared)];
+  assert.equal(coreCommit(root, second), shared);
+  for (const other of [before, first])
+    assert.throws(() => coreCommit(root, other), /not the commit being released/);
+  git("update-ref", "HEAD", before);
+  assert.equal(coreCommit(root, before), old);
+  const bundle = fixture();
+  const release = { ...bundle.manifest, source: first, core: shared };
+  verify(bundle.root, release, first);
+  for (const other of [second, shared])
+    assert.throws(() => verify(bundle.root, release, other), /source/);
 });
 
 const settings = {

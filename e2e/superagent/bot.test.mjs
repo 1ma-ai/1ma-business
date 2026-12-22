@@ -4,7 +4,13 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { GH_ALLOW } from "./github-paths.mjs";
 import { FaultProxy } from "../lib/fault-proxy.mjs";
-import { STUB_MODEL, STUB_PROVIDER, Server, requireEnv, waitFor } from "../lib/servers.mjs";
+import {
+  STUB_MODEL,
+  STUB_PROVIDER,
+  Server,
+  requireEnv,
+  waitFor,
+} from "../../core/e2e/lib/servers.mjs";
 
 const root = path.join(requireEnv("E2E_ROOT"), "bot");
 const pluginDir = path.resolve(import.meta.dirname, "../../plugins/1ma-superagent");

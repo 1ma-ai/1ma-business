@@ -5,7 +5,7 @@ umask 077
 run=${1:?run id}
 root=${2:?release store}
 [[ $EUID != 0 && $run =~ ^[1-9][0-9]{0,18}$ && $root = /* ]]
-repo=1ma-ai/1ma
+repo=1ma-ai/1ma-business
 revision=$(gh api "repos/$repo/actions/runs/$run" | node -e '
   const run = JSON.parse(require("node:fs").readFileSync(0));
   if (String(run.id) !== process.argv[1] || run.event !== "push" || run.head_branch !== "main" ||

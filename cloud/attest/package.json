@@ -1,0 +1,10 @@
+{
+  "name": "company-attest",
+  "version": "0.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "dependencies": {
+    "@actions/attest": "3.2.0"
+  }
+}

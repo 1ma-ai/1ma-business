@@ -45,7 +45,7 @@ install -d -m 0700 -o cloud-service -g cloud-service "$home"
 cp -a "$release" "$runtime"
 chown -R root:cloud-service "$runtime"
 chmod -R g+rX "$runtime"
-cp --parents cloud/proxy/test/turn.mjs e2e/lib/servers.mjs "$runtime/"
+cp --parents cloud/proxy/test/turn.mjs core/e2e/lib/servers.mjs "$runtime/"
 cd "$runtime"
 as_service=(runuser -u cloud-service -- env -i HOME="$home" PATH=/usr/bin:/bin "$runtime/bin/node")
 unshare --net -- bash -ec 'ip link set lo up; exec "$@"' bootstrap "${as_service[@]}" service.mjs bootstrap "$home"

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { Server, STUB_MODEL, STUB_PROVIDER, waitFor } from "../../e2e/lib/servers.mjs";
-import { BOT_TOKEN, fakeTelegram, TELEGRAM_API_BASE } from "../../e2e/bots/telegram.mjs";
+import { Server, STUB_MODEL, STUB_PROVIDER, waitFor } from "../../core/e2e/lib/servers.mjs";
+import { BOT_TOKEN, fakeTelegram, TELEGRAM_API_BASE } from "../../core/e2e/bots/telegram.mjs";
 
 export const answered = (calls, id, text) =>
   calls.some(({ params }) => params.chat_id === id && params.text === text);
@@ -40,7 +40,7 @@ export async function smoke(release, home, launch, providerFile) {
         id: "stub",
         displayName: "Stub",
         command: process.execPath,
-        args: [join(import.meta.dirname, "../../e2e/lib/stub-acp-agent.mjs")],
+        args: [join(import.meta.dirname, "../../core/e2e/lib/stub-acp-agent.mjs")],
         env: { E2E_STUB_LOG: log },
       });
       await sdk.plugins.updateSettings({

@@ -1,24 +1,22 @@
 {
-  "name": "1ma",
+  "name": "1ma-business",
   "version": "0.0.0",
   "private": true,
-  "description": "1ma — операционная система бизнеса на ИИ, построенная как набор плагинов bb",
-  "license": "MIT",
+  "description": "The closed parts of 1ma: company servers and Superagent",
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "typecheck": "pnpm -r --workspace-concurrency=1 run typecheck",
     "test": "pnpm -r --workspace-concurrency=1 run test",
-    "lint": "oxlint",
+    "lint": "oxlint --disable-nested-config",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "build": "pnpm -r --workspace-concurrency=1 run build",
-    "check:marketplace": "node scripts/check-marketplace.mjs",
-    "check": "pnpm run check:marketplace && pnpm run check:brand && pnpm run lint && pnpm run format:check && pnpm run typecheck && pnpm run test && pnpm run test:scripts",
-    "check:git-install": "node scripts/check-git-install.mjs",
-    "design:update": "node desktop/scripts/design-inventory.mjs --update",
-    "check:brand": "python3 -I scripts/brand/make-icons.py --check",
+    "check": "pnpm run lint && pnpm run format:check && pnpm run typecheck && pnpm run test && pnpm run test:scripts",
+    "check:git-install": "node core/scripts/check-git-install.mjs --root=.",
+    "design:update": "node scripts/design.mjs",
     "release:linux": "node scripts/release-linux.mjs",
-    "test:scripts": "node scripts/lib/test-temp-dir.mjs node --test --test-concurrency=2 cloud/proxy/test/*.test.mjs cloud/setup/test/*.test.mjs scripts/lib/*.test.mjs e2e/lib/*.test.mjs"
+    "test:scripts": "node core/scripts/lib/test-temp-dir.mjs node --test --test-concurrency=2 cloud/proxy/test/*.test.mjs cloud/setup/test/*.test.mjs scripts/lib/*.test.mjs e2e/lib/*.test.mjs"
   },
   "devDependencies": {
     "bb-app": "0.52.0",

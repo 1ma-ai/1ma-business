@@ -1,11 +1,7 @@
 name: Superagent end-to-end
 
-# Not a required check of main, so it does not start on pull requests (every
-# workflow that does carries a required check): it runs on pushes to the branch
-# that develops the plugin and by hand.
+# By hand, and before each release of Superagent.
 on:
-  push:
-    branches: [superagent]
   workflow_dispatch:
 
 concurrency:
@@ -26,6 +22,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -37,7 +34,7 @@ jobs:
       - name: Install the pinned 1ma server package
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node e2e/lib/install-server.mjs
+        run: node core/e2e/lib/install-server.mjs
       - name: Run the end-to-end tests
         run: node --test --test-concurrency=1 --test-timeout=2400000 e2e/superagent/superagent.test.mjs e2e/superagent/bot.test.mjs
       - name: Server logs

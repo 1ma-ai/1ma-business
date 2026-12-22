@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
-import { BOT_USER } from "../../e2e/bots/telegram.mjs";
+import { BOT_USER } from "../../core/e2e/bots/telegram.mjs";
 
 const sudo = (...args) => execFileSync("sudo", args, { encoding: "utf8" }).trim();
 const system = (...args) => sudo("systemctl", ...args);

@@ -1,51 +1,15 @@
 {
   "$schema": "https://getbb.app/schemas/plugins.schema.json",
   "schemaVersion": 1,
-  "name": "1ma",
+  "name": "1ma-business",
   "plugins": [
-    {
-      "name": "1ma-brand",
-      "source": "./plugins/1ma-brand"
-    },
-    {
-      "name": "1ma-theme",
-      "source": "./plugins/1ma-theme"
-    },
-    {
-      "name": "1ma-home-dashboard",
-      "source": "./plugins/1ma-home-dashboard"
-    },
-    {
-      "name": "1ma-server-switcher",
-      "source": "./plugins/1ma-server-switcher"
-    },
-    {
-      "name": "1ma-auto-updates",
-      "source": "./plugins/1ma-auto-updates"
-    },
     {
       "name": "1ma-superagent",
       "source": "./plugins/1ma-superagent"
     },
     {
-      "name": "1ma-bots",
-      "source": "./plugins/1ma-bots"
-    },
-    {
-      "name": "1ma-sidebar",
-      "source": "./plugins/1ma-sidebar"
-    },
-    {
-      "name": "1ma-memory-gate",
-      "source": "./plugins/1ma-memory-gate"
-    },
-    {
       "name": "1ma-cloud",
       "source": "./plugins/1ma-cloud"
-    },
-    {
-      "name": "1ma-gateway",
-      "source": "./plugins/1ma-gateway"
     }
   ]
 }
