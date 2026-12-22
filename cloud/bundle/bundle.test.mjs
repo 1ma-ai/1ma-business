@@ -1,13 +1,20 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { coreCommit } from "./core.mjs";
 import { inventory, verify } from "./manifest.mjs";
-import { agent, apply, checkAnonymous, dropAddress, model, withAgent } from "./person.mjs";
+import { agent, apply, checkAnonymous, dropOurs, model, unfinished, withAgent } from "./person.mjs";
 import { checkPolicy, checkResponse, pluginsReady, routes } from "./policy.mjs";
 import { answered } from "./telegram.mjs";
 
@@ -157,7 +164,7 @@ test("the launcher must return ACP version 1 and create a real session without a
   await assert.rejects(startSession(async () => ({ protocolVersion: 1, sessionId: "" })));
 });
 
-test("only the address leaves the person's settings files", () => {
+test("only what our start decides leaves the person's settings files", () => {
   const data = mkdtempSync(join(tmpdir(), "person-"));
   const other = "https://other.example";
   const saved = (name) => JSON.parse(readFileSync(join(data, name), "utf8"));
@@ -165,11 +172,36 @@ test("only the address leaves the person's settings files", () => {
     join(data, "config.json"),
     JSON.stringify({ config: { BB_APP_URL: other, BB_LOG_LEVEL: "debug" }, serverUrl: other }),
   );
-  writeFileSync(join(data, "env.json"), JSON.stringify({ env: { BB_APP_URL: other, MINE: "1" } }));
-  dropAddress(data);
+  writeFileSync(
+    join(data, "env.json"),
+    JSON.stringify({
+      env: {
+        BB_APP_URL: other,
+        BB_DATA_DIR: "/elsewhere",
+        BB_HOST_DAEMON_PORT: "2",
+        BB_SERVER_BIND_HOST: "0.0.0.0",
+        BB_SERVER_PORT: "1",
+        BB_SKIP_ONBOARDING: "0",
+        BB_TELEMETRY: "true",
+        MINE: "1",
+      },
+    }),
+  );
+  writeFileSync(join(data, "chats"), "kept");
+  for (const name of ["config.json.tmp", "env.json.tmp"])
+    symlinkSync(join(data, "chats"), join(data, name));
+  dropOurs(data);
+  assert.equal(readFileSync(join(data, "chats"), "utf8"), "kept");
+  assert.deepEqual(readdirSync(data).sort(), [
+    "chats",
+    "config.json",
+    "config.json.tmp",
+    "env.json",
+    "env.json.tmp",
+  ]);
   assert.deepEqual(saved("config.json"), { config: { BB_LOG_LEVEL: "debug" }, serverUrl: other });
   assert.deepEqual(saved("env.json"), { env: { MINE: "1" } });
-  dropAddress(mkdtempSync(join(tmpdir(), "person-")));
+  dropOurs(mkdtempSync(join(tmpdir(), "person-")));
 });
 
 test("our agent is put back whatever the person made of the list", () => {
@@ -208,9 +240,26 @@ test("a setting that cannot be applied does not keep the next one from it", asyn
     },
     second: async (sdk) => void done.push(sdk),
   };
-  assert.equal(await apply("sdk", steps), false);
+  await apply("sdk", steps);
   assert.deepEqual(done, ["sdk"]);
-  assert.equal(await apply("sdk", { second: steps.second }), true);
+});
+
+test("a first-start default that failed is tried again, one that worked is not", async () => {
+  const folder = join(mkdtempSync(join(tmpdir(), "person-")), "defaults");
+  const done = [];
+  let refused = true;
+  const steps = {
+    fails: async () => {
+      if (refused) throw new Error("refused");
+      done.push("fails");
+    },
+    works: async () => void done.push("works"),
+  };
+  await apply("sdk", unfinished(steps, folder));
+  refused = false;
+  await apply("sdk", unfinished(steps, folder));
+  await apply("sdk", unfinished(steps, folder));
+  assert.deepEqual(done, ["works", "fails"]);
 });
 
 test("only 401 for a request and for a WebSocket passes the sign-in check", async () => {

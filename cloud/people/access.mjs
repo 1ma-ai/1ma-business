@@ -29,7 +29,11 @@ async function call(method, path) {
   if (!res.ok) throw new Error();
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
-const list = async () => (await call("GET", "credentials")).credentials;
+async function list() {
+  const { credentials } = await call("GET", "credentials");
+  if (!Array.isArray(credentials)) throw new Error();
+  return credentials;
+}
 
 try {
   if (action === "health") {

@@ -42,10 +42,11 @@ a 512 MiB memory maximum so the unit reaches its own cap before the slice.
 ## The person's 1ma
 
 The unit runs `service.mjs person <home>`. Each start puts back what the
-product needs: the address, sign-in required, updates off, idle sessions closed
+product needs: the address and ports, sign-in required, updates off, idle sessions closed
 after five minutes, and the company's model, which it waits for up to a
 minute. The first start also turns the plugins a company does not use off and
-makes the company's agent the default.
+makes the company's agent the default; each of these is remembered once it
+worked and never repeated.
 Everything else belongs to the person. A setting that cannot be applied is
 logged and does not stop the server. The only check that stops it is an
 anonymous request that is not refused.
@@ -60,10 +61,13 @@ limits of the bots' `proxy.json`.
 A new link (`link` or `admin`) shuts the door, stops the server, deletes its
 local token and the HTTP tokens of its plugins, starts it, ends every sign-in,
 checks that none is left and opens the door. Chats stay. Whoever used a
-plugin's HTTP token has to take the new one from 1ma.
+plugin's HTTP token has to take the new one from 1ma. A new link ends sign-ins;
+it does not clean a 1ma that somebody else has programmed, for example with a
+plugin that lets them in again.
 
-An operation waits up to 90 seconds for a new or renewed server, then up to 30
-for its sign-ins to end. Backups and updates wait for no more than that. People
+Deleting the tokens of a renewed server may take 30 seconds. An operation waits
+up to 90 seconds for a new or renewed server, then up to 30 for its sign-ins to
+end. Backups and updates wait for no more than that. People
 who are already active are never waited for.
 
 `access.mjs` is what the helper runs in a person's unit, and `agent` starts

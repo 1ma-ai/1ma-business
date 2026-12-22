@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { BBSdk } from "bb-app";
@@ -38,9 +39,18 @@ async function until(ms, check) {
   }
 }
 
-// bb lets these two files override the environment of its start. The address
-// decides which Host bb answers to, so it is ours; the rest is the person's.
-export function dropAddress(data) {
+// bb lets these two files override what its start was given. What `serve` in
+// service.mjs decides for bb is ours; the rest is the person's.
+const ours = [
+  "BB_APP_URL",
+  "BB_DATA_DIR",
+  "BB_HOST_DAEMON_PORT",
+  "BB_SERVER_BIND_HOST",
+  "BB_SERVER_PORT",
+  "BB_SKIP_ONBOARDING",
+  "BB_TELEMETRY",
+];
+export function dropOurs(data) {
   for (const [name, section] of [
     ["config.json", "config"],
     ["env.json", "env"],
@@ -48,10 +58,19 @@ export function dropAddress(data) {
     const file = join(data, name);
     if (!existsSync(file)) continue;
     const saved = JSON.parse(readFileSync(file, "utf8"));
-    if (saved?.[section]?.BB_APP_URL === undefined) continue;
-    delete saved[section].BB_APP_URL;
-    writeFileSync(file + ".tmp", JSON.stringify(saved, null, 2) + "\n");
-    renameSync(file + ".tmp", file);
+    const values = saved?.[section] ?? {};
+    const found = ours.filter((key) => Object.hasOwn(values, key));
+    if (!found.length) continue;
+    for (const key of found) delete values[key];
+    // A name the person can foresee could be a link to another file of theirs.
+    const next = `${file}.${randomUUID()}.tmp`;
+    try {
+      writeFileSync(next, JSON.stringify(saved, null, 2) + "\n", { flag: "wx" });
+      renameSync(next, file);
+    } catch (error) {
+      rmSync(next, { force: true });
+      throw error;
+    }
   }
 }
 
@@ -106,25 +125,41 @@ const always = (updater) => ({
   "company model": model,
 });
 const once = {
-  "unused plugins off": async (sdk) => {
-    const { plugins } = await sdk.plugins.list();
-    for (const { id, enabled } of plugins)
-      if (enabled && disabled.includes(id)) await sdk.plugins.disable({ pluginId: id });
-  },
+  ...Object.fromEntries(
+    disabled.map((id) => [
+      "plugin off, " + id,
+      async (sdk) => {
+        if ((await plugin(sdk, id))?.enabled) await sdk.plugins.disable({ pluginId: id });
+      },
+    ]),
+  ),
   "company model by default": (sdk) => general(sdk, { defaultProviderId: providerId }),
 };
 
+// Each default is remembered by itself: a failed one is tried again at the next
+// start, a finished one never overrides what the person chose since.
+export const unfinished = (steps, folder) =>
+  Object.fromEntries(
+    Object.entries(steps)
+      .filter(([name]) => !existsSync(join(folder, name)))
+      .map(([name, step]) => [
+        name,
+        async (sdk) => {
+          await step(sdk);
+          mkdirSync(folder, { recursive: true });
+          writeFileSync(join(folder, name), "", { flag: "wx" });
+        },
+      ]),
+  );
+
 export async function apply(sdk, steps) {
-  let complete = true;
   for (const [name, step] of Object.entries(steps)) {
     try {
       await step(sdk);
     } catch {
-      complete = false;
       say("not applied: " + name);
     }
   }
-  return complete;
 }
 
 export async function checkAnonymous(base, ms = 30000) {
@@ -156,8 +191,7 @@ async function configure(home, child, { url, pluginId }) {
     async () => !(await sdk.plugins.list()).plugins.some((p) => p.status === "starting"),
   ).catch(() => say("some plugins are still starting"));
   await apply(sdk, always(pluginId));
-  const marker = join(home, "data/1ma-defaults");
-  if (!existsSync(marker) && (await apply(sdk, once))) writeFileSync(marker, "applied\n");
+  await apply(sdk, unfinished(once, join(home, "data/1ma-defaults")));
   await checkAnonymous(url);
 }
 
@@ -169,9 +203,9 @@ export async function person(home, service) {
     const data = join(home, "data");
     mkdirSync(data, { recursive: true });
     try {
-      dropAddress(data);
+      dropOurs(data);
     } catch {
-      say("not applied: address, a settings file is damaged");
+      say("not applied: address and ports, a settings file is damaged");
     }
     const host = readFileSync("/etc/1ma-people/host", "utf8").trim();
     Object.assign(process.env, { HOME: home, BB_SERVER_URL: service.url, BB_DATA_DIR: data });

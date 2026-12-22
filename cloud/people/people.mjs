@@ -231,12 +231,24 @@ async function answers(slug, action, limit) {
 // live in the server's memory, its local token and one token per plugin in files.
 function renewAccess(slug) {
   system("stop", server(slug));
-  command(
-    ...asPerson(slug),
-    "sh",
-    "-c",
-    'rm -rf -- "$HOME"/data/local-access-token "$HOME"/data/plugins/*/secrets/.http-token',
-  );
+  dropTokens(home(slug) + "/data", asPerson(slug));
+}
+// bb keeps copies of a plugin's secrets to roll it back, so the whole folder is
+// searched. A token can be a link, which goes itself; no other link is followed.
+export function dropTokens(data, as, limit = 30000) {
+  const run = (...args) => {
+    const [program, ...rest] = [...as, ...args];
+    execFileSync(program, rest, {
+      cwd: "/",
+      stdio: "ignore",
+      timeout: limit,
+      killSignal: "SIGKILL",
+    });
+  };
+  run("rm", "-f", "--", data + "/local-access-token");
+  const plugins = data + "/plugins";
+  if (existsSync(plugins))
+    run("find", plugins, "!", "-type", "d", "-name", ".http-token", "-delete");
 }
 function closeDoor(slug) {
   system("stop", door(slug) + ".socket", door(slug) + ".service");

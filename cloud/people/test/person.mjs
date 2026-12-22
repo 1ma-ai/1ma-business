@@ -442,7 +442,7 @@ async function twoPeople() {
         const other = "https://other.example";
         writeFileSync(data + "/.env", "BB_APP_URL=" + other + "\\nBB_LOG_LEVEL=debug\\n");
         writeFileSync(data + "/config.json", JSON.stringify({ config: { BB_APP_URL: other, BB_LOG_LEVEL: "debug" } }));
-        writeFileSync(data + "/env.json", JSON.stringify({ env: { BB_APP_URL: other, MINE: "kept" } }));`,
+        writeFileSync(data + "/env.json", JSON.stringify({ env: { BB_APP_URL: other, BB_SERVER_PORT: "38999", BB_HOST_DAEMON_PORT: "38998", MINE: "kept" } }));`,
       );
       await sleep(2000);
       systemctl("restart", unit(slug));
