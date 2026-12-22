@@ -270,7 +270,7 @@ test("a lost firewall acknowledgment is recovered after a restart", async (t) =>
 });
 test("the VM consumes the protected form locally and enrollment never returns the owner's identity", async () => {
   const { manage } = await import("../provision/vm.mjs");
-  const { forced, receipt } = await import("../provision/operations.mjs");
+  const { assistantVersion, forced, receipt } = await import("../provision/operations.mjs");
   const { existsSync, readFileSync } = await import("node:fs");
   const file = join(tmpdir(), randomUUID());
   const botId = "bot_1234567890abcdef";
@@ -282,7 +282,7 @@ test("the VM consumes the protected form locally and enrollment never returns th
           case "bots.v2.list":
             return { bots: [{ id: botId }] };
           case "bots.v2.exportPackage":
-            return { id: "team-assistant", version: 2 };
+            return { id: "team-assistant", version: assistantVersion };
           case "bots.v2.telegramPrepare":
             return { file, ticket };
           case "bots.v2.telegramProvision":

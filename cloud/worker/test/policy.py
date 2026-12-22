@@ -3,6 +3,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, Mock, patch
@@ -238,6 +239,7 @@ class Policy(unittest.IsolatedAsyncioTestCase):
             path = Path(params["arguments"]["path"])
             self.assertEqual(path.parent.parent, folder)
             self.assertFalse(path.parent.name.startswith("."))
+            self.assertIn(".tmp-", path.parent.name)
             self.sent.append((path.name, path.read_bytes(), params["arguments"].get("caption")))
         self.on_call = read
         return folder
@@ -310,6 +312,20 @@ class Policy(unittest.IsolatedAsyncioTestCase):
             {"name": "bot_send_file", "size": 1, "arguments": {"path": "a"}}, b"x"))
         self.assertFalse(self.calls)
         self.assertEqual(list(folder.iterdir()), [])
+
+    async def test_next_session_clears_the_copy_of_a_killed_send(self):
+        with tempfile.TemporaryDirectory() as root:
+            for name, age in (("send.tmp-killed", 81), ("send.tmp-live", 39), ("notes", 9000)):
+                copy = Path(root, name)
+                copy.mkdir()
+                (copy / "a.txt").write_text("a")
+                os.utime(copy, (time.time() - age,) * 2)
+            reader = asyncio.StreamReader()
+            params = {**self.params, "cwd": root}
+            reader.feed_data(json.dumps({"id": 1, "method": "session/load", "params": params}).encode() + b"\n")
+            reader.feed_eof()
+            await self.conversation.incoming(reader, Mock(stdin=Mock(drain=AsyncMock())), None)
+            self.assertEqual({p.name for p in Path(root).iterdir()}, {"send.tmp-live", "notes"})
 
     async def test_copy_goes_to_this_task_folder(self):
         reader = asyncio.StreamReader()
