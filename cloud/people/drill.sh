@@ -11,7 +11,6 @@ sudo apt-get install -y --no-install-recommends nftables quota cron
 sudo systemctl enable --now nftables
 # Use a small disk on the disposable VM. No company or workers run here.
 sudo sed -i '/^mib=\$(( mib/c mib=1024' "$root/cloud/people/install"
-grep MemTotal /proc/meminfo
 sudo mkdir -p /run/systemd/system/1ma-person@.service.d
 sudo tee /run/systemd/system/1ma-person@.service.d/zz-drill.conf >/dev/null <<'UNIT'
 [Service]

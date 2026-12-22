@@ -6,7 +6,7 @@ name: CI
 # variable COMPANY_BUILD to be "on".
 on:
   push:
-    branches: [main, cloud/person-space]
+    branches: [main]
   pull_request:
   schedule:
     - cron: "0 6 * * 1"
@@ -22,7 +22,7 @@ permissions:
 jobs:
   check:
     name: Lint, typecheck, test, build
-    if: github.event_name != 'schedule' && github.ref != 'refs/heads/cloud/person-space'
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
@@ -346,6 +346,8 @@ jobs:
 
   people:
     name: Personal spaces on Ubuntu
+    needs: check
+    if: needs.check.outputs.company == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
