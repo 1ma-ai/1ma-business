@@ -147,6 +147,21 @@ describe("the title bar", () => {
     ]);
   });
 
+  it("leaves its buttons to the page on a narrow screen", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("max-width"),
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    toolbar();
+    expect(screen.queryByText(strings.upload)).toBeNull();
+    cleanup();
+    show();
+    screen.getByText(strings.newFolder);
+    screen.getByText(strings.upload);
+    await screen.findByText("Price list.pdf");
+  });
+
   it("makes folders only at the top, and says why not", async () => {
     toolbar("Client%20docs");
     expect(screen.queryByText(strings.newFolder)).toBeNull();

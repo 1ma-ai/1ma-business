@@ -68,11 +68,10 @@ function local(files) {
   });
 }
 
-async function visit(browser, { width, theme }) {
+async function visit(browser, { width }) {
   const phone = width < 600;
   const context = await browser.newContext({
     viewport: { width, height: phone ? 812 : 800 },
-    colorScheme: theme,
     hasTouch: phone,
     isMobile: phone,
   });
@@ -80,8 +79,20 @@ async function visit(browser, { width, theme }) {
   page.setDefaultTimeout(15000);
   const problems = [];
   page.on("pageerror", (error) => problems.push(error.message));
-  const shot = (name) =>
-    page.screenshot({ path: `${process.env.SCREENS}/${name}-${width}-${theme}.png` });
+  const shot = async (name) => {
+    for (const colorScheme of ["dark", "light"]) {
+      await page.emulateMedia({ colorScheme });
+      await page.waitForTimeout(100);
+      const file = `${process.env.SCREENS}/${name}-${width}-${colorScheme}.png`;
+      await page.screenshot({ path: file, animations: "disabled" });
+    }
+  };
+  /** The open folder's name in the title bar, all of it. */
+  const titled = async (name) => {
+    const title = page.getByRole("heading", { name, exact: true });
+    await title.waitFor();
+    assert.ok(await title.evaluate((one) => one.scrollWidth <= one.clientWidth), `${name} is cut`);
+  };
   const text = (value) => page.getByText(value, { exact: true });
   // Not any list item: a toast is one too.
   const rows = page.locator("ul.divide-y > li");
@@ -123,6 +134,7 @@ async function visit(browser, { width, theme }) {
   await step("an empty folder", async () => {
     await text("No files yet").waitFor();
     await text("Everyone").waitFor();
+    await titled("Company files");
     await shot("empty");
   });
 
@@ -159,6 +171,7 @@ async function visit(browser, { width, theme }) {
     assert.equal(await button("New folder").count(), 0);
     await choose(local({ "plan.txt": "plan" }));
     await row("plan.txt").waitFor();
+    await titled("Client docs");
     await shot("folder");
     await page
       .getByRole("navigation")
@@ -223,6 +236,9 @@ async function visit(browser, { width, theme }) {
   });
 
   await step("search by name", async () => {
+    // Also takes the messages of the steps before off the screenshots.
+    await page.reload();
+    await row("notes.txt").waitFor();
     await page.getByPlaceholder("Search").last().fill("PRICE");
     await row("notes.txt").waitFor({ state: "hidden" });
     assert.equal(await rows.count(), 1);
@@ -320,7 +336,7 @@ try {
   const onboardingCompletedAt = new Date().toISOString();
   await server.api("PUT", "/settings/general", { ...generalSettings, onboardingCompletedAt });
   browser = await chromium.launch();
-  const wide = await visit(browser, { width: 1280, theme: "light" });
+  const wide = await visit(browser, { width: 1280 });
 
   await proof("100 MB that are no JSON go up and down unchanged", async () => {
     // In the page itself, as its upload does it: bb must neither read nor limit the body.
@@ -365,7 +381,7 @@ try {
     assert.deepEqual(listed(), []);
   });
 
-  await (await visit(browser, { width: 375, theme: "dark" })).context.close();
+  await (await visit(browser, { width: 375 })).context.close();
 } catch (error) {
   failed.push("the run itself");
   console.log("FAILED", error);

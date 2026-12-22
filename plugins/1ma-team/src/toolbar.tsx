@@ -16,6 +16,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu.js";
+import { useIsCompactViewport } from "../components/ui/hooks/use-compact-viewport.js";
 import { usePointerCoarse } from "../components/ui/hooks/use-pointer-coarse.js";
 import { Input } from "../components/ui/input.js";
 import { refusal, strings } from "../strings.js";
@@ -59,9 +60,13 @@ export function PathLine({ subPath }: PluginNavPanelProps) {
   );
 }
 
-/** New folder and Upload, in bb's title bar. */
+/** In bb's title bar, or on a narrow screen in the page: the path needs the whole bar there. */
 export function Toolbar({ subPath }: PluginNavPanelProps) {
-  const folder = folderOf(subPath);
+  return useIsCompactViewport() ? null : <Buttons folder={folderOf(subPath)} />;
+}
+
+/** New folder and Upload. */
+export function Buttons({ folder }: { folder: string }) {
   return (
     <div className="flex items-center gap-2">
       {folder === "" && <NewFolder />}

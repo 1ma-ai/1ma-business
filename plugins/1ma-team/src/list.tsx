@@ -14,12 +14,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu.js";
+import { useIsCompactViewport } from "../components/ui/hooks/use-compact-viewport.js";
 import { Input } from "../components/ui/input.js";
 import { refusal, strings } from "../strings.js";
 import { changed, useChanges } from "./changes.js";
 import type { filesRpc, Row } from "./contract.js";
 import { day, folderOf, join, size } from "./format.js";
-import { FILE_URL, PANEL } from "./toolbar.js";
+import { Buttons, FILE_URL, PANEL } from "./toolbar.js";
 
 type Shown = { folder: string; rows: Row[] } | { folder: string; code: string };
 
@@ -60,8 +61,22 @@ function useRows(folder: string): Shown | null {
 
 export function FilesPage({ subPath }: PluginNavPanelProps) {
   const folder = folderOf(subPath);
-  // A search belongs to the folder it was typed in.
-  return <Folder key={folder} folder={folder} />;
+  const compact = useIsCompactViewport();
+  return (
+    <div className="h-full overflow-y-auto p-4 md:p-5">
+      <div className="mx-auto w-full max-w-3xl space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <EveryoneIcon />
+            {strings.everyone}
+          </p>
+          {compact && <Buttons folder={folder} />}
+        </div>
+        {/* A search belongs to the folder it was typed in. */}
+        <Folder key={folder} folder={folder} />
+      </div>
+    </div>
+  );
 }
 
 function Folder({ folder }: { folder: string }) {
@@ -80,38 +95,32 @@ function Folder({ folder }: { folder: string }) {
       ? shown.rows.filter(({ name }) => name.toLowerCase().includes(wanted))
       : null;
   return (
-    <div className="h-full overflow-y-auto p-4 md:p-5">
-      <div className="mx-auto w-full max-w-3xl space-y-3">
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <EveryoneIcon />
-          {strings.everyone}
+    <>
+      <Input
+        type="search"
+        aria-label={strings.search}
+        placeholder={strings.search}
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+      />
+      {shown && "code" in shown && !gone && (
+        <p role="alert" className="py-7 text-center text-sm text-destructive-text">
+          {refusal(shown.code)}
         </p>
-        <Input
-          type="search"
-          aria-label={strings.search}
-          placeholder={strings.search}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        {shown && "code" in shown && !gone && (
-          <p role="alert" className="py-7 text-center text-sm text-destructive-text">
-            {refusal(shown.code)}
-          </p>
-        )}
-        {rows && (
-          <ul className="divide-y divide-border rounded-md border border-border text-sm">
-            {rows.map((row) => (
-              <FileRow key={row.name} row={row} path={join(folder, row.name)} />
-            ))}
-            {rows.length === 0 && (
-              <li className="px-3.5 py-7 text-center text-muted-foreground">
-                {wanted ? strings.nothingFound : strings.noFiles}
-              </li>
-            )}
-          </ul>
-        )}
-      </div>
-    </div>
+      )}
+      {rows && (
+        <ul className="divide-y divide-border rounded-md border border-border text-sm">
+          {rows.map((row) => (
+            <FileRow key={row.name} row={row} path={join(folder, row.name)} />
+          ))}
+          {rows.length === 0 && (
+            <li className="px-3.5 py-7 text-center text-muted-foreground">
+              {wanted ? strings.nothingFound : strings.noFiles}
+            </li>
+          )}
+        </ul>
+      )}
+    </>
   );
 }
 
