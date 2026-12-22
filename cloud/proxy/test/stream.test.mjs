@@ -155,7 +155,7 @@ test("15 separate simultaneous reservations fit exactly, a 16th cannot dispatch"
     Array(15).fill(250),
   );
   hold.resolve();
-  assert.equal((await extra).status, 402);
+  assert.equal((await extra).status, 429);
   assert.ok((await Promise.all(pending)).every((r) => r.status === 200));
   assert.equal(calls, 15);
 });
@@ -207,7 +207,7 @@ test(
     assert.doesNotMatch(first, /untrusted/u);
     await reader.cancel();
     await closed.promise;
-    assert.equal((await ask()).status, 402);
+    assert.equal((await ask()).status, 429);
     producer.enqueue(Buffer.from(event({ content: "last" }, "stop") + usage(40, 20) + done));
     producer.close();
     await t.waitFor(() => assert.equal(rows()[0].outcome, "ok"));
