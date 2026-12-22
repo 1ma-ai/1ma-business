@@ -1,0 +1,12 @@
+[Unit]
+DefaultDependencies=no
+After=1ma-person-net@%i.service
+Before=shutdown.target
+Conflicts=shutdown.target
+
+[Socket]
+ExecStartPre=/opt/company/service/bin/node /opt/company/service/cloud/people/people.mjs door %i
+ListenStream=/run/1ma-door/%i.sock
+SocketGroup=1ma-web
+SocketMode=0660
+RemoveOnStop=yes

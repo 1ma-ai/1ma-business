@@ -1,0 +1,23 @@
+add table inet people
+delete table inet people
+table inet people {
+ chain input {
+  type filter hook input priority -10
+  iifname "1mp*" drop
+ }
+ chain forward {
+  type filter hook forward priority -10; policy drop
+  iifname "1mp*" oifname "1mp*" drop
+  iifname "1mp*" ip saddr 10.213.0.0/16 jump internet
+  oifname "1mp*" ct state established,related accept
+ }
+ chain internet {
+  ip daddr { @DNS@ } meta l4proto { tcp, udp } th dport 53 accept
+  ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 168.63.129.16, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/3 } drop
+  accept
+ }
+ chain nat {
+  type nat hook postrouting priority srcnat
+  ip saddr 10.213.0.0/16 oifname != "1mp*" masquerade
+ }
+}

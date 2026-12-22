@@ -1,0 +1,36 @@
+#!/bin/bash
+set -euo pipefail
+test "$GITHUB_ACTIONS" = true
+root=/opt/company/service
+sudo install -d "$root/bin" "$root/cloud" /var/lib/1ma-backup
+sudo cp -r cloud/people "$root/cloud/"
+sudo install -m755 "$(command -v node)" "$root/bin/"
+sudo install -m4755 /usr/bin/id "$root/test-id"
+sudo apt-get update -qq
+sudo apt-get install -y --no-install-recommends nftables quota cron
+sudo systemctl enable --now nftables
+# A rented server may have only Ubuntu's base kernel package, without this module.
+echo 'install quota_v2 /bin/false' | sudo tee /etc/modprobe.d/drill.conf >/dev/null
+# Use a small disk on the disposable VM. No company or workers run here.
+sudo sed -i '/^mib=\$(( mib/c mib=1024' "$root/cloud/people/install"
+sudo mkdir -p /run/systemd/system/1ma-person@.service.d
+sudo tee /run/systemd/system/1ma-person@.service.d/zz-drill.conf >/dev/null <<'UNIT'
+[Service]
+MemoryHigh=510M
+MemoryMax=512M
+ExecReload=/usr/bin/python3 -I /opt/1ma/cloud/people/drill.py probe
+StandardError=journal
+UNIT
+trap 'sudo journalctl -b --no-pager -o cat -u "1ma-*" | tail -100; sudo journalctl -b --no-pager -o cat | grep -E "1ma-person@|Failed at step" | tail -40' ERR
+sudo "$root/cloud/people/install"
+sudo systemctl start 1ma-people-sweep.service
+sudo tee -a "$root/cloud/people/standin.mjs" >/dev/null <<'JS'
+if (!action) {
+  const {createServer: listen} = await import("node:net");
+  listen(s => s.end()).listen(38896, "0.0.0.0");
+  const browser = listen(s => s.end());
+  browser.listen(0, "0.0.0.0", () => writeFileSync(homedir()+"/port", String(browser.address().port)));
+}
+JS
+sudo sed -i 's|listen(38886, "127.0.0.1")|listen(38886, "0.0.0.0")|' "$root/cloud/people/standin.mjs"
+sudo python3 -I "$root/cloud/people/drill.py"

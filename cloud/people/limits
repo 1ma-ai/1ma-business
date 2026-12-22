@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+# Keep 4 GiB for bot workers and 2 GiB for the company and OS.
+available=$(( $(awk '/MemTotal/ {print $2}' /proc/meminfo) / 1024 - 6144 ))
+(( available > 0 ))
+cat >/etc/systemd/system/1ma-people.slice <<UNIT
+[Slice]
+MemoryMax=${available}M
+MemorySwapMax=0
+TasksMax=16384
+CPUWeight=50
+UNIT
+install -d /etc/systemd/system/1ma-person@.service.d
+cat >/etc/systemd/system/1ma-person@.service.d/limits.conf <<'UNIT'
+[Service]
+MemoryHigh=2G
+MemoryMax=2560M
+MemorySwapMax=0
+TasksMax=1024
+CPUWeight=100
+UNIT

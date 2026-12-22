@@ -1,0 +1,9 @@
+[Unit]
+BindsTo=1ma-person-door@%i.socket
+After=1ma-person-net@%i.service
+
+[Service]
+DynamicUser=yes
+NetworkNamespacePath=/run/netns/1ma-%i
+ExecCondition=+/opt/company/service/bin/node /opt/company/service/cloud/people/people.mjs door %i
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --connections-max=1024 127.0.0.1:38886

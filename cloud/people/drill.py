@@ -1,0 +1,577 @@
+from http.client import HTTPResponse, HTTPConnection
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import base64
+import fcntl
+import select
+import threading
+import errno
+import signal
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+root = Path("/opt/company/service")
+node = [root / "bin/node", root / "cloud/people/people.mjs"]
+state = Path("/var/lib/1ma-people")
+
+def run(*args, **kw):
+    return subprocess.check_output(args, text=True, **kw).strip()
+
+def request(verb, *, refused=False, entry=False, **args):
+    data = json.dumps(dict(verb=verb, **args)) + "\n"
+    if verb == "admin" and not entry:
+        reply = json.loads(run(*node, input=data))
+    else:
+        reply = json.loads(run("setpriv","--reuid=1ma-entry","--regid=1ma-entry","--clear-groups",
+            "python3","-I",__file__,"entry",input=data))
+    if refused != ("error" in reply):
+        raise AssertionError((verb, reply.get("error")))
+    return reply
+
+if sys.argv[1:] == ["entry"]:
+    with socket.socket(socket.AF_UNIX) as s:
+        s.settimeout(30)
+        s.connect("/run/1ma-people.sock")
+        s.sendall(sys.stdin.buffer.readline())
+        print(s.makefile().readline())
+    sys.exit()
+
+def door(slug):
+    s = socket.socket(socket.AF_UNIX)
+    s.settimeout(4)
+    s.connect("/run/1ma-door/" + slug + ".sock")
+    return s
+
+
+def http(slug, path, auth="", expected=200):
+    with door(slug) as s:
+        s.sendall(f"GET /{path} HTTP/1.1\r\nHost: localhost\r\nAuthorization: {auth}\r\nConnection: close\r\n\r\n".encode())
+        reply = http_client(s)
+        assert reply.status == expected, (path, reply.status)
+        return reply.read().decode()
+
+
+def http_client(s):
+    reply = HTTPResponse(s)
+    reply.begin()
+    return reply
+
+
+def websocket(slug, auth):
+    s = door(slug)
+    nonce = base64.b64encode(os.urandom(16)).decode()
+    s.sendall(f"GET / HTTP/1.1\r\nHost: localhost\r\nAuthorization: {auth}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: {nonce}\r\n\r\n".encode())
+    assert http_client(s).status == 101
+    assert not select.select([s], [], [], 0.1)[0]
+    return s
+
+
+def ended(s):
+    with s:
+        try:
+            assert s.recv(1) == b""
+        except ConnectionResetError:
+            pass
+
+
+def tcp(addr, port):
+    return socket.create_connection((addr, port), timeout=0.4)
+
+
+def unix(path):
+    s = socket.socket(socket.AF_UNIX)
+    s.settimeout(1)
+    s.connect(path)
+    return s
+
+
+def denied(call, *args):
+    try:
+        call(*args)
+    except OSError:
+        return
+    raise AssertionError((call.__name__, args))
+
+
+def model(address):
+    c = HTTPConnection("127.0.0.1", 18443, timeout=5)
+    c.request("POST", "/" + address, headers={"Authorization": Path("/run/1ma-model.key").read_text()})
+    return c.getresponse().status
+
+
+def probe(t):
+    import pty
+    import urllib.request
+    home = Path.home()
+    assert os.getuid() == t["uid"]
+    assert t["unit"] in Path("/proc/self/cgroup").read_text()
+    action = t["action"]
+    if action == "touch":
+        (home / "alive").touch()
+        return
+    if action == "disk":
+        try:
+            with (home / "full").open("wb") as out:
+                for _ in range(80):
+                    out.write(bytes(1024 * 1024))
+        except OSError as e:
+            assert e.errno == errno.EDQUOT
+            return
+        raise AssertionError("no block limit")
+    if action == "inodes":
+        try:
+            for n in range(40000):
+                (home / str(n)).touch()
+        except OSError as e:
+            assert e.errno == errno.EDQUOT
+            return
+        raise AssertionError("no inode limit")
+    if action == "tasks":
+        done = threading.Event()
+        threads = []
+        try:
+            for _ in range(1100):
+                worker = threading.Thread(target=done.wait, args=(5,))
+                worker.start()
+                threads.append(worker)
+        except RuntimeError:
+            assert len(threads) > 900
+            return
+        finally:
+            done.set()
+        raise AssertionError("no task limit")
+    if action == "memory":
+        Path("/proc/self/oom_score_adj").write_text("900")
+        block = bytearray(600 * 1024 * 1024)
+        assert block[0] == 0
+        return
+    if action == "catch":
+        # Stop a process that the helper runs as this person and look at the
+        # server through it.
+        (home / "watching").touch()
+        end = time.monotonic() + 20
+        while time.monotonic() < end:
+            for entry in os.listdir("/proc"):
+                try:
+                    if not entry.isdigit() or t["unit"] in Path("/proc", entry, "cgroup").read_text():
+                        continue
+                    view = f"/proc/{entry}/root"
+                    os.listdir(view)
+                    os.kill(int(entry), signal.SIGSTOP)
+                except OSError:
+                    continue
+                denied(os.listdir, view + "/opt/company")
+                denied(unix, view + "/run/dbus/system_bus_socket")
+                assert os.listdir(view + "/opt") == ["1ma"]
+                time.sleep(12)
+                return
+        raise AssertionError("no process of the helper seen")
+    if action == "unfiltered":
+        for ip, port in t["targets"]:
+            tcp(ip, port).close()
+        return
+    assert Path("/etc/1ma-managed-sign-in").is_file()
+    assert socket.gethostbyname("github.com")
+    assert urllib.request.urlopen("https://github.com",timeout=8).status == 200
+    assert model(t["slug"]) == 200
+    assert model(t["other"]) == 401
+    master, slave = pty.openpty()
+    assert run("sh","-c","test -t 0 && echo terminal", stdin=slave) == "terminal"
+    (home / "own").write_text("own")
+    assert (home / "own").read_text() == "own"
+    for folder in ("/tmp", "/var/tmp", "/dev/shm"):
+        Path(folder, "own").write_text("own")
+    for folder, name in t["files"]:
+        path = Path(folder) / name
+        denied(path.read_bytes)
+        denied(path.open, "ab")
+        denied(os.listdir, folder)
+    pid = t["pid"]
+    assert str(pid) not in os.listdir("/proc")
+    denied(Path(f"/proc/{pid}/cmdline").read_bytes)
+    denied(os.kill, pid, signal.SIGCONT)
+    for path in t["sockets"]:
+        denied(unix, path)
+    for ip, port in t["targets"] + [["127.0.0.1", t["browser"]], ["::1", t["port"]]]:
+        denied(tcp, ip, port)
+    denied(socket.socket, socket.AF_INET6, socket.SOCK_STREAM)
+    assert "NoNewPrivs:\t1" in Path("/proc/self/status").read_text()
+    for cmd in (["sudo","-n","true"], ["unshare","-U","true"], ["unshare","-n","true"],
+                ["systemd-run","--on-active=1h","true"], ["crontab","-"]):
+        result = subprocess.run(cmd, input=b"0 1 * * * true\n", capture_output=True, timeout=5)
+        assert result.returncode, cmd
+    assert run("/opt/1ma/test-id", "-u") == str(os.getuid())
+    denied(socket.socket, socket.AF_INET, socket.SOCK_RAW, socket.IPPROTO_ICMP)
+    print("isolation, gateway, DNS, https, terminal OK", file=sys.stderr)
+
+
+if sys.argv[1:] == ["probe"]:
+    probe(json.loads(Path("/opt/1ma/targets.json").read_text()))
+    sys.exit()
+
+if sys.argv[1:] == ["fixture"]:
+    with socket.create_server(("0.0.0.0", 38896)) as s:
+        print("ready", flush=True)
+        while True:
+            s.accept()[0].close()
+
+
+class Gateway(BaseHTTPRequestHandler):
+    def do_POST(self):
+        slug = self.path[1:]
+        valid = slug in (a, b) and Path("/run/1ma-keys", slug).read_text() == self.headers["Authorization"]
+        self.send_response(200 if valid else 401)
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+def unit(slug):
+    return "1ma-person@" + slug + ".service"
+
+
+def pid(slug):
+    return int(run("systemctl", "show", "-p", "MainPID", "--value", unit(slug)))
+
+
+def user(slug, *args):
+    name = "1ma-p-" + slug
+    return run("setpriv", "--reuid=" + name, "--regid=" + name, "--clear-groups", *args)
+
+
+def home(slug):
+    return Path("/var/lib/1ma-homes", slug)
+
+
+def test(action, slug):
+    print(action, flush=True)
+    (root / "targets.json").write_text(json.dumps(dict(targets, action=action, slug=slug,
+        uid=int(run("id", "-u", "1ma-p-" + slug)), unit=unit(slug))))
+    return subprocess.run(["systemctl", "reload", unit(slug)]).returncode
+
+
+def fixture():
+    # A private network and a metadata address belonging only to this fixture.
+    run("ip", "netns", "add", "fixture")
+    run("ip", "link", "add", "fixture0", "type", "veth", "peer", "name", "eth0", "netns", "fixture")
+    run("ip", "addr", "add", "198.51.100.1/30", "dev", "fixture0")
+    run("ip", "link", "set", "fixture0", "up")
+    ns = ["ip", "-n", "fixture"]
+    run(*ns, "link", "set", "eth0", "up")
+    run(*ns, "addr", "add", "198.51.100.2/30", "dev", "eth0")
+    run(*ns, "route", "add", "default", "via", "198.51.100.1")
+    for ip in ["10.77.0.1", "169.254.169.254"]:
+        run(*ns, "addr", "add", ip + "/32", "dev", "eth0")
+        run("ip", "route", "replace", ip + "/32", "via", "198.51.100.2")
+    process = subprocess.Popen(["ip", "netns", "exec", "fixture", "python3", "-I", __file__, "fixture"],
+                               stdout=subprocess.PIPE)
+    assert process.stdout.readline() == b"ready\n"
+    return process
+
+
+def isolation():
+    global targets
+    gateway = ThreadingHTTPServer(("127.0.0.1",18443), Gateway)
+    threading.Thread(target=gateway.serve_forever, daemon=True).start()
+    run("ip","addr","add","192.0.2.1/32","dev","lo")
+    external = fixture()
+    listener = socket.create_server(("0.0.0.0", 0))
+    port = listener.getsockname()[1]
+    ipv6 = socket.create_server(("::1", port), family=socket.AF_INET6)
+    tcp("::1", port).close()
+    browser = int(user(b, "cat", home(b) / "port"))
+    sockets = ["/run/1ma-door/" + s + ".sock" for s in (a,b)]
+    sockets += ["/run/1ma-people.sock", "/run/dbus/system_bus_socket", "/run/systemd/private"]
+    for path in sockets:
+        unix(path).close()
+    files = []
+    for path in ["/var/lib/1ma", "/var/lib/1ma-proxy", "/var/lib/1ma-worker", "/var/log", "/opt/company"]:
+        folder = Path(path)
+        folder.mkdir(exist_ok=True)
+        (folder / "marker").write_text("outside")
+        files.append([path, "marker"])
+        assert "marker" in os.listdir(folder) and (folder / "marker").read_text() == "outside"
+    user(b, "ls", home(b))
+    user(b, "touch", home(b) / "marker")
+    user(b, "cat", home(b) / "marker")
+    files.append([str(home(b)), "marker"])
+    os.kill(pid(b), signal.SIGCONT)
+    assert Path(f"/proc/{pid(b)}/cmdline").read_bytes()
+    addresses = [["10.213.0.10",p] for p in (38886,38896,browser)]
+    addresses += [[ip,port] for ip in ("10.213.0.5","192.0.2.1")]
+    addresses += [[ip,38896] for ip in ("10.77.0.1","169.254.169.254")]
+    targets = dict(other=b,pid=pid(b),sockets=sockets,files=files,targets=addresses,browser=browser,port=port)
+    # Positive controls from inside the very unit, with the filter removed.
+    run("nft","delete","table","inet","people")
+    try:
+        for ip, dest in addresses:
+            tcp(ip,dest).close()
+        assert test("unfiltered", a) == 0
+    finally:
+        run("nft","-f","/etc/1ma-people/people.nft")
+    assert test("isolated",a) == 0
+    run("systemctl","restart","nftables")
+    assert test("after nft restart",a) == 0
+    external.terminate()
+    external.wait()
+    gateway.shutdown()
+    listener.close()
+    ipv6.close()
+
+
+print("admin", flush=True)
+admin = request("admin",name="A")
+a = admin["slug"]
+session = request("redeem", invite=admin["invite"])["session"]
+added = request("add",session=session,name="B")
+b = added["slug"]
+print("two people",flush=True)
+assert http(a,"health") == http(b,"health") == "ok"
+isolation()
+def pressure():
+    original = pid(b)
+    errors = []
+    end = threading.Event()
+
+    def watch():
+        while not end.is_set():
+            try:
+                assert http(b,"health") == "ok"
+            except Exception as error:
+                errors.append(error)
+            end.wait(0.05)
+
+    thread = threading.Thread(target=watch,daemon=True)
+    thread.start()
+    group = Path("/sys/fs/cgroup/1ma.slice/1ma-people.slice", unit(a))
+    try:
+        assert test("tasks", a) == 0
+        assert int((group / "pids.events").read_text().split()[1]) > 0
+        assert int((group/"memory.max").read_text()) == 512 * 1024 * 1024
+        assert test("memory", a) != 0
+        assert int(dict(line.split() for line in (group/"memory.events").read_text().splitlines())["oom_kill"]) > 0
+        assert test("inodes", a) == 0
+        assert test("touch", b) == 0
+        user(a,"find",home(a),"-name","[0-9]*","-delete")
+        user(a,"ln","-s","/opt/company/marker",home(a)/"outside")
+        assert test("disk", a) == 0
+        stage = Path("/var/lib/1ma-staging",a)
+        run("install","-d","-m700","-o","1ma-p-"+a,stage)
+        user(a,"cp","-a",str(home(a))+"/.",stage)
+        assert user(a,"readlink",stage/"outside") == "/opt/company/marker"
+        assert user(a,"stat","-c%s",stage/"full") == user(a,"stat","-c%s",home(a)/"full")
+        assert Path("/opt/company/marker").read_text() == "outside"
+        user(a,"rm",home(a)/"full")
+    finally:
+        end.set()
+        thread.join()
+    assert not errors and pid(b) == original
+    print("B stayed up throughout",flush=True)
+
+
+pressure()
+
+
+def change(name, edit):
+    path = state / (name + ".json")
+    data = json.loads(path.read_text())
+    edit(data)
+    path.write_text(json.dumps(data))
+
+
+def relink(slug):
+    return request("link",session=session,slug=slug)["invite"]
+
+
+def pair(invite):
+    redeemed = request("redeem", invite=invite)
+    request("redeem", invite=invite, refused=True)
+    identity = http(redeemed["slug"], "pair", redeemed["code"])
+    assert identity and http(redeemed["slug"], "me", identity) == "ok"
+    http(redeemed["slug"], "pair", redeemed["code"], 401)
+    return identity
+
+
+def no_access(slug):
+    assert not Path("/run/1ma-keys",slug).exists()
+    denied(door,slug)
+    assert not pid(slug)
+    assert subprocess.run(["pgrep","-u","1ma-p-"+slug]).returncode == 1
+
+
+def life():
+    global session
+    print("expiry, reuse, reset",flush=True)
+    request("admin",clear=True,entry=True,refused=True)
+    request("remove",session=session,slug=a,refused=True)
+    request("link",session=session,refused=True)
+    request("list",session="invalid",refused=True)
+    journal = run("journalctl","-b","--no-pager","-o","cat","-u","1ma-*")
+    for value in (admin["invite"], added["invite"], session):
+        assert value not in journal
+        assert value not in (state/"links.json").read_text()
+        assert value not in (state/"registry.json").read_text()
+    change("links",lambda db: db["invites"][b].update(until=0))
+    request("redeem",invite=added["invite"],refused=True)
+    expired = relink(b)
+    fresh = relink(b)
+    # A valid token *behind* a link would authenticate if the helper followed it.
+    # It stays in the home: the helper sees nothing else of the server's /var.
+    local_file = home(b)/"local-access-token"
+    decoy = home(b)/"decoy"
+    user(b,"mv",local_file,decoy)
+    user(b,"ln","-s",decoy,local_file)
+    request("redeem",invite=fresh,refused=True)
+    user(b,"mv","-T",decoy,local_file)
+    with ThreadPoolExecutor() as pool:
+        catch = pool.submit(test, "catch", b)
+        while not (home(b)/"watching").exists():
+            assert not catch.done()
+            time.sleep(0.1)
+        request("redeem",invite=fresh,refused=True)
+        assert not catch.done()
+    assert catch.result() == 0
+    identity = pair(fresh)
+    request("redeem",invite=expired,refused=True)
+    ws = websocket(b,identity)
+    local = ["ip","netns","exec","1ma-"+b,"setpriv","--reuid=1ma-p-"+b,
+             "--regid=1ma-p-"+b,"--clear-groups","env","HOME="+str(home(b)),
+             root/"bin/node",root/"cloud/people/standin.mjs"]
+    unused = run(*local,"mint")
+    old = pid(b)
+    fresh = relink(b)
+    assert old != pid(b)
+    ended(ws)
+    http(b,"me",identity,401)
+    http(b,"pair",unused,401)
+    identity = pair(fresh)
+    ws = websocket(b,identity)
+    print("remove during recovery",flush=True)
+    lock = os.open("/var/lib/1ma-backup",os.O_RDONLY)
+    fcntl.flock(lock,fcntl.LOCK_EX)
+    for verb in ["list","add","link","admin","redeem"]:
+        reply = request(verb,session=session,slug=b,refused=True)
+        assert reply["error"] == "Updating, try again in a few minutes"
+    request("remove",session=session,slug=b)
+    os.close(lock)
+    ended(ws)
+    no_access(b)
+    run("systemctl","daemon-reexec")
+    run("systemctl","start","1ma-people-sweep.service")
+    no_access(b)
+    assert subprocess.run(["systemctl","start",unit(b)]).returncode
+    assert subprocess.run(["systemctl","start","1ma-person-door@"+b+".socket"]).returncode
+    no_access(b)
+    # Give the removed fixture a dummy file for the bind mount. Removing
+    # only the start gate now makes the same forbidden start succeed.
+    gate = Path("/run/systemd/system", "1ma-person-net@" + b + ".service.d")
+    gate.mkdir()
+    key = Path("/run/1ma-keys", b)
+    key.touch()
+    assert subprocess.run(["systemctl","start",unit(b)]).returncode
+    (gate/"control.conf").write_text("[Service]\nExecStartPre=\n")
+    run("systemctl","daemon-reload")
+    run("systemctl","start",unit(b))
+    assert pid(b)
+    run("systemctl","stop","1ma-person-net@" + b)
+    key.unlink()
+    (gate/"control.conf").unlink()
+    run("systemctl","daemon-reload")
+    no_access(b)
+    print("return, erase, never reuse",flush=True)
+    pair(relink(b))
+    http(b,"me",identity,401)
+    user(b,"ln","-s","/opt/company/marker",home(b)/"outside")
+    old = relink(b)
+    request("remove",session=session,slug=b)
+    request("redeem",invite=old,refused=True)
+    change("registry",lambda db: db["people"][b].update(eraseAt=0))
+    request("link",session=session,slug=b,refused=True)
+    run(*node,"sweep")
+    assert not home(b).exists()
+    assert subprocess.run(["id","1ma-p-"+b]).returncode
+    assert Path("/opt/company/marker").read_text() == "outside"
+    tombstone = json.loads((state/"registry.json").read_text())["people"][b]
+    assert tombstone["state"] == "erasing" and "name" not in tombstone
+    assert request("add",session=session,name="B")["slug"] != b
+    request("admin",clear=True)
+    request("list",session=session,refused=True)
+    session = request("redeem",invite=request("admin",slug=a)["invite"])["session"]
+    assert request("list",session=session)["admin"] == a
+
+
+life()
+
+
+def interruptions():
+    # The preload only runs in the root process under test.
+    hook = root/"interrupt.mjs"
+    hook.write_text("""
+import fs from 'node:fs';
+import child from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
+let remaining = Number(process.env.INTERRUPT);
+function step() {
+  if (--remaining === 0) process.kill(process.pid, "SIGKILL");
+}
+function after(object, method, programs) {
+  const original = object[method];
+  object[method] = (...args) => {
+    const value = original(...args);
+    if (!programs || (programs.includes(args[0]) && args[1][0] !== "show")) step();
+    return value;
+  };
+}
+after(fs,"renameSync");
+after(fs,"rmSync");
+after(child,"execFileSync",["systemctl","groupadd","useradd","setquota","install","nsenter"]);
+after(child,"spawnSync",["pkill"]);
+syncBuiltinESMExports();
+const log = console.log;
+console.log = (...args) => {step(); log(...args);};
+""")
+    global session
+    active = next(p["slug"] for p in request("list",session=session)["people"]
+                  if p["state"] == "active" and p["slug"] != a)
+    for verb in ["list","redeem","link","remove","admin","add"]:
+        for n in range(1,30):
+            print("interrupt",verb,n,flush=True)
+            data = dict(verb=verb,session=session,name="Example",slug=a if verb == "admin" else active)
+            if verb == "redeem":
+                data.update(invite=relink(active))
+            before = set(json.loads((state/"registry.json").read_text())["people"])
+            result = subprocess.run([node[0],"--import",hook,node[1]],input=json.dumps(data)+"\n",text=True,
+                                    stdout=subprocess.PIPE,env=dict(os.environ,INTERRUPT=str(n)))
+            done = result.returncode == 0
+            if done:
+                assert "error" not in json.loads(result.stdout)
+            else:
+                assert result.returncode == -signal.SIGKILL and result.stdout == ""
+            run(*node,"sweep")
+            if verb == "remove":
+                no_access(active)
+                relink(active)
+            if verb == "admin":
+                session = request("redeem",invite=request("admin",slug=a)["invite"])["session"]
+            if verb == "add":
+                new = set(json.loads((state/"registry.json").read_text())["people"]) - before
+                assert len(new) == 1
+                slug = new.pop()
+                assert http(slug,"health") == "ok"
+                request("remove",session=session,slug=slug)
+            assert http(active,"health") == "ok"
+            assert request("list",session=session)["admin"] == a
+            if done:
+                assert n >= 2
+                break
+        else:
+            raise AssertionError(verb)
+
+
+interruptions()

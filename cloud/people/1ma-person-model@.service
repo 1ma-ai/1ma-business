@@ -1,0 +1,6 @@
+[Unit]
+BindsTo=1ma-person-model@%i.socket
+
+[Service]
+DynamicUser=yes
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd 127.0.0.1:18443
