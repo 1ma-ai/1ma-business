@@ -14,7 +14,6 @@ import {
   fchmodSync,
   rmdirSync,
 } from "node:fs";
-import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const state = "/var/lib/1ma-people";
@@ -254,6 +253,7 @@ function issueKey(slug, person) {
   if (!existsSync(key(slug))) save(key(slug), token(), uid(person));
 }
 async function start(slug, person) {
+  requireThat(allowed(person, "run"));
   if (person.state !== "active") {
     closeDoor(slug);
     ensureAccount(slug, person);
@@ -285,6 +285,7 @@ async function link(req) {
   const admin = req.verb === "admin";
   const slug = await change((db, auth) => {
     if (!admin) team(db, auth, req.session);
+    if (req.verb === "link") requireThat(typeof req.slug === "string");
     if (admin && req.clear === true) {
       if (db.admin) revoke(auth, db.admin);
       db.admin = null;
@@ -357,7 +358,7 @@ async function remove(req) {
     revoke(auth, slug);
     return p;
   });
-  await finishRemoval(slug, person);
+  if (!person.stopped) await finishRemoval(slug, person);
   return {};
 }
 async function finishRemoval(slug, person) {
@@ -446,20 +447,18 @@ async function main(mode, slug) {
     if (mode === "number") console.log(person.n);
   } else {
     try {
-      for await (const line of createInterface({ input: process.stdin })) {
-        requireThat(line.length <= 4096);
-        const req = JSON.parse(line);
+      let data = "";
+      for await (const chunk of process.stdin.setEncoding("utf8")) {
+        data += chunk;
+        requireThat(data.length <= 4096);
+        if (!data.includes("\n")) continue;
+        const req = JSON.parse(data);
         requireThat(req.verb !== "sweep");
         console.log(JSON.stringify(await dispatch(req, !mode)));
         return;
       }
+      throw new Refused("Denied");
     } catch (error) {
-      console.error(
-        error.stack
-          .split("\n")
-          .filter((x) => x.startsWith("    at "))
-          .join("\n"),
-      );
       console.log(
         JSON.stringify({ error: error instanceof Refused ? error.message : "Unavailable" }),
       );
@@ -467,7 +466,6 @@ async function main(mode, slug) {
   }
 }
 if (import.meta.main)
-  await main(...process.argv.slice(2)).catch((e) => {
-    console.error(e.message);
+  await main(...process.argv.slice(2)).catch(() => {
     process.exitCode = 1;
   });

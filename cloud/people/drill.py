@@ -352,6 +352,8 @@ def pressure():
 
 
 pressure()
+
+
 def change(name, edit):
     path = state / (name + ".json")
     data = json.loads(path.read_text())
@@ -440,3 +442,73 @@ def life():
 
 
 life()
+
+
+def interruptions():
+    # The preload only runs in the root process under test.
+    hook = root/"interrupt.mjs"
+    hook.write_text("""
+import fs from 'node:fs';
+import child from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
+let remaining = Number(process.env.INTERRUPT);
+function step() {
+  if (--remaining === 0) process.kill(process.pid, "SIGKILL");
+}
+function after(object, method, programs) {
+  const original = object[method];
+  object[method] = (...args) => {
+    const value = original(...args);
+    if (!programs || programs.includes(args[0])) step();
+    return value;
+  };
+}
+after(fs,"renameSync");
+after(fs,"rmSync");
+after(child,"execFileSync",["systemctl","groupadd","useradd","setquota","install","timeout"]);
+after(child,"spawnSync",["pkill"]);
+syncBuiltinESMExports();
+const log = console.log;
+console.log = (...args) => {step(); log(...args);};
+""")
+    global session
+    active = next(p["slug"] for p in request("list",session=session)["people"]
+                  if p["state"] == "active" and p["slug"] != a)
+    for verb in ["list","redeem","link","remove","admin","add"]:
+        for n in range(1,20):
+            print("interrupt",verb,n,flush=True)
+            data = dict(verb=verb,session=session,name="Example",slug=a if verb == "admin" else active)
+            if verb == "redeem":
+                data.update(invite=relink(active))
+            before = set(json.loads((state/"registry.json").read_text())["people"])
+            result = subprocess.run([node[0],"--import",hook,node[1]],input=json.dumps(data)+"\n",text=True,
+                                    stdout=subprocess.PIPE,env=dict(os.environ,INTERRUPT=str(n)))
+            done = result.returncode == 0
+            if done:
+                assert "error" not in json.loads(result.stdout)
+            else:
+                assert result.returncode == -signal.SIGKILL and result.stdout == ""
+            run(*node,"sweep")
+            if verb in ("admin","link","remove","redeem"):
+                time.sleep(2.1)
+            if verb == "remove":
+                no_access(active)
+                relink(active)
+            if verb == "admin":
+                session = request("redeem",invite=request("admin",slug=a)["invite"])["session"]
+            if verb == "add":
+                new = set(json.loads((state/"registry.json").read_text())["people"]) - before
+                assert len(new) == 1
+                slug = new.pop()
+                assert http(slug,"health") == "ok"
+                request("remove",session=session,slug=slug)
+            assert http(active,"health") == "ok"
+            assert request("list",session=session)["admin"] == a
+            if done:
+                assert n >= 2
+                break
+        else:
+            raise AssertionError(verb)
+
+
+interruptions()

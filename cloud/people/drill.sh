@@ -15,7 +15,7 @@ grep MemTotal /proc/meminfo
 sudo mkdir -p /run/systemd/system/1ma-person@.service.d
 sudo tee /run/systemd/system/1ma-person@.service.d/zz-drill.conf >/dev/null <<'UNIT'
 [Service]
-MemoryHigh=384M
+MemoryHigh=510M
 MemoryMax=512M
 ExecReload=/usr/bin/python3 -I /opt/1ma/cloud/people/drill.py probe
 StandardError=journal
