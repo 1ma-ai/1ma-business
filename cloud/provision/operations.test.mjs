@@ -584,3 +584,34 @@ for (const [status, reason] of [
         assert.ok(!JSON.stringify(item).includes(key));
     },
   );
+
+test("failed key link reports VM units and port without links or credentials", async (t) => {
+  const { keyLinkFailure } = await import("./onboarding.mjs");
+  const calls = [];
+  const output = [];
+  t.mock.method(console, "error", (...args) => output.push(args.join(" ")));
+  const secret = "a".repeat(64);
+  keyLinkFailure(Error("SSH failed"), (cmd, args) => {
+    calls.push([cmd, ...args]);
+    return {
+      stdout:
+        "unit failure\nhttps://fixture.example/setup/" +
+        secret +
+        "\n" +
+        secret +
+        "\nfixture-vendor-never-disclose",
+      stderr: "port failure",
+    };
+  });
+  const units = ["1ma-setup.service", "1ma-gate.socket", "1ma-gate@*.service", "1ma-proxy.service"];
+  assert.deepEqual(calls, [
+    ["sudo", "systemctl", "status", "--no-pager", "--full", ...units],
+    ["sudo", "journalctl", "--no-pager", "-n", "50", ...units.flatMap((unit) => ["-u", unit])],
+    ["sudo", "ss", "-ltnp", "sport", "=", ":443"],
+  ]);
+  const log = output.join("\n");
+  assert.match(log, /SSH failed/u);
+  assert.match(log, /unit failure/u);
+  assert.match(log, /port failure/u);
+  assert.doesNotMatch(log, /https|setup\/|a{64}|fixture-vendor/u);
+});

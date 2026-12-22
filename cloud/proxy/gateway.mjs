@@ -47,19 +47,35 @@ function textPart(part) {
 
 function payload(policy, body) {
   if (!Array.isArray(body.messages) || !body.messages.length) return;
+  const mistral = new URL(policy.endpoint).hostname === "api.mistral.ai";
   const messages = [];
   for (const message of body.messages) {
     if (!["system", "user", "assistant", "tool"].includes(message?.role)) return;
-    if (Array.isArray(message.content)) {
-      const content = message.content.map(textPart);
+    let { content } = message;
+    if (Array.isArray(content)) {
+      content = content.map(textPart);
       if (content.includes(undefined)) return;
-      messages.push({ ...message, content });
     } else if (
-      typeof message.content === "string" ||
-      (message.role === "assistant" && Array.isArray(message.tool_calls) && message.content == null)
-    ) {
-      messages.push(message);
-    } else return;
+      typeof content !== "string" &&
+      !(message.role === "assistant" && Array.isArray(message.tool_calls) && content == null)
+    )
+      return;
+    if (mistral && message.role === "assistant" && "reasoning_content" in message) {
+      const { reasoning_content, ...rest } = message;
+      if (reasoning_content != null && typeof reasoning_content !== "string") return;
+      if (reasoning_content) {
+        const answer = Array.isArray(content)
+          ? content
+          : content
+            ? [{ type: "text", text: content }]
+            : [];
+        content = [
+          { type: "thinking", thinking: [{ type: "text", text: reasoning_content }] },
+          ...answer,
+        ];
+      }
+      messages.push({ ...rest, content });
+    } else messages.push({ ...message, content });
   }
   if (
     body.tools !== undefined &&
@@ -81,11 +97,11 @@ function payload(policy, body) {
 }
 
 const messages = {
-  missing: "No AI key is set. Ask your company administrator.",
-  refused: "The AI provider did not accept the company key. Ask your company administrator.",
-  limit: "Your company has reached its monthly AI limit. Ask your company administrator.",
-  offline: "The AI provider is not responding. Try again later.",
-  busy: "The AI provider is busy. Try again later.",
+  missing: "No AI key yet. Ask your administrator.",
+  refused: "The AI key doesn’t work. Ask your administrator.",
+  limit: "Your company has reached its monthly AI limit. Ask your administrator.",
+  offline: "The AI isn’t responding. Try again later.",
+  busy: "The AI isn’t responding. Try again later.",
 };
 function failure(status, name, headers) {
   return {
@@ -191,7 +207,7 @@ export class Gateway {
     const slug = this.identify(authorization);
     if (url !== route || slug === undefined) return { status: 403 };
     const n = this.active.get(slug) ?? 0;
-    if (slug ? n >= 2 || this.peopleActive >= 24 : n >= 32) return busy();
+    if (slug ? n >= 4 || this.peopleActive >= 24 : n >= 32) return busy();
     if (!this.key) return failure(424, "missing");
     this.active.set(slug, n + 1);
     if (slug) this.peopleActive++;

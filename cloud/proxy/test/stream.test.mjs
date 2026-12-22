@@ -159,7 +159,7 @@ test("15 separate simultaneous reservations fit exactly, a 16th cannot dispatch"
   assert.ok((await Promise.all(pending)).every((r) => r.status === 200));
   assert.equal(calls, 15);
 });
-test("one person has two slots even with different connections", async (t) => {
+test("one person has four slots even with different connections", async (t) => {
   const hold = Promise.withResolvers();
   let calls = 0;
   const { ask, person } = setup(t, async () => {
@@ -168,13 +168,13 @@ test("one person has two slots even with different connections", async (t) => {
     return new Response(ok);
   });
   const { key } = person();
-  const pending = [ask(key), ask(key), ask(key), ask(person(1).key)];
+  const pending = [ask(key), ask(key), ask(key), ask(key), ask(key), ask(person(1).key)];
   hold.resolve();
   assert.deepEqual(
     (await Promise.all(pending)).map((r) => r.status),
-    [200, 200, 429, 200],
+    [200, 200, 200, 200, 429, 200],
   );
-  assert.equal(calls, 3);
+  assert.equal(calls, 5);
   assert.equal((await ask(key)).status, 200);
 });
 test(
@@ -331,13 +331,13 @@ test("only a vendor stream with usage can activate the first key", async (t) => 
     assert.ok(!JSON.stringify(body).includes(vendor));
   }
 });
-const unavailable = "The AI provider is not responding. Try again later.";
+const unavailable = "The AI isn’t responding. Try again later.";
 for (const [code, status, text, retry] of [
-  ["missing", 424, "No AI key is set. Ask your company administrator."],
-  [401, 424, "The AI provider did not accept the company key. Ask your company administrator."],
-  [403, 424, "The AI provider did not accept the company key. Ask your company administrator."],
-  ["limit", 402, "Your company has reached its monthly AI limit. Ask your company administrator."],
-  [429, 429, "The AI provider is busy. Try again later.", true],
+  ["missing", 424, "No AI key yet. Ask your administrator."],
+  [401, 424, "The AI key doesn’t work. Ask your administrator."],
+  [403, 424, "The AI key doesn’t work. Ask your administrator."],
+  ["limit", 402, "Your company has reached its monthly AI limit. Ask your administrator."],
+  [429, 429, "The AI isn’t responding. Try again later.", true],
   [503, 503, unavailable, true],
   [504, 503, unavailable, false],
   [524, 503, unavailable, false],
@@ -386,4 +386,149 @@ test("admin only saves verified streaming keys and reports refusal or limit with
   assert.equal(open().key, replacement);
   assert.equal((await save()).status, 204);
   assert.equal((await save()).status, 429);
+});
+test("OpenRouter usage trailer settles the key probe and emits no second finish", async (t) => {
+  const trailer = {
+    choices: [
+      {
+        index: 0,
+        delta: { role: "assistant", content: "" },
+        finish_reason: "stop",
+        native_finish_reason: "stop",
+      },
+    ],
+    usage: { prompt_tokens: 12, completion_tokens: 1 },
+  };
+  const { gateway, rows } = setup(
+    t,
+    async () =>
+      new Response(
+        event({ content: "ok" }) +
+          event({}, "stop") +
+          "data: " +
+          JSON.stringify(trailer) +
+          "\n\n" +
+          done,
+      ),
+  );
+  assert.equal(await gateway.probe(vendor), 204);
+  const send = await serve(t, servers.model(gateway));
+  const body = await (await send(worker, { ...request, stream: true })).text();
+  const last = JSON.parse(body.split("\n\n")[2].slice(6));
+  assert.deepEqual(last.choices, []);
+  assert.equal(last.usage.total_tokens, 13);
+  assert.ok(body.endsWith(done));
+  assert.deepEqual(
+    rows().map((row) => [row.outcome, row.cost]),
+    [
+      ["ok", 27],
+      ["ok", 27],
+    ],
+  );
+});
+for (const [name, extra] of [
+  ["text", event({ content: "more" })],
+  ["reasoning", event({ reasoning: "more" })],
+  ["reasoning_content", event({ reasoning_content: "more" })],
+  ["tool calls", event({ tool_calls: [{ index: 0 }] })],
+  ["finish reason", event({}, "length")],
+])
+  test("a second finish cannot change " + name, async (t) => {
+    const { ask, rows } = setup(
+      t,
+      async () => new Response(event({ content: "hi" }, "stop") + extra + usage() + done),
+    );
+    assert.equal((await ask()).status, 503);
+    assert.equal(rows()[0].outcome, "unknown");
+  });
+test("a broken stream sends OpenCode a numeric final rejection after the first piece", async (t) => {
+  const { gateway, rows } = setup(t, async () => new Response(event({ content: "hi" })));
+  const send = await serve(t, servers.model(gateway));
+  const response = await send(worker, { ...request, stream: true });
+  assert.equal(response.status, 200);
+  const [, ...tail] = (await response.text()).split("\n\n");
+  assert.deepEqual(tail, [
+    'data: {"error":{"message":"The AI isn’t responding. Try again later.","code":424}}',
+    "",
+  ]);
+  assert.equal(rows()[0].cost, 250);
+});
+const text = (value) => ({ type: "text", text: value });
+const thinking = (...parts) => ({ type: "thinking", thinking: parts.map(text) });
+const mistral = { endpoint: "https://api.mistral.ai/v1/chat/completions", provider: "Mistral" };
+test("Mistral thinking and text survive the mixed transition and plain answer", async (t) => {
+  const stream =
+    event({ content: [thinking("a", "b")] }) +
+    event({ content: [thinking("c"), text("d"), text("e")] }) +
+    event({ content: "f" }, "stop") +
+    usage() +
+    done;
+  const { gateway, ask } = setup(t, async () => new Response(stream), mistral);
+  const response = await ask();
+  assert.equal(response.status, 200);
+  assert.deepEqual(JSON.parse(response.body).choices[0].message, {
+    role: "assistant",
+    reasoning_content: "abc",
+    content: "def",
+  });
+  const send = await serve(t, servers.model(gateway));
+  const raw = await (await send(worker, { ...request, stream: true })).text();
+  const deltas = raw
+    .split("\n\n")
+    .slice(0, 3)
+    .map((chunk) => JSON.parse(chunk.slice(6)).choices[0].delta);
+  assert.deepEqual(deltas, [
+    { reasoning_content: "ab" },
+    { reasoning_content: "c", content: "de" },
+    { content: "f" },
+  ]);
+});
+test("Mistral history restores thinking parts while DeepSeek keeps reasoning_content", async (t) => {
+  const tool_calls = [{ id: "x", type: "function", function: { name: "read", arguments: "{}" } }];
+  const history = [
+    { role: "assistant", reasoning_content: "abc", content: "def" },
+    { role: "assistant", reasoning_content: "ghi", content: null, tool_calls },
+  ];
+  async function sent(options) {
+    let messages;
+    const { ask } = setup(
+      t,
+      async (_, init) => {
+        messages = JSON.parse(init.body).messages;
+        return new Response(ok);
+      },
+      options,
+    );
+    assert.equal((await ask(worker, { ...request, messages: history })).status, 200);
+    return messages;
+  }
+  assert.deepEqual(await sent(mistral), [
+    { role: "assistant", content: [thinking("abc"), text("def")] },
+    { role: "assistant", content: [thinking("ghi")], tool_calls },
+  ]);
+  assert.deepEqual(await sent({ provider: "DeepSeek" }), history);
+});
+const other = { type: "unknown", text: "hidden" };
+for (const [name, part] of [
+  ["content", other],
+  ["thinking", { type: "thinking", thinking: [other] }],
+])
+  test("Mistral rejects unknown parts inside " + name, async (t) => {
+    const { ask } = setup(
+      t,
+      async () => new Response(event({ content: [text("ok"), part] }, "stop") + usage() + done),
+      mistral,
+    );
+    assert.equal((await ask()).status, 503);
+  });
+test("content_filter with usage settles even without text, error remains incomplete", async (t) => {
+  let reason = "content_filter";
+  const { ask, rows } = setup(t, async () => new Response(event({}, reason) + usage() + done));
+  const reply = await ask();
+  assert.equal(reply.status, 200);
+  assert.equal(JSON.parse(reply.body).choices[0].finish_reason, reason);
+  assert.equal(rows()[0].cost, 27);
+  reason = "error";
+  assert.equal((await ask()).status, 503);
+  assert.equal(rows()[1].cost, 250);
 });

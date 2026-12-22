@@ -48,9 +48,27 @@ function tool(part) {
 }
 
 const textFields = ["content", "reasoning_content", "reasoning"];
+function text(chunk) {
+  check(chunk.type === "text" && typeof chunk.text === "string");
+  return chunk.text;
+}
 function delta(part) {
-  const result = fields(part, ["role", ...textFields]);
+  const { content } = part;
+  const result = fields(part, ["role", "reasoning_content", "reasoning"]);
   check(result.role === undefined || result.role === "assistant");
+  if (Array.isArray(content)) {
+    // Mistral can close a thinking block and start the answer in one event.
+    for (const chunk of content) {
+      if (chunk.type === "thinking") {
+        check(Array.isArray(chunk.thinking));
+        result.reasoning_content =
+          (result.reasoning_content ?? "") + chunk.thinking.map(text).join("");
+      } else result.content = (result.content ?? "") + text(chunk);
+    }
+  } else if (content != null) {
+    check(typeof content === "string");
+    result.content = content;
+  }
   if (part.tool_calls != null) result.tool_calls = part.tool_calls.map(tool);
   return result;
 }
@@ -79,7 +97,7 @@ export async function completion(source, key, id, emit) {
     answered = false;
   for await (const data of events(source)) {
     if (data === "[DONE]") {
-      check(finish && answered && usage);
+      check(finish && (answered || finish === "content_filter") && usage);
       const body = emit
         ? "data: [DONE]\n\n"
         : JSON.stringify({
@@ -96,19 +114,25 @@ export async function completion(source, key, id, emit) {
     const choices = [];
     if (chunk.choices.length) {
       const choice = chunk.choices[0];
-      check(!finish && (choice.index === undefined || choice.index === 0));
+      check(choice.index === undefined || choice.index === 0);
       const part = delta(choice.delta);
-      answered ||=
-        part.content !== undefined ||
-        !!part.tool_calls?.length ||
-        !!part.reasoning_content ||
-        !!part.reasoning;
-      if (!emit) collect(message, part);
-      if (choice.finish_reason != null) {
-        check(["stop", "length", "tool_calls"].includes(choice.finish_reason));
-        finish = choice.finish_reason;
+      if (finish) {
+        // OpenRouter repeats the finish on its otherwise empty usage trailer.
+        check(!part.tool_calls?.length && !textFields.some((name) => part[name]));
+        check(choice.finish_reason == null || choice.finish_reason === finish);
+      } else {
+        answered ||=
+          part.content !== undefined ||
+          !!part.tool_calls?.length ||
+          !!part.reasoning_content ||
+          !!part.reasoning;
+        if (!emit) collect(message, part);
+        if (choice.finish_reason != null) {
+          check(["stop", "length", "tool_calls", "content_filter"].includes(choice.finish_reason));
+          finish = choice.finish_reason;
+        }
+        choices.push({ index: 0, delta: part, finish_reason: finish ?? null });
       }
-      choices.push({ index: 0, delta: part, finish_reason: finish ?? null });
     }
     if (chunk.usage != null) {
       check(finish && !usage);

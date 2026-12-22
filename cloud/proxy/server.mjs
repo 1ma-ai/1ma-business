@@ -16,7 +16,13 @@ function listener(handle, connections = 32) {
         const { status, body, type, headers, after } = await handle(req, res);
         if (res.destroyed) return;
         if (res.headersSent) {
-          res.end(status === 200 ? body : "data: " + body + "\n\n");
+          if (status === 200) res.end(body);
+          else {
+            // OpenCode uses the numeric event code once HTTP headers are final.
+            const event = JSON.parse(body);
+            event.error.code = 424;
+            res.end("data: " + JSON.stringify(event) + "\n\n");
+          }
           return;
         }
         if (!req.complete) {

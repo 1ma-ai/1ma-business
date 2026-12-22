@@ -33,6 +33,8 @@ The installer creates two non-login users, installs a dedicated Node runtime and
 
 Use integer nanodollars for the monthly limit, rates per token and costs. Require a vendor-enforced hard **combined** context bound, one completion per request, reliable prompt and completion counts including billed reasoning, flat per-token prices and no additional fees. Configure the full bound and maximum applicable rates. Do not admit a vendor until these assumptions have been verified. This is a text and function-calling adapter. The vendor must enforce `max_tokens` and return a chat completion stream with usage when asked for `stream_options.include_usage`. The gateway makes one such request for every chat and setup check. It sends filtered deltas to streaming clients under its own ID and the model alias `company`. For other clients it assembles one answer, joining tool calls by index. The gateway stops a reply if a piece contains the vendor key. It checks each piece separately. A broken stream never gets a successful `[DONE]` marker. No arbitrary routes, vendor headers, redirects, provider overrides or paid vendor tools.
 
+The gateway accepts OpenRouter’s repeated finish on an empty usage trailer. A filtered reply with usage counts at the reported cost. Mistral thinking blocks appear as `reasoning_content` to clients. On requests to `api.mistral.ai` the gateway restores those blocks in assistant history. Other endpoints keep the client’s reasoning field.
+
 OpenCode declares text-only model input so inline images stay out of requests, including on later turns. The proxy also replaces image and PDF parts in compatible chat requests with text notes before dispatch. Unsupported or malformed content parts still fail validation.
 
 OpenCode receives the combined context window for automatic compaction. Both the worker and the proxy cap a reply at half the window or 8192 tokens, whichever is smaller. Verify that the vendor accepts this cap and that the window fits the initial system prompt, the configured tool schemas and a reply. OpenCode counts them before the first turn. The policy's `output` field is a price per token. The upstream deadline is 280 seconds, below the 290-second proxy socket timeout and OpenCode 2.6.4’s 300-second default header timeout.
@@ -49,13 +51,13 @@ The `usage` table in `/var/lib/1ma-proxy/usage.db` contains ISO UTC `time`, `slu
 | `unknown`     | HTTP 504 or 524, ambiguous timeout, lost stream, missing usage, invalid or oversized reply | Null          | Full reservation                                                          |
 | `reserved`    | In progress or interrupted before reconciliation                                           | Null          | Full reservation                                                          |
 
-The hard limit depends on the vendor honoring those bounds and leaving refused calls unbilled. OpenCode gets HTTP 424 for a missing or rejected key, 429 with a retry delay for throttling, and 503 for provider failures. Ambiguous failures and deterministic rejections set `x-should-retry: false`.
+The hard limit depends on the vendor honoring those bounds and leaving refused calls unbilled. OpenCode gets HTTP 424 for a missing or rejected key, 429 with a retry delay for throttling, and 503 for provider failures. Ambiguous failures and deterministic rejections set `x-should-retry: false`. After streaming starts, a failure ends the stream with numeric `error.code` 424 so OpenCode does not retry the charged call.
 
 ## Employee access
 
 The model listener accepts only `POST /v1/chat/completions`. It checks the bot bearer credential or looks up `/run/1ma-model-people/<SHA-256 of the bearer key in lowercase hex>` before reading the body. The helper owns that directory and grants read access only to the gateway. Each file contains one slug. The helper removes the mapping on shutdown and recreates it at boot. The gateway keeps no credential cache.
 
-Bots keep their 2 MiB body limit. Employees can send 16 MiB including attachments. The listener accepts 128 connections, with at most two pending requests per person and 24 across people. Bot requests have 32 independent slots. The 1536 MiB unit limit allows for 384 MiB of employee uploads and 64 MiB of bot uploads, plus parsing, outgoing requests, stream buffers and the runtime.
+Bots keep their 2 MiB body limit. Employees can send 16 MiB including attachments. The listener accepts 128 connections, with at most four pending requests per person and 24 across people. Bot requests have 32 independent slots. The 1536 MiB unit limit allows for 384 MiB of employee uploads and 64 MiB of bot uploads, plus parsing, outgoing requests, stream buffers and the runtime.
 
 ## Private key management
 

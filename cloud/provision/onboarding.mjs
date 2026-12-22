@@ -1,5 +1,6 @@
 import { mediaReply, mediaTurns } from "../bundle/media-smoke.mjs";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
@@ -24,6 +25,29 @@ export function clean(value) {
     if (serialized.includes(secret)) throw Error("Credential in output");
   }
   return value;
+}
+
+function report(output) {
+  for (const line of output.split("\n")) {
+    if (!line || /https?:|[a-f0-9]{64}/iu.test(line)) continue;
+    if ([key, BOT_TOKEN, phone].some((secret) => line.includes(secret))) continue;
+    console.error(line);
+  }
+}
+
+export function keyLinkFailure(error, run = spawnSync) {
+  const units = ["1ma-setup.service", "1ma-gate.socket", "1ma-gate@*.service", "1ma-proxy.service"];
+  console.error("First key link attempt failed");
+  report(error.message);
+  for (const args of [
+    ["systemctl", "status", "--no-pager", "--full", ...units],
+    ["journalctl", "--no-pager", "-n", "50", ...units.flatMap((unit) => ["-u", unit])],
+    ["ss", "-ltnp", "sport", "=", ":443"],
+  ]) {
+    const { stdout, stderr } = run("sudo", args, { encoding: "utf8" });
+    report(stdout ?? "");
+    report(stderr ?? "");
+  }
 }
 
 async function until(label, read, timeout = 15000) {
@@ -176,8 +200,7 @@ export async function fixtures() {
         try {
           return await execute(order, input);
         } catch (error) {
-          if (input.op === "key_link")
-            console.error("First key link attempt failed", clean(error.message));
+          if (input.op === "key_link") keyLinkFailure(error);
           throw error;
         }
       };
