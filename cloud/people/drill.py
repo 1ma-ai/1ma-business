@@ -1,4 +1,12 @@
-import http.client
+from http.client import HTTPResponse, HTTPConnection
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import base64
+import fcntl
+import select
+import threading
+import time
+import errno
+import signal
 import json
 import os
 from pathlib import Path
@@ -32,17 +40,274 @@ if sys.argv[1:] == ["entry"]:
         print(s.makefile().readline())
     sys.exit()
 
-if sys.argv[1:] == ["probe"]:
+def door(slug):
+    s = socket.socket(socket.AF_UNIX)
+    s.settimeout(4)
+    s.connect("/run/1ma-door/" + slug + ".sock")
+    return s
+
+
+def http(slug, path, auth="", expected=200):
+    with door(slug) as s:
+        s.sendall(f"GET /{path} HTTP/1.1\r\nHost: localhost\r\nAuthorization: {auth}\r\nConnection: close\r\n\r\n".encode())
+        reply = http_client(s)
+        assert reply.status == expected, (path, reply.status)
+        return reply.read().decode()
+
+
+def http_client(s):
+    reply = HTTPResponse(s)
+    reply.begin()
+    return reply
+
+
+def websocket(slug, auth):
+    s = door(slug)
+    nonce = base64.b64encode(os.urandom(16)).decode()
+    s.sendall(f"GET / HTTP/1.1\r\nHost: localhost\r\nAuthorization: {auth}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: {nonce}\r\n\r\n".encode())
+    assert http_client(s).status == 101
+    assert not select.select([s], [], [], 0.1)[0]
+    return s
+
+
+def ended(s):
+    with s:
+        try:
+            assert s.recv(1) == b""
+        except ConnectionResetError:
+            pass
+
+
+def tcp(addr, port):
+    return socket.create_connection((addr, port), timeout=0.4)
+
+
+def unix(path):
+    s = socket.socket(socket.AF_UNIX)
+    s.settimeout(1)
+    s.connect(path)
+    return s
+
+
+def denied(call, *args):
+    try:
+        call(*args)
+    except OSError:
+        return
+    raise AssertionError((call.__name__, args))
+
+
+def model(address):
+    c = HTTPConnection("127.0.0.1", 18443, timeout=5)
+    c.request("POST", "/" + address, headers={"Authorization": Path("/run/1ma-model.key").read_text()})
+    return c.getresponse().status
+
+
+def probe(t):
+    import pty
     import urllib.request
+    home = Path.home()
+    assert os.getuid() == t["uid"]
+    assert t["unit"] in Path("/proc/self/cgroup").read_text()
+    action = t["action"]
+    if action == "touch":
+        (home / "alive").touch()
+        return
+    if action == "disk":
+        try:
+            with (home / "full").open("wb") as out:
+                for _ in range(80):
+                    out.write(bytes(1024 * 1024))
+        except OSError as e:
+            assert e.errno == errno.EDQUOT
+            return
+        raise AssertionError("no block limit")
+    if action == "inodes":
+        try:
+            for n in range(5000):
+                (home / str(n)).touch()
+        except OSError as e:
+            assert e.errno == errno.EDQUOT
+            return
+        raise AssertionError("no inode limit")
+    if action == "tasks":
+        done = threading.Event()
+        threads = []
+        try:
+            for _ in range(1100):
+                worker = threading.Thread(target=done.wait, args=(5,))
+                worker.start()
+                threads.append(worker)
+        except RuntimeError:
+            assert len(threads) > 900
+            return
+        finally:
+            done.set()
+        raise AssertionError("no task limit")
+    if action == "memory":
+        os.system("true")
+        Path("/proc/self/oom_score_adj").write_text("900")
+        block = bytearray(600 * 1024 * 1024)
+        assert block[0] == 0
+        return
+    if action == "unfiltered":
+        for ip, port in t["targets"]:
+            tcp(ip, port).close()
+        return
     assert Path("/etc/1ma-managed-sign-in").is_file()
     assert socket.gethostbyname("github.com")
     assert urllib.request.urlopen("https://github.com",timeout=8).status == 200
+    assert model(t["slug"]) == 200
+    assert model(t["other"]) == 401
+    master, slave = pty.openpty()
+    assert run("sh","-c","test -t 0 && echo terminal", stdin=slave) == "terminal"
+    (home / "own").write_text("own")
+    assert (home / "own").read_text() == "own"
+    for folder, name in t["files"]:
+        path = Path(folder) / name
+        denied(path.read_bytes)
+        denied(path.open, "ab")
+        denied(os.listdir, folder)
+    pid = t["pid"]
+    assert str(pid) not in os.listdir("/proc")
+    denied(Path(f"/proc/{pid}/cmdline").read_bytes)
+    denied(os.kill, pid, signal.SIGCONT)
+    for path in t["sockets"]:
+        denied(unix, path)
+    for ip, port in t["targets"] + [["127.0.0.1", t["browser"]], ["::1", t["port"]]]:
+        denied(tcp, ip, port)
+    denied(socket.socket, socket.AF_INET6, socket.SOCK_STREAM)
+    assert "NoNewPrivs:\t1" in Path("/proc/self/status").read_text()
+    for cmd in (["sudo","-n","true"], ["unshare","-U","true"], ["unshare","-n","true"],
+                ["systemd-run","--on-active=1h","true"], ["crontab","-"]):
+        result = subprocess.run(cmd, input=b"0 1 * * * true\n", capture_output=True, timeout=5)
+        assert result.returncode, cmd
+    assert run("/opt/1ma/test-id", "-u") == str(os.getuid())
+    denied(socket.socket, socket.AF_INET, socket.SOCK_RAW, socket.IPPROTO_ICMP)
+    print("isolation, gateway, DNS, https, terminal OK", file=sys.stderr)
+
+
+if sys.argv[1:] == ["probe"]:
+    probe(json.loads(Path("/opt/1ma/targets.json").read_text()))
     sys.exit()
+
+if sys.argv[1:] == ["fixture"]:
+    with socket.create_server(("0.0.0.0", 38896)) as s:
+        print("ready", flush=True)
+        while True:
+            s.accept()[0].close()
+
+
+class Gateway(BaseHTTPRequestHandler):
+    def do_POST(self):
+        slug = self.path[1:]
+        valid = slug in (a, b) and Path("/run/1ma-keys", slug).read_text() == self.headers["Authorization"]
+        self.send_response(200 if valid else 401)
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+def unit(slug):
+    return "1ma-person@" + slug + ".service"
+
+
+def pid(slug):
+    return int(run("systemctl", "show", "-p", "MainPID", "--value", unit(slug)))
+
+
+def user(slug, *args):
+    name = "1ma-p-" + slug
+    return run("setpriv", "--reuid=" + name, "--regid=" + name, "--clear-groups", *args)
+
+
+def home(slug):
+    return Path("/var/lib/1ma-homes", slug)
+
+
+def test(action, slug):
+    print(action, flush=True)
+    (root / "targets.json").write_text(json.dumps(dict(targets, action=action, slug=slug,
+        uid=int(run("id", "-u", "1ma-p-" + slug)), unit=unit(slug))))
+    return subprocess.run(["systemctl", "reload", unit(slug)]).returncode
+
+
+def fixture():
+    # A private network and a metadata address belonging only to this fixture.
+    run("ip", "netns", "add", "fixture")
+    run("ip", "link", "add", "fixture0", "type", "veth", "peer", "name", "eth0", "netns", "fixture")
+    run("ip", "addr", "add", "198.51.100.1/30", "dev", "fixture0")
+    run("ip", "link", "set", "fixture0", "up")
+    ns = ["ip", "-n", "fixture"]
+    run(*ns, "link", "set", "eth0", "up")
+    run(*ns, "addr", "add", "198.51.100.2/30", "dev", "eth0")
+    run(*ns, "route", "add", "default", "via", "198.51.100.1")
+    for ip in ["10.77.0.1", "169.254.169.254"]:
+        run(*ns, "addr", "add", ip + "/32", "dev", "eth0")
+        run("ip", "route", "replace", ip + "/32", "via", "198.51.100.2")
+    process = subprocess.Popen(["ip", "netns", "exec", "fixture", "python3", "-I", __file__, "fixture"],
+                               stdout=subprocess.PIPE)
+    assert process.stdout.readline() == b"ready\n"
+    return process
+
+
+def isolation():
+    global targets
+    gateway = ThreadingHTTPServer(("127.0.0.1",18443), Gateway)
+    threading.Thread(target=gateway.serve_forever, daemon=True).start()
+    run("ip","addr","add","192.0.2.1/32","dev","lo")
+    external = fixture()
+    listener = socket.create_server(("0.0.0.0", 0))
+    port = listener.getsockname()[1]
+    ipv6 = socket.create_server(("::1", port), family=socket.AF_INET6)
+    tcp("::1", port).close()
+    browser = int(user(b, "cat", home(b) / "port"))
+    sockets = ["/run/1ma-door/" + s + ".sock" for s in (a,b)]
+    sockets += ["/run/1ma-people.sock", "/run/dbus/system_bus_socket", "/run/systemd/private"]
+    for path in sockets:
+        unix(path).close()
+    files = []
+    for path in ["/var/lib/1ma", "/var/lib/1ma-proxy", "/var/lib/1ma-worker", "/var/log", "/opt/company"]:
+        folder = Path(path)
+        folder.mkdir(exist_ok=True)
+        (folder / "marker").write_text("outside")
+        files.append([path, "marker"])
+        assert "marker" in os.listdir(folder) and (folder / "marker").read_text() == "outside"
+    user(b, "ls", home(b))
+    user(b, "touch", home(b) / "marker")
+    user(b, "cat", home(b) / "marker")
+    files.append([str(home(b)), "marker"])
+    os.kill(pid(b), signal.SIGCONT)
+    assert Path(f"/proc/{pid(b)}/cmdline").read_bytes()
+    addresses = [["10.213.0.10",p] for p in (38886,38896,browser)]
+    addresses += [[ip,port] for ip in ("10.213.0.5","192.0.2.1")]
+    addresses += [[ip,38896] for ip in ("10.77.0.1","169.254.169.254")]
+    for ip, dest in addresses:
+        tcp(ip,dest).close()
+    targets = dict(other=b,pid=pid(b),sockets=sockets,files=files,targets=addresses,browser=browser,port=port)
+    # Positive controls from inside the very unit, with the filter removed.
+    run("nft","delete","table","inet","people")
+    try:
+        assert test("unfiltered", a) == 0
+    finally:
+        run("nft","-f","/etc/1ma-people/people.nft")
+    assert test("isolated",a) == 0
+    run("systemctl","restart","nftables")
+    assert test("after nft restart",a) == 0
+    external.terminate()
+    external.wait()
+    gateway.shutdown()
+    listener.close()
+    ipv6.close()
+
 
 print("admin", flush=True)
 admin = request("admin",name="A")
+a = admin["slug"]
 session = request("redeem", invite=admin["invite"])["session"]
-b = request("add",session=session,name="B")
+added = request("add",session=session,name="B")
+b = added["slug"]
 print("two people",flush=True)
-run("systemctl","reload","1ma-person@"+admin["slug"])
-print("internet",flush=True)
+assert http(a,"health") == http(b,"health") == "ok"
+isolation()
