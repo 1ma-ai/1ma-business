@@ -1,4 +1,4 @@
-import { mediaReply, mediaTurns } from "../bundle/media-smoke.mjs";
+import { mediaReply, mediaTurns, tableTurn } from "../bundle/media-smoke.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHmac } from "node:crypto";
@@ -246,6 +246,7 @@ export async function fixtures() {
       );
       assert.ok(asked);
       await mediaTurns(telegram, owner, until);
+      await tableTurn(telegram, group, staff, until);
       clean(telegram.calls);
       clean(controller.db.prepare("select * from audit").all());
       assert.ok(Date.now() - start < 900000);

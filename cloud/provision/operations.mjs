@@ -11,7 +11,7 @@ export const units = [
   "1ma-backup.timer",
   "1ma-backup.service",
 ];
-export const assistantVersion = 2;
+export const assistantVersion = 3;
 export const managed = ["template", "1ma-bots", "1ma-auto-updates", "provider-acp", ...units];
 const count = (n) => Number.isSafeInteger(n) && n >= 0;
 const record = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -70,9 +70,11 @@ export function forced(input) {
     return { op, phone };
   }
   if (op === "restore_settings") {
+    const version = Number(/^v(\d{1,4})$/u.exec(template)?.[1]);
     assert(
       keys(input, "op", "template", "settings") &&
-        (template === "v1" || template === "v" + assistantVersion) &&
+        version >= 1 &&
+        version <= assistantVersion &&
         record(settings),
     );
     for (const [key, value] of Object.entries(settings)) {

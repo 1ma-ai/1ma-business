@@ -156,7 +156,7 @@ export async function manage(input, sdk, agents, token, connector = connectorCli
       const current = await rpc("exportPackage", { botId: bots[0].id });
       if (current.id !== "team-assistant") throw Error();
       if (current.version === assistantVersion) return false;
-      if (current.version !== 1) throw Error();
+      if (current.version > assistantVersion) throw Error();
       timezone = current.timezone;
     }
     const result = await rpc("importPackage", {
