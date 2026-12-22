@@ -17,7 +17,7 @@ cp manifest.mjs policy.mjs provider.mjs service.mjs "$root/"
 mkdir -p "$root/cloud/"{proxy,setup,health,backup,provision}
 cp ../provision/{release,release-check.mjs} "$root/cloud/provision/"
 cp -a ../backup/{backup,restore,askpass,install,paths.json,restore.conf,*.service,*.timer} "$root/cloud/backup/"
-# Same Caddy build as plugins/1ma-gateway/src/binaries.ts.
+# Same Caddy build as core/plugins/1ma-gateway/src/binaries.ts.
 caddy=$RUNNER_TEMP/caddy.tar.gz
 curl -fsSL "https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_linux_amd64.tar.gz" -o "$caddy"
 echo "5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6175e5d22bbd997cc5177fb  $caddy" | sha256sum -c -

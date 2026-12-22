@@ -4,7 +4,7 @@ import { channel } from "node:diagnostics_channel";
 import { renameSync, writeFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { BOT_USER } from "../../e2e/bots/telegram.mjs";
+import { BOT_USER } from "../../core/e2e/bots/telegram.mjs";
 
 const sudo = (...args) => execFileSync("sudo", args, { encoding: "utf8" }).trim();
 const system = (...args) => sudo("systemctl", ...args);

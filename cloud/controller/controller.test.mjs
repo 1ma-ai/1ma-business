@@ -229,12 +229,13 @@ test("the installer refuses an untrusted source tree before attempting privilege
 });
 
 test("only verified main push runs change the durable desired release used by rollout", async (t) => {
-  const { chmodSync, mkdirSync, mkdtempSync, writeFileSync, readFileSync } =
+  const { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync, readFileSync } =
     await import("node:fs");
   const { execFileSync } = await import("node:child_process");
   const dir = mkdtempSync(join(tmpdir(), "promotion-"));
   const store = join(dir, "releases");
   const release = "c".repeat(40);
+  let revision = release;
   const run = {
     id: 123,
     event: "push",
@@ -272,7 +273,7 @@ esac`,
     const output = execFileSync(path, [runId, store], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
-      env: { PATH: dir + ":" + process.env.PATH, FIXTURE: dir, REVISION: release },
+      env: { PATH: dir + ":" + process.env.PATH, FIXTURE: dir, REVISION: revision },
     });
     const target = JSON.parse(output);
     const { promoted } = await import("../provision/install.mjs");
@@ -319,4 +320,14 @@ esac`,
   assert.deepEqual(await next.request({ op: "rollout" }), {
     results: [{ company: "lipa", result: "updated" }],
   });
+
+  // A later commit with the same core brings the same files under its own name.
+  revision = "d".repeat(40);
+  rmSync(join(dir, "refuse"));
+  script("bin/node", 'test "$2" = "' + revision + '"');
+  writeFileSync(join(dir, "run"), JSON.stringify({ ...run, head_sha: revision }));
+  next.promote = promote;
+  assert.deepEqual(await next.request({ op: "promote", runId: "123" }), { release: revision });
+  t.after(() => chmodSync(join(store, revision), 0o700));
+  assert.deepEqual(readdirSync(store).toSorted(), [release, revision]);
 });

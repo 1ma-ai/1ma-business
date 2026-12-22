@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { GH_ALLOW } from "./github-paths.mjs";
-import { Server, requireEnv, waitFor } from "../lib/servers.mjs";
+import { Server, requireEnv, waitFor } from "../../core/e2e/lib/servers.mjs";
 
 const root = requireEnv("E2E_ROOT");
 const pluginDir = path.resolve(import.meta.dirname, "../../plugins/1ma-superagent");

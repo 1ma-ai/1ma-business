@@ -3,7 +3,7 @@
   "version": "0.2.1",
   "private": true,
   "description": "1ma superagent: a work record of tasks and PRs on two 1ma servers, and the main bot's actions.",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",

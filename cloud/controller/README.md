@@ -9,7 +9,7 @@ For both installation and updates, start in a trusted root shell. Clone a fresh 
 ```sh
 umask 077
 checkout=$(mktemp -d /root/control.XXXXXXXX)
-git clone --no-checkout https://github.com/1ma-ai/1ma.git "$checkout"
+gh repo clone 1ma-ai/1ma-business "$checkout" -- --no-checkout
 cd "$checkout"
 git checkout --detach "$approved_sha"
 test "$(git rev-parse HEAD)" = "$approved_sha" || exit 1
@@ -34,7 +34,7 @@ Have the environment's startup run `/opt/1ma-control/start` once as root at boot
 
 ## Release
 
-A fresh installation cannot buy until a release is promoted. Configure the GitHub CLI under the controller account with a fine-grained token for `1ma-ai/1ma` only. Grant **Actions → Read-only** for workflow runs and artifacts. Set up storage, a whole domain as a primary DNS zone in the same project, policy and canary in private config.json and restart the controller. Example fields with illustrative prices and an inert endpoint follow.
+A fresh installation cannot buy until a release is promoted. Configure the GitHub CLI under the controller account with a fine-grained token for `1ma-ai/1ma-business` only. Grant **Actions → Read-only** for workflow runs and artifacts and **Contents → Read-only** for the checkout. Set up storage, a whole domain as a primary DNS zone in the same project, policy and canary in private config.json and restart the controller. Example fields with illustrative prices and an inert endpoint follow.
 
 ```json
 {

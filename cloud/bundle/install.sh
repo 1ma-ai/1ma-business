@@ -18,7 +18,7 @@ install_bundle() (
   cp -- "$artifact/$subject" "$staging/$subject"
   echo "$digest  $staging/$subject" | sha256sum -c -
   gh attestation verify "$staging/$subject" --bundle "$artifact/attestation.json" \
-    --repo 1ma-ai/1ma --signer-workflow 1ma-ai/1ma/.github/workflows/ci.yml \
+    --repo 1ma-ai/1ma-business --signer-workflow 1ma-ai/1ma-business/.github/workflows/ci.yml \
     --source-ref "$ref" --source-digest "$revision" --deny-self-hosted-runners
   mkdir "$staging/release"
   if [[ $kind == worker ]]; then

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Manage company servers and restore deleted servers for 7 days.",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "files": [
     "PLUGIN_OVERVIEW.md"
   ],

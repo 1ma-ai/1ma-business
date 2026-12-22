@@ -1,58 +1,42 @@
 name: CI
 
+# Minutes of a private repository are paid: one job checks everything that does
+# not need its own machine, and the company jobs start only for their files.
+# They sign with the public Sigstore log, so they also wait for the repository
+# variable COMPANY_BUILD to be "on".
 on:
   push:
     branches: [main]
   pull_request:
   schedule:
-    # Weekly drift check against the newest bb release.
     - cron: "0 6 * * 1"
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
   check:
     name: Lint, typecheck, test, build
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      company: ${{ steps.paths.outputs.company }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run check:marketplace
-      - run: pnpm run check:brand
-      - run: pnpm run lint
-      - run: pnpm run format:check
-      - run: pnpm run typecheck
-      - run: pnpm run test
-      - run: pnpm run test:scripts
-      - name: Build every plugin with the pinned bb
-        run: pnpm run build
-      - name: Install and build every plugin the way bb installs it from git
-        run: pnpm run check:git-install
-
-  workflows:
-    name: Workflow files are valid
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    env:
-      ACTIONLINT_VERSION: 1.7.12
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+          submodules: true
+          fetch-depth: 2
       - name: Lint workflow files with actionlint
         env:
           GH_TOKEN: ${{ github.token }}
+          ACTIONLINT_VERSION: 1.7.12
         run: |
           set -euo pipefail
           archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
@@ -61,55 +45,53 @@ jobs:
           (cd "$RUNNER_TEMP" && grep " $archive\$" "actionlint_${ACTIONLINT_VERSION}_checksums.txt" | sha256sum -c -)
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check
+      - name: Build every plugin with the pinned bb
+        run: pnpm run build
+      - name: Install and build every plugin the way bb installs it from git
+        run: pnpm run check:git-install
+      - id: paths
+        name: Look for changes of the company bundle
+        env:
+          COMPANY_BUILD: ${{ vars.COMPANY_BUILD }}
+        run: |
+          node scripts/lib/company-changed.mjs
+          if [[ $COMPANY_BUILD != on ]]; then
+            echo "::warning::COMPANY_BUILD is not on: the company bundle is neither built nor tested"
+          fi
 
-  company-paths:
-    name: Company bundle inputs
-    if: github.event_name != 'schedule'
-    permissions:
-      contents: read
+  newest-core:
+    name: Check against the newest public main
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      changed: ${{ steps.paths.outputs.changed }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2
-      - id: paths
-        env:
-          PATHS: |
-            cloud/bundle/**
-            cloud/worker/**
-            cloud/proxy/**
-            cloud/setup/**
-            desktop/**
-            brand/**
-            cloud/controller/**
-            cloud/provision/**
-            plugins/1ma-brand/**
-            plugins/1ma-theme/**
-            plugins/1ma-server-switcher/**
-            plugins/1ma-auto-updates/**
-            plugins/1ma-bots/**
-            plugins/1ma-sidebar/**
-            e2e/lib/**
-            e2e/bots/telegram.mjs
-            package.json
-            pnpm-workspace.yaml
-            pnpm-lock.yaml
-            scripts/lib/changed-paths.mjs
-            .github/workflows/ci.yml
-            .github/workflows/desktop.yml
-            !desktop/**/*.md
-        run: node scripts/lib/changed-paths.mjs
+          submodules: true
+      - run: git submodule update --remote core
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check
+      - run: pnpm run build
 
   # Same package as Desktop through the pack step. Keep build dependencies
   # and the code under test out of the job with signing permissions.
   company-build:
     name: Build the company bundle
-    needs: company-paths
-    if: needs.company-paths.outputs.changed == 'true'
+    needs: check
+    if: needs.check.outputs.company == 'true' && vars.COMPANY_BUILD == 'on'
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -121,24 +103,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24.x"
       - name: Install the desktop tooling
-        working-directory: ${{ github.workspace }}
+        working-directory: core
         run: |
           corepack enable
           pnpm install --frozen-lockfile --ignore-scripts --filter 1ma-desktop-tooling
       - name: Prepare bb with the 1ma patches, assets and rebrand
         working-directory: ${{ github.workspace }}
         run: |
-          node desktop/scripts/prepare.mjs --out bb-src
-          # bb-src sits inside this checkout; drop the tooling's packages so bb resolves only its own.
-          rm -rf node_modules desktop/node_modules
+          node core/desktop/scripts/prepare.mjs --out bb-src
+          rm -rf core/node_modules core/desktop/node_modules
       - name: Number the build (the next bb patch, as a prerelease naming this run)
         run: |
           set -euo pipefail
-          version="$(node "$GITHUB_WORKSPACE/desktop/scripts/version.mjs" next \
+          version="$(node "$GITHUB_WORKSPACE/core/desktop/scripts/version.mjs" next \
             "$(jq -r .version packages/bb-app/package.json)" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT")"
           node scripts/bump-version.mjs "$version"
           jq --arg version "$version" '.version = $version' 1ma-provenance.json > "$RUNNER_TEMP/provenance.json"
@@ -152,12 +134,12 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.PNPM_STORE }}
-          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('desktop/upstream.json') }}
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/desktop/upstream.json') }}
           restore-keys: pnpm-store-${{ runner.os }}-${{ runner.arch }}-
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --prefer-offline
       - name: Put the 1ma plugins in as built-in plugins
-        run: node "$GITHUB_WORKSPACE/desktop/scripts/embed-plugins.mjs" "$PWD"
+        run: node "$GITHUB_WORKSPACE/core/desktop/scripts/embed-plugins.mjs" "$PWD"
       - name: Build the server package and smoke-test its tarball, as bb does before publishing
         run: pnpm exec turbo run smoke:tarball --filter=bb-app --force --output-logs=new-only
       - name: Pack the server package
@@ -207,26 +189,27 @@ jobs:
     needs: company-build
     permissions:
       contents: read
-      attestations: write
       id-token: write
-      artifact-metadata: write
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.x"
+      - name: Install the signing library
+        working-directory: cloud/attest
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: company-unsigned
           path: ${{ runner.temp }}/company
-      - id: sign
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-path: |
-            ${{ runner.temp }}/company/company.tgz
-            ${{ runner.temp }}/company/opencode
-            ${{ runner.temp }}/company/manifest.json
-      - env:
-          SIGNATURE: ${{ steps.sign.outputs.bundle-path }}
-        run: cp "$SIGNATURE" "$RUNNER_TEMP/company/attestation.json"
+      - name: Sign with the public Sigstore
+        run: >-
+          node cloud/attest/attest.mjs "$RUNNER_TEMP/company/attestation.json"
+          "$RUNNER_TEMP/company/company.tgz" "$RUNNER_TEMP/company/opencode" "$RUNNER_TEMP/company/manifest.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: company-linux-x64
@@ -239,16 +222,10 @@ jobs:
         with:
           name: next-unsigned
           path: ${{ runner.temp }}/next
-      - id: sign-next
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-path: |
-            ${{ runner.temp }}/next/company.tgz
-            ${{ runner.temp }}/company/opencode
-            ${{ runner.temp }}/next/manifest.json
-      - env:
-          SIGNATURE: ${{ steps.sign-next.outputs.bundle-path }}
-        run: cp "$SIGNATURE" "$RUNNER_TEMP/next/attestation.json"
+      - name: Sign the second build
+        run: >-
+          node cloud/attest/attest.mjs "$RUNNER_TEMP/next/attestation.json"
+          "$RUNNER_TEMP/next/company.tgz" "$RUNNER_TEMP/company/opencode" "$RUNNER_TEMP/next/manifest.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: company-upgrade-fixture
@@ -268,6 +245,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24.x"
@@ -275,7 +253,7 @@ jobs:
         with:
           name: company-linux-x64
           path: ${{ runner.temp }}/company
-      - run: node scripts/lib/test-temp-dir.mjs bash cloud/bundle/smoke.sh
+      - run: node core/scripts/lib/test-temp-dir.mjs bash cloud/bundle/smoke.sh
 
   company-vm:
     name: Provision the company VM
@@ -288,6 +266,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24.x"
@@ -299,35 +278,18 @@ jobs:
         with:
           name: company-upgrade-fixture
           path: ${{ runner.temp }}/next
-      - run: node scripts/lib/test-temp-dir.mjs bash cloud/controller/permissions.sh
+      - run: node core/scripts/lib/test-temp-dir.mjs bash cloud/controller/permissions.sh
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: |
           pnpm --filter bb-plugin-1ma-cloud install --frozen-lockfile
           pnpm --filter bb-plugin-1ma-cloud exec tsc --noEmit false --outDir dist
       - name: Create a company, answer staff and exercise watch and repair
-        run: node scripts/lib/test-temp-dir.mjs bash cloud/provision/smoke.sh
-
-  bb-latest:
-    name: Build against latest bb (drift check)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm add -D -w bb-app@latest
-      - run: pnpm run typecheck
-      - run: pnpm run build
+        run: node core/scripts/lib/test-temp-dir.mjs bash cloud/provision/smoke.sh
 
   cloud-worker:
     name: Cloud worker isolation
+    needs: check
+    if: needs.check.outputs.company == 'true' && vars.COMPANY_BUILD == 'on'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:
@@ -336,6 +298,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -346,7 +309,7 @@ jobs:
           set -euo pipefail
           version=0.52.1-1ma.50498869528.1
           archive="1ma-server-$version.tgz"
-          gh release download "desktop/v$version" --pattern "$archive" --dir "$RUNNER_TEMP"
+          gh release download "desktop/v$version" --repo 1ma-ai/1ma --pattern "$archive" --dir "$RUNNER_TEMP"
           echo "853c6b55b8782755f62fd7cb3f0cbd5e2b61f4caeffed9210f80121d1a514b73  $RUNNER_TEMP/$archive" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/package"
           echo '{"private":true}' > "$RUNNER_TEMP/package/package.json"
@@ -375,7 +338,7 @@ jobs:
           target=/opt/worker-fixture
           sudo mkdir "$target"
           sudo cp -a "$RUNNER_TEMP/package/node_modules" "$target/"
-          sudo cp --parents -r cloud/worker/test e2e/lib/servers.mjs scripts/lib/test-temp-dir.mjs "$target/"
+          sudo cp --parents -r cloud/worker/test core/e2e/lib/servers.mjs core/scripts/lib/test-temp-dir.mjs "$target/"
           cd "$target"
           sudo -Hu cloud-service env GITHUB_ACTIONS=true PATH="$(dirname "$(command -v node)"):/usr/bin:/bin" \
-            node scripts/lib/test-temp-dir.mjs node cloud/worker/test/isolation.mjs
+            node core/scripts/lib/test-temp-dir.mjs node cloud/worker/test/isolation.mjs

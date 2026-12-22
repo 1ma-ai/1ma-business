@@ -2,13 +2,16 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { coreCommit } from "./core.mjs";
 import { digest, inventory, json } from "./manifest.mjs";
 import { registrations } from "./policy.mjs";
 
 const [root, provenance, tarball, opencode, checksum, executable] = process.argv.slice(2);
-const { oneMaCommit: source, upstream, version, patches } = json(provenance);
-assert.equal(source, process.env.GITHUB_SHA);
-assert.deepEqual(upstream, json("../../desktop/upstream.json"));
+const source = process.env.GITHUB_SHA;
+const { oneMaCommit: core, upstream, version, patches } = json(provenance);
+assert.match(source, /^[0-9a-f]{40}$/);
+assert.equal(core, coreCommit("../.."), "the server was built from another commit of core");
+assert.deepEqual(upstream, json("../../core/desktop/upstream.json"));
 const server = join(root, "node_modules/bb-app");
 assert.equal(json(join(server, "package.json")).version, version);
 const plugins = {};
@@ -24,14 +27,19 @@ for (const name of readdirSync(dir)) {
   if (calls) found[name] = calls.length;
 }
 assert.deepEqual(found, registrations, "review the plugin route inventory for this build");
-const embedded = json("../../desktop/embedded-plugins.json");
+const embedded = json("../../core/desktop/embedded-plugins.json");
 for (const name of embedded)
-  assert.equal(plugins[name], json("../../plugins/" + name + "/package.json").version);
-const patchTree = execFileSync("git", ["rev-parse", "HEAD:desktop/patches"], {
-  encoding: "utf8",
-}).trim();
+  assert.equal(plugins[name], json("../../core/plugins/" + name + "/package.json").version);
+const patchTree = execFileSync(
+  "git",
+  ["-C", "../../core", "rev-parse", core + ":desktop/patches"],
+  {
+    encoding: "utf8",
+  },
+).trim();
 const manifest = {
   source,
+  core,
   bb: upstream.tag,
   upstream: upstream.commit,
   patchTree,

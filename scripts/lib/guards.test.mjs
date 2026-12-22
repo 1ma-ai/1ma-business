@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { checkPluginsDesign, plainRedText } from "../../core/desktop/scripts/design-inventory.mjs";
+import { stalePluginCopies } from "../../core/desktop/scripts/registry.mjs";
+import { testCommands, withoutOwnTempDir } from "../../core/scripts/lib/test-commands.mjs";
+
+// The checks core runs on its own plugins, on the plugins of this repository.
+const root = fileURLToPath(new URL("../..", import.meta.url));
+
+test("corners, shadows and quiet text match design/plugins.json", () => {
+  checkPluginsDesign(root, { lockPath: path.join(root, "design/plugins.json") });
+});
+
+test("errors are written in the red meant for text", () => {
+  const { own, wrong } = plainRedText(root);
+  assert.ok(own.includes("1ma-superagent/app.tsx"));
+  assert.deepEqual(wrong, []);
+});
+
+test("component copies equal the registry of core", () => {
+  const { compared, stale } = stalePluginCopies(root);
+  assert.ok(compared > 0);
+  assert.deepEqual(stale, []);
+});
+
+test("every test command runs with its own temporary folder", async () => {
+  const commands = testCommands(root);
+  assert.deepEqual(commands.map(({ name }) => name).toSorted(), [
+    "plugins/1ma-cloud test",
+    "plugins/1ma-superagent test",
+    "test:scripts",
+  ]);
+  for (const item of commands) assert.equal(await withoutOwnTempDir(item), null, item.name);
+});
