@@ -1,6 +1,6 @@
 // Temporary person API. Package 4 replaces both ends with bb's local API.
 import { randomBytes, createHash } from "node:crypto";
-import { constants, openSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { constants, openSync, readSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 
@@ -10,14 +10,21 @@ const endpoint = "http://127.0.0.1:38886/";
 const action = process.argv[2];
 if (action) {
   const fd = openSync(file, constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  const authorization = readFileSync(fd, "utf8");
+  const bytes = Buffer.alloc(65);
+  if (readSync(fd, bytes) !== 64) process.exit(1);
+  const authorization = bytes.toString("utf8", 0, 64);
+  if (!/^[a-f0-9]{64}$/.test(authorization)) process.exit(1);
   const res = await fetch(endpoint + action, {
     headers: { authorization },
     method: "POST",
     redirect: "error",
     signal: AbortSignal.timeout(2000),
   });
-  const reply = await res.text();
+  let reply = "";
+  for await (const chunk of res.body) {
+    if (reply.length + chunk.length > 64) process.exit(1);
+    reply += Buffer.from(chunk).toString("utf8");
+  }
   if (!res.ok || (action === "mint" ? !/^[a-f0-9]{64}$/.test(reply) : reply !== "ok"))
     process.exit(1);
   process.stdout.write(reply);

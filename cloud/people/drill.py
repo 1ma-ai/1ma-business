@@ -4,7 +4,6 @@ import base64
 import fcntl
 import select
 import threading
-import time
 import errno
 import signal
 import json
@@ -385,6 +384,11 @@ def life():
     global session
     print("expiry, reuse, reset",flush=True)
     request("remove",session=session,slug=a,refused=True)
+    request("link",session=session,refused=True)
+    request("list",session="invalid",refused=True)
+    for value in (admin["invite"], added["invite"], session):
+        assert value not in (state/"links.json").read_text()
+        assert value not in (state/"registry.json").read_text()
     change("links",lambda db: db["invites"][b].update(until=0))
     request("redeem",invite=added["invite"],refused=True)
     expired = relink(b)
@@ -418,6 +422,22 @@ def life():
     no_access(b)
     assert subprocess.run(["systemctl","start",unit(b)]).returncode
     assert subprocess.run(["systemctl","start","1ma-person-door@"+b+".socket"]).returncode
+    no_access(b)
+    # Give the removed fixture a dummy file for the bind mount. Removing
+    # only the start gate now makes the same forbidden start succeed.
+    gate = Path("/run/systemd/system", "1ma-person-net@" + b + ".service.d")
+    gate.mkdir()
+    key = Path("/run/1ma-keys", b)
+    key.touch()
+    assert subprocess.run(["systemctl","start",unit(b)]).returncode
+    (gate/"control.conf").write_text("[Service]\nExecStartPre=\n")
+    run("systemctl","daemon-reload")
+    run("systemctl","start",unit(b))
+    assert pid(b)
+    run("systemctl","stop","1ma-person-net@" + b)
+    key.unlink()
+    (gate/"control.conf").unlink()
+    run("systemctl","daemon-reload")
     no_access(b)
     print("return, erase, never reuse",flush=True)
     pair(relink(b))
@@ -489,8 +509,6 @@ console.log = (...args) => {step(); log(...args);};
             else:
                 assert result.returncode == -signal.SIGKILL and result.stdout == ""
             run(*node,"sweep")
-            if verb in ("admin","link","remove","redeem"):
-                time.sleep(2.1)
             if verb == "remove":
                 no_access(active)
                 relink(active)

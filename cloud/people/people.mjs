@@ -258,10 +258,13 @@ async function start(slug, person) {
     closeDoor(slug);
     ensureAccount(slug, person);
   }
-  await change((db) => {
+  await change((db, auth) => {
     requireThat(allowed(lookup(db, slug), "run"));
+    if (person.state === "resetting") revoke(auth, slug);
     issueKey(slug, person);
   });
+  // An interrupted private restart can exhaust the crash restart budget.
+  if (person.state === "resetting") system("reset-failed", "1ma-person*@" + slug + ".*");
   system("start", server(slug));
   await ready(slug);
   if (person.state === "resetting") {
@@ -305,7 +308,6 @@ async function link(req) {
         requireThat(Object.values(db.people).filter((p) => allowed(p, "run")).length < 15, "Full");
       person.state = "resetting";
       delete person.stopped;
-      revoke(auth, target);
     }
     if (admin) db.admin = target;
     return target;
@@ -355,7 +357,6 @@ async function remove(req) {
       p.removedAt = Date.now();
       p.eraseAt = p.removedAt + 30 * day;
     }
-    revoke(auth, slug);
     return p;
   });
   if (!person.stopped) await finishRemoval(slug, person);
@@ -363,9 +364,12 @@ async function remove(req) {
 }
 async function finishRemoval(slug, person) {
   shut(slug, person);
-  await change((db) => {
+  await change((db, auth) => {
     const p = lookup(db, slug);
-    if (p.state === "removed") p.stopped = true;
+    if (p.state === "removed") {
+      revoke(auth, slug);
+      p.stopped = true;
+    }
   });
 }
 function eraseBackups() {
