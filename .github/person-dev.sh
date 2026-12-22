@@ -13,7 +13,7 @@ if [ "$PART" = green ]; then
   exit 0
 fi
 # The other parts need the same machine, not the green proof once more.
-sed '/^if ! REST=60 drill/,$d; /playwright/d' cloud/people/test/person.sh >cloud/people/test/setup.sh
+sed '/^drill() {/,$d; /playwright/d' cloud/people/test/person.sh >cloud/people/test/setup.sh
 bash cloud/people/test/setup.sh
 root=/opt/company/service
 drill() {
