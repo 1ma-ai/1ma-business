@@ -1,6 +1,6 @@
 # Company model service
 
-One company VM, one OpenAI-compatible HTTPS chat-completions endpoint, one permitted model. The worker sees only the alias `company`, a random VM credential, a loopback port and the token limits. An untrusted worker can spend up to the company limit. It cannot issue setup links or obtain the vendor credential. Root, the verified runtime, the configured model vendor and the authenticated Telegram client are trusted. Root access to the VM is equivalent to access to the key. Never expose a shell, a filesystem browser, process memory, raw backups or a generic command interface to an operator or agent.
+One company VM, one OpenAI-compatible HTTPS chat-completions endpoint, one permitted model. Each worker sees only the alias `company`, a random VM credential, a loopback port and the token limits. An untrusted worker can spend up to the company limit. It cannot issue setup links or obtain the vendor credential. Root, the verified runtime, the configured model vendor and the authenticated Telegram client are trusted. Root access to the VM is equivalent to access to the key. Never expose a shell, a filesystem browser, process memory, raw backups or a generic command interface to an operator or agent.
 
 ## Provisioning contract
 
@@ -31,23 +31,35 @@ The installer creates two non-login users, installs a dedicated Node runtime and
 
 ## Spend and reporting
 
-Use integer nanodollars for the monthly limit, rates per token and costs. Require a vendor-enforced hard **combined** context bound, one completion per request, reliable prompt and completion counts including billed reasoning, flat per-token prices and no additional fees. Configure the full bound and maximum applicable rates. Do not admit a vendor until these assumptions have been verified. This is a text and function-calling adapter. It sends a single non-streaming request and adapts the final answer to OpenCode's event stream. No arbitrary routes, vendor headers, redirects, provider overrides or paid vendor tools.
+Use integer nanodollars for the monthly limit, rates per token and costs. Require a vendor-enforced hard **combined** context bound, one completion per request, reliable prompt and completion counts including billed reasoning, flat per-token prices and no additional fees. Configure the full bound and maximum applicable rates. Do not admit a vendor until these assumptions have been verified. This is a text and function-calling adapter. The vendor must enforce `max_tokens` and return a chat completion stream with usage when asked for `stream_options.include_usage`. The gateway makes one such request for every chat and setup check. It sends filtered deltas to streaming clients under its own ID and the model alias `company`. For other clients it assembles one answer, joining tool calls by index. The gateway stops a reply if a piece contains the vendor key. It checks each piece separately. A broken stream never gets a successful `[DONE]` marker. No arbitrary routes, vendor headers, redirects, provider overrides or paid vendor tools.
 
 OpenCode declares text-only model input so inline images stay out of requests, including on later turns. The proxy also replaces image and PDF parts in compatible chat requests with text notes before dispatch. Unsupported or malformed content parts still fail validation.
 
 OpenCode receives the combined context window for automatic compaction. Both the worker and the proxy cap a reply at half the window or 8192 tokens, whichever is smaller. Verify that the vendor accepts this cap and that the window fits the initial system prompt, the configured tool schemas and a reply. OpenCode counts them before the first turn. The policy's `output` field is a price per token. The upstream deadline is 280 seconds, below the 290-second proxy socket timeout and OpenCode 2.6.4’s 300-second default header timeout.
 
-A single SQLite insert reserves the entire window at the higher rate before each attempt, including key checks. If even one full reservation does not fit, smaller calls are also refused before dispatch and no row is added. Periods follow UTC dispatch time. Require the vendor to leave refused calls unbilled.
+One conditional SQLite insert reserves `C × i + min(C, M) × max(0, o − i)` before dispatch. Here C is the combined window, M the enforced answer cap on this request, i the input rate and o the output rate. This prices the entire window as input and adds the largest possible premium for output. The one-token key check uses the same rule. A request that does not fit gets HTTP 402 without a ledger row. Periods follow UTC dispatch time.
 
-The `usage` table in `/var/lib/1ma-proxy/usage.db` contains ISO UTC `time`, configured `model`, `purpose` (setup/chat), `input` and `output` token counts, `cost` and `outcome`. Sum all costs for the amount counted against the limit. Only `ok` rows have measured usage.
+The `usage` table in `/var/lib/1ma-proxy/usage.db` contains ISO UTC `time`, `slug` (empty for bots and setup), configured `model`, `purpose` (setup/chat), `input` and `output` token counts, `cost` and `outcome`. Sum all costs for the amount counted against the limit.
 
-| Outcome       | Meaning                                                                           | Token counts  | Cost                  |
-| ------------- | --------------------------------------------------------------------------------- | ------------- | --------------------- |
-| `ok`          | Validated completion                                                              | Vendor counts | Calculated from usage |
-| `key-refused` | Vendor returned 401 or 403                                                        | Null          | Zero                  |
-| `refused`     | Vendor returned other non-2xx except 504 or 524                                   | Null          | Zero                  |
-| `unknown`     | HTTP 504 or 524, local timeout, lost reply, invalid or oversized success response | Null          | Full reservation      |
-| `reserved`    | In progress or interrupted before reconciliation                                  | Null          | Full reservation      |
+| Outcome       | Meaning                                                                                    | Token counts  | Cost                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------ | ------------- | ------------------------------------------------------------------------- |
+| `ok`          | Finished stream with usage, even if the client disconnected                                | Vendor counts | Actual cost. If the vendor exceeds either bound, at least the reservation |
+| `key-refused` | Vendor returned 401 or 403                                                                 | Null          | Zero                                                                      |
+| `refused`     | Failure to connect or other unbilled HTTP refusal                                          | Null          | Zero                                                                      |
+| `unknown`     | HTTP 504 or 524, ambiguous timeout, lost stream, missing usage, invalid or oversized reply | Null          | Full reservation                                                          |
+| `reserved`    | In progress or interrupted before reconciliation                                           | Null          | Full reservation                                                          |
+
+The hard limit depends on the vendor honoring those bounds and leaving refused calls unbilled. OpenCode gets HTTP 424 for a missing or rejected key, 429 with a retry delay for throttling, and 503 for provider failures. Ambiguous failures and deterministic rejections set `x-should-retry: false`.
+
+## Employee access
+
+The model listener accepts only `POST /v1/chat/completions`. It checks the bot bearer credential or looks up `/run/1ma-model-people/<SHA-256 of the bearer key in lowercase hex>` before reading the body. The helper owns that directory and grants read access only to the gateway. Each file contains one slug. The helper removes the mapping on shutdown and recreates it at boot. The gateway keeps no credential cache.
+
+Bots keep their 2 MiB body limit. Employees can send 16 MiB including attachments. The listener accepts 128 connections, with at most two pending requests per person and 24 across people. Bot requests have 32 independent slots. The 1536 MiB unit limit allows for 384 MiB of employee uploads and 64 MiB of bot uploads, plus parsing, outgoing requests, stream buffers and the runtime.
+
+## Private key management
+
+Root uses HTTP over `/run/1ma-proxy/admin.sock`. `GET /state` returns `{provider, connected, lastRefused}`. The last definitive key result is read from the ledger. `POST /key` takes `{"key":"…"}` and returns an empty 204 on save, 422 if verification failed or 429 if the monthly limit prevented verification. A failed check leaves the saved key untouched. The controller sends a key only for the owner’s `1ma cloud ai-key <company>` operation. Never include a key in arguments or diagnostics.
 
 ## Enrollment
 

@@ -38,7 +38,7 @@ test("setup, model and enrollment listeners are separate and only a tested key s
       input: 2,
       output: 3,
       context: 100,
-      limit: 330,
+      limit: 279,
     },
   });
   const dir = mkdtempSync(join(tmpdir(), "proxy-"));
@@ -50,10 +50,14 @@ test("setup, model and enrollment listeners are separate and only a tested key s
     calls++;
     if (opts.headers.authorization !== "Bearer " + secret)
       return new Response(opts.headers.authorization, { status: 401 });
-    return Response.json({
-      choices: [{ message: { content: "ok" }, finish_reason: "stop" }],
-      usage: { prompt_tokens: 12, completion_tokens: 2 },
-    });
+    return new Response(
+      "data: " +
+        JSON.stringify({
+          choices: [{ delta: { content: "ok" }, finish_reason: "stop" }],
+          usage: { prompt_tokens: 12, completion_tokens: 1 },
+        }) +
+        "\n\ndata: [DONE]\n\n",
+    );
   };
   const open = () =>
     new Gateway(new DatabaseSync(ledger), config.policy, worker.key, provider, file);
@@ -128,7 +132,7 @@ test("setup, model and enrollment listeners are separate and only a tested key s
       body: JSON.stringify(prompt),
     });
   assert.equal((await ask()).status, 200);
-  assert.equal((await ask()).status, 429);
+  assert.equal((await ask()).status, 402);
   assert.equal(calls, 3);
   assert.ok(!readFileSync(ledger).includes(secret));
 });

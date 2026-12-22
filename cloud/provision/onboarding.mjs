@@ -109,21 +109,21 @@ export async function fixtures() {
       assert.equal(input.model, "fixture");
       const media = webhookReply(input) ?? mediaReply(input);
       asked ||= body.includes("How many minutes in two hours");
-      res.setHeader("content-type", "application/json");
-      res.end(
-        JSON.stringify({
-          choices: [
-            {
-              index: 0,
-              finish_reason: media?.tool_calls ? "tool_calls" : "stop",
-              message: media?.tool_calls
-                ? media
-                : { role: "assistant", content: media ?? (asked ? "120 minutes" : "OK") },
-            },
-          ],
-          usage: { prompt_tokens: 12, completion_tokens: 2, total_tokens: 14 },
-        }),
-      );
+      assert.equal(input.stream, true);
+      assert.equal(input.stream_options?.include_usage, true);
+      const delta = media?.tool_calls
+        ? { ...media, tool_calls: media.tool_calls.map((call, index) => ({ ...call, index })) }
+        : { role: "assistant", content: media ?? (asked ? "120 minutes" : "OK") };
+      res.setHeader("content-type", "text/event-stream");
+      const send = (chunk) => res.write("data: " + JSON.stringify(chunk) + "\n\n");
+      send({ choices: [{ index: 0, delta, finish_reason: null }] });
+      send({
+        choices: [
+          { index: 0, delta: {}, finish_reason: media?.tool_calls ? "tool_calls" : "stop" },
+        ],
+      });
+      send({ choices: [], usage: { prompt_tokens: 12, completion_tokens: 1, total_tokens: 13 } });
+      res.end("data: [DONE]\n\n");
     },
   );
   model.listen(18444, "127.0.0.1");
@@ -171,7 +171,23 @@ export async function fixtures() {
       );
       await until("enrollment", () => sent((p) => p.reply_markup?.remove_keyboard));
       await sleep(61000);
-      await controller.tick();
+      const execute = controller.execute;
+      controller.execute = async (order, input) => {
+        try {
+          return await execute(order, input);
+        } catch (error) {
+          if (input.op === "key_link")
+            console.error("First key link attempt failed", clean(error.message));
+          throw error;
+        }
+      };
+      try {
+        await controller.tick();
+      } finally {
+        controller.execute = execute;
+      }
+      if (controller.get("lipa").linkFailures)
+        throw Error("Setup unavailable on the first key link attempt");
       assert.equal((await status()).pairCode, undefined);
       const invite = await until("key link", () =>
         sent((p) => p.reply_markup?.inline_keyboard?.[0][0].web_app),
@@ -193,6 +209,8 @@ export async function fixtures() {
       await until("key confirmation", () =>
         sent((p) => p.chat_id === owner.id && p.text.includes("Key saved")),
       );
+      const saved = await controller.request({ op: "ai_key", company: "lipa", key });
+      assert.equal(clean(saved).ok, true);
       const group = { id: -555, type: "group", title: "Team" };
       telegram.join(owner, group);
       await until("group greeting", () => sent((p) => p.chat_id === group.id));

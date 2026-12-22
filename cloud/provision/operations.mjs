@@ -21,6 +21,14 @@ const keys = (obj, ...names) =>
 export function forced(input) {
   assert(record(input));
   const { op, lines, phone, template, settings } = input;
+  if (op === "ai_key") {
+    assert(
+      keys(input, "op", "key") &&
+        typeof input.key === "string" &&
+        /^[!-~]{12,512}$/u.test(input.key),
+    );
+    return { op, key: input.key };
+  }
   if (op === "connector_add") {
     const { kind, content } = input;
     assert(keys(input, "op", "kind", "content") && ["email", "webhook"].includes(kind));
@@ -145,6 +153,10 @@ export function projectHealth(value) {
 export const priorities = ["emergency", "alert", "critical", "error"];
 export function receipt(input, value) {
   switch (input.op) {
+    case "ai_key":
+      if (["key_refused", "limit_reached"].includes(value.reason)) return { reason: value.reason };
+      assert(value.ok === true);
+      return { ok: true };
     case "snapshots":
       assert(Array.isArray(value.snapshots) && value.snapshots.length <= 100);
       return {

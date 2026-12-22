@@ -512,3 +512,75 @@ test("startup prunes obsolete promotions but keeps configured, active, powered-o
     ...["a", "b", "c", "d"].map((n) => n.repeat(40)),
   ]);
 });
+
+test("ai_key uses SSH stdin, only the pinned generation appears in argv", async (t) => {
+  const { execute } = await import("./transport.mjs");
+  const { forced } = await import("./operations.mjs");
+  const { mkdtempSync } = await import("node:fs");
+  const dir = mkdtempSync(join(tmpdir(), "ssh-"));
+  const path = process.env.PATH;
+  t.after(() => {
+    process.env.PATH = path;
+  });
+  const generation = "a".repeat(32);
+  const input = { op: "ai_key", key: "fixture-vendor-never-disclose" };
+  assert.throws(() => forced({ ...input, company }));
+  assert.throws(() => forced({ ...input, key: "bad\nheader" }));
+  writeFileSync(
+    join(dir, "ssh"),
+    `#!/bin/sh
+exec "${process.execPath}" -e 'console.log(JSON.stringify({args:process.argv.slice(1),body:JSON.parse(require("fs").readFileSync(0))}))' -- "$@"
+`,
+    { mode: 0o700 },
+  );
+  process.env.PATH = dir + ":" + path;
+  const { args, body } = await execute(
+    "identity",
+    { ip: "127.0.0.1", generation, hostKey: config.key },
+    forced(input),
+  );
+  assert.equal(args.at(-1), "operate-" + generation);
+  assert.ok(!JSON.stringify(args).includes(input.key));
+  assert.deepEqual(body, input);
+});
+for (const [status, reason] of [
+  [204, undefined],
+  [422, "key_refused"],
+  [429, "limit_reached"],
+  [500, "unavailable"],
+  [0, "unavailable"],
+])
+  test(
+    "ai_key projects the private socket result " + status + " and never records the credential",
+    async (t) => {
+      const { saveAiKey } = await import("./vm.mjs");
+      const { mkdtempSync } = await import("node:fs");
+      const path = join(mkdtempSync(join(tmpdir(), "admin-")), "key.sock");
+      const key = "fixture-vendor-never-disclose";
+      let received;
+      if (status) {
+        const server = createServer(async (req, res) => {
+          let body = "";
+          for await (const part of req) body += part;
+          received = [req.url, req.method, JSON.parse(body)];
+          res.writeHead(status);
+          res.end(key);
+        });
+        server.listen(path);
+        await once(server, "listening");
+        t.after(() => server.close());
+      }
+      const { request, controller, create } = setup(t, (_, body) => saveAiKey(body.key, path));
+      await create();
+      const result = await request("ai_key", { key });
+      if (status) assert.deepEqual(received, ["/key", "POST", { key }]);
+      assert.equal(result.reason, reason);
+      if (!reason) assert.equal(result.ok, true);
+      for (const item of [
+        result,
+        controller.db.prepare("select * from audit").all(),
+        controller.db.prepare("select * from orders").all(),
+      ])
+        assert.ok(!JSON.stringify(item).includes(key));
+    },
+  );

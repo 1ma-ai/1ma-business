@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { pollAlerts } from "./alerts.js";
 import { query } from "./controller.js";
-import { connectorForm, prepare, take } from "./forms.js";
+import { aiKey, connectorForm, prepare, take } from "./forms.js";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { strings, usage } from "./strings.js";
@@ -35,6 +35,7 @@ const operations = {
   list: z.strictObject({}),
   token_prepare: z.strictObject({}),
   token_add: z.strictObject({ ticket }),
+  ai_key: target,
   key_link: target,
   status: target,
   create: purchase,
@@ -176,6 +177,8 @@ const row = z.object({
   ok: z.literal(true).optional(),
   reason: z
     .enum([
+      "key_refused",
+      "limit_reached",
       "recovery_failed",
       "price_changed",
       "no_token",
@@ -231,6 +234,7 @@ const deadlines: Partial<Record<Operation, number>> = {
   recover_data: 12_100_000,
   backup_now: 12_100_000,
   restart: 330_000,
+  ai_key: 330_000,
   key_link: 330_000,
 };
 
@@ -289,7 +293,15 @@ export default function plugin(bb: BbPluginApi) {
         };
       }
       let payload;
-      if (op === "connector_add") {
+      if (op === "ai_key") {
+        if (!threadId) throw Error();
+        const { company: targetCompany } = operations.ai_key.parse(input);
+        payload = {
+          op,
+          company: targetCompany,
+          key: await aiKey(bb, threadId, targetCompany, signal),
+        };
+      } else if (op === "connector_add") {
         const { ticket, kind, company } = operations.connector_add.parse(input);
         payload = {
           op,
@@ -365,6 +377,7 @@ export default function plugin(bb: BbPluginApi) {
         return { text: JSON.stringify(schema.parse(data)), error: false };
       }
       if (
+        op === "ai_key" ||
         op === "connector_add" ||
         op === "snapshots" ||
         op === "backup_now" ||
