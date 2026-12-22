@@ -236,8 +236,6 @@ async function browser(slug, code) {
   try {
     const context = await chrome.newContext({ ignoreHTTPSErrors: true });
     const page = await context.newPage();
-    page.on("console", (m) => console.log("page:", m.type(), m.text().slice(0, 300)));
-    page.on("pageerror", (e) => console.log("page error:", e.message));
     const address = `https://${slug}.${host}`;
     await page.goto(address + "/pair#code=" + code);
     await page.waitForURL(address + "/", { timeout: 30000 });
@@ -304,7 +302,7 @@ async function twoPeople() {
     assert.equal((await door(slug, "/api/v1/threads")).status, 401);
     const { code } = await people({ verb: "redeem", invite: added.invite });
     cookie = await browser(slug, code);
-    assert.equal((await api(slug, cookie, "/access/session")).kind, "owner");
+    assert.equal((await api(slug, cookie, "/access/session")).via, "credential");
     assert.equal((await door(slug, "/api/v1/threads", { headers: { host: "other.example" } })).status, 403);
   });
 
@@ -375,7 +373,7 @@ async function twoPeople() {
   });
 
   await proof("a changed 1ma starts with ours in place and theirs kept", async () => {
-    assert.equal((await api(slug, cookie, "/access/session")).kind, "owner");
+    assert.equal((await api(slug, cookie, "/access/session")).via, "credential");
     const state = JSON.parse(await inside(slug, sdk + `
       const { plugins } = await sdk.plugins.list();
       const on = (id) => plugins.find((p) => p.id === id).enabled;
