@@ -22,7 +22,7 @@ import {
   releaseRange,
 } from "./host-landing.js";
 import type { Attempt, InstallRecord, LivePlugin } from "./install-record.mjs";
-import { matchesServer, recordPath } from "./install-record.mjs";
+import { recordPath, trusted } from "./install-record.mjs";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -436,23 +436,30 @@ describe("releaseInstalled", () => {
   });
 
   it("a plugin another release installed crosses the contract and leaves this one trusted", async () => {
-    const value: InstallRecord = {
+    const done: InstallRecord = {
       ...record(),
-      plugins: { ...record().plugins, two: { commit: null, rootDir: null, cut: true } },
       verified: { ...record().verified!, repository: ["one", "two"] },
-      attempts: [],
+      attempts: [{ ...attempt, outcome: "done", cause: null, reason: null, restoredTo: null }],
     };
-    await write(value);
+    const cut: InstallRecord = {
+      ...done,
+      plugins: { ...done.plugins, two: { commit: null, rootDir: null, cut: true } },
+    };
     const list = JSON.stringify({
       plugins: [listed("one", folder("one")), listed("two", "/other-release/plugins/two")],
     });
-    const result = await releaseInstalled({ installRecord: path(), plugins: true }, signal, {
-      env: env(),
-      listPlugins: lister(list).listPlugins,
-    });
-    expect(result.record).toEqual(value);
-    expect(result.plugins?.map((p) => p.source)).toEqual(["path", "outside"]);
-    expect(matchesServer(result.record!.verified!, result.plugins!)).toBe(true);
+    const read = async (value: InstallRecord) => {
+      await write(value);
+      const result = await releaseInstalled({ installRecord: path(), plugins: true }, signal, {
+        env: env(),
+        listPlugins: lister(list).listPlugins,
+      });
+      expect(result.record).toEqual(value);
+      expect(result.plugins?.map((p) => p.source)).toEqual(["path", "outside"]);
+      return trusted(result.record!, value.verified!.commit, result.plugins!);
+    };
+    expect(await read(done)).toBe(true);
+    expect(await read(cut)).toBe(false);
   });
 
   it.each([
