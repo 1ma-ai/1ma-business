@@ -23,8 +23,8 @@ ATTACHMENT_LIMIT = 20 * 1024 * 1024
 TOOL_REQUEST_LIMIT = 32 * 1024
 FILE_LIMIT = 25 * 1024 * 1024
 SEND_FILE = "bot_send_file"
-# Backups skip any name with ".tmp-".
-COPY = "send.tmp-"
+# Only the launcher writes in this folder. Backups skip any name with ".tmp-".
+COPIES = "1ma-send.tmp-copies"
 CALL_SECONDS = 40
 TOOL_NAMES = {"bot_read", "bot_memory_update", "bot_propose_email", "bot_propose_webhook", "bot_propose_task",
               SEND_FILE}
@@ -226,7 +226,7 @@ async def query_bridge(bridge, params):
 
 def clear_copies(folder):
     # A launch killed during a send leaves its copy. A live send is younger.
-    for copy in Path(folder).glob(COPY + "*"):
+    for copy in Path(folder, COPIES).glob("*"):
         with suppress(FileNotFoundError):
             if time.time() - copy.stat().st_mtime > 2 * CALL_SECONDS:
                 shutil.rmtree(copy, ignore_errors=True)
@@ -246,7 +246,9 @@ class Conversation:
         # The tool reads only the task's own folder on the host, which the worker
         # cannot see. The worker's path gives the copy its name and nothing else.
         name = Path(params["arguments"]["path"]).name
-        with tempfile.TemporaryDirectory(prefix=COPY, dir=self.folder) as directory:
+        copies = Path(self.folder, COPIES)
+        copies.mkdir(mode=0o700, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=copies) as directory:
             copy = Path(directory, name)
             copy.write_bytes(data)
             return await query_bridge(self.bridge, {
