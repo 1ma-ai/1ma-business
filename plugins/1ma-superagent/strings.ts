@@ -732,9 +732,8 @@ export const strings = {
     "Pass checkout, the folder you worked in: an absolute path, or one relative to this task’s environment. It must be a clone or worktree of this project’s repository.",
   claimCheckoutMismatch: (repo: string) =>
     `The checkout must belong to the watched repository ${repo} to claim this PR.`,
-  claimNeedsBranch: "Switch the checkout to the pull request branch before claiming it.",
-  claimOnMain:
-    "That folder is on main, not on the pull request’s branch; nothing was claimed. Pass checkout, the folder where the pull request’s branch is checked out.",
+  claimNeedsBranch:
+    "That folder is on main or on no branch, not on the pull request’s branch; nothing was claimed. Pass checkout, the folder where the pull request’s branch is checked out.",
   claimInstruction:
     "After you open a PR in a watched repository, call sa_claim_pr with its URL. Unless the task’s environment is itself on the PR’s branch, pass checkout: the folder where you worked on it, absolute or relative to the environment.",
   claimToolDescription:

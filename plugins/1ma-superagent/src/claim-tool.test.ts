@@ -16,7 +16,11 @@ const REPOS = JSON.stringify([
 async function setup(
   remoteUrl: string | null,
   rootRepo = false,
-  extra: { settings?: Record<string, string>; fetch?: typeof fetch } = {},
+  extra: {
+    settings?: Record<string, string>;
+    fetch?: typeof fetch;
+    branchName?: string | null;
+  } = {},
 ) {
   const metadata: Record<string, unknown> = {};
   const reading = { during: async () => {} };
@@ -77,7 +81,7 @@ async function setup(
         list: async () => [],
         get: async () => ({
           id: "env_1",
-          branchName: "feature/x",
+          branchName: extra.branchName === undefined ? "feature/x" : extra.branchName,
           path: "/folder",
           hostId: "host_folder",
         }),
@@ -144,6 +148,45 @@ describe("sa_claim_pr", () => {
         { repo: "example/app", number: 7, branch: "feature/x", claimedAt: expect.any(Number) },
       ],
     });
+    await harness.lifecycle.dispose();
+  });
+
+  it.each(["main", "feature/x", null])(
+    "records the branch of the passed checkout when the environment is on %s",
+    async (branchName) => {
+      const { harness, metadata } = await setup("https://github.com/example/app.git", false, {
+        branchName,
+      });
+      await harness.behavior.callAgentTool(
+        CLAIM_TOOL,
+        { url: "https://github.com/example/app/pull/7", checkout: "app" },
+        { threadId: "thr_1", projectId: "proj_app" },
+      );
+      expect(metadata.claims).toMatchObject([{ repo: "example/app", number: 7, branch: "feat-a" }]);
+      await harness.lifecycle.dispose();
+    },
+  );
+
+  it.each([
+    ["feature/x", "on-main", "nothing was claimed"],
+    ["feature/x", "detached", "nothing was claimed"],
+    ["feature/x", "site", "watched repository"],
+    ["feature/x", ".", "Pass checkout"],
+    ["main", undefined, "nothing was claimed"],
+    [null, undefined, "nothing was claimed"],
+  ])("writes no claim with the environment on %s and checkout %s", async (...row) => {
+    const [branchName, checkout, problem] = row;
+    const { harness, metadata } = await setup("https://github.com/example/app.git", false, {
+      branchName,
+    });
+    const result = await harness.behavior.callAgentTool(
+      CLAIM_TOOL,
+      { url: "https://github.com/example/app/pull/7", ...(checkout ? { checkout } : {}) },
+      { threadId: "thr_1", projectId: "proj_app" },
+    );
+    expect(result).toMatchObject({ isError: true });
+    expect(JSON.stringify(result)).toContain(problem);
+    expect(metadata).toEqual({});
     await harness.lifecycle.dispose();
   });
 
