@@ -3,11 +3,11 @@
 set -euo pipefail
 nproc; free -m
 ( set +e +o pipefail; while sleep 2; do
-  date +%T; for u in /sys/fs/cgroup/1ma.slice/1ma-people.slice/1ma-person@*; do echo "$(( $(cat "$u/memory.current") / 1048576 )) MiB ${u##*@}"; done
+  date +%T; for u in /sys/fs/cgroup/1ma.slice/1ma-people.slice/1ma-person@*; do [ -e "$u" ] && echo "$(( $(cat "$u/memory.current") / 1048576 )) MiB ${u##*@}"; done
   ps -eo user:20,rss,etimes,args --sort=-rss | grep '^1ma-p-' | sed 's/--use-system-ca --use-env-proxy//; s#/opt/1ma/node_modules/bb-app/##; s#/var/lib/1ma-homes/##g' | cut -c1-420 | head -24
 done >"$RUNNER_TEMP/ps" 2>/dev/null ) &
 show() { sudo dmesg | grep -iE 'killed process|oom-kill:' | cut -c1-250 | tail -20 || true; }
-export DRILL_DEBUG=pw:browser; if ! bash cloud/people/test/person.sh; then show; tail -150 "$RUNNER_TEMP/ps"; exit 1; fi
+if ! bash cloud/people/test/person.sh; then show; tail -150 "$RUNNER_TEMP/ps"; exit 1; fi
 root=/opt/company/service
 drill() {
   sudo env GITHUB_ACTIONS=true TMPDIR="$TMPDIR" RUNNER_TEMP="$RUNNER_TEMP" REST="${REST:-}" \

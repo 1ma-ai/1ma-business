@@ -229,6 +229,8 @@ async function browser(slug, code) {
   await new Promise((resolve) => front.listen(443, "127.0.0.1", resolve));
   const chrome = await chromium.launch({
     chromiumSandbox: false,
+    // Its pages run without root's rights and cannot use our private folder.
+    env: { ...process.env, TMPDIR: "/tmp" },
     args: ["--host-resolver-rules=MAP *." + host + " 127.0.0.1"],
   });
   try {
