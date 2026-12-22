@@ -15,6 +15,7 @@ export const PATHS = [
   "pnpm-workspace.yaml",
   "scripts/lib/company-changed.mjs",
   ".github/workflows/ci.yml",
+  "!cloud/finder/**",
   "!cloud/**/*.md",
   "!plugins/1ma-cloud/**/*.md",
 ];

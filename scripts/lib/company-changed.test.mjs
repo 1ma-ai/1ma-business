@@ -43,6 +43,8 @@ test("a merge starts the company jobs for the bundle and for a new core, not for
   assert.deepEqual(pushed(), []);
   merge(() => file("cloud/README.md"));
   assert.deepEqual(pushed(), []);
+  merge(() => file("cloud/finder/rules.py"));
+  assert.deepEqual(pushed(), []);
   merge(() => file("cloud/bundle/install.sh"));
   assert.deepEqual(pushed(), ["cloud/bundle/install.sh"]);
 });
