@@ -28,8 +28,10 @@ red() {
     sudo userdel "$user"; sudo groupdel "$user" 2>/dev/null || true
     sudo rm -r "/var/lib/1ma-homes/${user#1ma-p-}"
   done
-  sudo rm -f /var/lib/1ma-people/{registry,links}.json /run/1ma-keys/*
+  sudo sh -c 'rm -f /var/lib/1ma-people/registry.json /var/lib/1ma-people/links.json* /run/1ma-keys/*'
+  sudo "$root/bin/node" "$root/cloud/people/people.mjs" init
   drill >"$TMPDIR/red" 2>&1 || true
+  if [ "$name" = "no address" ] && grep -q '^FAILED: .*admin: Unavailable' "$TMPDIR/red"; then cat "$TMPDIR/red"; echo 'the drill itself is broken'; exit 1; fi
   if grep -qE "^FAILED: .*$expected" "$TMPDIR/red"; then echo "RED as expected: $name: $(grep ^FAILED "$TMPDIR/red")"
   else echo "NOT RED: $name"; cat "$TMPDIR/red"; sudo journalctl -b --no-pager -o cat -u '1ma-*' | tail -20; bad=1; fi
   sudo cp -a /opt/saved/person.mjs "$root/"
