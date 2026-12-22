@@ -14,6 +14,7 @@ import {
   fchmodSync,
   rmdirSync,
 } from "node:fs";
+import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const state = "/var/lib/1ma-people";
@@ -233,22 +234,20 @@ function renewAccess(slug) {
   system("stop", server(slug));
   dropTokens(home(slug) + "/data", asPerson(slug));
 }
-// bb keeps copies of a plugin's secrets to roll it back, so the whole folder is
-// searched. A token can be a link, which goes itself; no other link is followed.
+// Only the person's own process looks into their home.
 export function dropTokens(data, as, limit = 30000) {
-  const run = (...args) => {
-    const [program, ...rest] = [...as, ...args];
-    execFileSync(program, rest, {
-      cwd: "/",
-      stdio: "ignore",
-      timeout: limit,
-      killSignal: "SIGKILL",
-    });
-  };
-  run("rm", "-f", "--", data + "/local-access-token");
-  const plugins = data + "/plugins";
-  if (existsSync(plugins))
-    run("find", plugins, "!", "-type", "d", "-name", ".http-token", "-delete");
+  const [program, ...args] = [
+    ...as,
+    process.execPath,
+    join(import.meta.dirname, "tokens.mjs"),
+    data,
+  ];
+  execFileSync(program, args, {
+    cwd: "/",
+    stdio: "ignore",
+    timeout: limit,
+    killSignal: "SIGKILL",
+  });
 }
 function closeDoor(slug) {
   system("stop", door(slug) + ".socket", door(slug) + ".service");

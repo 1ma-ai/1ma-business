@@ -2,15 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import {
+import fs, {
   chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { allocate, allowed, dropTokens, valid } from "../people.mjs";
@@ -44,47 +44,136 @@ test("equal names get distinct addresses and uids, with a hard limit on active p
   assert.throws(() => allocate(db, "Example"), /Full/);
 });
 
-test("a new link takes every plugin token, also in the copies, and nothing else", () => {
-  const home = mkdtempSync(join(tmpdir(), "people-"));
-  const data = join(home, "data");
-  const put = (path) => {
-    mkdirSync(join(path, ".."), { recursive: true });
-    writeFileSync(path, "token");
-    return path;
-  };
-  const tokens = ["tasks/secrets", ".snapshots/tasks/1/secrets"].map((folder) =>
-    put(join(data, "plugins", folder, ".http-token")),
-  );
-  const others = [
-    put(join(data, "plugins/tasks/secrets/other")),
-    put(join(data, "plugins/notes/secrets/.http-token/chats")),
-    put(join(home, "mine/.http-token")),
-    put(join(home, "real-token")),
+const newHome = () => mkdtempSync(join(tmpdir(), "people-"));
+function put(...path) {
+  const file = join(...path);
+  mkdirSync(join(file, ".."), { recursive: true });
+  writeFileSync(file, "token");
+  return file;
+}
+function linkTo(target, ...path) {
+  const file = join(...path);
+  mkdirSync(join(file, ".."), { recursive: true });
+  symlinkSync(target, file);
+  return file;
+}
+const left = (files) => files.filter((file) => existsSync(file));
+const copy = "snapshots/tasks/1-a-b";
+
+test("a new link takes every token bb reads, also in the copies", () => {
+  const home = newHome();
+  const plugins = join(home, "data/plugins");
+  const target = put(home, "real-token");
+  const tokens = [
+    put(home, "data/local-access-token"),
+    put(plugins, "tasks/secrets/.http-token"),
+    put(plugins, copy, "secrets/.http-token"),
+    linkTo(target, plugins, "third/secrets/.http-token"),
   ];
-  symlinkSync(join(home, "mine"), join(data, "plugins/linked"));
-  mkdirSync(join(data, "plugins/third/secrets"), { recursive: true });
-  const link = join(data, "plugins/third/secrets/.http-token");
-  symlinkSync(join(home, "real-token"), link);
-  tokens.push(link, put(join(data, "local-access-token")));
-  dropTokens(data, []);
-  for (const path of tokens) assert.ok(!existsSync(path), path);
-  for (const path of others) assert.equal(readFileSync(path, "utf8"), "token");
+  put(plugins, "a-file");
+  dropTokens(join(home, "data"), []);
+  assert.deepEqual(left(tokens), []);
+  assert.deepEqual(left([target]), [target]);
 });
 
-test("a person without plugins gets a link; a folder that cannot be searched refuses it", () => {
-  const data = mkdtempSync(join(tmpdir(), "people-"));
-  dropTokens(data, []);
-  const closed = join(data, "plugins/tasks");
-  mkdirSync(join(closed, "secrets"), { recursive: true });
-  writeFileSync(join(closed, "secrets/.http-token"), "token");
-  for (const folder of [closed, join(data, "plugins")]) {
-    chmodSync(folder, 0o100);
-    try {
-      assert.throws(() => dropTokens(data, []));
-    } finally {
-      chmodSync(folder, 0o700);
+test("a new link takes the tokens behind linked folders and leaves the rest of them", () => {
+  for (const whole of [false, true]) {
+    const home = newHome();
+    const plugins = join(home, whole ? "moved" : "data/plugins");
+    mkdirSync(plugins, { recursive: true });
+    if (whole) linkTo(plugins, home, "data/plugins");
+    const tokens = [put(plugins, "tasks/secrets/.http-token")];
+    const others = [];
+    for (const [name, path, secrets] of [
+      ["secrets", "one/secrets", ""],
+      ["plugin", "two", "secrets"],
+      ["copied-secrets", "snapshots/one/1-a-b/secrets", ""],
+      ["copy", "snapshots/one/2-a-b", "secrets"],
+      ["copies", "snapshots/two", "3-a-b/secrets"],
+    ]) {
+      const target = join(home, "elsewhere", name);
+      linkTo(target, plugins, path);
+      tokens.push(put(target, secrets, ".http-token"));
+      others.push(put(target, secrets, "other"), put(target, "files/.http-token"));
     }
+    linkTo(join(home, "nowhere"), plugins, "gone/secrets");
+    dropTokens(join(home, "data"), []);
+    assert.deepEqual(left(tokens), [], "plugins is a link: " + whole);
+    assert.deepEqual(left(others), others);
   }
+});
+
+test("a new link leaves a plugin's own files, whatever their name", () => {
+  const data = join(newHome(), "data");
+  const others = [
+    "tasks/files/.http-token",
+    "tasks/files/secrets/.http-token",
+    "tasks/.http-token",
+    "tasks/secrets/other",
+    "tasks/secrets/deeper/.http-token",
+    "notes/secrets/.http-token/chats",
+    copy + "/files/.http-token",
+    copy + "/.http-token",
+    "snapshots/tasks/.http-token",
+    "cache/secrets/.http-token",
+    "Not-An-Id/secrets/.http-token",
+  ].map((path) => put(data, "plugins", path));
+  dropTokens(data, []);
+  assert.deepEqual(left(others), others);
+});
+
+test("the root helper itself never looks into a home", () => {
+  const home = newHome();
+  put(home, "data/plugins/tasks/secrets/.http-token");
+  const real = { ...fs };
+  const seen = [];
+  for (const name of Object.keys(fs).filter((name) => name.endsWith("Sync")))
+    fs[name] = (...args) => {
+      if (args.some((arg) => String(arg).startsWith(home))) seen.push(name);
+      return real[name](...args);
+    };
+  syncBuiltinESMExports();
+  try {
+    existsSync(home);
+    assert.deepEqual(seen.splice(0), ["existsSync"]);
+    dropTokens(join(home, "data"), []);
+  } finally {
+    Object.assign(fs, Object.fromEntries(Object.entries(real).filter(([n]) => n.endsWith("Sync"))));
+    syncBuiltinESMExports();
+  }
+  assert.deepEqual(seen, []);
+});
+
+test("a person without plugins gets a link; a folder that hides a token refuses it", () => {
+  const data = join(newHome(), "data");
+  dropTokens(data, []);
+  const plugins = join(data, "plugins");
+  mkdirSync(plugins, { recursive: true });
+  dropTokens(data, []);
+  const tokens = [
+    put(plugins, "tasks/secrets/.http-token"),
+    put(plugins, copy, "secrets/.http-token"),
+  ];
+  for (const [folder, mode] of [
+    ["", 0o100],
+    ["tasks", 0],
+    ["tasks/secrets", 0],
+    ["tasks/secrets", 0o500],
+    ["snapshots", 0o100],
+    ["snapshots/tasks", 0o100],
+    [copy, 0],
+    [copy + "/secrets", 0],
+  ]) {
+    chmodSync(join(plugins, folder), mode);
+    try {
+      assert.throws(() => dropTokens(data, []), folder);
+    } finally {
+      chmodSync(join(plugins, folder), 0o700);
+    }
+    for (const token of tokens) put(token);
+  }
+  dropTokens(data, []);
+  assert.deepEqual(left(tokens), []);
   assert.throws(() => dropTokens(data, ["sh", "-c", "exec sleep 3"], 200), { signal: "SIGKILL" });
 });
 

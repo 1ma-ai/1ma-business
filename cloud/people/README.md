@@ -70,8 +70,9 @@ up to 90 seconds for a new or renewed server, then up to 30 for its sign-ins to
 end. Backups and updates wait for no more than that. People
 who are already active are never waited for.
 
-`access.mjs` is what the helper runs in a person's unit, and `agent` starts
-their OpenCode. `test/person.sh` prepares a disposable GitHub machine for
+`access.mjs` is what the helper runs in a person's unit, `tokens.mjs` what it
+runs as the person while that unit is stopped, and `agent` starts their
+OpenCode. `test/person.sh` prepares a disposable GitHub machine for
 `test/person.mjs`, which proves this with two people, the real bundle and a
 model stand-in. `drill.sh` tests the space alone, with `test/standin.mjs` in
 place of the server.
