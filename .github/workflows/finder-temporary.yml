@@ -1,0 +1,41 @@
+name: Finder (temporary)
+
+# Builds the models for the work on the branch. Removed before the pull request; finder.yml takes its place.
+on:
+  push:
+    branches: [cloud/finder]
+
+concurrency:
+  group: finder-temporary
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  models:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Name the processor
+        run: |
+          grep -m1 "model name" /proc/cpuinfo
+          grep -m1 -o "avx512_vnni\|avx_vnni" /proc/cpuinfo || echo "no VNNI"
+      - name: Build both models from their pinned sources
+        run: |
+          python -m venv "$RUNNER_TEMP/build"
+          "$RUNNER_TEMP/build/bin/pip" install -q --disable-pip-version-check --require-hashes --only-binary=:all: -r cloud/finder/requirements-build.txt
+          "$RUNNER_TEMP/build/bin/python" -I cloud/finder/build.py "$RUNNER_TEMP/models"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: finder-models
+          path: ${{ runner.temp }}/models
+          retention-days: 7
+          if-no-files-found: ignore

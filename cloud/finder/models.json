@@ -1,0 +1,43 @@
+{
+  "ru": {
+    "repository": "redmadrobot-rnd/rubert-base-pii-ner",
+    "revision": "c802e8cd26f85d1cf920973ea6f83965a0618d63",
+    "licence": "Apache-2.0",
+    "source": {
+      "model.safetensors": "2b9510cd99101c05800c3b4bcaeaebb26d285aa3152e49bea09dc5c2a38d4b16",
+      "config.json": "f4eeba88d1503a56d629195c9307d42c1acf4ce53ab88fdaecfc754fd0745cf9",
+      "tokenizer.json": "f61eee9d0dc18f14c195321a37eadf9e5aeb3a323bc278dec689adeb89dec1b9",
+      "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    "built": {
+      "model.data": "7076061fd328f7b83cd2013db84f9f2c145f7655cc97f86adba6a6be9f2574b7"
+    },
+    "threshold": 0.6,
+    "tokens": 512,
+    "shared_tokens": 128,
+    "person": ["FIRST_NAME", "LAST_NAME", "MIDDLE_NAME"],
+    "address": ["STREET", "HOUSE"],
+    "stays": ["O", "CITY", "COUNTRY", "DISTRICT", "REGION", "IP_ADDRESS", "URL"]
+  },
+  "en": {
+    "repository": "Horizon-Labs/pii-redactor-small",
+    "revision": "d68e6d89698de9bd91c1dadc49d16479024b7213",
+    "licence": "Apache-2.0",
+    "source": {
+      "onnx/model.onnx": "24bdaf50f5f073a9925e74d1507ced8ae250b99f58561eee981ffc00d6069b91",
+      "config.json": "9dcc63e7feee779caf79932f9e400b22aab11dcbd4d173453071a139b2603a62",
+      "tokenizer.json": "ac6fc8196d1db9ef82e68f6088e8d77d711b8c6f07589cec7d9d59c4adfc9a1e",
+      "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "NOTICE": "bc4a62da658ff78c5ed14ec4bce6932f4029c9114548195a232ec2b8e76aab7a"
+    },
+    "built": {
+      "model.data": "6de28a3ef805d5b940df95ecc97197b88d31e3251ac60bf97a39172e93d1017c"
+    },
+    "threshold": 0.1,
+    "tokens": 512,
+    "shared_tokens": 64,
+    "person": ["PERSON"],
+    "address": ["STREET_ADDRESS", "LOCATION"],
+    "stays": ["O", "ORGANIZATION", "AGE", "COORDINATE", "DATE", "DEVICE_ID", "IP_ADDRESS", "MAC_ADDRESS", "POSTCODE", "URL", "VEHICLE_ID"]
+  }
+}
