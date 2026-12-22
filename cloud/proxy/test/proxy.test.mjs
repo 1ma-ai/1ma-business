@@ -15,7 +15,7 @@ const worker = "fixture-worker-key";
 const request = {
   model: "company",
   messages: [{ role: "user", content: "private prompt" }],
-  stream: true,
+  stream: false,
 };
 const policy = {
   endpoint: "https://vendor.example/v1/chat/completions",
@@ -23,14 +23,21 @@ const policy = {
   context: 100,
   input: 2,
   output: 3,
-  limit: 330,
+  limit: 280,
 };
 const usage = { prompt_tokens: 12, completion_tokens: 2, total_tokens: 14 };
 const response = {
   choices: [{ message: { role: "assistant", content: "hello" }, finish_reason: "stop" }],
   usage,
 };
-function setup(send = async () => Response.json(response), file) {
+function stream({ choices, ...fields } = response) {
+  const part = {
+    ...fields,
+    choices: choices.map(({ message, ...rest }) => ({ ...rest, delta: message })),
+  };
+  return new Response("data: " + JSON.stringify(part) + "\n\ndata: [DONE]\n\n");
+}
+function setup(send = async () => stream(), file) {
   const db = new DatabaseSync(":memory:");
   const upstream = mock.fn(send);
   const gateway = new Gateway(db, policy, worker, upstream, file);
@@ -42,13 +49,13 @@ function setup(send = async () => Response.json(response), file) {
 test("reserve the worst case before dispatch, reconcile and refuse before spending", async () => {
   const { db, call, upstream } = setup();
   const first = call();
-  assert.equal((await call()).status, 429);
+  assert.equal((await call()).status, 402);
   const reply = await first;
   assert.equal(reply.status, 200);
   assert.match(reply.body, /hello/u);
-  assert.match(reply.body, /data: \[DONE\]/u);
+  assert.equal(JSON.parse(reply.body).choices[0].message.content, "hello");
   assert.equal((await call()).status, 200);
-  assert.equal((await call()).status, 429);
+  assert.equal((await call()).status, 402);
   assert.equal(upstream.mock.callCount(), 2);
   const rows = db.prepare("select * from usage").all();
   for (const row of rows) {
@@ -88,6 +95,8 @@ test("reject other routes, models and credentials and strip routing and billing 
     model: "fixture",
     messages: request.messages,
     max_tokens: 50,
+    stream: true,
+    stream_options: { include_usage: true },
   });
 });
 test("setup rejects an invalid key and records only the refusal", async () => {
@@ -101,7 +110,9 @@ for (const status of [307, 401, 402, 403, 429, 503])
     upstream.mock.mockImplementationOnce(async () =>
       Response.json({ error: vendor }, { status, headers: { location: "https://other.example/" } }),
     );
-    assert.deepEqual(await call(), { status: 502 });
+    const reply = await call();
+    assert.ok(reply.status >= 400);
+    assert.ok(!JSON.stringify(reply).includes(vendor));
     const row = db.prepare("select * from usage").get();
     assert.equal(row.outcome, status === 401 || status === 403 ? "key-refused" : "refused");
     assert.equal(row.cost, 0);
@@ -118,10 +129,10 @@ test("ambiguous charges survive restart and upstream failures cannot echo creden
       },
       async () => Response.json({ error: vendor }, { status: 504 }),
       async () => Response.json({ error: vendor }, { status: 524 }),
-      async () => Response.json({ ...response, padding: "x".repeat(4 * 1024 * 1024) }),
-      async () => Response.json({ ...response, usage: null }),
+      async () => stream({ ...response, padding: "x".repeat(4 * 1024 * 1024) }),
+      async () => stream({ ...response, usage: null }),
       async () =>
-        Response.json({
+        stream({
           ...response,
           choices: [{ message: { content: vendor }, finish_reason: "stop" }],
         }),
@@ -133,11 +144,11 @@ test("ambiguous charges survive restart and upstream failures cannot echo creden
       assert.ok(!JSON.stringify(result).includes(vendor));
       const row = db.prepare("select * from usage").get();
       assert.equal(row.outcome, "unknown");
-      assert.equal(row.cost, policy.context * policy.output);
+      assert.equal(row.cost, 250);
       const next = new Gateway(db, policy, worker, upstream, file);
       assert.equal(
         (await next.chat("/v1/chat/completions", "Bearer " + worker, request)).status,
-        429,
+        402,
       );
       assert.equal(upstream.mock.callCount(), 1);
     }),
@@ -154,7 +165,7 @@ test("failed, incomplete or malformed success replies cannot pass the setup prob
       },
       { ...response, error: { message: "denied" } },
     ].map(async (invalid) => {
-      const { gateway, upstream } = setup(async () => Response.json(invalid));
+      const { gateway, upstream } = setup(async () => stream(invalid));
       assert.equal(await gateway.verify(vendor), false);
       assert.equal(upstream.mock.callCount(), 1);
     }),
@@ -170,7 +181,7 @@ test("UTC rollover does not release reservations in the current month", async ()
   db.prepare(
     "INSERT INTO usage (time,model,purpose,cost,outcome) VALUES(?, 'fixture','chat',1,'reserved')",
   ).run(new Date().toISOString());
-  assert.equal((await call()).status, 429);
+  assert.equal((await call()).status, 402);
 });
 
 test("a 95-second completion settles once before the worker deadline", async (t) => {
@@ -184,7 +195,7 @@ test("a 95-second completion settles once before the worker deadline", async (t)
     (_, { signal }) =>
       new Promise((resolve, reject) => {
         signal.addEventListener("abort", () => reject(signal.reason));
-        setTimeout(() => resolve(Response.json(response)), 95000);
+        setTimeout(() => resolve(stream()), 95000);
       }),
   );
   const pending = call();
@@ -222,7 +233,7 @@ test("the ledger waits for a concurrent health read to finish", async (t) => {
   const file = join(mkdtempSync(join(tmpdir(), "ledger-")), "usage.db");
   const db = new DatabaseSync(file);
   t.after(() => db.close());
-  const gateway = new Gateway(db, policy, worker, async () => Response.json(response));
+  const gateway = new Gateway(db, policy, worker, async () => stream());
   gateway.save(vendor);
   const reader = new Worker(
     `

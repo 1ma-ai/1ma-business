@@ -6,32 +6,84 @@ import { Links } from "../setup/links.mjs";
 import { lease } from "../setup/lease.mjs";
 import { page, form, invitation, confirmation } from "../setup/page.mjs";
 
-function listener(handle) {
+function listener(handle, connections = 32) {
   const server = createServer(
     { requestTimeout: 15000, headersTimeout: 10000, connectionsCheckingInterval: 5000 },
     async (req, res) => {
       res.setHeader("cache-control", "no-store");
       res.setHeader("x-content-type-options", "nosniff");
       try {
-        const { status, body, type, headers, after } = await handle(req);
+        const { status, body, type, headers, after } = await handle(req, res);
+        if (res.destroyed) return;
+        if (res.headersSent) {
+          if (status === 200) res.end(body);
+          else {
+            // OpenCode uses the numeric event code once HTTP headers are final.
+            const event = JSON.parse(body);
+            event.error.code = 424;
+            res.end("data: " + JSON.stringify(event) + "\n\n");
+          }
+          return;
+        }
+        if (!req.complete) {
+          res.setHeader("connection", "close");
+          req.resume();
+        }
         res.writeHead(status, { "content-type": type ?? "text/plain", ...headers });
         if (after) res.once("close", after);
         res.end(body);
       } catch {
-        res.writeHead(400);
+        if (res.headersSent || res.destroyed) {
+          res.destroy();
+          return;
+        }
+        req.resume();
+        res.writeHead(400, { connection: "close" });
         res.end();
       }
     },
   );
-  server.maxConnections = 32;
+  server.maxConnections = connections;
   server.setTimeout(290000);
   return server;
 }
 
+function writeEvent(res, event) {
+  if (res.destroyed) return;
+  if (!res.headersSent) res.writeHead(200, { "content-type": "text/event-stream" });
+  if (!res.write(event))
+    return new Promise((resolve) => {
+      function resume() {
+        res.off("drain", resume);
+        res.off("close", resume);
+        resolve();
+      }
+      res.once("drain", resume);
+      res.once("close", resume);
+    });
+}
+
 export function model(gateway) {
-  return listener(async (req) => {
+  return listener(async (req, res) => {
     if (req.method !== "POST") return { status: 405 };
-    return gateway.chat(req.url, req.headers.authorization, await bounded(req, 2 * 1024 * 1024));
+    return gateway.chat(
+      req.url,
+      req.headers.authorization,
+      (max) => bounded(req.iterator({ destroyOnReturn: false }), max),
+      (event) => writeEvent(res, event),
+    );
+  }, 128);
+}
+
+export function admin(gateway) {
+  return listener(async (req) => {
+    if (req.method === "GET" && req.url === "/state")
+      return { status: 200, type: "application/json", body: JSON.stringify(gateway.state()) };
+    if (req.method !== "POST" || req.url !== "/key") return { status: 404 };
+    const { key } = await bounded(req, 2048);
+    const status = await gateway.probe(key);
+    if (status === 204) gateway.save(key);
+    return { status };
   });
 }
 
@@ -119,6 +171,8 @@ if (import.meta.main) {
   for (const [name, server, mode] of [
     ["setup", setupPage, 0o660],
     ["issue", issue, 0o600],
+    // Only root can connect through a socket with no write bits.
+    ["admin", admin(gateway), 0o000],
   ]) {
     const path = "/run/1ma-proxy/" + name + ".sock";
     rmSync(path, { force: true });

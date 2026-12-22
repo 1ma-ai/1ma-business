@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, readFileSync, renameSync, statfsSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { reservation } from "../proxy/gateway.mjs";
 import { homeOwner } from "./polls.mjs";
 import defaults from "./config.json" with { type: "json" };
 
@@ -98,7 +99,7 @@ function spending(config, time) {
   const {
     policy: { context, input, output, limit },
   } = JSON.parse(readFileSync(config.proxyConfig, "utf8"));
-  const ceiling = context * Math.max(input, output);
+  const ceiling = reservation({ context, input, output });
   if (![context, input, output, limit, ceiling].every((n) => Number.isSafeInteger(n) && n > 0))
     throw Error();
   const month = new Date(time * 1000).toISOString().slice(0, 7);

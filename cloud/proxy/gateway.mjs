@@ -1,5 +1,7 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
+
+import { completion } from "./stream.mjs";
 
 const route = "/v1/chat/completions";
 const count = (n) => Number.isSafeInteger(n) && n >= 0;
@@ -18,6 +20,11 @@ export async function bounded(source, max) {
 export function modelLimit({ context }) {
   // Leave room for the prompt on smaller combined windows.
   return { context, output: Math.max(1, Math.min(8192, Math.floor(context / 2))) };
+}
+
+export function reservation(policy, cap = modelLimit(policy).output) {
+  const { context, input, output } = policy;
+  return context * input + Math.min(context, cap) * Math.max(0, output - input);
 }
 
 function textPart(part) {
@@ -40,19 +47,35 @@ function textPart(part) {
 
 function payload(policy, body) {
   if (!Array.isArray(body.messages) || !body.messages.length) return;
+  const mistral = new URL(policy.endpoint).hostname === "api.mistral.ai";
   const messages = [];
   for (const message of body.messages) {
     if (!["system", "user", "assistant", "tool"].includes(message?.role)) return;
-    if (Array.isArray(message.content)) {
-      const content = message.content.map(textPart);
+    let { content } = message;
+    if (Array.isArray(content)) {
+      content = content.map(textPart);
       if (content.includes(undefined)) return;
-      messages.push({ ...message, content });
     } else if (
-      typeof message.content === "string" ||
-      (message.role === "assistant" && Array.isArray(message.tool_calls) && message.content == null)
-    ) {
-      messages.push(message);
-    } else return;
+      typeof content !== "string" &&
+      !(message.role === "assistant" && Array.isArray(message.tool_calls) && content == null)
+    )
+      return;
+    if (mistral && message.role === "assistant" && "reasoning_content" in message) {
+      const { reasoning_content, ...rest } = message;
+      if (reasoning_content != null && typeof reasoning_content !== "string") return;
+      if (reasoning_content) {
+        const answer = Array.isArray(content)
+          ? content
+          : content
+            ? [{ type: "text", text: content }]
+            : [];
+        content = [
+          { type: "thinking", thinking: [{ type: "text", text: reasoning_content }] },
+          ...answer,
+        ];
+      }
+      messages.push({ ...rest, content });
+    } else messages.push({ ...message, content });
   }
   if (
     body.tools !== undefined &&
@@ -73,37 +96,29 @@ function payload(policy, body) {
   return result;
 }
 
-function render(choice, usage, stream, id) {
-  const base = { id: "chatcmpl-" + id, model: "company", created: Math.floor(Date.now() / 1000) };
-  const finish_reason = choice.finish_reason;
-  const { content, tool_calls } = choice.message;
-  const message = { role: "assistant", content, tool_calls };
-  if (!stream)
-    return {
-      status: 200,
-      type: "application/json",
-      body: JSON.stringify({
-        ...base,
-        object: "chat.completion",
-        choices: [{ index: 0, message, finish_reason }],
-        usage,
-      }),
-    };
-  const chunk = (data) =>
-    "data: " + JSON.stringify({ ...base, object: "chat.completion.chunk", ...data }) + "\n\n";
-  const delta = { ...message, tool_calls: tool_calls?.map((t, index) => ({ ...t, index })) };
+const messages = {
+  missing: "No AI key yet. Ask your administrator.",
+  refused: "The AI key doesn’t work. Ask your administrator.",
+  limit: "Your company has reached its monthly AI limit. Ask your administrator.",
+  offline: "The AI isn’t responding. Try again later.",
+  busy: "The AI isn’t responding. Try again later.",
+};
+function failure(status, name, headers) {
   return {
-    status: 200,
-    type: "text/event-stream",
-    body:
-      chunk({ choices: [{ index: 0, delta, finish_reason: null }] }) +
-      chunk({ choices: [{ index: 0, delta: {}, finish_reason }], usage }) +
-      "data: [DONE]\n\n",
+    status,
+    type: "application/json",
+    body: JSON.stringify({ error: { message: messages[name] } }),
+    headers,
   };
+}
+function busy(delay) {
+  return failure(429, "busy", { "retry-after": /^\d{1,4}$/u.test(delay) ? delay : "1" });
 }
 
 export class Gateway {
-  constructor(db, policy, worker, send = fetch, file) {
+  active = new Map();
+  peopleActive = 0;
+  constructor(db, policy, worker, send = fetch, file, people = "/run/1ma-model-people") {
     const { endpoint, context, input, output, limit, model } = policy;
     const url = new URL(endpoint);
     if (
@@ -125,6 +140,7 @@ export class Gateway {
     this.worker = Buffer.from("Bearer " + worker);
     this.send = send;
     this.file = file;
+    this.people = people;
     if (file) {
       try {
         this.key = readFileSync(file, "utf8");
@@ -135,7 +151,7 @@ export class Gateway {
     this.db = db;
     db.exec("PRAGMA busy_timeout = 2000");
     db.exec(`CREATE TABLE IF NOT EXISTS usage(
-    time TEXT NOT NULL, model TEXT NOT NULL, purpose TEXT NOT NULL, input INTEGER, output INTEGER,
+    time TEXT NOT NULL, slug TEXT NOT NULL DEFAULT '', model TEXT NOT NULL, purpose TEXT NOT NULL, input INTEGER, output INTEGER,
     cost INTEGER NOT NULL, outcome TEXT NOT NULL) STRICT;
     CREATE INDEX IF NOT EXISTS by_time ON usage(time)`);
   }
@@ -147,40 +163,97 @@ export class Gateway {
     }
     this.key = key;
   }
-  async verify(key) {
-    if (!validKey(key)) return false;
-    return (
-      (
-        await this.complete(
-          key,
-          { model: this.policy.model, messages: [{ role: "user", content: "Hi" }], max_tokens: 1 },
-          false,
-          "setup",
-        )
-      ).status === 200
+  state() {
+    const latest = this.db
+      .prepare(
+        "SELECT outcome FROM usage WHERE outcome IN ('ok','key-refused') ORDER BY rowid DESC LIMIT 1",
+      )
+      .get();
+    return {
+      provider: this.policy.provider,
+      connected: !!this.key,
+      lastRefused: latest?.outcome === "key-refused",
+    };
+  }
+  async probe(key) {
+    if (!validKey(key)) return 422;
+    const result = await this.complete(
+      key,
+      { model: this.policy.model, messages: [{ role: "user", content: "Hi" }], max_tokens: 1 },
+      "setup",
+      "",
     );
+    if (result.status === 402) return 429;
+    return result.status === 200 ? 204 : 422;
   }
-  async chat(url, authorization, body) {
-    const auth = Buffer.from(authorization ?? "");
-    if (url !== route || auth.length !== this.worker.length || !timingSafeEqual(auth, this.worker))
-      return { status: 403 };
-    if (body?.model !== "company") return { status: 400 };
-    const data = payload(this.policy, body);
-    if (!data) return { status: 400 };
-    if (!this.key) return { status: 503 };
-    return this.complete(this.key, data, body.stream === true, "chat");
+  async verify(key) {
+    return (await this.probe(key)) === 204;
   }
-  async complete(key, data, stream, purpose) {
-    const { model, context, input, output, limit, endpoint } = this.policy;
-    // The trusted upstream enforces a combined context window and single completion.
-    const ceiling = context * Math.max(input, output);
+  identify(authorization) {
+    if (!authorization?.startsWith("Bearer ")) return;
+    const auth = Buffer.from(authorization);
+    if (auth.length === this.worker.length && timingSafeEqual(auth, this.worker)) return "";
+    const key = authorization.slice(7);
+    if (!/^[a-f0-9]{64}$/u.test(key)) return;
+    const hash = createHash("sha256").update(key).digest("hex");
+    try {
+      const slug = readFileSync(this.people + "/" + hash, "utf8");
+      if (/^[a-z][a-z0-9]{7}$/u.test(slug)) return slug;
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+  }
+  async chat(url, authorization, body, emit) {
+    const slug = this.identify(authorization);
+    if (url !== route || slug === undefined) return { status: 403 };
+    const n = this.active.get(slug) ?? 0;
+    if (slug ? n >= 4 || this.peopleActive >= 24 : n >= 32) return busy();
+    if (!this.key) return failure(424, "missing");
+    this.active.set(slug, n + 1);
+    if (slug) this.peopleActive++;
+    try {
+      if (typeof body === "function") {
+        body = await body((slug ? 16 : 2) * 1024 * 1024);
+        if (slug && this.identify(authorization) !== slug) return { status: 403 };
+      }
+      if (body?.model !== "company") return { status: 400 };
+      const data = payload(this.policy, body);
+      if (!data) return { status: 400 };
+      return await this.complete(
+        this.key,
+        data,
+        "chat",
+        slug,
+        body.stream === true ? emit : undefined,
+      );
+    } finally {
+      if (slug) this.peopleActive--;
+      const left = this.active.get(slug) - 1;
+      if (left) this.active.set(slug, left);
+      else this.active.delete(slug);
+    }
+  }
+  upstream(data, signal) {
+    const { key, request } = data;
+    return this.send(this.policy.endpoint, {
+      method: "POST",
+      headers: { authorization: "Bearer " + key, "content-type": "application/json" },
+      redirect: "manual",
+      signal,
+      body: JSON.stringify({ ...request, stream: true, stream_options: { include_usage: true } }),
+    });
+  }
+  async complete(key, data, purpose, slug, emit) {
+    const { model, context, input, output, limit } = this.policy;
+    const ceiling = reservation(this.policy, data.max_tokens);
     const time = new Date().toISOString();
-    const reserve = this.db.prepare(`INSERT INTO usage(time,model,purpose,cost,outcome)
-    SELECT ?,?,?,?,'reserved' WHERE
-      (SELECT coalesce(sum(cost),0) FROM usage WHERE time>=? AND time<?) <= ?`);
     const month = time.slice(0, 7);
+    const reserve = this.db.prepare(`INSERT INTO usage(time,slug,model,purpose,cost,outcome)
+      SELECT ?,?,?,?,?,'reserved' WHERE
+      (SELECT coalesce(sum(cost),0) FROM usage WHERE time>=? AND time<?) <= ?`);
     const { changes, lastInsertRowid: id } = reserve.run(
       time,
+      slug,
       model,
       purpose,
       ceiling,
@@ -188,50 +261,48 @@ export class Gateway {
       month + "Z",
       limit - ceiling,
     );
-    if (!changes) return { status: 429 };
+    if (!changes) return failure(402, "limit");
+    const refused = (outcome = "refused") =>
+      this.db.prepare("UPDATE usage SET cost=0,outcome=? WHERE rowid=?").run(outcome, id);
+    let response;
     try {
-      const res = await this.send(endpoint, {
-        method: "POST",
-        headers: { authorization: "Bearer " + key, "content-type": "application/json" },
-        redirect: "manual",
-        signal: AbortSignal.timeout(280000),
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) {
-        await res.body?.cancel().catch(() => {});
-        if (res.status === 504 || res.status === 524) throw Error("Gateway timeout");
-        const outcome = res.status === 401 || res.status === 403 ? "key-refused" : "refused";
-        this.db.prepare("UPDATE usage SET cost=0,outcome=? WHERE rowid=?").run(outcome, id);
-        return { status: 502 };
+      response = await this.upstream({ key, request: data }, AbortSignal.timeout(280000));
+      if (!response.ok) {
+        const { status } = response;
+        await response.body?.cancel().catch(() => {});
+        if (status === 504 || status === 524) throw Error("Gateway timeout");
+        if (status === 401 || status === 403) {
+          refused("key-refused");
+          return failure(424, "refused");
+        }
+        refused();
+        if (status === 429) return busy(response.headers.get("retry-after"));
+        return failure(503, "offline", status < 500 ? { "x-should-retry": "false" } : undefined);
       }
-      const result = await bounded(res.body, 4 * 1024 * 1024);
-      const { prompt_tokens: p, completion_tokens: c } = result.usage;
-      const choice = result.choices?.[0];
-      if (
-        !count(p) ||
-        !count(c) ||
-        p + c > context ||
-        (result.usage.total_tokens !== undefined && result.usage.total_tokens !== p + c) ||
-        result.error ||
-        result.choices?.length !== 1 ||
-        !["stop", "length", "tool_calls"].includes(choice?.finish_reason) ||
-        (typeof choice.message?.content !== "string" && !choice.message?.tool_calls?.length) ||
-        JSON.stringify(result).includes(JSON.stringify(key).slice(1, -1))
-      )
-        throw Error("Invalid reply");
-      const reply = render(
-        choice,
-        { prompt_tokens: p, completion_tokens: c, total_tokens: p + c },
-        stream,
-        id,
-      );
+      const { usage, body } = await completion(response.body, key, id, emit);
+      const { prompt_tokens: p, completion_tokens: c } = usage;
+      const measured = p * input + c * output;
+      const cost = p + c > context || c > data.max_tokens ? Math.max(measured, ceiling) : measured;
       this.db
         .prepare("UPDATE usage SET input=?,output=?,cost=?,outcome='ok' WHERE rowid=?")
-        .run(p, c, p * input + c * output, id);
-      return reply;
-    } catch {
+        .run(p, c, cost, id);
+      return { status: 200, type: emit ? "text/event-stream" : "application/json", body };
+    } catch (error) {
+      if (
+        !response &&
+        [
+          "ECONNREFUSED",
+          "ENOTFOUND",
+          "EAI_AGAIN",
+          "ENETUNREACH",
+          "UND_ERR_CONNECT_TIMEOUT",
+        ].includes(error.cause?.code)
+      ) {
+        refused();
+        return failure(503, "offline");
+      }
       this.db.prepare("UPDATE usage SET outcome='unknown' WHERE rowid=?").run(id);
-      return { status: 502 };
+      return failure(503, "offline", { "x-should-retry": "false" });
     }
   }
 }

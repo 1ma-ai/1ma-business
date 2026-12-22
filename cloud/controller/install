@@ -32,7 +32,7 @@ trusted /opt
 files=(
   controller/{main,http,controller,health,pool,watch,storage}.mjs
   controller/promote
-  proxy/{gateway,provision}.mjs
+  proxy/{gateway,stream,provision}.mjs
   setup/links.mjs
   provision/{init.mjs,hetzner.mjs,install.mjs,operations.mjs,transport.mjs,vm.mjs,bootstrap,stage.sh,limits,launcher,start,company.service}
   bundle/install.sh

@@ -1,3 +1,4 @@
+import { request } from "node:http";
 import { execFileSync } from "node:child_process";
 import {
   mkdirSync,
@@ -264,8 +265,33 @@ function restoreUnits() {
   return changed;
 }
 
+export function saveAiKey(key, socketPath = "/run/1ma-proxy/admin.sock") {
+  return new Promise((resolve, reject) => {
+    const req = request(
+      {
+        socketPath,
+        path: "/key",
+        method: "POST",
+        agent: false,
+        signal: AbortSignal.timeout(290000),
+      },
+      (res) => {
+        res.resume();
+        if (res.statusCode === 204) resolve({ ok: true });
+        else if (res.statusCode === 422) resolve({ reason: "key_refused" });
+        else if (res.statusCode === 429) resolve({ reason: "limit_reached" });
+        else reject(Error());
+      },
+    );
+    req.on("error", reject);
+    req.end(JSON.stringify({ key }));
+  });
+}
+
 async function operate(input) {
   switch (input.op) {
+    case "ai_key":
+      return saveAiKey(input.key);
     case "status":
       return {
         release: JSON.parse(readFileSync(root + "service/manifest.json", "utf8")).source,
@@ -359,7 +385,7 @@ if (import.meta.main) {
     const data = JSON.parse(Buffer.concat(chunks).toString());
     const service = process.argv[2] === "service" && process.getuid() !== 0;
     const input = forced(service ? data.input : data);
-    if (size > 1024 && input.op !== "connector_add") throw Error();
+    if (size > 1024 && !["connector_add", "ai_key"].includes(input.op)) throw Error();
     let result;
     if (service) {
       const { BBSdk } = await import("bb-app");

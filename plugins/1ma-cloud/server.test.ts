@@ -469,3 +469,79 @@ it.each(["email", "webhook"])(
     }
   },
 );
+
+it.each(["saved", "key_refused", "limit_reached", "unavailable"])(
+  "ai-key uses a private, single-use secret form for %s",
+  async (outcome) => {
+    const key = "fixture-vendor-never-disclose";
+    let file = "";
+    const { bb, harness } = createFakePluginHost({
+      pluginId: "1ma-cloud",
+      settings: { url: "http://127.0.0.1:18442", token: "scope" },
+      sdk: {
+        threads: {
+          async get() {
+            return { host: { id: "local" } };
+          },
+        },
+        files: {
+          async read({ path }) {
+            return {
+              content: (await import("node:fs")).readFileSync(path, "utf8"),
+              contentEncoding: "utf8",
+            };
+          },
+        },
+        plugins: {
+          async callRpc({ pluginId, method, input, outputSchema }) {
+            if (pluginId === "1ma-bots")
+              return outputSchema.parse(
+                isDeepStrictEqual(input, { threadId: "thr_bot" }) ? { botId: "bot_a" } : null,
+              );
+            expect(pluginId).toBe("secrets");
+            expect(method).toBe("request");
+            expect(input).toMatchObject({ threadId: "thr_owner", names: ["AI_KEY"] });
+            file = String(Reflect.get(Object(input), "writeEnv"));
+            writeFileSync(file, "AI_KEY='" + key + "'\n", { mode: 0o600 });
+            return outputSchema.parse({
+              path: file,
+              names: ["AI_KEY"],
+              added: 1,
+              updated: 0,
+              unchanged: 0,
+            });
+          },
+        },
+      },
+    });
+    const send = vi.fn(async (_url: string, init: RequestInit) => {
+      expect(existsSync(file)).toBe(false);
+      expect(JSON.parse(String(init.body))).toEqual({ company: "lipa", op: "ai_key", key });
+      return Response.json({
+        company: "lipa",
+        size: "CX33",
+        state: "active",
+        key,
+        ...(outcome === "saved" ? { ok: true } : { reason: outcome }),
+      });
+    });
+    vi.stubGlobal("fetch", send);
+    plugin(bb);
+    try {
+      const cli = harness.behavior.runCli;
+      const args = ["ai-key", "lipa"];
+      expect((await cli(args, { threadId: "thr_bot" })).exitCode).toBe(1);
+      expect((await cli([...args, "extra"], { threadId: "thr_owner" })).exitCode).toBe(1);
+      expect(file).toBe("");
+      const result = await cli(args, { threadId: "thr_owner" });
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(result.exitCode).toBe(outcome === "saved" ? 0 : 1);
+      if (outcome === "saved") expect(JSON.parse(result.stdout)).toEqual({ ok: true });
+      else expect(result.stderr).toBe(outcome);
+      expect(JSON.stringify([result, await bb.storage.kv.list()])).not.toContain(key);
+      expect(existsSync(file)).toBe(false);
+    } finally {
+      await harness.lifecycle.dispose();
+    }
+  },
+);

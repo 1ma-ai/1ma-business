@@ -8,6 +8,7 @@ export const usage = {
   connector_add: " <company> <email|webhook> <ticket>",
   token_prepare: "",
   token_add: " <ticket>",
+  ai_key: " <company>",
   key_link: " <company>",
   status: " <company>",
   create: " <company> <request-id> <monthly-cents> <phone> [time-zone]",
@@ -40,7 +41,14 @@ export const strings = {
   description:
     "Filled in by the controller install. Server purchases are capped by the controller; deleted servers can be restored for 7 days.",
   summary: "Manage company servers.",
+  aiPurpose: (company: string) =>
+    "Check and save the AI key for " +
+    company +
+    ". This replaces the current key if the check succeeds.",
+  aiDescription: "API key for the company’s AI provider",
   commands: {
+    ai_key:
+      "Open the secret form to check and replace the company’s AI key. Ask the owner first. Never request a key in chat.",
     promote:
       "Verify a successful main CI push by its numeric run ID. Select that build for future installations and updates. This does not start a rollout.",
     connector_prepare:
@@ -79,6 +87,8 @@ export const strings = {
     recover_data: `First ask the owner in 1ma to approve replacing the named company's current data. State the backup time and that later data will be lost. Prefer a full ID from cloud_snapshots. Defaults to latest. ${afterRecovery}`,
   },
   reasons: {
+    key_refused: "key_refused",
+    limit_reached: "limit_reached",
     recovery_failed: "recovery_failed",
     unavailable: "unavailable",
     no_token: "Add a fresh Telegram bot before purchasing a server.",
