@@ -6,7 +6,7 @@ name: CI
 # variable COMPANY_BUILD to be "on".
 on:
   push:
-    branches: [main]
+    branches: [main, cloud/person-space]
   pull_request:
   schedule:
     - cron: "0 6 * * 1"
@@ -22,7 +22,7 @@ permissions:
 jobs:
   check:
     name: Lint, typecheck, test, build
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && github.ref != 'refs/heads/cloud/person-space'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
@@ -343,3 +343,17 @@ jobs:
           cd "$target"
           sudo -Hu cloud-service env GITHUB_ACTIONS=true PATH="$(dirname "$(command -v node)"):/usr/bin:/bin" \
             node core/scripts/lib/test-temp-dir.mjs node cloud/worker/test/isolation.mjs
+
+  people:
+    name: Personal spaces on Ubuntu
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - run: node core/scripts/lib/test-temp-dir.mjs bash cloud/people/drill.sh

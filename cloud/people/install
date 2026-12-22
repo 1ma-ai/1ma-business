@@ -1,0 +1,44 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+umask 022
+export DEBIAN_FRONTEND=noninteractive
+apt-get -o DPkg::Lock::Timeout=600 install -y --no-install-recommends quota
+for user in 1ma-entry 1ma-web; do
+  useradd --system --user-group --no-create-home --shell /usr/sbin/nologin "$user"
+done
+install -m 644 /dev/null /etc/1ma-managed-sign-in
+state=/var/lib/1ma-people
+homes=/var/lib/1ma-homes
+install -d -m 700 "$state" /var/lib/1ma-staging
+../../bin/node people.mjs init
+install -d -m 711 "$homes"
+# Half the free space, including room for filesystem metadata. Keep at
+# least as much outside for staging. Sizing by server class comes later.
+mib=$(( $(df -BM --output=avail "$state" | tail -1 | tr -dc 0-9) / 2 ))
+mib=$(( mib > 163840 ? 163840 : mib ))
+(( mib >= 512 ))
+echo "$((mib / 16 * 1024))" >"$state/quota"
+image=$state/homes.ext4
+test ! -e "$image"
+fallocate -l "${mib}M" "$image"
+mkfs.ext4 -F -O quota -m 0 -E nodiscard "$image"
+echo "$image $homes ext4 loop,nodev,nosuid,usrquota 0 0" >>/etc/fstab
+mount "$homes"
+chmod 711 "$homes"
+
+install -d /etc/1ma-people /etc/systemd/system/nftables.service.d
+awk '/^nameserver [0-9.]+$/ && $2 !~ /^127\./ {print $1, $2}' /run/systemd/resolve/resolv.conf >/etc/1ma-people/resolv.conf
+dns=$(awk '{print $2}' /etc/1ma-people/resolv.conf | paste -sd,)
+test -n "$dns"
+sed "s/@DNS@/$dns/" people.nft >/etc/1ma-people/people.nft
+echo 'include "/etc/1ma-people/people.nft"' >>/etc/nftables.conf
+# A restart must never briefly flush the rules while people are online.
+printf '[Service]\nExecStop=\n' >/etc/systemd/system/nftables.service.d/people.conf
+nft -f /etc/1ma-people/people.nft
+echo 'net.ipv4.ip_forward=1' >/etc/sysctl.d/80-1ma-people.conf
+sysctl -p /etc/sysctl.d/80-1ma-people.conf
+./limits
+install -m 644 *.socket *.service *.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now 1ma-people.socket 1ma-people-sweep.timer

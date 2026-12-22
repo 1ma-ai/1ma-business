@@ -1,0 +1,8 @@
+[Socket]
+ListenStream=/run/1ma-people.sock
+SocketUser=1ma-entry
+SocketMode=0600
+Accept=yes
+
+[Install]
+WantedBy=sockets.target

@@ -1,0 +1,7 @@
+[Timer]
+OnBootSec=5s
+OnCalendar=daily
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

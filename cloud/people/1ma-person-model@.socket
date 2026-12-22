@@ -1,0 +1,10 @@
+[Unit]
+DefaultDependencies=no
+BindsTo=1ma-person-net@%i.service
+After=1ma-person-net@%i.service
+Before=shutdown.target
+Conflicts=shutdown.target
+
+[Socket]
+NetworkNamespacePath=/run/netns/1ma-%i
+ListenStream=127.0.0.1:18443

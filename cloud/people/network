@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+ns=1ma-$2
+if ip netns list | grep -Eq "^$ns( |$)"; then ip netns del "$ns"; fi
+[[ $1 = up ]] || exit 0
+n=$(/opt/company/service/bin/node /opt/company/service/cloud/people/people.mjs number "$2")
+nft list table inet people >/dev/null
+base=10.213.$((n / 64))
+host=$base.$((n % 64 * 4 + 1))
+peer=$base.$((n % 64 * 4 + 2))
+ip netns add "$ns"
+ip netns exec "$ns" sysctl -qw net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1
+ip link add "1mp$n" type veth peer name eth0 netns "$ns"
+ip addr add "$host/30" dev "1mp$n"
+ip link set "1mp$n" up
+ip -n "$ns" link set lo up
+ip -n "$ns" addr add "$peer/30" dev eth0
+ip -n "$ns" link set eth0 up
+ip -n "$ns" route add default via "$host"

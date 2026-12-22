@@ -1,0 +1,9 @@
+[Unit]
+After=nftables.service
+Wants=nftables.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/company/service/cloud/people/network up %i
+ExecStopPost=/opt/company/service/cloud/people/network down %i

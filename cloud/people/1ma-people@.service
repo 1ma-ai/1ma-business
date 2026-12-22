@@ -1,0 +1,6 @@
+[Service]
+StandardInput=socket
+StandardOutput=socket
+ExecStart=/opt/company/service/bin/node /opt/company/service/cloud/people/people.mjs entry
+UMask=0077
+RuntimeMaxSec=5min

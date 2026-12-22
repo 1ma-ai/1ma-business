@@ -1,0 +1,347 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { randomBytes, randomInt, createHash, timingSafeEqual } from "node:crypto";
+import {
+  closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync,
+  rmSync, writeFileSync, fchownSync, fchmodSync, rmdirSync,
+} from "node:fs";
+import { createInterface } from "node:readline";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const state = "/var/lib/1ma-people";
+const backup = "/var/lib/1ma-backup";
+const homes = "/var/lib/1ma-homes";
+const registry = state + "/registry.json";
+const links = state + "/links.json";
+const day = 86400000;
+const updating = "Updating, try again in a few minutes";
+const token = () => randomBytes(32).toString("hex");
+const hash = (value) => createHash("sha256").update(value).digest("hex");
+const account = (slug) => "1ma-p-" + slug;
+const home = (slug) => homes + "/" + slug;
+const key = (slug) => "/run/1ma-keys/" + slug;
+const uid = (person) => 20000 + person.n;
+const server = (slug) => "1ma-person@" + slug + ".service";
+const door = (slug) => "1ma-person-door@" + slug;
+const model = (slug) => "1ma-person-model@" + slug;
+const net = (slug) => "1ma-person-net@" + slug + ".service";
+class Refused extends Error {}
+function requireThat(ok, message = "Denied") {
+  if (!ok) throw new Refused(message);
+}
+function command(program, ...args) {
+  return execFileSync(program, args, { stdio: ["ignore", "pipe", "pipe"], encoding: "utf8" }).trim();
+}
+const system = (...args) => command("systemctl", ...args);
+
+function save(path, data, group) {
+  const fd = openSync(path + ".tmp", "w", 0o600);
+  try {
+    writeFileSync(fd, data);
+    if (group !== undefined) {
+      fchownSync(fd, 0, group);
+      fchmodSync(fd, 0o440);
+    }
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  renameSync(path + ".tmp", path);
+  const dir = openSync(path.slice(0, path.lastIndexOf("/")), "r");
+  try { fsyncSync(dir); } finally { closeSync(dir); }
+}
+function read(file) {
+  return JSON.parse(readFileSync(file, "utf8"));
+}
+async function locked(path, options, action) {
+  const fd = openSync(path, "r");
+  try {
+    // flock on a duplicate of this descriptor lives until our close.
+    const result = spawnSync("flock", [...options, "3"], { stdio: ["ignore", "ignore", "ignore", fd] });
+    requireThat(result.status === 0, updating);
+    return await action();
+  } finally { closeSync(fd); }
+}
+function change(action) {
+  return locked(state, [], () => {
+    const db = read(registry);
+    const auth = read(links);
+    const before = JSON.stringify(db);
+    const old = JSON.stringify(auth);
+    const result = action(db, auth);
+    // Invalidation goes first. A crash between renames can lose a credential,
+    // never bring one back. New credentials are issued only after activation.
+    if (JSON.stringify(auth) !== old) save(links, JSON.stringify(auth));
+    if (JSON.stringify(db) !== before) save(registry, JSON.stringify(db));
+    return result;
+  });
+}
+function lookup(db, slug) {
+  requireThat(typeof slug === "string" && Object.hasOwn(db.people, slug));
+  return db.people[slug];
+}
+export function allowed(person, gate) {
+  return person.state === "active" || (gate === "run" && ["adding","resetting"].includes(person.state));
+}
+export function valid(record, value, now = Date.now()) {
+  return Boolean(record && typeof value === "string" && record.until > now &&
+    timingSafeEqual(Buffer.from(record.hash, "hex"), Buffer.from(hash(value), "hex")));
+}
+function team(db, auth, value) {
+  requireThat(db.admin && auth.team?.slug === db.admin &&
+    allowed(lookup(db, db.admin), "door") && valid(auth.team, value));
+}
+function revoke(auth, slug) {
+  delete auth.invites[slug];
+  if (auth.team?.slug === slug) delete auth.team;
+}
+export function allocate(db, name) {
+  requireThat(typeof name === "string" && name.trim() && name.length <= 100);
+  requireThat(Object.values(db.people).filter(p => !["removed","erasing","erased"].includes(p.state)).length < 15 && db.next < 16384, "Full");
+  let slug;
+  do {
+    slug = Array.from({length:8}, (_, i) => "abcdefghijklmnopqrstuvwxyz0123456789"[randomInt(i ? 36 : 26)]).join("");
+  } while (Object.hasOwn(db.people, slug));
+  db.people[slug] = { n: db.next++, name: name.trim(), state: "adding", createdAt: Date.now() };
+  return slug;
+}
+
+function ensureAccount(slug, person) {
+  const user = account(slug);
+  const id = String(uid(person));
+  if (spawnSync("getent", ["group", user]).status !== 0)
+    command("groupadd", "-g", id, user);
+  requireThat(command("getent","group",user).split(":")[2] === id);
+  if (spawnSync("id", [user]).status !== 0)
+    command("useradd","-M","-N","-l","-u",id,"-g",id,"-d",home(slug),"-s","/usr/sbin/nologin",user);
+  requireThat(command("id","-u",user) === id && command("id","-g",user) === id);
+  command("mountpoint","-q",homes);
+  const limit = readFileSync(state + "/quota","utf8").trim();
+  command("setquota","-u",id,limit,limit,"500000","500000",homes);
+  command("install","-d","-m","700","-o",id,"-g",id,home(slug));
+}
+function asPerson(slug) {
+  return ["setpriv", "--no-new-privs", "--clear-groups", "--reuid", account(slug), "--regid", account(slug),
+    "env", "-i", "PATH=/usr/bin:/bin", "HOME=" + home(slug)];
+}
+function api(slug, action) {
+  return command("timeout","5","ip","netns","exec","1ma-"+slug,...asPerson(slug),
+    process.execPath, import.meta.dirname + "/standin.mjs", action);
+}
+async function ready(slug) {
+  for (let i=0; i<40; i++) {
+    try {
+      if (command("ip","netns","exec","1ma-"+slug,...asPerson(slug),"curl","-qfsS","--max-time","1","http://127.0.0.1:38886/health") === "ok") return;
+    } catch { /* starting */ }
+    await sleep(100);
+  }
+  throw new Refused("Try again in a minute");
+}
+function closeDoor(slug) {
+  system("stop", door(slug)+".socket", door(slug)+".service");
+}
+function shut(slug, person) {
+  const id = String(uid(person));
+  const failures = [];
+  for (const step of [
+    () => closeDoor(slug),
+    () => rmSync(key(slug), {force:true}),
+    () => system("stop", server(slug), model(slug)+".socket", model(slug)+".service", net(slug)),
+    () => {
+      spawnSync("pkill", ["-KILL","-u",id]);
+      requireThat(spawnSync("pgrep",["-u",id]).status === 1);
+    },
+  ]) {
+    try { step(); } catch (error) { failures.push(error); }
+  }
+  if (failures.length) throw failures[0];
+}
+function issueKey(slug, person) {
+  // Package 5 replaces this file-backed stand-in with a gateway call.
+  mkdirSync("/run/1ma-keys",{recursive:true, mode:0o700});
+  if (!existsSync(key(slug))) save(key(slug),token(),uid(person));
+}
+async function start(slug, person) {
+  if (person.state !== "active") {
+    closeDoor(slug);
+    ensureAccount(slug, person);
+  }
+  await change(db => {
+    requireThat(allowed(lookup(db,slug),"run"));
+    issueKey(slug,person);
+  });
+  system("start",server(slug));
+  await ready(slug);
+  if (person.state === "resetting") {
+    api(slug,"revoke");
+    system("restart", server(slug));
+    await ready(slug);
+  }
+  if (person.state !== "active") {
+    api(slug,"empty");
+    await change(db => {
+      const current = lookup(db,slug);
+      requireThat(current.state === person.state);
+      current.state = "active";
+      delete current.removedAt;
+      delete current.eraseAt;
+    });
+  }
+  system("start",door(slug)+".socket");
+}
+async function link(req) {
+  const admin = req.verb === "admin";
+  const slug = await change((db,auth) => {
+    if (!admin) team(db,auth,req.session);
+    if (admin && req.clear === true) {
+      if (db.admin) revoke(auth,db.admin);
+      db.admin = null;
+      return null;
+    }
+    const adding = req.verb === "add" || (admin && !req.slug && !db.admin);
+    if (admin && db.admin) requireThat(!req.slug || req.slug === db.admin);
+    const target = adding ? allocate(db,req.name) : req.slug ?? db.admin;
+    const person = lookup(db,target);
+    if (!adding) {
+      requireThat(person.state === "active" || person.state === "resetting" ||
+        (person.state === "removed" && Date.now() < person.eraseAt && person.stopped));
+      if (person.state === "removed")
+        requireThat(Object.values(db.people).filter(p => allowed(p,"run")).length < 15, "Full");
+      person.state = "resetting";
+      delete person.stopped;
+      revoke(auth,target);
+    }
+    if (admin) db.admin = target;
+    return target;
+  });
+  if (!slug) return {};
+  await start(slug, lookup(read(registry),slug));
+  return change((db,auth) => {
+    requireThat(allowed(lookup(db,slug),"door"));
+    const invite = token();
+    auth.invites[slug] = {hash:hash(invite),until:Date.now()+7*day};
+    return {slug,invite};
+  });
+}
+async function redeem(req) {
+  const slug = await change((db,auth) => {
+    const match = Object.keys(auth.invites).find(s => valid(auth.invites[s], req.invite));
+    requireThat(match && allowed(lookup(db,match),"door"));
+    return match;
+  });
+  let code;
+  try { code = api(slug,"mint"); } catch { throw new Refused("Try again in a minute"); }
+  return change((db,auth) => {
+    const person = lookup(db,slug);
+    requireThat(allowed(person,"door") && valid(auth.invites[slug],req.invite));
+    delete auth.invites[slug];
+    person.signedInAt = Date.now();
+    const reply = { slug, code };
+    if (db.admin === slug) {
+      reply.session = token();
+      auth.team = {slug,hash:hash(reply.session),until:Date.now()+30*day};
+    }
+    return reply;
+  });
+}
+async function remove(req) {
+  const slug = req.slug;
+  const person = await change((db,auth) => {
+    team(db,auth,req.session);
+    const p = lookup(db,slug);
+    requireThat(db.admin !== slug && !["erasing","erased"].includes(p.state));
+    if (p.state !== "removed") {
+      p.state = "removed";
+      p.removedAt = Date.now();
+      p.eraseAt = p.removedAt + 30*day;
+    }
+    revoke(auth,slug);
+    return p;
+  });
+  await finishRemoval(slug,person);
+  return {};
+}
+async function finishRemoval(slug,person) {
+  shut(slug,person);
+  await change(db => {
+    const p = lookup(db,slug);
+    if (p.state === "removed") p.stopped = true;
+  });
+}
+function eraseBackups() {
+  return false; // Package 7: only forget followed by successful prune counts.
+}
+async function erase(slug,person) {
+  await change(db => {
+    const p = lookup(db,slug);
+    p.state = "erasing";
+    delete p.name;
+  });
+  shut(slug,person);
+  command("mountpoint","-q",homes);
+  const path = home(slug);
+  if (existsSync(path)) {
+    command(...asPerson(slug),"find",path,"-type","d","-exec","chmod","700","{}",";");
+    command(...asPerson(slug),"find",path,"-mindepth","1","-delete");
+    rmdirSync(path);
+  }
+  const user = account(slug);
+  if (spawnSync("id",[user]).status === 0) command("userdel",user);
+  if (spawnSync("getent",["group",user]).status === 0) command("groupdel",user);
+  if (eraseBackups(slug)) await change(db => { lookup(db,slug).state = "erased"; });
+}
+async function sweep() {
+  let failed = false;
+  for (const [slug,person] of Object.entries(read(registry).people)) {
+    try {
+      if (allowed(person,"run")) await start(slug,person);
+      else if (person.state === "erasing" || (person.state === "removed" && Date.now() >= person.eraseAt))
+        await erase(slug,person);
+      else if (person.state === "removed" && !person.stopped) await finishRemoval(slug,person);
+    } catch { failed = true; }
+  }
+  requireThat(!failed);
+}
+async function dispatch(req, root) {
+  if (req.verb === "remove") return remove(req);
+  return locked(backup,["-s","-n"],async () => {
+    requireThat(!existsSync(backup+"/blocked"),updating);
+    if (req.verb === "list") return change((db,auth) => {
+      team(db,auth,req.session);
+      return {admin:db.admin,people:Object.entries(db.people).map(([slug,p]) => ({slug,...p}))};
+    });
+    return locked(links+".lock",["-n"],async () => {
+      if (req.verb === "redeem") return redeem(req);
+      if (root && req.verb === "sweep") return sweep();
+      requireThat(["add","link"].includes(req.verb) || (root && req.verb === "admin"));
+      return link(req);
+    });
+  });
+}
+async function main(mode, slug) {
+  requireThat(process.getuid() === 0);
+  process.umask(0o077);
+  if (mode === "init") {
+    for (const [path, data] of [[registry,{next:1,people:{},admin:null}],[links,{invites:{}}]])
+      writeFileSync(path,JSON.stringify(data),{flag:"wx"});
+    writeFileSync(links+".lock","",{flag:"wx"});
+  } else if (mode === "sweep") await dispatch({verb:"sweep"}, true);
+  else if (["number","run","door"].includes(mode)) {
+    const person = lookup(read(registry),slug);
+    requireThat(allowed(person,mode === "door" ? "door" : "run"));
+    if (mode === "number") console.log(person.n);
+  } else {
+    try {
+      for await (const line of createInterface({input:process.stdin})) {
+        requireThat(line.length <= 4096);
+        const req = JSON.parse(line);
+        requireThat(req.verb !== "sweep");
+        console.log(JSON.stringify(await dispatch(req,!mode)));
+        return;
+      }
+    } catch (error) {
+      console.error(error.stack.split("\n").filter(x=>x.startsWith("    at ")).join("\n"));
+      console.log(JSON.stringify({error:error instanceof Refused ? error.message : "Unavailable"}));
+    }
+  }
+}
+if (import.meta.main) await main(...process.argv.slice(2)).catch((e) => {console.error(e.message); process.exitCode = 1;});
