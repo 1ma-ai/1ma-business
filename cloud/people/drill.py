@@ -32,8 +32,17 @@ if sys.argv[1:] == ["entry"]:
         print(s.makefile().readline())
     sys.exit()
 
+if sys.argv[1:] == ["probe"]:
+    import urllib.request
+    assert Path("/etc/1ma-managed-sign-in").is_file()
+    assert socket.gethostbyname("github.com")
+    assert urllib.request.urlopen("https://github.com",timeout=8).status == 200
+    sys.exit()
+
 print("admin", flush=True)
 admin = request("admin",name="A")
 session = request("redeem", invite=admin["invite"])["session"]
 b = request("add",session=session,name="B")
 print("two people",flush=True)
+run("systemctl","reload","1ma-person@"+admin["slug"])
+print("internet",flush=True)
