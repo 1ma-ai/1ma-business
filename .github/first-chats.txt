@@ -17,7 +17,16 @@ async function firstChats() {
     }
   };
   const add = async () => {
+    const t0 = Date.now();
     const added = await people({ verb: "add", name: "Worker", session });
+    console.log("ready after", seconds(t0), "s, from", new Date(t0).toISOString());
+    const logs = homeOf(added.slug) + "/data/logs";
+    for (const file of readdirSync(logs, { recursive: true })) {
+      try {
+        for (const l of readFileSync(logs + "/" + file, "utf8").split("\n"))
+          if (/catalog|bridge|provider-acp|SIGTERM|listening|imed out/i.test(l)) console.log("  L", l.slice(0, 420));
+      } catch {}
+    }
     const { code } = await people({ verb: "redeem", invite: added.invite });
     return { slug: added.slug, cookie: await signIn(added.slug, code) };
   };

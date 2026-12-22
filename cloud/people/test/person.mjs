@@ -76,6 +76,8 @@ async function inside(slug, source) {
     "--input-type=module",
     "-",
   ]);
+  // A unit that is not running ends this before it has read anything.
+  running.child.stdin.on("error", () => {});
   running.child.stdin.end(source);
   return (await running).stdout;
 }

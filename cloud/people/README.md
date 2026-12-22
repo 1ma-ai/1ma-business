@@ -43,8 +43,9 @@ a 512 MiB memory maximum so the unit reaches its own cap before the slice.
 
 The unit runs `service.mjs person <home>`. Each start puts back what the
 product needs: the address, sign-in required, updates off, idle sessions closed
-after five minutes, and the company's model. The first start also turns the
-plugins a company does not use off and makes the company's agent the default.
+after five minutes, and the company's model, which it waits for up to a
+minute. The first start also turns the plugins a company does not use off and
+makes the company's agent the default.
 Everything else belongs to the person. A setting that cannot be applied is
 logged and does not stop the server. The only check that stops it is an
 anonymous request that is not refused.

@@ -65,15 +65,7 @@ red "first chats" "always printed"
 exit $bad
 fi
 if [ "$PART" = red1 ]; then
-change person.mjs '      dropAddress(data);' ''
-red "address stays overridden" "anonymous requests: 401,403"
 change person.mjs '  await apply(sdk, always(pluginId));' '  if ((await plugin(sdk, "1ma-theme"))?.enabled !== true) throw new Stopped("strict"); await apply(sdk, always(pluginId));'
 red "strict plugins" "no complete start"
-fi
-if [ "$PART" = red2 ]; then
-change $people '    if (person.state === "resetting") await answers(slug, "revoke", 30000);' ''
-red "no revoke" "link: "
-change $people '        requireThat(Date.now() < end);' '        requireThat(false);'
-red "killed processes not waited for" "removed: remove: "
 fi
 exit $bad

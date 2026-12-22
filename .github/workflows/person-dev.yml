@@ -44,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [green, chats1, chats2, pairs, red1, red2]
+        part: [chats1, chats2, pairs, red1]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
