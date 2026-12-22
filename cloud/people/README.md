@@ -61,8 +61,10 @@ limits of the bots' `proxy.json`.
 A new link (`link` or `admin`) shuts the door, stops the server, deletes its
 local token and the HTTP tokens of its plugins, starts it, ends every sign-in,
 checks that none is left and opens the door. Chats stay. Whoever used a
-plugin's HTTP token has to take the new one from 1ma. A new link ends sign-ins;
-it does not clean a 1ma that somebody else has programmed, for example with a
+plugin's HTTP token has to take the new one from 1ma. A link in place of `data`
+or of a folder between it and such a token refuses the new link, and the server
+stays stopped until an operator removes that link. A new link ends sign-ins; it
+does not clean a 1ma that somebody else has programmed, for example with a
 plugin that lets them in again.
 
 Deleting the tokens of a renewed server may take 30 seconds. An operation waits

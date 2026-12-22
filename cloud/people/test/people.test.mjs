@@ -76,31 +76,56 @@ test("a new link takes every token bb reads, also in the copies", () => {
   assert.deepEqual(left([target]), [target]);
 });
 
-test("a new link takes the tokens behind linked folders and leaves the rest of them", () => {
-  for (const whole of [false, true]) {
-    const home = newHome();
-    const plugins = join(home, whole ? "moved" : "data/plugins");
-    mkdirSync(plugins, { recursive: true });
-    if (whole) linkTo(plugins, home, "data/plugins");
-    const tokens = [put(plugins, "tasks/secrets/.http-token")];
-    const others = [];
-    for (const [name, path, secrets] of [
-      ["secrets", "one/secrets", ""],
-      ["plugin", "two", "secrets"],
-      ["copied-secrets", "snapshots/one/1-a-b/secrets", ""],
-      ["copy", "snapshots/one/2-a-b", "secrets"],
-      ["copies", "snapshots/two", "3-a-b/secrets"],
-    ]) {
-      const target = join(home, "elsewhere", name);
-      linkTo(target, plugins, path);
-      tokens.push(put(target, secrets, ".http-token"));
-      others.push(put(target, secrets, "other"), put(target, "files/.http-token"));
-    }
-    linkTo(join(home, "nowhere"), plugins, "gone/secrets");
-    dropTokens(join(home, "data"), []);
-    assert.deepEqual(left(tokens), [], "plugins is a link: " + whole);
-    assert.deepEqual(left(others), others);
+function outcome(data, files) {
+  let refused = false;
+  try {
+    dropTokens(data, []);
+  } catch (error) {
+    refused = error.status === 1;
   }
+  return { refused, left: left(files) };
+}
+
+test("a link in place of a folder on the way to a token refuses the new link", () => {
+  const wrong = [];
+  for (const path of ["data/plugins/tasks/secrets", `data/plugins/${copy}/secrets`]) {
+    const folders = path.split("/");
+    for (let depth = 1; depth <= folders.length; depth++) {
+      const place = folders.slice(0, depth).join("/");
+      for (const exists of [true, false]) {
+        const home = newHome();
+        const target = join(home, "elsewhere");
+        const secrets = join(target, ...folders.slice(depth));
+        const files = exists
+          ? [
+              put(secrets, ".http-token"),
+              put(secrets, "other"),
+              put(target, "local-access-token"),
+              put(target, "files/.http-token"),
+            ]
+          : [];
+        linkTo(target, home, place);
+        const { refused, left } = outcome(join(home, "data"), files);
+        if (!refused || left.length < files.length)
+          wrong.push({ place, exists, refused, deleted: files.length - left.length });
+      }
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test("a link that leads bb elsewhere than the cleanup refuses the new link", () => {
+  const home = newHome();
+  const token = put(home, "elsewhere/.http-token");
+  linkTo("/proc/self/cwd/elsewhere", home, "data/plugins/tasks/secrets");
+  assert.deepEqual(outcome(join(home, "data"), [token]), { refused: true, left: [token] });
+});
+
+test("a link among the copies to a plugin's own files refuses the new link", () => {
+  const data = join(newHome(), "data");
+  const file = put(data, "plugins/tasks/files/secrets/.http-token");
+  linkTo(join(data, "plugins/tasks/files"), data, "plugins/snapshots/tasks/extra");
+  assert.deepEqual(outcome(data, [file]), { refused: true, left: [file] });
 });
 
 test("a new link leaves a plugin's own files, whatever their name", () => {
@@ -118,6 +143,8 @@ test("a new link leaves a plugin's own files, whatever their name", () => {
     "cache/secrets/.http-token",
     "Not-An-Id/secrets/.http-token",
   ].map((path) => put(data, "plugins", path));
+  linkTo("elsewhere", data, "plugins/npm");
+  linkTo("elsewhere", data, "plugins/tasks/files/link");
   dropTokens(data, []);
   assert.deepEqual(left(others), others);
 });
