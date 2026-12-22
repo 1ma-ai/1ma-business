@@ -12,7 +12,10 @@ if (action) {
   const fd = openSync(file, constants.O_NOFOLLOW | constants.O_NONBLOCK);
   const authorization = readFileSync(fd, "utf8");
   const res = await fetch(endpoint + action, {
-    headers: { authorization }, method: "POST", redirect: "error", signal: AbortSignal.timeout(2000),
+    headers: { authorization },
+    method: "POST",
+    redirect: "error",
+    signal: AbortSignal.timeout(2000),
   });
   const reply = await res.text();
   if (!res.ok || (action === "mint" ? !/^[a-f0-9]{64}$/.test(reply) : reply !== "ok"))
@@ -49,7 +52,8 @@ if (action) {
         return res.end("ok");
       }
       if (req.url === "/empty" && !sessions.size && !codes.size) return res.end("ok");
-      if (req.url === "/list") return res.end(JSON.stringify([...sessions.keys()].map((_, i) => i)));
+      if (req.url === "/list")
+        return res.end(JSON.stringify([...sessions.keys()].map((_, i) => i)));
     }
     res.writeHead(401).end();
   });
@@ -58,7 +62,11 @@ if (action) {
     const accept = createHash("sha1")
       .update(req.headers["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")
       .digest("base64");
-    stream.write("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Accept: " + accept + "\r\n\r\n");
+    stream.write(
+      "HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Accept: " +
+        accept +
+        "\r\n\r\n",
+    );
     stream.on("error", () => stream.destroy());
   });
   server.listen(38886, "127.0.0.1");

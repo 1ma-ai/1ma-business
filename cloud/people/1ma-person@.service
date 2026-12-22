@@ -6,7 +6,6 @@ RequiresMountsFor=/var/lib/1ma-homes
 [Service]
 User=1ma-p-%i
 Slice=1ma-people.slice
-ExecCondition=+/opt/company/service/bin/node /opt/company/service/cloud/people/people.mjs run %i
 ExecStart=/opt/1ma/bin/node /opt/1ma/cloud/people/standin.mjs
 Restart=always
 OOMPolicy=continue

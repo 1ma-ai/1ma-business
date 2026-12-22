@@ -14,10 +14,12 @@ grep MemTotal /proc/meminfo
 sudo mkdir -p /run/systemd/system/1ma-person@.service.d
 sudo tee /run/systemd/system/1ma-person@.service.d/drill.conf >/dev/null <<'UNIT'
 [Service]
+MemoryHigh=384M
+MemoryMax=512M
 ExecReload=/usr/bin/python3 -I /opt/1ma/cloud/people/drill.py probe
 StandardError=journal
 UNIT
-trap 'sudo journalctl -b --no-pager -o cat -u "1ma-*" | tail -60; sudo systemctl status "1ma-person@*.service" --no-pager || true' ERR
+trap 'sudo journalctl -b --no-pager -o cat -u "1ma-*" | tail -100; sudo journalctl -b --no-pager -o cat | grep -E "1ma-person@|Failed at step" | tail -40' ERR
 sudo "$root/cloud/people/install"
 sudo systemctl start 1ma-people-sweep.service
 sudo python3 -I "$root/cloud/people/drill.py"
