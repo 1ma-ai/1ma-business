@@ -241,7 +241,7 @@ function renewAccess(slug) {
 function closeDoor(slug) {
   system("stop", door(slug) + ".socket", door(slug) + ".service");
 }
-function shut(slug, person) {
+async function shut(slug, person) {
   const id = String(uid(person));
   const failures = [];
   for (const step of [
@@ -249,13 +249,17 @@ function shut(slug, person) {
     () => rmSync(key(slug), { force: true }),
     () =>
       system("stop", server(slug), model(slug) + ".socket", model(slug) + ".service", net(slug)),
-    () => {
-      spawnSync("pkill", ["-KILL", "-u", id]);
-      requireThat(spawnSync("pgrep", ["-u", id]).status === 1);
+    async () => {
+      // A killed process stays listed until the kernel has taken it apart.
+      for (const end = Date.now() + 10000; ; await sleep(100)) {
+        spawnSync("pkill", ["-KILL", "-u", id]);
+        if (spawnSync("pgrep", ["-u", id]).status === 1) return;
+        requireThat(Date.now() < end);
+      }
     },
   ]) {
     try {
-      step();
+      await step();
     } catch (error) {
       failures.push(error);
     }
@@ -379,7 +383,7 @@ async function remove(req) {
   return {};
 }
 async function finishRemoval(slug, person) {
-  shut(slug, person);
+  await shut(slug, person);
   await change((db, auth) => {
     const p = lookup(db, slug);
     if (p.state === "removed") {
@@ -397,7 +401,7 @@ async function erase(slug, person) {
     p.state = "erasing";
     delete p.name;
   });
-  shut(slug, person);
+  await shut(slug, person);
   command("mountpoint", "-q", homes);
   const path = home(slug);
   if (existsSync(path)) {

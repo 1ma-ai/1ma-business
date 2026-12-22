@@ -3,24 +3,42 @@ async function firstChats() {
   const { session, code } = await people({ verb: "redeem", invite: admin.invite });
   await signIn(admin.slug, code);
   let failures = 0;
+  const say = async (i, slug, cookie, after) => {
+    const { output } = await chat(slug, cookie, "Hello").catch((e) => ({ output: e.message }));
+    console.log("first chat", i, "after", after, "s:", output);
+    if (output === "hello from the model") return;
+    failures++;
+    const logs = homeOf(slug) + "/data/logs";
+    for (const file of readdirSync(logs, { recursive: true })) {
+      try {
+        const text = readFileSync(logs + "/" + file, "utf8");
+        console.log("LOG " + file + "\n" + text.split("\n").slice(-60).map((l) => l.slice(0, 500)).join("\n"));
+      } catch {}
+    }
+  };
+  const add = async () => {
+    const added = await people({ verb: "add", name: "Worker", session });
+    const { code } = await people({ verb: "redeem", invite: added.invite });
+    return { slug: added.slug, cookie: await signIn(added.slug, code) };
+  };
+  if (process.env.PART === "pairs") {
+    // The older person's first chat runs into the start of the newer one.
+    for (let i = 0; i < 4; i++) {
+      const older = await add();
+      const starting = add();
+      await sleep(i * 3000);
+      await say("older " + i, older.slug, older.cookie, i * 3);
+      const newer = await starting;
+      await say("newer " + i, newer.slug, newer.cookie, 0);
+      for (const { slug } of [older, newer]) await people({ verb: "remove", slug, session });
+    }
+    assert.fail("always printed, failures: " + failures);
+  }
   const first = process.env.PART === "chats2" ? 5 : 0;
   for (let i = first; i < first + 5; i++) {
-    const added = await people({ verb: "add", name: "Worker", session });
-    const { slug } = added;
-    const cookie = await signIn(slug, (await people({ verb: "redeem", invite: added.invite })).code);
+    const { slug, cookie } = await add();
     await sleep((i % 4) * 6000);
-    const { output } = await chat(slug, cookie, "Hello").catch((e) => ({ output: e.message }));
-    console.log("first chat", i, "after", (i % 4) * 6, "s:", output);
-    if (output !== "hello from the model") {
-      failures++;
-      const logs = homeOf(slug) + "/data/logs";
-      for (const file of readdirSync(logs, { recursive: true })) {
-        try {
-          const text = readFileSync(logs + "/" + file, "utf8");
-          console.log("LOG " + file + "\n" + text.split("\n").slice(-60).map((l) => l.slice(0, 500)).join("\n"));
-        } catch {}
-      }
-    }
+    await say(i, slug, cookie, (i % 4) * 6);
     await people({ verb: "remove", slug, session });
   }
   assert.fail("always printed, failures: " + failures);

@@ -1,7 +1,7 @@
 // Runs as root on a disposable GitHub machine, prepared by person.sh, or by the
 // provisioning drill for "company". The model is a stand-in, the rest is real.
 import assert from "node:assert/strict";
-import { execFile, execFileSync } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   chownSync,
@@ -322,7 +322,12 @@ async function companyServer() {
     const known = "/run/1ma-model-people";
     mkdirSync(known, { recursive: true, mode: 0o750 });
     chownSync(known, 0, gateway);
-    const file = known + "/" + createHash("sha256").update(readFileSync(keys + slug)).digest("hex");
+    const file =
+      known +
+      "/" +
+      createHash("sha256")
+        .update(readFileSync(keys + slug))
+        .digest("hex");
     writeFileSync(file, slug, { mode: 0o640 });
     chownSync(file, 0, gateway);
     const { code } = await people({ verb: "redeem", invite: boss.invite });
@@ -560,6 +565,9 @@ async function twoPeople() {
 
   await proof("removed", async () => {
     const id = execFileSync("id", ["-u", "1ma-p-" + slug], { encoding: "utf8" }).trim();
+    // Killed, this process stays listed until its parent ends.
+    spawn("sh", ["-c", `setpriv --reuid ${id} --clear-groups sleep 600 & exec sleep 4`]);
+    await until("process of the person", 2000, () => run("pgrep", ["-u", id, "-x", "sleep"]));
     started = Date.now();
     await people({ verb: "remove", slug, session });
     console.log("seconds to stop:", seconds(started));

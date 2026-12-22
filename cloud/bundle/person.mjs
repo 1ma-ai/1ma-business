@@ -74,8 +74,9 @@ async function general(sdk, change) {
 const plugin = async (sdk, id) => (await sdk.plugins.list()).plugins.find((p) => p.id === id);
 
 // bb adds the settings and the provider of a plugin while it loads, so a call
-// can come too early. Every call here can be repeated.
-const model = (sdk) =>
+// can come too early. Every call here can be repeated. A first message sent
+// before our agent lists its model fails, so the start waits for the list.
+export const model = (sdk) =>
   until(60000, async () => {
     if (!(await plugin(sdk, providers)).enabled) await sdk.plugins.enable({ pluginId: providers });
     const { values } = await sdk.plugins.getSettings({ pluginId: providers });
@@ -83,7 +84,8 @@ const model = (sdk) =>
     if (customAgents !== values.customAgents)
       await sdk.plugins.updateSettings({ pluginId: providers, values: { customAgents } });
     await sdk.providers.setEnabled({ providerId, enabled: true });
-    return true;
+    const { models, modelLoadError } = await sdk.providers.models({ providerId });
+    return !modelLoadError && models.length > 0;
   });
 
 const always = (updater) => ({

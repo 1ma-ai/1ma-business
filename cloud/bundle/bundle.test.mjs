@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { coreCommit } from "./core.mjs";
 import { inventory, verify } from "./manifest.mjs";
-import { agent, apply, checkAnonymous, dropAddress, withAgent } from "./person.mjs";
+import { agent, apply, checkAnonymous, dropAddress, model, withAgent } from "./person.mjs";
 import { checkPolicy, checkResponse, pluginsReady, routes } from "./policy.mjs";
 import { answered } from "./telegram.mjs";
 
@@ -181,6 +181,23 @@ test("our agent is put back whatever the person made of the list", () => {
   );
   for (const broken of [undefined, "", "{", "null", "{}"])
     assert.deepEqual(withAgent(broken), [agent]);
+});
+
+test("the start waits until our agent lists its model", async () => {
+  const lists = [
+    { models: [], modelLoadError: { code: "failed" } },
+    { models: [], modelLoadError: null },
+    { models: [{ model: "company" }], modelLoadError: null },
+  ];
+  await model({
+    plugins: {
+      list: async () => ({ plugins: [{ id: "provider-acp", enabled: true }] }),
+      getSettings: async () => ({ values: { customAgents: "[]" } }),
+      updateSettings: async () => {},
+    },
+    providers: { setEnabled: async () => {}, models: async () => lists.shift() },
+  });
+  assert.equal(lists.length, 0);
 });
 
 test("a setting that cannot be applied does not keep the next one from it", async () => {
