@@ -591,8 +591,7 @@ export function createPlugin(options: SuperagentOptions = {}) {
       (threadId) => {
         if (isActive()) void runner.request(threadScope(localName(), threadId));
       },
-      (hostId, environmentPath, checkout, signal) =>
-        host.call("inspectCheckout", { environmentPath, checkout }, { hostId, signal }),
+      (hostId, input, signal) => host.call("inspectCheckout", input, { hostId, signal }),
       Date.now,
       marked,
     );

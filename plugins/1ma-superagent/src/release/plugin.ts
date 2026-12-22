@@ -12,7 +12,13 @@ import type { Executor, ServerId, ThreadMetadataRow } from "../observation.js";
 import { ownerLanguage } from "../owner-language.js";
 import { repoPolicy } from "../repos.js";
 import { type Config, workingTargets } from "../settings.js";
-import { type GhMergeInput, type GhMergeResult, hostContract } from "../host-contract.js";
+import {
+  type GhMergeInput,
+  type GhMergeResult,
+  type ReleaseDeployStart,
+  type ReleaseDeployStartInput,
+  hostContract,
+} from "../host-contract.js";
 import { reviewContract } from "./review-contract.js";
 import { INCIDENT_TOOLS } from "./agent-tools.js";
 import { RELEASES_TAG, releasesRpcContract } from "./panel-contract.js";
@@ -61,6 +67,18 @@ export function gatedMerge<At>(
   send: (input: GhMergeInput, at: At) => Promise<GhMergeResult>,
 ): LandingHost["ghMerge"] {
   return (input, unsendable) => gate.merge(machine, (at) => send(input, at), unsendable);
+}
+
+// As gatedMerge: nothing is awaited between the landing's last check and the call.
+export function checkedDeployStart<At>(
+  machine: () => Promise<At>,
+  send: (input: ReleaseDeployStartInput, at: At) => Promise<ReleaseDeployStart>,
+): LandingHost["releaseDeployStart"] {
+  return async (input, unsendable) => {
+    const at = await machine();
+    const reason = unsendable();
+    return reason === null ? send(input, at) : { status: "withdrawn", reason };
+  };
 }
 
 export function registerRelease(
@@ -281,8 +299,9 @@ export function registerRelease(
     releaseRange: async (input) => releaseClient.call("releaseRange", input, await machine()),
     releaseInstalled: async (input) =>
       releaseClient.call("releaseInstalled", input, await machine()),
-    releaseDeployStart: async (input) =>
-      releaseClient.call("releaseDeployStart", input, await long()),
+    releaseDeployStart: checkedDeployStart(long, (input, at) =>
+      releaseClient.call("releaseDeployStart", input, at),
+    ),
     releaseCommandStatus: async (input) =>
       releaseClient.call("releaseCommandStatus", input, await machine()),
     releaseCleanup: async (input) => releaseClient.call("releaseCleanup", input, await long()),

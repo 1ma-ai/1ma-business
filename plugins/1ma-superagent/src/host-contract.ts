@@ -453,7 +453,13 @@ const httpStatus = z.number().int().min(100).max(599).optional();
 export const hostContract = defineRpcContract({
   inspectCheckout: {
     experimental_retryable: true,
-    input: z.object({ environmentPath: pathField, checkout: pathField }).strict(),
+    input: z
+      .object({
+        environmentPath: pathField,
+        checkout: pathField,
+        projectPaths: z.array(pathField).max(32),
+      })
+      .strict(),
     output: checkoutSchema.nullable(),
   },
   checkoutOrigins: {
