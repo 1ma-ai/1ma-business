@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, truncateSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, statSync, truncateSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -168,7 +168,11 @@ async function visit(browser, { width }) {
     await dialog.getByRole("button", { name: "Create" }).click();
     await row("Client docs").click();
     await text("No files yet").waitFor();
-    assert.equal(await button("New folder").count(), 0);
+    await button("New folder").click();
+    await name.fill("Drafts");
+    await dialog.getByRole("button", { name: "Create" }).click();
+    await row("Drafts").waitFor();
+    assert.ok(statSync(company + "Client docs/Drafts").isDirectory());
     await choose(local({ "plan.txt": "plan" }));
     await row("plan.txt").waitFor();
     await titled("Client docs");

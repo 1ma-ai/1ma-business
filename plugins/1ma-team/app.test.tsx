@@ -162,22 +162,19 @@ describe("the title bar", () => {
     await screen.findByText("Price list.pdf");
   });
 
-  it("makes folders only at the top, and says why not", async () => {
-    toolbar("Client%20docs");
-    expect(screen.queryByText(strings.newFolder)).toBeNull();
-    cleanup();
+  it("makes a folder in the open one, and says why not", async () => {
     calls.createFolder = () => ({ code: "taken" });
-    const bar = toolbar();
+    const bar = toolbar("Client%20docs");
     fireEvent.click(screen.getByText(strings.newFolder));
     const name = await screen.findByPlaceholderText(strings.name);
     fireEvent.change(name, { target: { value: "A/B" } });
     fireEvent.click(screen.getByText(strings.create));
     await screen.findByText(refusal("name"));
-    fireEvent.change(name, { target: { value: " Client docs " } });
+    fireEvent.change(name, { target: { value: " Drafts " } });
     fireEvent.click(screen.getByText(strings.create));
     await screen.findByText(refusal("taken"));
     expect(bar.inspection.rpcCalls).toMatchObject([
-      { method: "createFolder", input: { path: "Client docs" } },
+      { method: "createFolder", input: { path: "Client docs/Drafts" } },
     ]);
   });
 });

@@ -69,13 +69,13 @@ export function Toolbar({ subPath }: PluginNavPanelProps) {
 export function Buttons({ folder }: { folder: string }) {
   return (
     <div className="flex items-center gap-2">
-      {folder === "" && <NewFolder />}
+      <NewFolder folder={folder} />
       <Upload folder={folder} />
     </div>
   );
 }
 
-function NewFolder() {
+function NewFolder({ folder }: { folder: string }) {
   const rpc = useRpc<typeof filesRpc>();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -98,7 +98,7 @@ function NewFolder() {
     const { code } = wanted.includes("/")
       ? { code: "name" }
       : await rpc
-          .call("createFolder", { path: wanted })
+          .call("createFolder", { path: join(folder, wanted) })
           .catch((): { code?: string } => ({ code: "unavailable" }));
     setBusy(false);
     if (code) return setProblem(refusal(code));
