@@ -29,15 +29,15 @@ printf '\x1f' | dd of="$artifact/company.tgz" bs=1 count=1 conv=notrunc
 refuse_signature() {
   if run_install service "$1" "$digest" 2>&1 | tee "$root/refusal"; then exit 1; fi
   test ! -e "$root/$1"
-  grep -qi 'verif' "$root/refusal"
+  grep -q "$2" "$root/refusal"
 }
-ref=refs/heads/other refuse_signature other-ref
-revision=$(printf '0%.0s' {1..40}) refuse_signature other-revision
+ref=refs/heads/other refuse_signature other-ref "expected SourceRepositoryRef to be"
+revision=$(printf '0%.0s' {1..40}) refuse_signature other-revision "expected SourceRepositoryDigest to be"
 sed 's/1ma-business/1ma/g' cloud/bundle/install.sh > "$root/other-repository.sh"
-installer=$root/other-repository.sh refuse_signature other-repository
+installer=$root/other-repository.sh refuse_signature other-repository 'verifying with issuer "sigstore.dev"'
 sed 's/ci\.yml/superagent-e2e.yml/' cloud/bundle/install.sh > "$root/other-workflow.sh"
 if cmp -s cloud/bundle/install.sh "$root/other-workflow.sh"; then exit 1; fi
-installer=$root/other-workflow.sh refuse_signature other-workflow
+installer=$root/other-workflow.sh refuse_signature other-workflow 'verifying with issuer "sigstore.dev"'
 run_install service release "$digest"
 run_install worker worker "$worker"
 export XDG_CONFIG_HOME="$root/worker/config"
