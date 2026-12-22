@@ -89,10 +89,12 @@ async function visit(browser, { width, theme }) {
   const dialog = page.getByRole("dialog");
   const button = (name) => page.getByRole("button", { name, exact: true });
   const choose = async (files) => {
-    const chooser = page.waitForEvent("filechooser");
-    await button("Upload").click();
-    if (!phone) await page.getByRole("menuitem", { name: "Files" }).click();
-    await (await chooser).setFiles(files);
+    const open = async () => {
+      await button("Upload").click();
+      if (!phone) await page.getByRole("menuitem", { name: "Files" }).click();
+    };
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), open()]);
+    await chooser.setFiles(files);
   };
   const menu = async (name, item) => {
     await button(`More: ${name}`).click();
@@ -117,12 +119,6 @@ async function visit(browser, { width, theme }) {
 
   const step = (name, work) => proof(`${width}: ${name}`, work, page);
 
-  await page.goto(server.url);
-  // Only a fresh server has it, in front of the app.
-  await page
-    .getByRole("button", { name: "Skip setup" })
-    .click({ timeout: 10000 })
-    .catch(() => {});
   await page.goto(server.url + PAGE);
   await step("an empty folder", async () => {
     await text("No files yet").waitFor();
@@ -239,9 +235,10 @@ async function visit(browser, { width, theme }) {
   });
 
   await step("download, always as a file to save", async () => {
-    const download = page.waitForEvent("download");
-    await menu("notes.txt", "Download");
-    const file = await download;
+    const [file] = await Promise.all([
+      page.waitForEvent("download"),
+      menu("notes.txt", "Download"),
+    ]);
     assert.equal(file.suggestedFilename(), "notes.txt");
     assert.equal(readFileSync(await file.path(), "utf8"), "of Anna");
   });
@@ -254,6 +251,7 @@ async function visit(browser, { width, theme }) {
     await shot("trashed");
     await row("notes.txt").waitFor({ state: "hidden" });
     await button("More: Client docs").click();
+    await page.getByRole("menuitem").first().waitFor();
     assert.deepEqual(await page.getByRole("menuitem").allInnerTexts(), ["Delete"]);
     await page.getByRole("menuitem").click();
     await text("Client docs moved to Trash").waitFor();
@@ -317,6 +315,10 @@ try {
   await proof("the plugin is built and installed", async () =>
     console.log(server.installPlugin(path.resolve("plugins/1ma-team"))),
   );
+  // A fresh server puts its first-run setup in front of every page.
+  const { generalSettings } = await server.api("GET", "/system/config");
+  const onboardingCompletedAt = new Date().toISOString();
+  await server.api("PUT", "/settings/general", { ...generalSettings, onboardingCompletedAt });
   browser = await chromium.launch();
   const wide = await visit(browser, { width: 1280, theme: "light" });
 
