@@ -175,11 +175,12 @@ test("only the address leaves the person's settings files", () => {
 test("our agent is put back whatever the person made of the list", () => {
   const theirs = { id: "theirs", displayName: "Theirs", command: "/bin/theirs", args: [] };
   const changed = { ...agent, command: "/bin/other" };
-  assert.deepEqual(JSON.parse(JSON.stringify(withAgent(JSON.stringify([theirs, changed, changed])))), [
-    agent,
-    theirs,
-  ]);
-  for (const broken of [undefined, "", "{", "null", "{}"]) assert.deepEqual(withAgent(broken), [agent]);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(withAgent(JSON.stringify([theirs, changed, changed])))),
+    [agent, theirs],
+  );
+  for (const broken of [undefined, "", "{", "null", "{}"])
+    assert.deepEqual(withAgent(broken), [agent]);
 });
 
 test("a setting that cannot be applied does not keep the next one from it", async () => {

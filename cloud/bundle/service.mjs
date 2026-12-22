@@ -11,8 +11,8 @@ import { person } from "./person.mjs";
 import { checkPolicy, checkRoutes, disabled, pluginsReady } from "./policy.mjs";
 
 const root = import.meta.dirname;
-export const url = "http://127.0.0.1:38886";
-export const pluginId = "1ma-auto-updates";
+const url = "http://127.0.0.1:38886";
+const pluginId = "1ma-auto-updates";
 
 async function configure(sdk, plugins, agents) {
   await sdk.plugins.updateSettings({
@@ -74,7 +74,7 @@ async function running(sdk, manifest, child) {
   throw new Error("timeout waiting for " + waiting);
 }
 
-export function serve(home, extra, stdio = "inherit") {
+function serve(home, extra, stdio = "inherit") {
   const child = spawn(
     process.execPath,
     [
@@ -138,11 +138,12 @@ export async function launch(mode, home, providerFile = join(root, "cloud/worker
   });
   const manifest = json(join(root, "manifest.json"));
   const sdk = new BBSdk({ baseUrl: url });
-  const { child, done, stop } = serve(home, {
-    ...(process.env.E2E_TELEGRAM_API_BASE
+  const { child, done, stop } = serve(
+    home,
+    process.env.E2E_TELEGRAM_API_BASE
       ? { E2E_TELEGRAM_API_BASE: process.env.E2E_TELEGRAM_API_BASE }
-      : {}),
-  });
+      : {},
+  );
   try {
     let plugins = await running(sdk, manifest, child);
     if (mode === "bootstrap") {
@@ -181,6 +182,8 @@ export async function launch(mode, home, providerFile = join(root, "cloud/worker
 if (import.meta.main) {
   const [mode, folder] = process.argv.slice(2);
   const home = resolve(folder);
-  const { done } = await (mode === "person" ? person(home) : launch(mode, home));
+  const { done } = await (mode === "person"
+    ? person(home, { serve, url, pluginId })
+    : launch(mode, home));
   process.exitCode = (await done) ?? 1;
 }

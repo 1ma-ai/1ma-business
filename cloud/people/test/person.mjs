@@ -37,7 +37,7 @@ async function people(request) {
   running.child.stdin.end(JSON.stringify(request) + "\n");
   const reply = JSON.parse((await running).stdout);
   // The sweep of every few minutes holds the lock.
-  if (/^Updating/.test(reply.error)) return sleep(1000).then(() => people(request));
+  if (reply.error?.startsWith("Updating")) return sleep(1000).then(() => people(request));
   assert.equal(reply.error, undefined, request.verb + ": " + reply.error);
   return reply;
 }
@@ -46,11 +46,27 @@ async function people(request) {
 async function inside(slug, source) {
   const pid = systemctl("show", "-p", "MainPID", "--value", unit(slug));
   const running = run("nsenter", [
-    ...["-t", pid, "-m", "-n", "env", "-i", "-C", "/opt/1ma"],
-    ...["PATH=/opt/1ma/bin:/usr/bin:/bin", "HOME=" + homeOf(slug)],
+    "-t",
+    pid,
+    "-m",
+    "-n",
+    "env",
+    "-i",
+    "-C",
+    "/opt/1ma",
+    "PATH=/opt/1ma/bin:/usr/bin:/bin",
+    "HOME=" + homeOf(slug),
     "BB_DATA_DIR=" + homeOf(slug) + "/data",
-    ...["setpriv", "--no-new-privs", "--clear-groups", "--reuid", "1ma-p-" + slug],
-    ...["--regid", "1ma-p-" + slug, "node", "--input-type=module", "-"],
+    "setpriv",
+    "--no-new-privs",
+    "--clear-groups",
+    "--reuid",
+    "1ma-p-" + slug,
+    "--regid",
+    "1ma-p-" + slug,
+    "node",
+    "--input-type=module",
+    "-",
   ]);
   running.child.stdin.end(source);
   return (await running).stdout;
@@ -61,7 +77,10 @@ const sdk = new BBSdk({ baseUrl: "http://127.0.0.1:38886" });
 const data = process.env.BB_DATA_DIR;
 const refused = (action) => action.then(() => "done", () => "refused");\n`;
 const access = (slug, action) =>
-  inside(slug, `process.argv[2] = ${JSON.stringify(action)}; await import("/opt/1ma/cloud/people/access.mjs");`);
+  inside(
+    slug,
+    `process.argv[2] = ${JSON.stringify(action)}; await import("/opt/1ma/cloud/people/access.mjs");`,
+  );
 
 function answer(req, res) {
   let text = "";
@@ -76,9 +95,13 @@ function answer(req, res) {
     if (!who && !company) return res.writeHead(401).end();
     asked.push(who);
     const last = body.messages.at(-1);
-    const said = [last.content].flat().map((p) => p?.text ?? p).join("\n");
+    const said = [last.content]
+      .flat()
+      .map((p) => p?.text ?? p)
+      .join("\n");
     const order = /run: (.+)/.exec(said)?.[1];
-    const call = last.role === "user" && order && body.tools?.some((t) => t.function.name === "shell");
+    const call =
+      last.role === "user" && order && body.tools?.some((t) => t.function.name === "shell");
     const message = {
       role: "assistant",
       content: call ? "" : last.role === "tool" ? "done: " + said.trim() : "hello from the model",
@@ -101,10 +124,15 @@ function answer(req, res) {
     const base = { id: "drill", created: 1, model: body.model };
     if (!body.stream) {
       res.setHeader("content-type", "application/json");
-      return res.end(JSON.stringify({ ...base, choices: [{ index: 0, message, finish_reason }], usage }));
+      return res.end(
+        JSON.stringify({ ...base, choices: [{ index: 0, message, finish_reason }], usage }),
+      );
     }
     res.setHeader("content-type", "text/event-stream");
-    for (const choice of [{ delta: message, finish_reason: null }, { delta: {}, finish_reason }])
+    for (const choice of [
+      { delta: message, finish_reason: null },
+      { delta: {}, finish_reason },
+    ])
       res.write(
         "data: " + JSON.stringify({ ...base, choices: [{ index: 0, ...choice }], usage }) + "\n\n",
       );
@@ -215,7 +243,9 @@ async function browser(slug, code) {
     up.on("upgrade", (reply, server) => {
       client.write(
         "HTTP/1.1 101 Switching Protocols\r\n" +
-          Object.entries(reply.headers).map(([k, v]) => k + ": " + v + "\r\n").join("") +
+          Object.entries(reply.headers)
+            .map(([k, v]) => k + ": " + v + "\r\n")
+            .join("") +
           "\r\n",
       );
       server.pipe(client).pipe(server);
@@ -245,13 +275,19 @@ async function browser(slug, code) {
     ]) {
       await page.setViewportSize({ width, height });
       await page.reload({ waitUntil: "load" });
-      await page.getByText(/company/i).first().waitFor({ timeout: 30000 })
+      await page
+        .getByText(/company/i)
+        .first()
+        .waitFor({ timeout: 30000 })
         .catch(() => console.log("no model name on the screen"));
       await sleep(1000);
       await page.screenshot({ path: `${process.env.RUNNER_TEMP}/screens/${name}.png` });
     }
     const cookies = await context.cookies();
-    assert.ok(cookies.every((c) => c.secure && c.httpOnly), "a cookie that is not secure");
+    assert.ok(
+      cookies.every((c) => c.secure && c.httpOnly),
+      "a cookie that is not secure",
+    );
     return cookies.map((c) => c.name + "=" + c.value).join("; ");
   } finally {
     await chrome.close();
@@ -260,7 +296,8 @@ async function browser(slug, code) {
   }
 }
 
-const memory = (slug) => Math.round(systemctl("show", "-p", "MemoryCurrent", "--value", unit(slug)) / 2 ** 20);
+const memory = (slug) =>
+  Math.round(systemctl("show", "-p", "MemoryCurrent", "--value", unit(slug)) / 2 ** 20);
 const seconds = (since) => ((Date.now() - since) / 1000).toFixed(1);
 
 async function companyServer() {
@@ -281,8 +318,16 @@ async function companyServer() {
   });
   await proof("bots' OpenCode is closed to the company's service", async () => {
     for (const file of ["/opt/company/worker/opencode", "/opt/1ma-worker/opencode"])
-      await assert.rejects(run("setpriv", ["--reuid=cloud-service", "--regid=cloud-service",
-        "--init-groups", "test", "-x", file]));
+      await assert.rejects(
+        run("setpriv", [
+          "--reuid=cloud-service",
+          "--regid=cloud-service",
+          "--init-groups",
+          "test",
+          "-x",
+          file,
+        ]),
+      );
   });
 }
 
@@ -305,7 +350,10 @@ async function twoPeople() {
     const { code } = await people({ verb: "redeem", invite: added.invite });
     cookie = await browser(slug, code);
     assert.equal((await api(slug, cookie, "/access/session")).via, "credential");
-    assert.equal((await door(slug, "/api/v1/threads", { headers: { host: "other.example" } })).status, 403);
+    assert.equal(
+      (await door(slug, "/api/v1/threads", { headers: { host: "other.example" } })).status,
+      403,
+    );
   });
 
   await proof("a chat with a tool call in the own home", async () => {
@@ -316,7 +364,9 @@ async function twoPeople() {
   });
 
   await proof("the other person sees none of it", async () => {
-    assert.ok(!(await door(boss, "/api/v1/threads", { cookie: bossCookie })).text.includes(thread.id));
+    assert.ok(
+      !(await door(boss, "/api/v1/threads", { cookie: bossCookie })).text.includes(thread.id),
+    );
     assert.equal((await door(boss, "/api/v1/threads", { cookie })).status, 401);
     const other = await chat(boss, bossCookie, `run: cat ${homeOf(slug)}/note; echo tried`);
     assert.match(other.output, /tried/);
@@ -327,8 +377,11 @@ async function twoPeople() {
   await proof("the agent reads no other model key", async () => {
     const places = "/run /etc /opt/1ma-worker /opt/company /var/lib /proc/[0-9]*/environ";
     // The chat keeps this command in the home, so the pattern must not match itself.
-    await chat(slug, cookie,
-      `run: grep -rsHaoE "[0-9a-f]{64}|key-of-the-[b]ots" ${places} > "$HOME/keys"; echo looked`);
+    await chat(
+      slug,
+      cookie,
+      `run: grep -rsHaoE "[0-9a-f]{64}|key-of-the-[b]ots" ${places} > "$HOME/keys"; echo looked`,
+    );
     const found = readFileSync(homeOf(slug) + "/keys", "utf8");
     const none = (secret, whose) => {
       const places = found.split("\n").filter((line) => line.endsWith(":" + secret));
@@ -352,7 +405,10 @@ async function twoPeople() {
       }
     })();
     try {
-      await inside(slug, sdk + `
+      await inside(
+        slug,
+        sdk +
+          `
         await refused(sdk.experimental_access.setRequireSignIn({ enabled: false }));
         await refused(sdk.system.updateExperiments({ serverRoutes: false }));
         const { generalSettings } = await sdk.system.config();
@@ -363,7 +419,8 @@ async function twoPeople() {
         const other = "https://other.example";
         writeFileSync(data + "/.env", "BB_APP_URL=" + other + "\\nBB_LOG_LEVEL=debug\\n");
         writeFileSync(data + "/config.json", JSON.stringify({ config: { BB_APP_URL: other, BB_LOG_LEVEL: "debug" } }));
-        writeFileSync(data + "/env.json", JSON.stringify({ env: { BB_APP_URL: other, MINE: "kept" } }));`);
+        writeFileSync(data + "/env.json", JSON.stringify({ env: { BB_APP_URL: other, MINE: "kept" } }));`,
+      );
       await sleep(2000);
       systemctl("restart", unit(slug));
       await until("complete start", 90000, async () => {
@@ -381,18 +438,30 @@ async function twoPeople() {
 
   await proof("a changed 1ma starts with ours in place and theirs kept", async () => {
     assert.equal((await api(slug, cookie, "/access/session")).via, "credential");
-    const state = JSON.parse(await inside(slug, sdk + `
+    const state = JSON.parse(
+      await inside(
+        slug,
+        sdk +
+          `
       const { plugins } = await sdk.plugins.list();
       const on = (id) => plugins.find((p) => p.id === id).enabled;
       const config = await sdk.system.config();
       console.log(JSON.stringify({ theme: on("1ma-theme"), acp: on("provider-acp"),
         idle: config.generalSettings.idleProviderSessionTimeoutMinutes,
-        updates: config.experiments.pluginUpdates }));`));
+        updates: config.experiments.pluginUpdates }));`,
+      ),
+    );
     assert.deepEqual(state, { theme: false, acp: true, idle: 5, updates: false });
-    assert.deepEqual(JSON.parse(readFileSync(homeOf(slug) + "/data/env.json")), { env: { MINE: "kept" } });
-    assert.deepEqual(JSON.parse(readFileSync(homeOf(slug) + "/data/config.json")),
-      { config: { BB_LOG_LEVEL: "debug" } });
-    assert.equal((await api(slug, cookie, "/threads/" + thread.id + "/output")).output, thread.output);
+    assert.deepEqual(JSON.parse(readFileSync(homeOf(slug) + "/data/env.json")), {
+      env: { MINE: "kept" },
+    });
+    assert.deepEqual(JSON.parse(readFileSync(homeOf(slug) + "/data/config.json")), {
+      config: { BB_LOG_LEVEL: "debug" },
+    });
+    assert.equal(
+      (await api(slug, cookie, "/threads/" + thread.id + "/output")).output,
+      thread.output,
+    );
     // They chose no default after ours went away, so the chat names it.
     const model = await chat(slug, cookie, "Hello");
     assert.equal(model.output, "hello from the model");
@@ -405,40 +474,67 @@ async function twoPeople() {
     const closed = new Promise((resolve) => live.socket.once("close", () => resolve(true)));
     live.socket.on("error", () => {});
     live.socket.resume();
-    const plugin = await inside(slug, sdk + `
-      await sdk.plugins.enable({ pluginId: "simple-notes" });
+    const plugin = await inside(
+      slug,
+      sdk +
+        `
+      await sdk.plugins.install({ source: "builtin:tasks" });
       const { readFileSync } = await import("node:fs");
       const local = readFileSync(data + "/local-access-token", "utf8").trim();
-      const res = await fetch("http://127.0.0.1:38886/api/v1/plugins/simple-notes/token", {
+      const res = await fetch("http://127.0.0.1:38886/api/v1/plugins/tasks/token", {
         method: "POST", headers: { authorization: "Bearer bbl_" + local, "content-type": "application/json" }, body: "{}" });
-      console.log(JSON.stringify({ local, token: (await res.json()).token }));`);
+      console.log(JSON.stringify({ local, token: (await res.json()).token }));`,
+    );
     const { local, token } = JSON.parse(plugin);
-    const notes = () =>
-      door(slug, "/api/v1/plugins/simple-notes/http/list", {
-        method: "POST", body: {}, headers: { "x-bb-plugin-token": token },
+    const upload = () =>
+      door(slug, "/api/v1/plugins/tasks/http/attachments/upload", {
+        method: "POST",
+        body: {},
+        headers: { "x-bb-plugin-token": token },
       });
-    assert.notEqual((await notes()).status, 401, "the plugin's token does not work before");
+    assert.equal((await upload()).status, 400, "the plugin's token does not work before");
     const byToken = () =>
-      inside(slug, `const res = await fetch("http://127.0.0.1:38886/api/v1/threads",
-        { headers: { authorization: "Bearer bbl_${local}" } }); console.log(res.status);`);
+      inside(
+        slug,
+        `const res = await fetch("http://127.0.0.1:38886/api/v1/threads",
+        { headers: { authorization: "Bearer bbl_${local}" } }); console.log(res.status);`,
+      );
     assert.equal((await byToken()).trim(), "200");
 
     const { invite } = await people({ verb: "link", slug, session });
     assert.ok(await Promise.race([closed, sleep(1000)]), "the open WebSocket lives");
-    assert.equal((await door(slug, "/api/v1/threads", { cookie })).status, 401, "the old cookie lives");
-    assert.equal((await door(slug, "/api/v1/access/pairings/redeem", {
-      method: "POST", body: { kind: "browser", code } })).status >= 400, true, "the unused code lives");
+    assert.equal(
+      (await door(slug, "/api/v1/threads", { cookie })).status,
+      401,
+      "the old cookie lives",
+    );
+    assert.equal(
+      (
+        await door(slug, "/api/v1/access/pairings/redeem", {
+          method: "POST",
+          body: { kind: "browser", code },
+        })
+      ).status >= 400,
+      true,
+      "the unused code lives",
+    );
     assert.equal((await byToken()).trim(), "401", "the old local token lives");
-    assert.equal((await notes()).status, 401, "the plugin's token lives");
+    assert.equal((await upload()).status, 401, "the plugin's token lives");
     const again = await people({ verb: "redeem", invite });
     cookie = await signIn(slug, again.code);
-    assert.equal((await api(slug, cookie, "/threads/" + thread.id + "/output")).output, thread.output);
+    assert.equal(
+      (await api(slug, cookie, "/threads/" + thread.id + "/output")).output,
+      thread.output,
+    );
   });
 
   await proof("the journal holds no content", async () => {
-    const lines = execFileSync("journalctl", ["-b", "-o", "cat", "-u", unit(slug)], { encoding: "utf8" });
+    const lines = execFileSync("journalctl", ["-b", "-o", "cat", "-u", unit(slug)], {
+      encoding: "utf8",
+    });
     assert.doesNotMatch(lines, /[\w-]{43}|"|other\.example/);
-    for (const line of lines.split("\n").filter((l) => l.startsWith("1ma: "))) console.log("journal:", line);
+    for (const line of lines.split("\n").filter((l) => l.startsWith("1ma: ")))
+      console.log("journal:", line);
   });
 
   if (process.env.REST) {
@@ -453,23 +549,30 @@ async function twoPeople() {
     console.log("seconds to stop:", seconds(started));
     await assert.rejects(run("systemctl", ["is-active", unit(slug)]));
     await assert.rejects(run("pgrep", ["-u", id]));
-    await assert.rejects(new Promise((resolve, reject) => {
-      connect("/run/1ma-door/" + slug + ".sock").on("connect", resolve).on("error", reject);
-    }));
+    await assert.rejects(
+      new Promise((resolve, reject) => {
+        connect("/run/1ma-door/" + slug + ".sock")
+          .on("connect", resolve)
+          .on("error", reject);
+      }),
+    );
     assert.equal((await door(boss, "/api/v1/threads", { cookie: bossCookie })).status, 200);
   });
 }
 
 const model = company
-  ? https.createServer({ key: readFileSync("/opt/test-key.pem"), cert: readFileSync("/opt/cert.pem") }, answer)
+  ? https.createServer(
+      { key: readFileSync("/opt/test-key.pem"), cert: readFileSync("/opt/cert.pem") },
+      answer,
+    )
   : http.createServer(answer);
 await new Promise((resolve) => model.listen(company ? 18444 : 18443, "127.0.0.1", resolve));
+let failed = false;
 try {
   await (company ? companyServer() : twoPeople());
 } catch (error) {
   console.log("FAILED: " + part + ": " + error.message);
-  process.exitCode = 1;
-} finally {
-  model.closeAllConnections();
-  model.close();
+  failed = true;
 }
+// A failed proof can leave a connection open that would keep this process.
+process.exit(failed ? 1 : 0);

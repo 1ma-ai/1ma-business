@@ -10,16 +10,25 @@ show() { sudo dmesg | grep -iE 'killed process|oom-kill:' | cut -c1-250 | tail -
 if ! bash cloud/people/test/person.sh; then show; tail -150 "$RUNNER_TEMP/ps"; exit 1; fi
 root=/opt/company/service
 drill() {
-  sudo env GITHUB_ACTIONS=true TMPDIR="$TMPDIR" RUNNER_TEMP="$RUNNER_TEMP" REST="${REST:-}" \
-    PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright" "$(command -v node)" cloud/people/test/person.mjs
+  sudo timeout -k 5 420 env GITHUB_ACTIONS=true TMPDIR="$TMPDIR" RUNNER_TEMP="$RUNNER_TEMP" REST="${REST:-}" \
+    PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright" "$(command -v node)" cloud/people/test/red.mjs
 }
 show; cat "$RUNNER_TEMP/ps" >"$RUNNER_TEMP/screens/ps.txt"
 cp -r "$RUNNER_TEMP/screens" "$RUNNER_TEMP/screens-green"
 sudo mkdir /opt/saved
 sudo cp -a "$root/person.mjs" "$root/cloud/people" /opt/saved/
 bad=0
+# The browser is the same in every run and takes a while.
+sed 's/await browser(slug, code)/await signIn(slug, code)/' cloud/people/test/person.mjs >cloud/people/test/red.mjs
 red() {
   local name=$1 expected=$2
+  sudo systemctl stop '1ma-person*' 1ma-people-sweep.timer 1ma-people-sweep.service
+  for user in $(getent passwd | grep -o '^1ma-p-[a-z0-9]*'); do
+    sudo pkill -KILL -u "$user" || true
+    sudo userdel "$user"; sudo groupdel "$user" 2>/dev/null || true
+    sudo rm -r "/var/lib/1ma-homes/${user#1ma-p-}"
+  done
+  sudo rm -f /var/lib/1ma-people/{registry,links}.json /run/1ma-keys/*
   drill >"$TMPDIR/red" 2>&1 || true
   if grep -qE "^FAILED: .*$expected" "$TMPDIR/red"; then echo "RED as expected: $name: $(grep ^FAILED "$TMPDIR/red")"
   else echo "NOT RED: $name"; cat "$TMPDIR/red"; sudo journalctl -b --no-pager -o cat -u '1ma-*' | tail -20; bad=1; fi
@@ -47,7 +56,7 @@ change person.mjs '      dropAddress(data);' ''
 red "address stays overridden" "a changed 1ma"
 change person.mjs '"company model": model,' '"company model": (sdk) => existsSync(join(process.env.BB_DATA_DIR, "1ma-defaults")) || model(sdk),'
 red "model only at the first start" "a changed 1ma"
-change person.mjs '  await apply(sdk, always);' '  if ((await plugin(sdk, "1ma-theme"))?.enabled !== true) throw new Stopped("strict"); await apply(sdk, always);'
+change person.mjs '  await apply(sdk, always(pluginId));' '  if ((await plugin(sdk, "1ma-theme"))?.enabled !== true) throw new Stopped("strict"); await apply(sdk, always(pluginId));'
 red "strict plugins" "no complete start"
 change $people '    renewAccess(slug);' ''
 red "no private restart" "lives"

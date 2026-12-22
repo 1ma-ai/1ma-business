@@ -3,7 +3,6 @@ import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { BBSdk } from "bb-app";
 import { disabled, socketStatus } from "./policy.mjs";
-import { pluginId as updater, serve, url } from "./service.mjs";
 
 const providers = "provider-acp";
 export const agent = {
@@ -87,7 +86,7 @@ const model = (sdk) =>
     return true;
   });
 
-const always = {
+const always = (updater) => ({
   "sign-in required": async (sdk) => {
     await sdk.system.updateExperiments({ serverRoutes: true });
     await sdk.experimental_access.setRequireSignIn({ enabled: true });
@@ -103,7 +102,7 @@ const always = {
   },
   "idle sessions closed": (sdk) => general(sdk, { idleProviderSessionTimeoutMinutes: 5 }),
   "company model": model,
-};
+});
 const once = {
   "unused plugins off": async (sdk) => {
     const { plugins } = await sdk.plugins.list();
@@ -141,7 +140,7 @@ export async function checkAnonymous(base, ms = 30000) {
   });
 }
 
-async function configure(home, child) {
+async function configure(home, child, { url, pluginId }) {
   const sdk = new BBSdk({ baseUrl: url });
   await until(150000, async () => {
     if (child.exitCode !== null || child.signalCode !== null)
@@ -154,13 +153,14 @@ async function configure(home, child) {
     60000,
     async () => !(await sdk.plugins.list()).plugins.some((p) => p.status === "starting"),
   ).catch(() => say("some plugins are still starting"));
-  await apply(sdk, always);
+  await apply(sdk, always(pluginId));
   const marker = join(home, "data/1ma-defaults");
   if (!existsSync(marker) && (await apply(sdk, once))) writeFileSync(marker, "applied\n");
   await checkAnonymous(url);
 }
 
-export async function person(home) {
+// `service` is what service.mjs, which starts this, shares with the company mode.
+export async function person(home, service) {
   let server;
   try {
     process.umask(0o077);
@@ -172,9 +172,9 @@ export async function person(home) {
       say("not applied: address, a settings file is damaged");
     }
     const host = readFileSync("/etc/1ma-people/host", "utf8").trim();
-    Object.assign(process.env, { HOME: home, BB_SERVER_URL: url, BB_DATA_DIR: data });
-    server = serve(home, { BB_APP_URL: `https://${basename(home)}.${host}` }, "ignore");
-    await configure(home, server.child);
+    Object.assign(process.env, { HOME: home, BB_SERVER_URL: service.url, BB_DATA_DIR: data });
+    server = service.serve(home, { BB_APP_URL: `https://${basename(home)}.${host}` }, "ignore");
+    await configure(home, server.child, service);
     // /tmp is new at every start of the unit. The helper waits for this file.
     writeFileSync("/tmp/1ma-ready", "");
     return server;
