@@ -422,13 +422,13 @@ def life():
     expired = relink(b)
     fresh = relink(b)
     # A valid token *behind* a link would authenticate if the helper followed it.
-    stage = Path("/var/lib/1ma-staging",b)
-    run("install","-d","-m700","-o","1ma-p-"+b,stage)
+    # It stays in the home: the helper sees nothing else of the server's /var.
     local_file = home(b)/"local-access-token"
-    user(b,"cp",local_file,stage/"decoy")
-    user(b,"ln","-sf",stage/"decoy",local_file)
+    decoy = home(b)/"decoy"
+    user(b,"mv",local_file,decoy)
+    user(b,"ln","-s",decoy,local_file)
     request("redeem",invite=fresh,refused=True)
-    user(b,"mv","-T",stage/"decoy",local_file)
+    user(b,"mv","-T",decoy,local_file)
     with ThreadPoolExecutor() as pool:
         catch = pool.submit(test, "catch", b)
         while not (home(b)/"watching").exists():
