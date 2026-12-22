@@ -73,6 +73,7 @@ account. There is no route from that process to the host network.
   (up to 25 MiB) after the request. The launcher writes them to a new directory in the task's
   folder, using only the last part of the worker's path as the name, calls the tool with that
   copy and deletes it. Bots decides which chat receives the file.
+  A copy left by a killed launch goes when the next session starts, and backups skip it.
 - Bots validates arguments and grants again. Proposals request approval for the supplied
   payload (including the proposed email address). Bots selects the approval chat and
   recipient and controls delivery. The worker cannot provide a command, bridge descriptor,

@@ -4,10 +4,13 @@ import asyncio
 import json
 import os
 import re
+import shutil
 import signal
 import stat
 import sys
 import tempfile
+import time
+from contextlib import suppress
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -20,6 +23,9 @@ ATTACHMENT_LIMIT = 20 * 1024 * 1024
 TOOL_REQUEST_LIMIT = 32 * 1024
 FILE_LIMIT = 25 * 1024 * 1024
 SEND_FILE = "bot_send_file"
+# Backups skip any name with ".tmp-".
+COPY = "send.tmp-"
+CALL_SECONDS = 40
 TOOL_NAMES = {"bot_read", "bot_memory_update", "bot_propose_email", "bot_propose_webhook", "bot_propose_task",
               SEND_FILE}
 LIST_TOOLS = {"method": "tools/list"}
@@ -218,6 +224,14 @@ async def query_bridge(bridge, params):
         await stop(child)
 
 
+def clear_copies(folder):
+    # A launch killed during a send leaves its copy. A live send is younger.
+    for copy in Path(folder).glob(COPY + "*"):
+        with suppress(FileNotFoundError):
+            if time.time() - copy.stat().st_mtime > 2 * CALL_SECONDS:
+                shutil.rmtree(copy, ignore_errors=True)
+
+
 class Conversation:
     def __init__(self, thread):
         self.thread = thread
@@ -232,7 +246,7 @@ class Conversation:
         # The tool reads only the task's own folder on the host, which the worker
         # cannot see. The worker's path gives the copy its name and nothing else.
         name = Path(params["arguments"]["path"]).name
-        with tempfile.TemporaryDirectory(dir=self.folder) as directory:
+        with tempfile.TemporaryDirectory(prefix=COPY, dir=self.folder) as directory:
             copy = Path(directory, name)
             copy.write_bytes(data)
             return await query_bridge(self.bridge, {
@@ -240,7 +254,7 @@ class Conversation:
 
     async def tool(self, reader, writer):
         try:
-            async with asyncio.timeout(40):
+            async with asyncio.timeout(CALL_SECONDS):
                 line = await reader.readline()
                 if len(line) > TOOL_REQUEST_LIMIT or self.busy or self.bridge is None:
                     return
@@ -266,6 +280,7 @@ class Conversation:
             if method in SESSIONS:
                 self.bridge = bridge_for(params, self.thread)
                 self.folder = params["cwd"]
+                clear_copies(self.folder)
             if method == "session/close":
                 self.bridge = None
             await send(child.stdin, {"jsonrpc": "2.0", "method": method,

@@ -7,6 +7,7 @@ import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { BOT_USER } from "../../core/e2e/bots/telegram.mjs";
+import { assistantVersion } from "./operations.mjs";
 
 const sudo = (...args) => execFileSync("sudo", args, { encoding: "utf8" }).trim();
 const system = (...args) => sudo("systemctl", ...args);
@@ -112,7 +113,7 @@ export async function exerciseBackup(controller, fake, request, telegram) {
     );
     const pkg = (...args) => JSON.parse(cli("bb.js", "bot", "package", ...args));
     const base = pkg("export", bot);
-    assert.equal(base.version, 3);
+    assert.equal(base.version, assistantVersion);
     assert.equal(base.approvalRules.outward, "requester-or-responsible");
     assert.ok(base.toolGrants.includes("bot_propose_webhook"));
     assert.deepEqual(base.routines, []);
