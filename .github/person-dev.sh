@@ -3,9 +3,12 @@
 set -euo pipefail
 bash cloud/people/test/person.sh
 root=/opt/company/service
-drill() { sudo -E env REST="${REST:-}" "$(command -v node)" cloud/people/test/person.mjs; }
+( while sleep 2; do date +%T; ps -eo user:20,rss,etimes,args --sort=-rss | grep '^1ma-p-' | cut -c1-170 | head -14; done >"$RUNNER_TEMP/ps" ) &
+drill() { sudo env GITHUB_ACTIONS=true TMPDIR="$TMPDIR" RUNNER_TEMP="$RUNNER_TEMP" PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright" REST="${REST:-}" "$(command -v node)" cloud/people/test/person.mjs; }
 if ! REST=60 drill; then
   sudo journalctl -b --no-pager -o cat -u '1ma-*' | tail -80
+  sudo dmesg | grep -iE 'oom|killed' | tail -30
+  cat "$RUNNER_TEMP/ps"
   exit 1
 fi
 cp -r "$RUNNER_TEMP/screens" "$RUNNER_TEMP/screens-green"

@@ -76,14 +76,18 @@ async function general(sdk, change) {
 
 const plugin = async (sdk, id) => (await sdk.plugins.list()).plugins.find((p) => p.id === id);
 
-async function model(sdk) {
-  if (!(await plugin(sdk, providers))?.enabled) await sdk.plugins.enable({ pluginId: providers });
-  const { values } = await until(30000, () => sdk.plugins.getSettings({ pluginId: providers }));
-  const customAgents = JSON.stringify(withAgent(values.customAgents));
-  if (customAgents !== values.customAgents)
-    await sdk.plugins.updateSettings({ pluginId: providers, values: { customAgents } });
-  await until(30000, () => sdk.providers.setEnabled({ providerId, enabled: true }));
-}
+// bb adds the settings and the provider of a plugin while it loads, so a call
+// can come too early. Every call here can be repeated.
+const model = (sdk) =>
+  until(60000, async () => {
+    if (!(await plugin(sdk, providers)).enabled) await sdk.plugins.enable({ pluginId: providers });
+    const { values } = await sdk.plugins.getSettings({ pluginId: providers });
+    const customAgents = JSON.stringify(withAgent(values.customAgents));
+    if (customAgents !== values.customAgents)
+      await sdk.plugins.updateSettings({ pluginId: providers, values: { customAgents } });
+    await sdk.providers.setEnabled({ providerId, enabled: true });
+    return true;
+  });
 
 const always = {
   "sign-in required": async (sdk) => {
