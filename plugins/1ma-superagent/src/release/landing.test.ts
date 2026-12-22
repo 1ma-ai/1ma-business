@@ -289,8 +289,10 @@ function fixture(options: { mode?: "live" | "shadow"; refusal?: TargetRefusal | 
         record: world.record,
         plugins: input.plugins ? world.plugins : null,
       })),
-    releaseDeployStart: (input) =>
+    releaseDeployStart: (input, unsendable) =>
       call("host:deploy", () => {
+        const why = unsendable();
+        if (why !== null) return { status: "withdrawn" as const, reason: why };
         starts.push(input);
         return world.deployStart(input);
       }),
@@ -823,6 +825,40 @@ describe("the dispatch check (§4.4)", () => {
     await f.pass();
     expect(f.landings()).toHaveLength(1);
     expect(f.line()).toBe(text.shadowMerge(7, H));
+  });
+
+  it.each<[string, (f: Fixture) => void]>([
+    ["the target turns to shadow", (f) => f.setTarget({ mode: "shadow" })],
+    ["the settings change", (f) => f.readmit(false)],
+    ["a person stops the release", (f) => void f.act("stop")],
+  ])("starts no deploy when %s during the pass", async (_name, apply) => {
+    const f = fixture();
+    await mergeSeven(f);
+    f.world.before = (name) => {
+      if (name === "gh:build") apply(f);
+    };
+    await f.pass();
+    expect(f.count("host:deploy")).toBe(0);
+    expect(f.landings()).toHaveLength(1);
+  });
+
+  it("starts no deploy when the target turns to shadow while the machine is looked up", async () => {
+    const f = fixture();
+    const x = await mergeSeven(f);
+    f.world.before = (name) => {
+      if (name === "host:deploy") f.setTarget({ mode: "shadow" });
+    };
+    await f.pass();
+    expect(f.starts).toEqual([]);
+    expect(f.lastDeploy()).toMatchObject({
+      commit: x,
+      state: "not_run",
+      detail: "not started: target",
+    });
+    f.world.before = null;
+    f.setTarget({ mode: "live" });
+    await f.pass();
+    expect(f.starts).toEqual([expect.objectContaining({ commit: x })]);
   });
 
   it("13: mode change while the merge waits for GitHub: no request", async () => {

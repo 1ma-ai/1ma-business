@@ -83,13 +83,19 @@ const RECORD_FACT = "the install record";
 const PLUGIN_LIST_FACT = "the plugin list";
 const CHAIN_FACT = "the commits of main on this machine";
 
+export type DeployStartResult = ReleaseDeployStart | { status: "withdrawn"; reason: string };
+
 export interface LandingHost {
   // `unsendable` names why the merge may no longer go out, or is null; it runs right before the PUT.
   ghMerge(input: GhMergeInput, unsendable: () => string | null): Promise<GateMergeResult>;
   releaseChain(input: ReleaseChainInput): Promise<ReleaseChain>;
   releaseRange(input: ReleaseRangeInput): Promise<{ commits: string[] }>;
   releaseInstalled(input: ReleaseInstalledInput): Promise<ReleaseInstalled>;
-  releaseDeployStart(input: ReleaseDeployStartInput): Promise<ReleaseDeployStart>;
+  // `unsendable` as in ghMerge; it runs right before the call to the machine.
+  releaseDeployStart(
+    input: ReleaseDeployStartInput,
+    unsendable: () => string | null,
+  ): Promise<DeployStartResult>;
   releaseCommandStatus(input: ReleaseCommandStatusInput): Promise<ReleaseCommandState>;
   releaseCleanup(input: ReleaseCleanupInput): Promise<unknown>;
 }
@@ -1216,6 +1222,20 @@ class Pass {
     this.store.report(this.lease, { fact, messages: outbox, incidents }, this.now());
   }
 
+  // Why nothing may start any more, or null: the settings, the target or a hold changed since this
+  // pass began.
+  private withdrawn(): string | null {
+    if (!this.admitted()) return "settings";
+    const current = this.deps.usable(this.id);
+    if (
+      current?.mode !== "live" ||
+      current.landing !== "github" ||
+      JSON.stringify(current) !== JSON.stringify(this.target)
+    )
+      return "target";
+    return this.deps.runs.isHeld(this.id) ? "held" : null;
+  }
+
   private async merge(action: Extract<Action, { kind: "merge" }>, log: ReadLog): Promise<void> {
     const attemptId = this.deps.newId();
     if (
@@ -1246,15 +1266,8 @@ class Pass {
     if (JSON.stringify(check.action) !== JSON.stringify(action)) return drop(check.line.kind);
     // Asked again inside the GitHub request slot: the target may change while the merge waits there.
     const unsendable = (): string | null => {
-      if (!this.admitted()) return "settings";
-      const current = this.deps.usable(this.id);
-      if (
-        current?.mode !== "live" ||
-        current.landing !== "github" ||
-        JSON.stringify(current) !== JSON.stringify(this.target)
-      )
-        return "target";
-      if (this.deps.runs.isHeld(this.id)) return "held";
+      const changed = this.withdrawn();
+      if (changed !== null) return changed;
       const landing = this.store.landing(this.id, attemptId);
       const now = this.now();
       if (
@@ -1298,7 +1311,8 @@ class Pass {
       deployScript === undefined ||
       installRecord === undefined ||
       workflow === undefined ||
-      buildJobs === undefined
+      buildJobs === undefined ||
+      this.withdrawn() !== null
     )
       return;
     const attemptId = this.deps.newId();
@@ -1312,22 +1326,30 @@ class Pass {
       return;
     const landing = this.store.landing(this.id, attemptId);
     if (landing?.kind !== "deploy") return;
-    let started: ReleaseDeployStart;
+    let started: DeployStartResult;
     try {
-      started = await this.deps.io.host.releaseDeployStart({
-        targetId: this.id,
-        attemptId,
-        repoPath: this.target.repoPath,
-        commit: action.commit,
-        deadline: landing.deadline,
-        deployScript,
-        installRecord,
-        workflow,
-        buildJobs: [...buildJobs],
-        ...(action.retryOf === null ? {} : { retryOf: action.retryOf }),
-      });
+      started = await this.deps.io.host.releaseDeployStart(
+        {
+          targetId: this.id,
+          attemptId,
+          repoPath: this.target.repoPath,
+          commit: action.commit,
+          deadline: landing.deadline,
+          deployScript,
+          installRecord,
+          workflow,
+          buildJobs: [...buildJobs],
+          ...(action.retryOf === null ? {} : { retryOf: action.retryOf }),
+        },
+        () => this.withdrawn(),
+      );
     } catch (error) {
       this.deps.io.warn(`${this.id}: deploy of ${action.commit.slice(0, 7)}: ${brief(error)}`);
+      return;
+    }
+    if (started.status === "withdrawn") {
+      const detail = `not started: ${started.reason}`;
+      this.store.endDeploy(this.lease, attemptId, "not_run", detail, this.now());
       return;
     }
     if (started.status === "refused") {

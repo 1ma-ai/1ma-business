@@ -1,8 +1,8 @@
 import Database from "better-sqlite3";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { GhRate, GhRequest, GhResult } from "../host-contract.js";
 import { MIGRATIONS } from "../schema.js";
-import { gatedMerge } from "../release/plugin.js";
+import { checkedDeployStart, gatedMerge } from "../release/plugin.js";
 import { GitHubGate, GitHubWaiting, HOURLY_SHARE } from "./gate.js";
 
 const signal = new AbortController().signal;
@@ -271,6 +271,33 @@ describe("GitHubGate waits", () => {
     found("host-1");
     expect(await merge).toEqual({ status: "withdrawn", reason: "target" });
     expect(sent).toEqual([]);
+  });
+
+  it("starts no deploy its caller withdrew during the host lookup", async () => {
+    let allowed = true;
+    let found: (host: string) => void = () => {};
+    const lookup = new Promise<string>((resolve) => {
+      found = resolve;
+    });
+    const send = vi.fn();
+    const start = checkedDeployStart(() => lookup, send)(
+      {
+        targetId: "app",
+        attemptId: "a1",
+        repoPath: "/repo",
+        commit: "a".repeat(40),
+        deadline: T0 + 60_000,
+        deployScript: "scripts/release.mjs",
+        installRecord: "/record.json",
+        workflow: "ci.yml",
+        buildJobs: ["build"],
+      },
+      () => (allowed ? null : "target"),
+    );
+    allowed = false;
+    found("host-1");
+    expect(await start).toEqual({ status: "withdrawn", reason: "target" });
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("checks the wait after taking the request slot", async () => {

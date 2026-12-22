@@ -171,7 +171,7 @@ export class Releases {
   }
 
   queue(target: Target, observedAt: number): QueuedHead[] {
-    if (target.landing === "github" && target.mode === "shadow")
+    if (target.landing === "github" && target.mode !== "live")
       return this.unreviewed(target, observedAt);
     return this.db
       .prepare<[string, number, string], QueuedHead>(
