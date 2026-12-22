@@ -102,6 +102,7 @@ test("cloud-init waits for dpkg and supplies pdftotext before the worker install
   const commands = cloudInit(config, order)
     .split("\n")
     .filter((line) => line.startsWith("apt-get "));
-  assert.ok(commands.some((line) => /\binstall\b.*\bpoppler-utils\b/.test(line)));
+  for (const name of ["poppler-utils", "python3-docx", "python3-openpyxl"])
+    assert.ok(commands.some((line) => line.includes("install") && line.split(" ").includes(name)));
   for (const line of commands) assert.match(line, /DPkg::Lock::Timeout=[1-9]\d*/);
 });

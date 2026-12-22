@@ -9,6 +9,8 @@ from unittest.mock import AsyncMock, Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import launcher
+with patch("sys.stdin", []):
+    import adapter
 
 
 class Policy(unittest.IsolatedAsyncioTestCase):
@@ -129,6 +131,7 @@ class Policy(unittest.IsolatedAsyncioTestCase):
             ]
         ]
         self.calls = []
+        self.on_call = lambda params: None
         self.result = {"content": [{"type": "text", "text": "refused"}], "isError": True}
         self.spawn = self.enterContext(patch("asyncio.create_subprocess_exec", side_effect=self.host))
 
@@ -149,14 +152,16 @@ class Policy(unittest.IsolatedAsyncioTestCase):
             else:
                 self.assertEqual(msg["method"], "tools/call")
                 self.calls.append(msg["params"])
+                self.on_call(msg["params"])
                 result = self.result
             stdout.feed_data(json.dumps({"id": msg["id"], "result": result}).encode() + b"\n")
 
         return Mock(stdin=Mock(write=respond, drain=AsyncMock()), stdout=stdout, returncode=0)
 
-    async def request(self, params):
+    async def request(self, params, data=b""):
         reader = asyncio.StreamReader()
-        reader.feed_data(json.dumps(params, ensure_ascii=False).encode() + b"\n")
+        reader.feed_data(json.dumps(params, ensure_ascii=False).encode() + b"\n" + data)
+        reader.feed_eof()
         writer = Mock(drain=AsyncMock())
         await self.conversation.tool(reader, writer)
         if not writer.write.called:
@@ -221,6 +226,99 @@ class Policy(unittest.IsolatedAsyncioTestCase):
                     self.assertIsNone(await self.request(params))
         self.assertFalse(self.calls)
         self.assertEqual(await self.request({"name": "bot_read", "arguments": {}}), self.result)
+
+    def share_files(self):
+        self.tools.append({"name": "bot_send_file", "description": "from host",
+                           "inputSchema": {"type": "object", "properties": {"path": {}, "caption": {}}}})
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.conversation.folder = str(folder)
+        self.sent = []
+
+        def read(params):
+            path = Path(params["arguments"]["path"])
+            self.assertEqual(path.parent.parent, folder)
+            self.assertFalse(path.parent.name.startswith("."))
+            self.sent.append((path.name, path.read_bytes(), params["arguments"].get("caption")))
+        self.on_call = read
+        return folder
+
+    async def test_file_leaves_the_workspace(self):
+        folder = self.share_files()
+        with tempfile.TemporaryDirectory() as root:
+            workspace = Path(root, "workspace")
+            (workspace / "out").mkdir(parents=True)
+            # Far over the stream's own limit, so the transfer has to be read in parts.
+            content = os.urandom(2 * 1024 * 1024)
+            (workspace / "out/report 1.xlsx").write_bytes(content)
+            socket = Path(root, "tool")
+            server = await asyncio.start_unix_server(
+                self.conversation.tool, socket, limit=launcher.TOOL_REQUEST_LIMIT)
+            async with server:
+                with patch.object(adapter, "WORKSPACE", workspace), patch.object(adapter, "BRIDGE", str(socket)):
+                    reply = await asyncio.to_thread(adapter.call, "bot_send_file", {
+                        "path": str(workspace / "out/report 1.xlsx"), "caption": "March"})
+        self.assertEqual(reply, self.result)
+        self.assertEqual(self.sent, [("report 1.xlsx", content, "March")])
+        self.assertEqual(list(folder.iterdir()), [])
+
+    def test_worker_sends_only_plain_workspace_files(self):
+        with tempfile.TemporaryDirectory() as root:
+            workspace = Path(root, "workspace")
+            (workspace / ".cache").mkdir(parents=True)
+            Path(root, "outside").write_text("outside")
+            (workspace / "link").symlink_to(Path(root, "outside"))
+            (workspace / ".cache/key").write_text("hidden")
+            (workspace / "large").write_text("large")
+            (workspace / "ok").write_text("ok")
+            os.mkfifo(workspace / "fifo")
+            with patch.object(adapter, "WORKSPACE", workspace), patch.object(adapter, "FILE_LIMIT", 4), \
+                    patch.object(adapter, "forward") as forward:
+                for path in ("link", "../outside", str(Path(root, "outside")), ".cache/key", "large",
+                             "fifo", "missing", "."):
+                    with self.subTest(path=path):
+                        self.assertTrue(adapter.call("bot_send_file", {"path": path})["isError"])
+                forward.assert_not_called()
+                adapter.call("bot_send_file", {"path": "ok"})
+                self.assertEqual(forward.call_args.args[1], b"ok")
+
+    async def test_file_request_boundary(self):
+        folder = self.share_files()
+        call = {"name": "bot_send_file", "arguments": {"path": "/workspace/a.txt"}}
+        for extra in ({}, {"size": -1}, {"size": launcher.FILE_LIMIT + 1}, {"size": True}, {"size": "1"},
+                      {"size": 1, "folder": "/srv"}, {"size": 1, "arguments": {}},
+                      {"size": 1, "arguments": {"path": 1}}):
+            with self.subTest(extra=extra):
+                self.assertIsNone(await self.request({**call, **extra}, b"x"))
+        self.assertIsNone(await self.request({"name": "bot_read", "arguments": {}, "size": 1}, b"x"))
+        for path in ("/workspace/..", "/", "", "a\0b", "x" * 300):
+            with self.subTest(path=path):
+                self.assertEqual(await self.request(
+                    {**call, "size": 1, "arguments": {"path": path}}, b"x"), "closed")
+        self.assertEqual(await self.request({**call, "size": 2}, b"x"), "closed")
+        self.assertFalse(self.calls)
+        self.assertFalse(self.conversation.busy)
+        # Only the last part of the worker's path names the copy.
+        self.assertEqual(await self.request(
+            {**call, "size": 1, "arguments": {"path": "../../srv/secret/a.txt"}}, b"x"), self.result)
+        self.assertEqual(self.sent, [("a.txt", b"x", None)])
+        self.assertEqual(list(folder.iterdir()), [])
+
+    async def test_file_needs_the_grant(self):
+        folder = self.share_files()
+        self.tools.pop()
+        self.assertIsNone(await self.request(
+            {"name": "bot_send_file", "size": 1, "arguments": {"path": "a"}}, b"x"))
+        self.assertFalse(self.calls)
+        self.assertEqual(list(folder.iterdir()), [])
+
+    async def test_copy_goes_to_this_task_folder(self):
+        reader = asyncio.StreamReader()
+        reader.feed_data(json.dumps({"id": 1, "method": "session/new", "params": self.params}).encode() + b"\n")
+        reader.feed_eof()
+        child = Mock(stdin=Mock(drain=AsyncMock()))
+        await self.conversation.incoming(reader, child, None)
+        self.assertEqual(self.conversation.folder, "/srv/secret")
+        self.assertNotIn(b"/srv/", child.stdin.write.call_args.args[0])
 
     async def test_busy_or_unbound(self):
         self.conversation.busy = True

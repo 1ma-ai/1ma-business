@@ -22,11 +22,12 @@ function invoice() {
 
 export function mediaReply({ messages, tools }) {
   const history = JSON.stringify(messages);
-  if (!/PHOTO_TURN|INVOICE_TURN|PLAIN_TURN/u.test(history)) return;
+  if (!/PHOTO_TURN|INVOICE_TURN|PLAIN_TURN|TABLE_TURN/u.test(history)) return;
   for (const message of messages) {
     if (Array.isArray(message.content))
       assert.ok(message.content.every((part) => part.type === "text"));
   }
+  if (history.includes("TABLE_TURN")) return tableReply(messages);
   if (history.includes("PLAIN_TURN"))
     return history.includes("PHOTO_TURN") && history.includes("INVOICE_TURN")
       ? "History retained"
@@ -54,6 +55,29 @@ export function mediaReply({ messages, tools }) {
       },
     ],
   };
+}
+
+// The table is made in the sandbox and has to reach the chat from there.
+const TABLE = `python3 -c '
+import docx, openpyxl
+book = openpyxl.Workbook()
+book.active["A1"] = 753
+book.save("/workspace/totals.xlsx")
+'`;
+function tableReply(messages) {
+  const result = (id) =>
+    JSON.stringify(messages.find((m) => m.role === "tool" && m.tool_call_id === id)?.content);
+  const call = (id, name, input) => ({
+    role: "assistant",
+    content: null,
+    tool_calls: [{ id, type: "function", function: { name, arguments: JSON.stringify(input) } }],
+  });
+  const sent = result("call_send");
+  if (sent) return sent.includes("telegram") ? "Table sent" : "Table refused";
+  if (!result("call_table")) return call("call_table", "shell", { command: TABLE });
+  const code =
+    'return await tools.conversation.bot_send_file({ path: "/workspace/totals.xlsx", caption: "Totals" })';
+  return call("call_send", "execute", { code });
 }
 
 export async function mediaTurns(telegram, owner, until) {
@@ -92,5 +116,12 @@ export async function mediaTurns(telegram, owner, until) {
   telegram.send(owner, "PLAIN_TURN Do you remember both?");
   const third = await wait("follow-up", ["History retained", "Missing history"]);
   assert.deepEqual([first, second, third], ["Photo received", "Total is 753", "History retained"]);
-  console.log("Telegram photo, PDF text extraction and follow-up succeeded in one conversation");
+  telegram.send(owner, "TABLE_TURN Send me the totals as a table");
+  assert.equal(await wait("table", ["Table sent", "Table refused"]), "Table sent");
+  const [document, ...rest] = telegram.sent("sendDocument");
+  assert.equal(rest.length, 0);
+  const form = document.raw.toString("latin1");
+  assert.match(form, /name="chat_id"\r\n\r\n5005\r\n/u);
+  assert.match(form, /filename="totals\.xlsx"\r\n[^]*?\r\n\r\nPK/u);
+  console.log("Telegram photo, PDF text, follow-up and a table made and sent succeeded in one conversation");
 }
