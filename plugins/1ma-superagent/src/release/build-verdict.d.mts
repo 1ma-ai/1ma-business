@@ -36,5 +36,5 @@ export function runVerdict(
 ): BuildVerdict;
 export function readBuildVerdict(
   get: BuildGet,
-  build: { repo: string; workflow: string; sha: string; buildJobs: readonly string[] },
+  build: { repo: string; workflow: string; sha: string; buildJobs: readonly string[] | null },
 ): Promise<BuildVerdict>;

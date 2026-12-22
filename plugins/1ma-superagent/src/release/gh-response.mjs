@@ -1,4 +1,4 @@
-// Reading `gh api --include` output. Node built-ins only: the release plugin's host and
+// Reading `gh api --include` output. Node built-ins only: a release plugin's host and
 // scripts/release-linux.mjs share it.
 
 const MESSAGE_LIMIT = 400;

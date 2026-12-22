@@ -482,7 +482,7 @@ describe("what an attempt installs (design step 2 §5 step 8)", () => {
     ).toEqual([]);
     const cut = {
       ...record(G),
-      plugins: { ...record(G).plugins, two: { commit: null, rootDir: null } },
+      plugins: { ...record(G).plugins, two: { commit: null, rootDir: null, cut: true as const } },
     };
     expect(
       pluginsToInstall({ ...base, record: cut, live: [running("one", dir(G, "one"))] }),
@@ -534,20 +534,24 @@ describe("what an attempt installs (design step 2 §5 step 8)", () => {
       const atTarget = (p: LivePlugin) =>
         p.rootDir === dir(G, p.id) || (p.rootDir === dir(B, p.id) && !changed.includes(p.id));
       const server: LivePlugin[] = [];
-      const plugins: Record<string, { commit: string | null; rootDir: string | null }> = {};
+      const plugins: Record<string, { commit: string | null; rootDir: string | null; cut?: true }> =
+        {};
       for (const id of repository) {
         const folder = choose([dir(G, id), dir(B, id), dir(A, id), `/elsewhere/${id}`, null]);
         if (folder !== null)
           server.push(
             running(id, folder, {
-              source: choose(["path", "path", "path", "builtin"] as const),
+              source: choose(["path", "path", "path", "builtin", "outside"] as const),
               state: choose(["running", "running", "disabled", "other"] as const),
               reloadFailed: random() < 0.15,
             }),
           );
         const at = choose([G, B, A, null, undefined]);
         if (at !== undefined)
-          plugins[id] = { commit: at, rootDir: at === null ? null : dir(at, id) };
+          plugins[id] =
+            at === null
+              ? { commit: null, rootDir: null, ...(random() < 0.5 && { cut: true as const }) }
+              : { commit: at, rootDir: dir(at, id) };
       }
       if (Object.keys(plugins).length === 0) continue;
       const input = {
@@ -564,14 +568,18 @@ describe("what an attempt installs (design step 2 §5 step 8)", () => {
         server.some((p) => p.id === id && p.source === "builtin"),
       );
       if (builtIn !== undefined) return `selected ${builtIn}, which is built into the app`;
+      const outside = selected.find((id) =>
+        server.some((p) => p.id === id && p.source === "outside"),
+      );
+      if (outside !== undefined) return `took ${outside} from another release`;
       const after = server.map((p) => (selected.includes(p.id) ? running(p.id, dir(G, p.id)) : p));
       for (const id of selected)
         if (!after.some((p) => p.id === id)) after.push(running(id, dir(G, id)));
-      const listed = after.filter((p) => repository.includes(p.id) && p.source !== "builtin");
+      const listed = after.filter((p) => repository.includes(p.id) && p.source === "path");
       if (listed.length > 0 && serverAt({ repository, live: after, atTarget }) === null)
         return JSON.stringify({ input: { ...input, atTarget: undefined }, selected });
       for (const id of selected)
-        if (!server.some((p) => p.id === id) && plugins[id]?.commit !== null)
+        if (!server.some((p) => p.id === id) && plugins[id]?.cut !== true)
           return `brought back ${id}: ${JSON.stringify(input.record.plugins)}`;
     }
     return null;

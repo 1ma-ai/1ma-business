@@ -362,7 +362,13 @@ export const installRecordSchema = z
   .object({
     plugins: z.record(
       z.string(),
-      z.object({ commit: recordSha.nullable(), rootDir: recordText.nullable() }).strict(),
+      z
+        .object({
+          commit: recordSha.nullable(),
+          rootDir: recordText.nullable(),
+          cut: z.literal(true).optional(),
+        })
+        .strict(),
     ),
     baseline: recordSha.nullable(),
     verified: z
@@ -382,7 +388,7 @@ export const livePluginSchema = z
   .object({
     id: recordText,
     rootDir: recordText.nullable(),
-    source: z.enum(["path", "builtin", "managed"]),
+    source: z.enum(["path", "outside", "builtin", "managed"]),
     state: z.enum(["running", "disabled", "needs-configuration", "other"]),
     reloadFailed: z.boolean(),
   })

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -23,6 +24,15 @@ test("component copies equal the registry of core", () => {
   const { compared, stale } = stalePluginCopies(root);
   assert.ok(compared > 0);
   assert.deepEqual(stale, []);
+});
+
+test("the release rules the plugin reads with are those the release writes with", () => {
+  for (const name of ["build-verdict.mjs", "gh-response.mjs", "install-record.mjs"])
+    assert.equal(
+      readFileSync(path.join(root, "plugins/1ma-superagent/src/release", name), "utf8"),
+      readFileSync(path.join(root, "core/scripts/lib/release", name), "utf8"),
+      name,
+    );
 });
 
 test("every test command runs with its own temporary folder", async () => {

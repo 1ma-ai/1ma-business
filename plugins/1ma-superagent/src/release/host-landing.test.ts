@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type ReleaseCommandState,
@@ -22,7 +22,7 @@ import {
   releaseRange,
 } from "./host-landing.js";
 import type { Attempt, InstallRecord, LivePlugin } from "./install-record.mjs";
-import { recordPath } from "./install-record.mjs";
+import { matchesServer, recordPath } from "./install-record.mjs";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -365,33 +365,31 @@ describe("releaseInstalled", () => {
     reason: "check failed",
     restoredTo: C,
   };
-  const record: InstallRecord = {
-    plugins: { one: { commit: C, rootDir: "/releases/c/plugins/one" } },
+  const folder = (id: string) => join(dirname(path()), C, "plugins", id);
+  const record = (): InstallRecord => ({
+    plugins: { one: { commit: C, rootDir: folder("one") } },
     baseline: C,
     verified: {
       commit: C,
-      plugins: { one: "/releases/c/plugins/one" },
+      plugins: { one: folder("one") },
       repository: ["one"],
       at: "2026-12-08T10:00:00.000Z",
       attempt: "a0",
     },
     attempts: [attempt],
-  };
-  const listJson = JSON.stringify({
-    plugins: [
-      {
-        id: "one",
-        rootDir: "/releases/c/plugins/one",
-        source: "path:/x",
-        status: "running",
-        enabled: true,
-      },
-    ],
   });
-  const live: LivePlugin[] = [
+  const listed = (id: string, rootDir: string) => ({
+    id,
+    rootDir,
+    source: `path:${rootDir}`,
+    status: "running",
+    enabled: true,
+  });
+  const listJson = () => JSON.stringify({ plugins: [listed("one", folder("one"))] });
+  const live = (): LivePlugin[] => [
     {
       id: "one",
-      rootDir: "/releases/c/plugins/one",
+      rootDir: folder("one"),
       source: "path",
       state: "running",
       reloadFailed: false,
@@ -415,26 +413,46 @@ describe("releaseInstalled", () => {
   }
 
   it("reads the record with no process and returns what parseRecord returns", async () => {
-    await write({ ...record, addedLater: true });
-    const list = lister(listJson);
+    await write({ ...record(), addedLater: true });
+    const list = lister(listJson());
     const result = await releaseInstalled({ installRecord: path(), plugins: false }, signal, {
       env: env(),
       listPlugins: list.listPlugins,
     });
-    expect(result).toEqual({ record });
+    expect(result).toEqual({ record: record() });
     expect(releaseInstalledOutput.parse(result)).toEqual(result);
     expect(list.calls).toHaveLength(0);
   });
 
   it("reads the plugin list once, only when asked", async () => {
-    await write(record);
-    const list = lister(listJson);
+    await write(record());
+    const list = lister(listJson());
     const result = await releaseInstalled({ installRecord: path(), plugins: true }, signal, {
       env: env(),
       listPlugins: list.listPlugins,
     });
-    expect(result).toEqual({ record, plugins: live });
+    expect(result).toEqual({ record: record(), plugins: live() });
     expect(list.calls).toHaveLength(1);
+  });
+
+  it("a plugin another release installed crosses the contract and leaves this one trusted", async () => {
+    const value: InstallRecord = {
+      ...record(),
+      plugins: { ...record().plugins, two: { commit: null, rootDir: null, cut: true } },
+      verified: { ...record().verified!, repository: ["one", "two"] },
+      attempts: [],
+    };
+    await write(value);
+    const list = JSON.stringify({
+      plugins: [listed("one", folder("one")), listed("two", "/other-release/plugins/two")],
+    });
+    const result = await releaseInstalled({ installRecord: path(), plugins: true }, signal, {
+      env: env(),
+      listPlugins: lister(list).listPlugins,
+    });
+    expect(result.record).toEqual(value);
+    expect(result.plugins?.map((p) => p.source)).toEqual(["path", "outside"]);
+    expect(matchesServer(result.record!.verified!, result.plugins!)).toBe(true);
   });
 
   it.each([
@@ -442,28 +460,28 @@ describe("releaseInstalled", () => {
     ["a list that is not the CLI's JSON", "{"],
     ["a list without plugins", "{}"],
   ])("%s is an unknown fact, never an empty server", async (_name, answer) => {
-    await write(record);
+    await write(record());
     const result = await releaseInstalled({ installRecord: path(), plugins: true }, signal, {
       env: env(),
       listPlugins: lister(answer).listPlugins,
     });
-    expect(result).toEqual({ record, plugins: null });
+    expect(result).toEqual({ record: record(), plugins: null });
   });
 
   it("78 a missing record, or attempts null, is an unknown record", async () => {
-    const options = { env: env(), listPlugins: lister(listJson).listPlugins };
+    const options = { env: env(), listPlugins: lister(listJson()).listPlugins };
     expect(
       await releaseInstalled({ installRecord: path(), plugins: false }, signal, options),
     ).toEqual({ record: null });
-    await write({ ...record, attempts: null });
+    await write({ ...record(), attempts: null });
     expect(
       await releaseInstalled({ installRecord: path(), plugins: false }, signal, options),
     ).toEqual({ record: null });
   });
 
   it("refuses a path other than the release script's record", async () => {
-    await write(record);
-    await writeFile(join(temp, "other.json"), JSON.stringify(record));
+    await write(record());
+    await writeFile(join(temp, "other.json"), JSON.stringify(record()));
     await expect(
       releaseInstalled({ installRecord: join(temp, "other.json"), plugins: false }, signal, {
         env: env(),
@@ -496,7 +514,7 @@ describe("releaseInstalled", () => {
       { ...attempt, id: "r", outcome: "not_restored", cause: null, restoredTo: null },
       { ...attempt, id: "x", outcome: "interrupted", cause: null, restoredTo: null, reason: "" },
     ];
-    const full = { ...record, attempts: phases };
+    const full = { ...record(), attempts: phases };
     expect(installRecordSchema.parse(full)).toEqual(full);
   });
 });

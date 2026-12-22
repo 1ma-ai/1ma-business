@@ -17,7 +17,9 @@ export interface Attempt {
 }
 
 export interface InstallRecord {
-  readonly plugins: Readonly<Record<string, { commit: string | null; rootDir: string | null }>>;
+  readonly plugins: Readonly<
+    Record<string, { commit: string | null; rootDir: string | null; cut?: true | undefined }>
+  >;
   readonly baseline: string | null;
   readonly verified: {
     commit: string;
@@ -32,12 +34,12 @@ export interface InstallRecord {
 export interface LivePlugin {
   readonly id: string;
   readonly rootDir: string | null;
-  readonly source: "path" | "builtin" | "managed";
+  readonly source: "path" | "outside" | "builtin" | "managed";
   readonly state: "running" | "disabled" | "needs-configuration" | "other";
   readonly reloadFailed: boolean;
 }
 
-export function livePlugins(json: string): LivePlugin[] | null;
+export function livePlugins(json: string, owned?: readonly string[] | null): LivePlugin[] | null;
 
 export const PHASES: readonly Phase[];
 export const OUTCOMES: readonly Outcome[];
@@ -90,4 +92,7 @@ export function retainedAttempts(
   },
 ): Attempt[];
 
-export function recordPath(env: Readonly<Record<string, string | undefined>>): string | null;
+export function recordPath(
+  env: Readonly<Record<string, string | undefined>>,
+  repo?: string,
+): string | null;

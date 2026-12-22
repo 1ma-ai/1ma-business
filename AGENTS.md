@@ -47,6 +47,7 @@
 
 - Закрытые плагины выкладывает `node scripts/release-linux.mjs` отсюда, открытые
   `node scripts/release-linux.mjs` из `core`-репозитория. У каждой выкладки своя
-  папка (`~/.local/share/1ma/release-business` и `~/.local/share/1ma/release`),
-  чужие плагины она не трогает.
+  папка и своя запись (`~/.local/share/1ma/releases-1ma-business` и
+  `~/.local/share/1ma/releases`), чужие плагины она не трогает. Коды выхода и
+  возврат: `core/docs/runbooks/linux-release.md`.
 - Остальные правила выкладки в `core/AGENTS.md`.

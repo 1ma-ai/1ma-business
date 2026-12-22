@@ -1,5 +1,5 @@
 // The verdict of the main build for one commit. Plain JavaScript with Node
-// built-ins only, because two programs share it: the release plugin, which
+// built-ins only, because two programs share it: a release plugin, which
 // decides what to merge and deploy, and scripts/release-linux.mjs, which runs
 // from a bare tree at the commit it installs and must reach the same verdict.
 
@@ -26,7 +26,7 @@ export function currentRun(runs, sha) {
       (run) =>
         run.head_sha === sha && run.head_branch === "main" && BUILD_EVENTS.includes(run.event),
     )
-    .sort((a, b) => b.id - a.id);
+    .toSorted((a, b) => b.id - a.id);
   return (
     eligible.find((run) => !(run.status === "completed" && run.conclusion === "cancelled")) ?? null
   );
@@ -47,6 +47,13 @@ export function runVerdict(run, jobs, buildJobs) {
   return "none";
 }
 
+// Without a list of jobs the whole run decides.
+function wholeVerdict(run) {
+  if (run.status !== "completed") return "running";
+  if (run.conclusion === "success") return "green";
+  return RED.has(run.conclusion) ? "red" : "none";
+}
+
 // get(request) takes { op: "workflowRuns", repo, workflow, sha } or
 // { op: "runJobs", repo, runId } (paths: workflowRunsPath, runJobsPath) and
 // resolves to { status: "ok", body } | { status: "missing" } |
@@ -59,6 +66,7 @@ export async function readBuildVerdict(get, { repo, workflow, sha, buildJobs }) 
   if (runs.status !== "ok") throw new Error(`workflow runs of ${sha}: ${runs.message}`);
   const run = currentRun(parseRuns(runs.body), sha);
   if (run === null) return "none";
+  if (buildJobs === null) return wholeVerdict(run);
   const jobs = await get({ op: "runJobs", repo, runId: run.id });
   if (jobs.status !== "ok")
     throw new Error(

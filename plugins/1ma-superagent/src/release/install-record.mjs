@@ -1,8 +1,8 @@
-// The install record the release script writes and the release plugin reads. Both sides import
-// this file, so "the server is as recorded" is one rule: the script installs `pluginsToInstall`,
-// records `done` only when `serverAt` holds, and the plugin trusts the server with
-// `matchesServer` over the same repository. Node built-ins only: the script loads it from the
-// tree it deploys.
+// The install record the release script writes and a release plugin reads. Both sides use this
+// file (a plugin carries an identical copy), so "the server is as recorded" is one rule: the
+// script installs `pluginsToInstall`, records `done` only when `serverAt` holds, and the plugin
+// trusts the server with `matchesServer` over the same repository. Node built-ins only: the
+// script loads it from the tree it deploys.
 //
 // The format changes only by adding fields. A reader ignores fields it does not know; a record
 // it cannot read is unknown. Outcomes, phases and failure causes are closed lists; a `not_run`
@@ -57,7 +57,7 @@ function parsePlugins(value) {
     const rootDir = entry.rootDir === null ? null : text(entry.rootDir);
     if (commit === undefined || rootDir === undefined) return undefined;
     if ((commit === null) !== (rootDir === null)) return undefined;
-    plugins[id] = { commit, rootDir };
+    plugins[id] = { commit, rootDir, ...(commit === null && entry.cut === true && { cut: true }) };
   }
   return Object.keys(plugins).length > 0 ? plugins : undefined;
 }
@@ -257,15 +257,24 @@ function liveState(entry) {
   return "other";
 }
 
-function sourceKind(source) {
-  if (typeof source === "string" && source.startsWith("builtin:")) return "builtin";
-  if (typeof source === "string" && source.startsWith("path:")) return "path";
-  return "managed";
+function within(directory, root) {
+  const offset = path.relative(root, directory);
+  return offset !== "" && offset !== ".." && !offset.startsWith("../") && !path.isAbsolute(offset);
+}
+
+function sourceKind(source, rootDir, owned) {
+  if (typeof source !== "string") return "managed";
+  if (source.startsWith("builtin:")) return "builtin";
+  if (!source.startsWith("path:")) return "managed";
+  if (owned === null) return "path";
+  return rootDir !== null && owned.some((root) => within(rootDir, root)) ? "path" : "outside";
 }
 
 // `1ma plugin list --json`, read the same way by the script and the plugin. A list that cannot
 // be read whole is null: the server's state is then unknown, never "nothing installed".
-export function livePlugins(json) {
+// `owned` are the folders this release installs from: a plugin running from another folder is
+// `outside`, because another release or a person put it there.
+export function livePlugins(json, owned = null) {
   let value;
   try {
     value = JSON.parse(json);
@@ -281,10 +290,11 @@ export function livePlugins(json) {
     if (id === undefined || ids.has(id)) return null;
     if (typeof entry.status !== "string" || typeof entry.enabled !== "boolean") return null;
     ids.add(id);
+    const rootDir = text(entry.rootDir) ?? null;
     plugins.push({
       id,
-      rootDir: text(entry.rootDir) ?? null,
-      source: sourceKind(entry.source),
+      rootDir,
+      source: sourceKind(entry.source, rootDir, owned),
       state: liveState(entry),
       reloadFailed:
         entry.enabled &&
@@ -296,11 +306,14 @@ export function livePlugins(json) {
   return plugins;
 }
 
-// A plugin built into the app comes and goes with the app: no release installs, checks or
-// returns it, whatever the repository holds.
+// A plugin built into the app comes and goes with the app, and one outside this release's folders
+// belongs to someone else: no release installs, checks or returns them, whatever the repository
+// holds.
 function listedFrom(repository, live) {
   const ids = new Set(repository);
-  return live.filter((plugin) => ids.has(plugin.id) && plugin.source !== "builtin");
+  return live.filter(
+    (plugin) => ids.has(plugin.id) && plugin.source !== "builtin" && plugin.source !== "outside",
+  );
 }
 
 export function matchesServer(expected, live) {
@@ -327,16 +340,18 @@ export function serverAt({ repository, live, atTarget, installed = [] }) {
   return Object.fromEntries(listed.map((plugin) => [plugin.id, plugin.rootDir]));
 }
 
+// `add` takes over a plugin that runs from outside. An unlisted plugin comes back only when `add`
+// names it or its install was cut: one the owner removed stays removed.
 export function pluginsToInstall({ record, live, repository, changed, add, target, atTarget }) {
   const listed = new Map(listedFrom(repository, live).map((plugin) => [plugin.id, plugin]));
-  const builtIn = new Set(live.filter((p) => p.source === "builtin").map((p) => p.id));
+  const sources = new Map(live.map((plugin) => [plugin.id, plugin.source]));
   const mixed = record === null || isMixed(record);
   return repository.filter((id) => {
-    if (builtIn.has(id)) return false;
+    if (sources.get(id) === "builtin") return false;
+    if (sources.get(id) === "outside") return add.includes(id);
     const plugin = listed.get(id);
     const entry = record?.plugins[id];
-    if (plugin === undefined)
-      return add.includes(id) || (entry !== undefined && entry.commit === null);
+    if (plugin === undefined) return add.includes(id) || entry?.cut === true;
     if (changed.includes(id)) return true;
     if (mixed && entry?.commit !== target) return true;
     return !isAccepted(plugin) || !atTarget(plugin);
@@ -368,8 +383,11 @@ export function retainedAttempts(record, { now, contains, limits = RETENTION }) 
   return attempts.filter((attempt) => keep.has(attempt.id));
 }
 
-// The script's fixed record path. Only these two variables decide it (design step 3 §2).
-export function recordPath(env) {
+// The script's fixed record path, one per released repository. Only these two variables decide
+// where it is.
+const OPEN_REPOSITORY = "1ma-ai/1ma";
+
+export function recordPath(env, repo = OPEN_REPOSITORY) {
   const data = env.XDG_DATA_HOME;
   const base =
     data !== undefined && path.isAbsolute(data)
@@ -377,5 +395,7 @@ export function recordPath(env) {
       : env.HOME !== undefined && path.isAbsolute(env.HOME)
         ? path.join(env.HOME, ".local/share")
         : null;
-  return base === null ? null : path.join(base, "1ma", "releases", "record.json");
+  if (base === null) return null;
+  const folder = repo === OPEN_REPOSITORY ? "releases" : `releases-${repo.split("/").pop()}`;
+  return path.join(base, "1ma", folder, "record.json");
 }
