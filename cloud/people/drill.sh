@@ -9,6 +9,8 @@ sudo install -m4755 /usr/bin/id "$root/test-id"
 sudo apt-get update -qq
 sudo apt-get install -y --no-install-recommends nftables quota cron
 sudo systemctl enable --now nftables
+# A rented server may have only Ubuntu's base kernel package, without this module.
+echo 'install quota_v2 /bin/false' | sudo tee /etc/modprobe.d/drill.conf >/dev/null
 # Use a small disk on the disposable VM. No company or workers run here.
 sudo sed -i '/^mib=\$(( mib/c mib=1024' "$root/cloud/people/install"
 sudo mkdir -p /run/systemd/system/1ma-person@.service.d

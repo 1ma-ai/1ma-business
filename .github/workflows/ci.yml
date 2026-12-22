@@ -284,6 +284,10 @@ jobs:
       - run: |
           pnpm --filter bb-plugin-1ma-cloud install --frozen-lockfile
           pnpm --filter bb-plugin-1ma-cloud exec tsc --noEmit false --outDir dist
+      - name: Free the disk like that of a rented server
+        # The preinstalled tools fill the runner's disk, and half of what is left
+        # goes to the homes, so the health check would rightly report it low.
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache/CodeQL
       - name: Create a company, answer staff and exercise watch and repair
         run: node core/scripts/lib/test-temp-dir.mjs bash cloud/provision/smoke.sh
 

@@ -173,6 +173,10 @@ function ensureAccount(slug, person) {
 }
 function asPerson(slug) {
   return [
+    "env",
+    "-i",
+    "PATH=/usr/bin:/bin",
+    "HOME=" + home(slug),
     "setpriv",
     "--no-new-privs",
     "--clear-groups",
@@ -180,48 +184,47 @@ function asPerson(slug) {
     account(slug),
     "--regid",
     account(slug),
-    "env",
-    "-i",
-    "PATH=/usr/bin:/bin",
-    "HOME=" + home(slug),
   ];
 }
+// The person's agent has the same uid as this process: it can stop it and see
+// the server the way it does through /proc. So the process gets no more than the
+// unit's own view of the server, and five seconds.
 function api(slug, action) {
-  return command(
-    "timeout",
-    "5",
-    "ip",
-    "netns",
-    "exec",
-    "1ma-" + slug,
-    ...asPerson(slug),
-    process.execPath,
-    import.meta.dirname + "/standin.mjs",
-    action,
+  const unit = Object.fromEntries(
+    system("show", "-p", "ActiveState", "-p", "MainPID", server(slug))
+      .split("\n")
+      .map((line) => line.split("=")),
+  );
+  // While it is activating, the main process may not be in its sandbox yet.
+  requireThat(unit.ActiveState !== "activating");
+  return execFileSync(
+    "nsenter",
+    [
+      "-t",
+      unit.MainPID,
+      "-m",
+      "-n",
+      ...asPerson(slug),
+      "/opt/1ma/bin/node",
+      "/opt/1ma/cloud/people/standin.mjs",
+      action,
+    ],
+    {
+      stdio: ["ignore", "pipe", "ignore"],
+      encoding: "utf8",
+      timeout: 5000,
+      killSignal: "SIGKILL",
+    },
   );
 }
 async function ready(slug) {
-  for (let i = 0; i < 40; i++) {
+  for (const end = Date.now() + 5000; Date.now() < end; await sleep(100)) {
     try {
-      if (
-        command(
-          "ip",
-          "netns",
-          "exec",
-          "1ma-" + slug,
-          ...asPerson(slug),
-          "curl",
-          "-qfsS",
-          "--max-time",
-          "1",
-          "http://127.0.0.1:38886/health",
-        ) === "ok"
-      )
-        return;
+      api(slug, "health");
+      return;
     } catch {
       /* starting */
     }
-    await sleep(100);
   }
   throw new Refused("Try again in a minute");
 }

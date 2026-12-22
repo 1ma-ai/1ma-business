@@ -27,7 +27,13 @@ The boot and daily sweep completes unfinished transitions. An interrupted
 operation can leave a person active without a recoverable invite. Use link
 (or admin for the administrator) to issue a fresh one.
 
-Homes are mounted at `/var/lib/1ma-homes`. Stage a copy outside that mount
+While a person's server runs, their agent can stop any process with their uid
+and look at the server through its `/proc` entry. Run such a process only
+inside the unit's namespaces and with a time limit, as `api` in `people.mjs`
+does. After the unit is stopped this does not matter.
+
+Homes are mounted at `/var/lib/1ma-homes`, an XFS image: its quotas need no
+module outside Ubuntu's base kernel package. Stage a copy outside that mount
 under `/var/lib/1ma-staging` as the person's uid, preserving symbolic links.
 Each uid gets at most one sixteenth of the initially available blocks and
 inodes. The initial limits are in `limits`. The drill uses a 1 GiB image and

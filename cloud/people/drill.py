@@ -12,6 +12,8 @@ from pathlib import Path
 import socket
 import subprocess
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 root = Path("/opt/company/service")
 node = [root / "bin/node", root / "cloud/people/people.mjs"]
@@ -123,7 +125,7 @@ def probe(t):
         raise AssertionError("no block limit")
     if action == "inodes":
         try:
-            for n in range(5000):
+            for n in range(40000):
                 (home / str(n)).touch()
         except OSError as e:
             assert e.errno == errno.EDQUOT
@@ -148,6 +150,27 @@ def probe(t):
         block = bytearray(600 * 1024 * 1024)
         assert block[0] == 0
         return
+    if action == "catch":
+        # Stop a process that the helper runs as this person and look at the
+        # server through it.
+        (home / "watching").touch()
+        end = time.monotonic() + 20
+        while time.monotonic() < end:
+            for entry in os.listdir("/proc"):
+                try:
+                    if not entry.isdigit() or t["unit"] in Path("/proc", entry, "cgroup").read_text():
+                        continue
+                    view = f"/proc/{entry}/root"
+                    os.listdir(view)
+                    os.kill(int(entry), signal.SIGSTOP)
+                except OSError:
+                    continue
+                denied(os.listdir, view + "/opt/company")
+                denied(unix, view + "/run/dbus/system_bus_socket")
+                assert os.listdir(view + "/opt") == ["1ma"]
+                time.sleep(12)
+                return
+        raise AssertionError("no process of the helper seen")
     if action == "unfiltered":
         for ip, port in t["targets"]:
             tcp(ip, port).close()
@@ -161,6 +184,8 @@ def probe(t):
     assert run("sh","-c","test -t 0 && echo terminal", stdin=slave) == "terminal"
     (home / "own").write_text("own")
     assert (home / "own").read_text() == "own"
+    for folder in ("/tmp", "/var/tmp", "/dev/shm"):
+        Path(folder, "own").write_text("own")
     for folder, name in t["files"]:
         path = Path(folder) / name
         denied(path.read_bytes)
@@ -404,6 +429,14 @@ def life():
     user(b,"ln","-sf",stage/"decoy",local_file)
     request("redeem",invite=fresh,refused=True)
     user(b,"mv","-T",stage/"decoy",local_file)
+    with ThreadPoolExecutor() as pool:
+        catch = pool.submit(test, "catch", b)
+        while not (home(b)/"watching").exists():
+            assert not catch.done()
+            time.sleep(0.1)
+        request("redeem",invite=fresh,refused=True)
+        assert not catch.done()
+    assert catch.result() == 0
     identity = pair(fresh)
     request("redeem",invite=expired,refused=True)
     ws = websocket(b,identity)
@@ -491,13 +524,13 @@ function after(object, method, programs) {
   const original = object[method];
   object[method] = (...args) => {
     const value = original(...args);
-    if (!programs || programs.includes(args[0])) step();
+    if (!programs || (programs.includes(args[0]) && args[1][0] !== "show")) step();
     return value;
   };
 }
 after(fs,"renameSync");
 after(fs,"rmSync");
-after(child,"execFileSync",["systemctl","groupadd","useradd","setquota","install","timeout"]);
+after(child,"execFileSync",["systemctl","groupadd","useradd","setquota","install","nsenter"]);
 after(child,"spawnSync",["pkill"]);
 syncBuiltinESMExports();
 const log = console.log;
@@ -507,7 +540,7 @@ console.log = (...args) => {step(); log(...args);};
     active = next(p["slug"] for p in request("list",session=session)["people"]
                   if p["state"] == "active" and p["slug"] != a)
     for verb in ["list","redeem","link","remove","admin","add"]:
-        for n in range(1,20):
+        for n in range(1,30):
             print("interrupt",verb,n,flush=True)
             data = dict(verb=verb,session=session,name="Example",slug=a if verb == "admin" else active)
             if verb == "redeem":
