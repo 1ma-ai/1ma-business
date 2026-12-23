@@ -152,7 +152,7 @@ def roman(number):
     return text
 
 
-LATIN, RUSSIAN = "abcdefghijklmnopqrstuvwxyz", "абвгдежзиклмнопрстуфхцчшщэюя"
+LATIN, RUSSIAN = "abcdefghijklmnopqrstuvwxyz", "абвгдежзиклмнопрстуфхцчшщ"
 # The least and the largest number that a format is known for, and its text. No other format is guessed.
 FORMATS = {
     "none": (0, 32767, lambda number: ""),
@@ -160,8 +160,9 @@ FORMATS = {
     "decimalZero": (0, 32767, "{:02}".format),
     "lowerLetter": (1, 780, repeated(LATIN)),
     "upperLetter": (1, 780, repeated(LATIN.upper())),
-    "russianLower": (1, 780, repeated(RUSSIAN)),
-    "russianUpper": (1, 780, repeated(RUSSIAN.upper())),
+    # Programs that know Word disagree whether "ы" is the next letter.
+    "russianLower": (1, 25, repeated(RUSSIAN)),
+    "russianUpper": (1, 25, repeated(RUSSIAN.upper())),
     "lowerRoman": (1, 3999, roman),
     "upperRoman": (1, 3999, lambda number: roman(number).upper()),
 }

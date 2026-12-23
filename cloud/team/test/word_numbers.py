@@ -117,7 +117,7 @@ class Numbers(unittest.TestCase):
     def test_the_forms_of_numbers(self):
         for form, start, *wanted in (
             ("russianLower", 9, "и", "к", "л"),
-            ("russianUpper", 28, "Я", "АА", "ББ"),
+            ("russianUpper", 23, "Ч", "Ш", "Щ"),
             ("lowerLetter", 26, "z", "aa", "bb"),
             ("upperRoman", 1998, "MCMXCVIII", "MCMXCIX", "MM"),
             ("decimalZero", 9, "09", "10", "11"),
@@ -145,6 +145,7 @@ class Numbers(unittest.TestCase):
                 self.as_before(word(p("x", 1, at) * 2, numbering), *wanted)
 
         self.as_before(word(p("x", 1), rules(level(0, "%1.", "lowerLetter", start=0))), "0. x")
+        self.as_before(word(p("x", 1), rules(level(0, "%1.", "russianLower", start=26))), "26. x")
         self.lines(word(p("x", 1) + p("y", 1, 4) + p("z", 1), rules(level(0, "№ %1"))), "№ 1 x", "y", "№ 2 z")
         kept = rules(level(0, "%2.") + level(1, more='<w:lvlRestart w:val="0"/>'))
         self.lines(word(p("x", 1) + p("y", 1, 1) + p("z", 1), kept), "1. x", "   1.1. y", "2. z")

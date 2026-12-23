@@ -49,6 +49,11 @@ for kind, legal in (("legal over 01", "<w:isLgl/>"), ("no legal over 01", "")):
     with open(made / f"{kind}.docx", "wb") as copy:
         file.seek(0); shutil.copyfileobj(file, copy)
     given[kind] = plainly(made / f"{kind}.docx")
+for form in ("russianLower", "russianUpper", "lowerLetter", "upperLetter", "lowerRoman", "upperRoman", "decimalZero"):
+    file = ours.word(ours.p("x", 1) * 60, ours.rules(ours.level(0, "%1)", form)))
+    with open(made / f"{form}.docx", "wb") as copy:
+        file.seek(0); shutil.copyfileobj(file, copy)
+    given[form] = plainly(made / f"{form}.docx")
 def office(form, source, target):
     subprocess.run(["soffice", "--headless", "--convert-to", form, "--outdir", target, *source], check=True, stdout=subprocess.DEVNULL)
 for path in made.glob("*.docx"): whole(path)
