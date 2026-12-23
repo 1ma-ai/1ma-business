@@ -13,7 +13,7 @@ echo "$checksum  $archive" | sha256sum -c -
 tar -xzf "$archive" -O opencode > "$out/opencode"
 chmod 755 "$out/opencode"
 install -m755 "$(command -v node)" "$root/bin/"
-cp manifest.mjs policy.mjs provider.mjs service.mjs "$root/"
+cp manifest.mjs person.mjs policy.mjs provider.mjs service.mjs "$root/"
 mkdir -p "$root/cloud/"{proxy,setup,health,backup,provision}
 cp ../provision/{release,release-check.mjs} "$root/cloud/provision/"
 cp -a ../backup/{backup,restore,askpass,install,paths.json,restore.conf,*.service,*.timer} "$root/cloud/backup/"
@@ -25,7 +25,7 @@ tar -xzf "$caddy" -O caddy > "$root/cloud/setup/caddy"
 echo "a563843e11cbce39c557bd429ebb787d56f49d51d9bbb3292cd9b36b37a60cdf  $root/cloud/setup/caddy" | sha256sum -c -
 chmod 755 "$root/cloud/setup/caddy"
 mkdir "$root/cloud/people"
-cp ../people/{install,limits,network,*.nft,*.socket,*.service,*.timer,*.mjs} "$root/cloud/people/"
+cp ../people/{agent,install,limits,network,*.nft,*.socket,*.service,*.timer,*.mjs} "$root/cloud/people/"
 cp ../health/{*.mjs,*.json,*.service,*.timer} "$root/cloud/health/"
 cp ../proxy/{*.mjs,*.service,install} "$root/cloud/proxy/"
 cp ../setup/{*.mjs,*.service,*.socket,*.nft,gate,Caddyfile} "$root/cloud/setup/"

@@ -256,6 +256,33 @@ jobs:
           path: ${{ runner.temp }}/company
       - run: node core/scripts/lib/test-temp-dir.mjs bash cloud/bundle/smoke.sh
 
+  company-people:
+    name: A real 1ma for two people
+    needs: company-attest
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.x"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: company-linux-x64
+          path: ${{ runner.temp }}/company
+      - run: node core/scripts/lib/test-temp-dir.mjs bash cloud/people/test/person.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: first-screen
+          path: ${{ runner.temp }}/screens
+          if-no-files-found: error
+          retention-days: 7
+
   company-vm:
     name: Provision the company VM
     needs: company-attest
@@ -290,6 +317,8 @@ jobs:
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache/CodeQL
       - name: Create a company, answer staff and exercise watch and repair
         run: node core/scripts/lib/test-temp-dir.mjs bash cloud/provision/smoke.sh
+      - name: Add one person to that server and let their agent answer
+        run: sudo env GITHUB_ACTIONS=true "$(command -v node)" cloud/people/test/person.mjs company
 
   cloud-worker:
     name: Cloud worker isolation
