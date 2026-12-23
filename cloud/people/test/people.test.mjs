@@ -84,7 +84,16 @@ test("only an entry the helper wrote itself is acted on", () => {
     assert.ok(sound("active00", made(state)), state);
   assert.ok(sound("active00", { ...made("removed"), stopped: true, signedInAt: 1 }));
   assert.ok(sound("active00", { ...made("erasing"), name: undefined }));
-  for (const slug of ["*", "active0?", "active0/", "../../..", "Active00", "active000", "0active0", ""])
+  for (const slug of [
+    "*",
+    "active0?",
+    "active0/",
+    "../../..",
+    "Active00",
+    "active000",
+    "0active0",
+    "",
+  ])
     assert.ok(!sound(slug, made("active")), slug);
   for (const part of [
     { n: 0 },

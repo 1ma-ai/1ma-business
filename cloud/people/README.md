@@ -107,20 +107,20 @@ again by itself. Caddy writes no log, because its lines could hold addresses.
 To a person's 1ma, a request from the entrance is a browser with that person's
 sign-in cookie or nobody. This is everything bb reads to decide who asks:
 
-| Input | At the entrance |
-| --- | --- |
-| `Cookie` (`bb_session_…`), a pairing code in the body of `/access/pairings/redeem` | passes: the person's own sign-in |
-| `Authorization`: local token, device token, host key | dropped |
-| `X-Bb-Plugin-Caller`, `X-Bb-Plugin-Token`, `X-Bb-Enrollment` | dropped with everything that begins with `X-Bb-`, so a mark that a later bb adds is dropped too |
-| `X-Bb-Tunnel-Marker` with `X-Bb-Gate-*` | dropped; no value is valid here, because a person's 1ma has no tunnel |
-| `X-Bb-Cli`, `X-Bb-Caller-Thread`, `X-Bb-Caller-Thread-Token` | dropped: they name an agent as the author |
-| `X-Bb-App-Surface` | dropped: the only one bb's own page sends (`apps/app/src/lib/app-surface.ts`), a label for logs |
-| `?token=` (a plugin's HTTP token), `?wsTicket=` (a device's WebSocket ticket) | dropped from the address, so a plugin's page cannot use these two names |
-| `X-Forwarded-For`, `-Host`, `-Proto` | overwritten by Caddy |
-| `Host` | the person's own address, or the request does not get here |
-| `Origin` | passes: bb only refuses by it |
-| `DPoP` | passes: proves nothing without a device token or a ticket |
-| `/internal*`, `/install.sh` | 404: for machines, not for a browser |
+| Input                                                                              | At the entrance                                                                                 |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `Cookie` (`bb_session_…`), a pairing code in the body of `/access/pairings/redeem` | passes: the person's own sign-in                                                                |
+| `Authorization`: local token, device token, host key                               | dropped                                                                                         |
+| `X-Bb-Plugin-Caller`, `X-Bb-Plugin-Token`, `X-Bb-Enrollment`                       | dropped with everything that begins with `X-Bb-`, so a mark that a later bb adds is dropped too |
+| `X-Bb-Tunnel-Marker` with `X-Bb-Gate-*`                                            | dropped; no value is valid here, because a person's 1ma has no tunnel                           |
+| `X-Bb-Cli`, `X-Bb-Caller-Thread`, `X-Bb-Caller-Thread-Token`                       | dropped: they name an agent as the author                                                       |
+| `X-Bb-App-Surface`                                                                 | dropped: the only one bb's own page sends (`apps/app/src/lib/app-surface.ts`), a label for logs |
+| `?token=` (a plugin's HTTP token), `?wsTicket=` (a device's WebSocket ticket)      | dropped from the address, so a plugin's page cannot use these two names                         |
+| `X-Forwarded-For`, `-Host`, `-Proto`                                               | overwritten by Caddy                                                                            |
+| `Host`                                                                             | the person's own address, or the request does not get here                                      |
+| `Origin`                                                                           | passes: bb only refuses by it                                                                   |
+| `DPoP`                                                                             | passes: proves nothing without a device token or a ticket                                       |
+| `/internal*`, `/install.sh`                                                        | 404: for machines, not for a browser                                                            |
 
 A plugin's route that asks for no sign-in, such as a webhook, stays open to everybody.
 
