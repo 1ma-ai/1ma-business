@@ -14,8 +14,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - name: The drill without its page
+      - name: What the programs print
         run: |
           sudo apt-get update -qq
-          sed '/^# The page: everything/,$d' cloud/team/test/drill.sh > "$RUNNER_TEMP/drill.sh"
-          time bash "$RUNNER_TEMP/drill.sh" none none none
+          sudo apt-get install -y -qq --no-install-recommends poppler-utils >/dev/null
+          python3 -m venv "$RUNNER_TEMP/papers"
+          "$RUNNER_TEMP/papers/bin/pip" install -q --require-hashes --only-binary :all: -r cloud/team/test/requirements.txt
+          curl -fsSL -o "$RUNNER_TEMP/p.tgz" https://github.com/jgm/pandoc/releases/download/3.15/pandoc-3.15-linux-amd64.tar.gz
+          echo "b1b952cf00581713d9141f571b1855bc40fc766061ea97e51bba6f48efa0ddac  $RUNNER_TEMP/p.tgz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/pandoc" && tar -xzf "$RUNNER_TEMP/p.tgz" -C "$RUNNER_TEMP/pandoc" --strip-components=1
+          "$RUNNER_TEMP/papers/bin/python" cloud/team/test/probe.py "$RUNNER_TEMP/pandoc/bin/pandoc" "$RUNNER_TEMP/probe"
