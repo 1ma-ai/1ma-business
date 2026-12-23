@@ -10,8 +10,9 @@ import { parseAllDocuments } from "yaml";
 const here = fileURLToPath(new URL(".", import.meta.url));
 const tree = resolve(process.argv[2]);
 
-// Every version of each package that these parts of a workspace bring along.
-function versions(folder, parts) {
+// Every version of each package that these parts of a workspace bring along. What a tool
+// itself brings counts only where it is asked for: none of it ends up in the pages.
+function versions(folder, parts, { ofTools }) {
   const { importers, snapshots } = parseAllDocuments(
     readFileSync(join(folder, "pnpm-lock.yaml"), "utf8"),
   )
@@ -19,25 +20,31 @@ function versions(folder, parts) {
     .findLast((one) => one.snapshots);
   const seen = new Set();
   const found = new Map();
-  function take(name, version) {
+  function take(name, version, deep = true) {
     const id = `${name}@${version}`;
     if (version.startsWith("link:") || seen.has(id)) return;
     seen.add(id);
     found.set(name, (found.get(name) ?? new Set()).add(version.replace(/\(.*/, "")));
+    if (!deep) return;
     for (const one of Object.entries(snapshots[id].dependencies ?? {})) take(...one);
   }
   for (const [part, tools] of Object.entries(parts)) {
     const { dependencies, devDependencies } = importers[part];
     for (const [name, { version }] of Object.entries(dependencies)) take(name, version);
-    for (const name of tools) take(name, devDependencies[name].version);
+    for (const name of tools) take(name, devDependencies[name].version, ofTools);
   }
   return found;
 }
-const theirs = versions(tree, {
-  "apps/app": ["tailwindcss", "@tailwindcss/vite"],
-  "packages/shared-ui": [],
-});
-const ours = versions(join(here, "../../.."), { "cloud/web/pages": ["tailwindcss"] });
+const theirs = versions(
+  tree,
+  { "apps/app": ["tailwindcss", "@tailwindcss/vite"], "packages/shared-ui": [] },
+  { ofTools: true },
+);
+const ours = versions(
+  join(here, "../../.."),
+  { "cloud/web/pages": ["tailwindcss", "@tailwindcss/node", "@tailwindcss/oxide"] },
+  { ofTools: false },
+);
 // The one difference: 2.3.9 is 2.3.8 with the text of its licence.
 assert.deepEqual([...theirs.get("react-remove-scroll-bar")], ["2.3.8"]);
 assert.deepEqual([...ours.get("react-remove-scroll-bar")], ["2.3.9"]);

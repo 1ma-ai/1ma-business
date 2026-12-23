@@ -1,8 +1,9 @@
 // The pages take the app's ready parts as they are. This check reads the sources and
-// refuses each way of changing the look of a ready part from outside.
+// refuses each way of changing the look of a ready part from outside, and every form of
+// source that it cannot read.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import ts from "typescript";
 
 // What the pages may set on a ready part: only where it stands and how wide it is.
@@ -29,18 +30,16 @@ const statements = [
   '@source "../src";',
   '@source "../parts";',
   // A phone's sheet cannot be dragged away, and a one-time link with it.
-  "[data-persistent-drawer-handle] { visibility: hidden; }",
+  "[data-persistent-drawer-handle] { visibility: hidden; height: 0.5rem; }",
 ];
 
 const looks = /class|style/i;
+// Names that reach the look of an element, or make one, from the script.
 const touches =
-  /class|style|css|sheet|setAttribute|innerHTML|outerHTML|insertAdjacentHTML|createElement|cloneElement/i;
+  /class|style|css|sheet|attribute|[a-z]HTML|createElement|cloneElement|animat|keyframe|^Reflect$/i;
 const isTag = (node) => ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node);
 const isJsx = (node) =>
   ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node);
-function some(node, match) {
-  return Boolean(match(node) || ts.forEachChild(node, (child) => some(child, match)));
-}
 const literal = (node) => {
   const value = node && ts.isJsxExpression(node) ? node.expression : node;
   return value && ts.isStringLiteralLike(value) ? value.text : undefined;
@@ -48,16 +47,21 @@ const literal = (node) => {
 
 // What is wrong in one source file, and the ready parts it draws.
 function read(name, text) {
+  if (!/^[\w.-]+\.tsx?$/.test(name))
+    return { problems: [`${name}: not a source beside the others`], drawn: [] };
   const source = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const problems = [];
   const drawn = [];
   const wrong = (what) => problems.push(`${name}: ${what}`);
   const ready = new Set();
-  // Names that can stand for elements, so that a look at them does not show what they hold.
-  const opaque = new Set();
+  // Sentences of ./post, and the objects of this file that a name may be looked up in.
+  const words = new Set();
+  const tables = new Set();
+  const declared = new Set();
   for (const node of source.statements.filter(ts.isImportDeclaration)) {
     const from = node.moduleSpecifier.text;
-    if (from.endsWith(".css")) wrong("a style of its own, " + from);
+    if (/^\.|\.css$/.test(from) && !/^\.\/[\w-]+$|^\.\.\/parts\/|\.svg$/.test(from))
+      wrong("a source from elsewhere, " + from);
     const part = from.startsWith("../parts/") || from === "./icon";
     const names = node.importClause?.namedBindings;
     if (part && (!names || !ts.isNamedImports(names) || node.importClause.name))
@@ -66,40 +70,38 @@ function read(name, text) {
       for (const { name: own, propertyName } of names?.elements ?? []) {
         if (part && propertyName) wrong(`${propertyName.text} under another name`);
         if (part && /^[A-Z]/.test(own.text)) ready.add(own.text);
-        if (/^[a-z]/.test(own.text) && !part && !/^(react|\.\/(post|operations)$)/.test(from))
-          opaque.add(own.text);
+        if (from === "./post") words.add(own.text);
       }
   }
   (function names(node) {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && some(node, isJsx))
-      opaque.add(node.name.text);
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+      declared.add(node.name.text);
+      if (node.initializer && ts.isObjectLiteralExpression(node.initializer))
+        tables.add(node.name.text);
+    }
+    if (ts.isBindingElement(node) && !ts.isParameter(node.parent.parent))
+      declared.add(node.name.getText());
     ts.forEachChild(node, names);
   })(source);
 
-  // Given from outside as something that can be an element.
-  const given = (name, node) => {
+  // Text for sure: a literal, a sentence of ./post, or what the function itself is given
+  // as a string.
+  const isText = (node) => {
+    if (literal(node) !== undefined) return true;
+    if (!ts.isIdentifier(node) || declared.has(node.text)) return false;
     for (let at = node; at; at = at.parent)
-      if (
-        at.parameters?.some((one) =>
-          some(
-            one,
-            (n) =>
-              ts.isPropertySignature(n) &&
-              n.name.getText() === name &&
-              /React|JSX/.test(n.type?.getText() ?? "React"),
-          ),
-        )
-      )
-        return true;
-    return false;
+      for (const { name: given, type } of at.parameters ?? []) {
+        const names = ts.isObjectBindingPattern(given) ? given.elements : [{ name: given }];
+        const one = names.find((n) => n.name.getText() === node.text);
+        if (!one) continue;
+        const member = type?.members?.find((m) => m.name?.getText() === node.text);
+        return !one.propertyName && member?.type?.kind === ts.SyntaxKind.StringKeyword;
+      }
+    return words.has(node.text);
   };
   const plain = (node) => {
     if (ts.isJsxText(node)) return true;
-    if (ts.isJsxExpression(node))
-      return !some(
-        node,
-        (n) => isJsx(n) || (ts.isIdentifier(n) && (opaque.has(n.text) || given(n.text, n))),
-      );
+    if (ts.isJsxExpression(node)) return !node.expression || isText(node.expression);
     if (ts.isJsxFragment(node)) return node.children.every(plain);
     const tag = ts.isJsxElement(node) ? node.openingElement : node;
     return (
@@ -128,32 +130,31 @@ function read(name, text) {
       const tag = isTag(parent) || ts.isJsxClosingElement(parent);
       if (!tag && !ts.isImportSpecifier(parent)) wrong(`${node.text} is not used as a tag`);
     }
-    if (ts.isPropertyAccessExpression(node) && touches.test(node.name.text))
-      wrong(`.${node.name.text} from the script`);
-    if (ts.isElementAccessExpression(node)) {
-      const key = literal(node.argumentExpression);
-      const { parent } = node;
-      const set =
-        ts.isBinaryExpression(parent) &&
-        parent.left === node &&
-        ts.isAssignmentOperator(parent.operatorToken.kind);
-      if (key === undefined ? set : touches.test(key))
-        wrong(`[${node.argumentExpression.getText()}] from the script`);
+    if (ts.isIdentifier(node) && touches.test(node.text) && !ts.isJsxAttribute(node.parent))
+      wrong(`${node.text} in the script`);
+    if (ts.isStringLiteralLike(node) && touches.test(node.text) && !inClass(node))
+      wrong(`"${node.text}" in the script`);
+    if (ts.isElementAccessExpression(node) && literal(node.argumentExpression) === undefined) {
+      const from = node.expression;
+      const table = ts.isParenthesizedExpression(from) ? from.expression : from;
+      if (!ts.isObjectLiteralExpression(table) && !tables.has(table.text))
+        wrong(`[${node.argumentExpression.getText()}] cannot be read`);
     }
-    if (ts.isImportSpecifier(node) && touches.test(node.name.text)) wrong(node.name.text);
+    if (ts.isComputedPropertyName(node)) wrong("a name that cannot be read");
+    if (node.kind === ts.SyntaxKind.ImportKeyword) wrong("an import inside the script");
+    if (ts.isExportDeclaration(node)) wrong("an export of something from elsewhere");
     if (ts.isObjectLiteralExpression(node.parent ?? node) && node.name) {
       const key = node.name.text;
-      if (key === undefined) wrong("a name that cannot be read");
-      else if (looks.test(key)) wrong(`the name ${key} in an object`);
+      if (key !== undefined && looks.test(key)) wrong(`the name ${key} in an object`);
     }
     if (isTag(node)) {
       const tag = node.tagName.getText();
       const isReady = ready.has(tag);
       if (tag === "style") wrong("a style of its own");
-      if (isReady) drawn.push(...looksOf(node).map((look) => tag + look));
+      if (isReady) drawn.push(looksOf(node).map((look) => tag + look));
       for (const one of node.attributes.properties) {
         if (ts.isJsxSpreadAttribute(one)) {
-          if (isReady && !readable(one.expression)) wrong(`<${tag} {...}> cannot be read`);
+          if (isReady || /^[a-z]/.test(tag)) wrong(`<${tag} {...}> cannot be read`);
           continue;
         }
         const prop = one.name.getText();
@@ -167,6 +168,9 @@ function read(name, text) {
           if (children?.length !== 1 || !isTag(inner) || !ready.has(inner.tagName.getText()))
             wrong(`<${tag} asChild> without one ready part in it`);
         }
+        // The mark of the brand is the one piece of ready markup.
+        if (prop.endsWith("HTML") && one.initializer.getText() !== "{{ __html: mark }}")
+          wrong(`<${tag} ${prop}>`);
         if (!looks.test(prop)) continue;
         if (prop === "className" && /^[a-z]/.test(tag)) classes(node, value);
         else wrong(`<${tag} ${prop}>${value === undefined ? "" : " " + value}`);
@@ -176,30 +180,40 @@ function read(name, text) {
   })(source);
   return { problems, drawn };
 }
-// Spread props are fine when every name in them stands here.
-function readable(node) {
-  if (ts.isParenthesizedExpression(node)) return readable(node.expression);
-  if (ts.isConditionalExpression(node)) return readable(node.whenTrue) && readable(node.whenFalse);
-  return ts.isObjectLiteralExpression(node) && !node.properties.some(ts.isSpreadAssignment);
+// A literal of a class attribute; those are read by themselves.
+function inClass(node) {
+  const { parent } = node;
+  return ts.isJsxAttribute(ts.isJsxExpression(parent) ? parent.parent : parent);
 }
-// The props that choose how a ready part looks. A choice of two gives both.
+// Every look a tag of a ready part can have: the props that choose it, and the states it
+// can be in. A choice of two gives both; so does a state that comes and goes.
+const chosen = /^(variant|size|motion|icon|hideCloseButton)$/;
+const states = /^(disabled|readOnly|description|error|control)$/;
 function looksOf(tag) {
-  let all = [""];
+  const isInput = tag.tagName.getText() === "Input";
   const props = tag.attributes.properties
-    .filter((one) => /^(variant|size|motion|icon|hideCloseButton)$/.test(one.name?.getText()))
-    .toSorted((a, b) => (a.name.getText() < b.name.getText() ? -1 : 1));
-  for (const { name, initializer } of props) {
-    const value = initializer?.expression ?? initializer;
-    const choice = value && ts.isConditionalExpression(value);
-    const values = choice ? [value.whenTrue, value.whenFalse] : [value];
-    all = all.flatMap((look) =>
-      values.map((one) => {
-        const text = one ? (literal(one) ?? "{...}") : "true";
-        return text === "default" ? look : `${look} ${name.getText()}=${text}`;
-      }),
-    );
-  }
-  return all;
+    .map((one) => [one.name?.getText(), one.initializer?.expression ?? one.initializer])
+    .filter(([name]) => chosen.test(name) || states.test(name) || (isInput && name === "type"))
+    .toSorted(([a], [b]) => (a < b ? -1 : 1));
+  let all = [""];
+  const also = (choices) =>
+    (all = all.flatMap((look) => choices.map((one) => (one ? `${look} ${one}` : look))));
+  const there = (value) =>
+    !value || literal(value) !== undefined || isJsx(value) || value.getText() === "true";
+  for (const [name, value] of props)
+    if (states.test(name)) also(there(value) ? [name] : ["", name]);
+    else {
+      const both = value && ts.isConditionalExpression(value);
+      const values = both ? [value.whenTrue, value.whenFalse] : [value];
+      const texts = values.map((one) => (one ? (literal(one) ?? "{...}") : "true"));
+      also(texts.map((text) => (text === "default" ? "" : `${name}=${text}`)));
+    }
+  const children = ts.isJsxOpeningElement(tag) ? tag.parent.children : [];
+  const turning = children.filter((one) => /<Working /.test(one.getText()));
+  if (tag.tagName.getText() !== "Button" || !turning.length) return all;
+  // A button that works is always disabled.
+  const working = all.filter((look) => / disabled/.test(look)).map((look) => look + " working");
+  return turning.some(ts.isJsxExpression) ? [...all, ...working] : working;
 }
 
 function check(files, css, allowed) {
@@ -222,8 +236,8 @@ function check(files, css, allowed) {
 
 const folder = new URL("../src/", import.meta.url);
 const sources = Object.fromEntries(
-  readdirSync(folder)
-    .filter((name) => /\.tsx?$/.test(name))
+  readdirSync(folder, { recursive: true })
+    .filter((name) => name !== "style.css" && !statSync(new URL(name, folder)).isDirectory())
     .map((name) => [name, readFileSync(new URL(name, folder), "utf8")]),
 );
 const css = readFileSync(new URL("style.css", folder), "utf8");
@@ -270,7 +284,12 @@ test("every way of changing it is refused", () => {
     ['<Button className={wide ? "w-full" : ""} />', "<Button className>"],
     ['<Card options={{ iconClassName: "p-1" }} />', "iconClassName in an object"],
     ["<Button {...props} />", "<Button {...}> cannot be read"],
-    ['<Button {...(big ? { size: "lg" } : rest)} />', "<Button {...}> cannot be read"],
+    ['<Button {...{ size: "lg" }} />', "<Button {...}> cannot be read"],
+    [
+      '<Button {...{ asChild: true }}><a className="opacity-50">Go</a></Button>',
+      "<Button {...}> cannot be read",
+    ],
+    ["<div {...props}>text</div>", "<div {...}> cannot be read"],
     ["<Button asChild><a>Go</a></Button>", "<Button asChild>"],
     ["const Part = Button;", "Button is not used as a tag"],
     ["createElement(Button);", "Button is not used as a tag"],
@@ -278,11 +297,19 @@ test("every way of changing it is refused", () => {
     ["<div className={`p-${n}`} />", "a class that cannot be read"],
     ['<div style="x" />', "<div style>"],
     ["<style>{rule}</style>", "a style of its own"],
-    ['node.className = "p-1";', ".className from the script"],
-    ['node["style"].padding = "1px";', '["style"] from the script'],
-    ['node[name] = "p-1";', "[name] from the script"],
-    ['node.classList.add("p-1");', ".classList from the script"],
-    ['node.setAttribute("class", "p-1");', ".setAttribute from the script"],
+    ['node.className = "p-1";', "className in the script"],
+    ['node["style"].padding = "1px";', '"style" in the script'],
+    ['node[name] = "p-1";', "[name] cannot be read"],
+    ['node["class" + "List"].add("p-1");', '["class" + "List"] cannot be read'],
+    ['node.classList.add("p-1");', "classList in the script"],
+    ['const { classList } = document.body;\nclassList.add("p-1");', "classList in the script"],
+    ['const { classList: list } = node;\nlist.add("p-1");', "classList in the script"],
+    ['const { [name]: list } = node;\nlist.add("p-1");', "a name that cannot be read"],
+    ['node.setAttribute("class", "p-1");', "setAttribute in the script"],
+    ["node.setAttributeNode(other);", "setAttributeNode in the script"],
+    ['Reflect.set(node, name, "p-1");', "Reflect in the script"],
+    ["node.animate({ opacity: 0 });", "animate in the script"],
+    ["<div dangerouslySetInnerHTML={{ __html: text }} />", "<div dangerouslySetInnerHTML>"],
     ['Object.assign(node, { className: "p-1" });', "className in an object"],
     ['<div className="**:p-1">text</div>', "styles other elements"],
     ['<div className="hover:[&>button]:p-1">text</div>', "styles other elements"],
@@ -302,11 +329,33 @@ test("every way of changing it is refused", () => {
       'const row = <Button />;\nconst box = <div className="opacity-50">{row}</div>;',
       "opacity-50 on an element",
     ],
+    [
+      'function action() { return <Button />; }\nconst box = <div className="opacity-50">{action()}</div>;',
+      "opacity-50 on an element",
+    ],
+    [
+      'type Props = { children: ReactNode };\nfunction Box({ children }: Props) { return <div className="opacity-50">{children}</div>; }',
+      "opacity-50 on an element",
+    ],
+    [
+      'function Box({ a: title }: { a: ReactNode; title: string }) { return <div className="opacity-50">{title}</div>; }',
+      "opacity-50 on an element",
+    ],
+    [
+      'function Box({ title }: { title: string }) { { const title = <Button />; return <div className="opacity-50">{title}</div>; } }',
+      "opacity-50 on an element",
+    ],
+    ['import { Form } from "./more/form";', "a source from elsewhere"],
+    ['import { Form } from "../test/form";', "a source from elsewhere"],
+    ['const all = await import("../parts/components/ui/button");', "an import inside the script"],
+    ['export { Button as Part } from "../parts/components/ui/button";', "an export of something"],
     ['import { Input as Field } from "../parts/components/ui/input";', "Input under another name"],
     ['import * as all from "../parts/components/ui/input";', "a ready part without its name"],
-    ['import "./more.css";', "a style of its own"],
+    ['import "./more.css";', "a source from elsewhere"],
   ])
     wanted(sample(text), message);
+  for (const name of ["more/form.tsx", "more.jsx", "more.css"])
+    wanted({ files: { ...sources, [name]: "" } }, name + ": not a source beside the others");
   const [entry] = exceptions;
   wanted({ allowed: [] }, "<Button className> w-full");
   wanted({ allowed: [entry, { ...entry, value: "mt-1" }] }, "mt-1 is allowed and not there");
@@ -318,22 +367,38 @@ test("every way of changing it is refused", () => {
 });
 
 // compare.mjs in cloud/people/test holds these beside the running app.
-test("every ready part of the pages is among the samples, in the same variants", () => {
-  const drawnBy = (files) =>
-    Object.entries(files).flatMap(([name, text]) => read(name, text).drawn);
+test("every ready part of the pages is among the samples, in the same variants and states", () => {
   const samples = readFileSync(new URL("samples.tsx", import.meta.url), "utf8");
   const missing = (files, text) => {
-    const there = drawnBy({ "samples.tsx": text });
-    return [...new Set(drawnBy(files))].filter((one) => !there.includes(one));
+    const there = read("samples.tsx", text).drawn;
+    const unclear = there.filter((looks) => looks.length > 1).flat();
+    assert.deepEqual(unclear, [], "a sample shows one look");
+    const all = Object.entries(files).flatMap(([name, text]) => read(name, text).drawn.flat());
+    return [...new Set(all)].filter((one) => !there.flat().includes(one));
   };
-  assert.ok(drawnBy(sources).includes("Button variant=destructive"));
   assert.deepEqual(missing(sources, samples), []);
-  const without = (from, to) => {
+  const without = (from) => {
     assert.ok(samples.includes(from), from);
-    return missing(sources, samples.replaceAll(from, to));
+    return missing(sources, samples.replaceAll(from, "null"));
   };
-  assert.deepEqual(without('size="lg"', ""), ["Button size=lg"]);
-  assert.deepEqual(without("<CardTitle>Text</CardTitle>", "null"), ["CardTitle"]);
-  const more = { ...sources, "more.tsx": sources["team.tsx"].replace('"sm"', "{size}") };
-  assert.deepEqual(missing(more, samples), ["Button size={...} variant=outline"]);
+  for (const [sample, looks] of [
+    ['<Input type="password" defaultValue="Text" disabled />', ["Input disabled type=password"]],
+    ['<Input readOnly defaultValue="Text" />', ["Input readOnly"]],
+    ["<CardTitle>Text</CardTitle>", ["CardTitle"]],
+    [
+      '<SettingsListItem title="Title" error="Error" control={<Small />} />',
+      ["SettingsListItem control error"],
+    ],
+  ])
+    assert.deepEqual(without(sample), looks);
+  const more = (from, to) =>
+    missing({ ...sources, "more.tsx": sources["team.tsx"].replace(from, to) }, samples);
+  assert.deepEqual(more('size="sm"', "size={size}"), [
+    "Button size={...} variant=outline",
+    "Button disabled size={...} variant=outline",
+    "Button disabled size={...} variant=outline working",
+  ]);
+  assert.deepEqual(more("readOnly\n", "readOnly\n          disabled\n"), [
+    "Input disabled readOnly",
+  ]);
 });

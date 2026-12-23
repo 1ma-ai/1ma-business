@@ -5,16 +5,31 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { host, service } from "./site.mjs";
 
-// Where the pages differ on purpose.
+// Where the pages differ on purpose. The part in the app is given what the pages set, so
+// what follows from it is the same on both, and everything else still has to be.
+const handle = "[data-persistent-drawer-handle]";
 const allowed = [
   {
-    inside: "[data-persistent-drawer-handle]",
+    where: handle,
     property: "visibility",
     app: "visible",
     pages: "hidden",
     reason: "a phone's sheet cannot be dragged away, and a one-time link with it",
   },
+  {
+    where: handle,
+    property: "height",
+    app: "32px",
+    pages: "8px",
+    reason: "without its handle the title stands as far from the top as from the sides",
+  },
+  {
+    where: "*",
+    property: "--*",
+    reason: "a variable draws nothing itself: it is not compared, and what it is used for is",
+  },
 ];
+const given = allowed.filter(({ app }) => app);
 const sizes = [
   { viewport: { width: 1280, height: 800 }, hasTouch: false },
   { viewport: { width: 820, height: 1180 }, hasTouch: true },
@@ -22,7 +37,7 @@ const sizes = [
 ];
 
 // Runs in both pages.
-function helper(places) {
+function helper() {
   let all = [];
   let looks;
   const has = (node) => all.includes(node);
@@ -51,16 +66,26 @@ function helper(places) {
   };
   window.parts = {
     // Returns the numbers of the elements that a pointer or the keyboard can reach.
-    async draw(sample) {
+    async draw(sample, given) {
       const roots = window.samples.draw(sample);
       do await frame();
       while (roots.some((one) => one.querySelector("[data-responsive-drawer-placeholder]")));
       all = roots.flatMap((one) => [one, ...one.querySelectorAll("*")]);
+      const was = given.map(({ where, property, pages }) =>
+        all
+          .filter((node) => node.matches(where))
+          .map((node) => {
+            const value = getComputedStyle(node).getPropertyValue(property);
+            node.style.setProperty(property, pages);
+            return value;
+          }),
+      );
       await document.fonts.ready;
       const reached = (selector) => all.flatMap((node, n) => (node.matches(selector) ? [n] : []));
       return {
         hover: reached("button:enabled, input:enabled, [role=listitem]"),
         focus: reached("button:enabled, input:enabled"),
+        was,
       };
     },
     leaveOut: () => all.pop().remove(),
@@ -75,11 +100,10 @@ function helper(places) {
       if (state && !all[n].matches(state)) throw new Error(`${nameOf(all[n])} is not ${state}`);
       looks = all.map((node) => ({
         name: nameOf(node),
-        places: places.map((place) => node.closest(place) !== null),
         looks: ["", "::before", "::after", ...(node.matches("input") ? ["::placeholder"] : [])].map(
           (part) => {
             const style = getComputedStyle(node, part);
-            // A variable draws nothing itself; what it is used for is in the list.
+            // Variables are on the list of differences.
             const lines = [...style]
               .filter((one) => !one.startsWith("--"))
               .map((one) => `${one}: ${style.getPropertyValue(one)}`);
@@ -89,30 +113,29 @@ function helper(places) {
       }));
       const bytes = new TextEncoder().encode(JSON.stringify(looks));
       const sum = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-      return { count: all.length, sum: sum.join() };
+      // The box around a sample is no part of it.
+      const count = all.filter((node) => !node.matches("[data-samples]")).length;
+      return { count, sum: sum.join() };
     },
     looks: () => looks,
   };
 }
 
 // What is different in one state of one sample, as lines of text.
-function differences(app, pages, used) {
+function differences(app, pages) {
   const names = (list) => list.map((one) => one.name).join(", ");
   if (names(app) !== names(pages))
     return [`the app has ${names(app)}, and the pages have ${names(pages)}`];
   const table = (text) => new Map(text.split("\n").map((line) => line.split(/: (.*)/)));
-  return app.flatMap(({ name, places, looks }, n) =>
+  return app.flatMap(({ name, looks }, n) =>
     looks.flatMap(([part, look], m) => {
       if (look === pages[n].looks[m][1]) return [];
       const [theirs, ours] = [look, pages[n].looks[m][1]].map(table);
       return [...new Set([...theirs.keys(), ...ours.keys()])].flatMap((property) => {
         const [is, was] = [ours.get(property), theirs.get(property)];
-        if (is === was) return [];
-        const entry = allowed.find(
-          (one, k) => places[k] && one.property === property && one.app === was && one.pages === is,
-        );
-        if (entry) used.add(entry);
-        return entry ? [] : [`${name}${part} ${property}: ${was} in the app, ${is} on the pages`];
+        return is === was
+          ? []
+          : [`${name}${part} ${property}: ${was} in the app, ${is} on the pages`];
       });
     }),
   );
@@ -149,10 +172,7 @@ export async function compare(browser, web, app, samples, report) {
       each((page) => page.evaluate(([name, args]) => window.parts[name](...args), [name, args]));
     await each(async (page) => {
       await page.evaluate(samples);
-      await page.evaluate(
-        helper,
-        allowed.map((one) => one.inside),
-      );
+      await page.evaluate(helper);
     });
     const [dark, ours] = await each((page) =>
       page.evaluate(() => document.documentElement.classList.contains("dark")),
@@ -166,7 +186,20 @@ export async function compare(browser, web, app, samples, report) {
       ours: both[1],
       names: await both[1].evaluate(() => window.samples.names),
       async draw(sample) {
-        const [reached] = await run("draw", sample);
+        const [reached] = await Promise.all(
+          both.map((page, n) =>
+            page.evaluate(
+              ([sample, given]) => window.parts.draw(sample, given),
+              [sample, n ? [] : given],
+            ),
+          ),
+        );
+        for (const [n, values] of reached.was.entries())
+          for (const value of values) {
+            const { property, app } = given[n];
+            assert.equal(value, app, `the ${property} of the handle in the app`);
+            used.add(given[n]);
+          }
         // From here on the focus is that of a keyboard.
         await each((page) => page.keyboard.press("Tab"));
         await rest();
@@ -181,14 +214,14 @@ export async function compare(browser, web, app, samples, report) {
       // How many elements were compared, and what is different.
       async check(n, state) {
         const [theirs, ours] = await run("read", n, state);
-        const lines = theirs.sum === ours.sum ? [] : differences(...(await run("looks")), used);
+        const lines = theirs.sum === ours.sum ? [] : differences(...(await run("looks")));
         return { count: theirs.count, lines };
       },
       close: () => each((page) => page.context().close()),
     };
   }
 
-  // This check itself has to see another colour and a missing element.
+  // This check itself has to see another colour, a missing element and an empty sample.
   const trial = await pair(sizes[0], "light", new Set());
   await trial.draw("SettingsList");
   assert.deepEqual((await trial.check()).lines, []);
@@ -203,6 +236,8 @@ export async function compare(browser, web, app, samples, report) {
   await token("");
   await trial.ours.evaluate(() => window.parts.leaveOut());
   assert.match((await trial.check()).lines[0], /^the app has /);
+  await trial.draw("no sample of this name");
+  assert.equal((await trial.check()).count, 0, "an empty sample counts");
   await trial.close();
 
   const used = new Set();
@@ -235,7 +270,7 @@ export async function compare(browser, web, app, samples, report) {
   for (const size of sizes)
     await Promise.all(["light", "dark"].map((colorScheme) => all(size, colorScheme)));
   for (const [sample, count] of counts) console.log(`${sample}: ${count} elements compared`);
-  for (const one of allowed)
+  for (const one of given)
     if (!used.has(one)) found.push(`${one.property} is allowed and not there: ${one.reason}`);
   if (found.length) writeFileSync(report, found.join("\n") + "\n");
   assert.ok(!found.length, `${found.length} differences:\n${found.slice(0, 40).join("\n")}`);

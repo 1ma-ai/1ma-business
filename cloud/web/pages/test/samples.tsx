@@ -17,45 +17,51 @@ import {
 import { Input } from "../parts/components/ui/input";
 import { SettingsList, SettingsListItem } from "../parts/components/ui/settings-section";
 
-const spinner = <ActivityMotion motion="spin" icon="Spinner" aria-hidden />;
-const small = (text: string) => (
+// Each tag here shows one look: what it is given stands in it as it is.
+const Working = () => <ActivityMotion motion="spin" icon="Spinner" aria-hidden />;
+const Small = () => (
   <Button variant="outline" size="sm">
-    {text}
+    Text
   </Button>
 );
-function question(text: string, destructive: boolean, busy: boolean) {
-  return (
-    <Dialog open>
-      <DialogContent hideCloseButton>
-        <DialogHeader>
-          <DialogTitle>Title</DialogTitle>
-          <DialogDescription>Description</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" disabled={busy}>
-            Cancel
-          </Button>
-          <Button variant={destructive ? "destructive" : "default"} disabled={busy}>
-            {busy && spinner}
-            {text}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
+const Question = ({ children }: { children: ReactNode }) => (
+  <Dialog open>
+    <DialogContent hideCloseButton>
+      <DialogHeader>
+        <DialogTitle>Title</DialogTitle>
+        <DialogDescription>Description</DialogDescription>
+      </DialogHeader>
+      <DialogFooter>{children}</DialogFooter>
+    </DialogContent>
+  </Dialog>
+);
 
 const samples: Record<string, ReactNode> = {
   Button: <Button>Text</Button>,
   "Button, disabled": <Button disabled>Text</Button>,
-  "Button, working": <Button disabled>{spinner}Text</Button>,
+  "Button, working": (
+    <Button disabled>
+      <Working />
+      Text
+    </Button>
+  ),
   "Button, outline": <Button variant="outline">Text</Button>,
   "Button, outline, disabled": (
     <Button variant="outline" disabled>
       Text
     </Button>
   ),
-  "Button, small": small("Text"),
+  "Button, outline, large": (
+    <Button variant="outline" size="lg">
+      Text
+    </Button>
+  ),
+  "Button, outline, large, disabled": (
+    <Button variant="outline" size="lg" disabled>
+      Text
+    </Button>
+  ),
+  "Button, small": <Small />,
   "Button, small, disabled": (
     <Button variant="outline" size="sm" disabled>
       Text
@@ -63,23 +69,37 @@ const samples: Record<string, ReactNode> = {
   ),
   "Button, small, working": (
     <Button variant="outline" size="sm" disabled>
-      {spinner}Text
+      <Working />
+      Text
     </Button>
   ),
-  "Button, large": (
-    <Button size="lg" className="w-full">
+  "Button, large": <Button size="lg">Text</Button>,
+  "Button, large, disabled": (
+    <Button size="lg" disabled>
       Text
     </Button>
   ),
   "Button, large, working": (
-    <Button size="lg" className="w-full" disabled>
-      {spinner}Text
+    <Button size="lg" disabled>
+      <Working />
+      Text
+    </Button>
+  ),
+  "Button, as wide as the card": (
+    <Button size="lg" className="w-full">
+      Text
     </Button>
   ),
   "Button, destructive": <Button variant="destructive">Text</Button>,
+  "Button, destructive, disabled": (
+    <Button variant="destructive" disabled>
+      Text
+    </Button>
+  ),
   "Button, destructive, working": (
     <Button variant="destructive" disabled>
-      {spinner}Text
+      <Working />
+      Text
     </Button>
   ),
   "Input, empty": <Input placeholder="Placeholder" />,
@@ -91,38 +111,63 @@ const samples: Record<string, ReactNode> = {
   "Input, read only": <Input readOnly defaultValue="Text" />,
   SettingsList: (
     <SettingsList>
-      <SettingsListItem title="Title" control={small("Text")} />
+      <SettingsListItem title="Title" control={<Small />} />
       <SettingsListItem
         title={<span>Title</span>}
         description="Description"
         control={
           <>
-            {small("Text")}
-            {small("Text")}
+            <Small />
+            <Small />
           </>
         }
       />
-      <SettingsListItem title="Title" error="Error" control={small("Text")} />
-      <SettingsListItem
-        title="Title"
-        description="Description"
-        error="Error"
-        control={small("Text")}
-      />
+      <SettingsListItem title="Title" error="Error" control={<Small />} />
+      <SettingsListItem title="Title" description="Description" error="Error" control={<Small />} />
     </SettingsList>
   ),
   "SettingsList, one row": (
     <SettingsList>
-      <SettingsListItem title="Title" description="Description" control={small("Text")} />
+      <SettingsListItem title="Title" description="Description" control={<Small />} />
     </SettingsList>
   ),
   CardTitle: <CardTitle>Text</CardTitle>,
   CardDescription: <CardDescription>Text</CardDescription>,
-  ActivityMotion: spinner,
-  Dialog: question("Text", false, false),
-  "Dialog, working": question("Text", false, true),
-  "Dialog, destructive": question("Text", true, false),
-  "Dialog, destructive, working": question("Text", true, true),
+  ActivityMotion: <Working />,
+  Dialog: (
+    <Question>
+      <Button variant="outline">Cancel</Button>
+      <Button>Text</Button>
+    </Question>
+  ),
+  "Dialog, working": (
+    <Question>
+      <Button variant="outline" disabled>
+        Cancel
+      </Button>
+      <Button disabled>
+        <Working />
+        Text
+      </Button>
+    </Question>
+  ),
+  "Dialog, destructive": (
+    <Question>
+      <Button variant="outline">Cancel</Button>
+      <Button variant="destructive">Text</Button>
+    </Question>
+  ),
+  "Dialog, destructive, working": (
+    <Question>
+      <Button variant="outline" disabled>
+        Cancel
+      </Button>
+      <Button variant="destructive" disabled>
+        <Working />
+        Text
+      </Button>
+    </Question>
+  ),
   "Dialog, a field": (
     <Dialog open>
       <DialogContent hideCloseButton>
