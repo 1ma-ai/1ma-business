@@ -1,7 +1,6 @@
 """Temporary: every limit and rule of the reader switched off once, to see its check fail."""
 import json
 import re
-import shutil
 import subprocess
 import sys
 import threading
@@ -53,16 +52,11 @@ good_unit, good_read = UNIT.read_text(), READ.read_text()
 
 # The rules: everything read again after each change; the slow ones stay out.
 ordinary = {path: want for path, want in EXPECTED.items() if path not in ("Hard/Time.xlsx", "Hard/Memory.docx", "Hard/Output.xlsx") and want.get("copy", True)}
-for path in ordinary:
-    save(path, (COMPANY / path).read_bytes())
-finished(ordinary, 60)
-
 
 def again():
-    subprocess.run(["systemctl", "stop", "1ma-team"], check=True)
-    for one in TEXT.iterdir():
-        shutil.rmtree(one)
-    drill.service("start")
+    empty()
+    for path in ordinary:
+        save(path, (COMPANY / path).read_bytes())
     states = finished(ordinary, 90)
     wrong = []
     for path, want in ordinary.items():
@@ -128,9 +122,6 @@ def watch():
         time.sleep(0.003)
 
 
-empty()
-for path in ordinary:
-    save(path, (COMPANY / path).read_bytes())
 threading.Thread(target=watch).start()
 try:
     assert again() == []

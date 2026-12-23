@@ -70,8 +70,9 @@ checks what it says. A document that ends its reader is tried once more after an
 socket or a program is missing, files wait and the log says so once a minute.
 
 The table `text` is the queue. A save puts `!! not ready yet` in place before the file changes, so a
-copy never shows the text of another version. Everything in `text/` can be deleted at any time: it is
-read again at the next start. Leave the directory itself in place, people's spaces hold it.
+copy never shows the text of another version. Everything in `text/` can be deleted at any time: the
+next start reads the documents again. One that was not readable stays so until it is saved again.
+Leave the directory itself in place, people's spaces hold it.
 
 ## Who asks
 

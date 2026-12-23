@@ -14,6 +14,7 @@ import msoffcrypto
 import xlwt
 from docx import Document
 from openpyxl import Workbook
+from openpyxl.drawing.image import Image as SheetPicture
 from PIL import Image
 from pptx import Presentation
 from pptx.util import Inches
@@ -195,6 +196,11 @@ class Company:
         self.holes("Hard/Formulas without values.xlsx")
         self.merged(f"{TRAP}/Merged cells.docx")
         self.path("Hard/Not a document.pdf", **no).write_text("not a PDF")
+        self.path("Hard/Not a document.doc", **no).write_text("not a Word file")
+        show = Presentation()
+        for _ in range(2):
+            show.slides.add_slide(show.slide_layouts[6]).shapes.add_picture(BytesIO(self.scan.getvalue()), 0, 0)
+        show.save(str(self.path("Hard/Only pictures.pptx", **no)))
         with open(self.path("Hard/Drawing.dwg", **no), "wb") as file:
             file.write(b"AC1032" + bytes(100))
         self.path("Hard/Notes.txt", copy=False).write_text(en["about"])
@@ -208,6 +214,7 @@ class Company:
         page["A5"], page["B5"] = date(2026, 12, 1), 0.2
         hidden = book.create_sheet("Old")
         hidden["B3"], hidden.sheet_state = "old price 77.7", "hidden"
+        page.add_image(SheetPicture(BytesIO(self.scan.getvalue())), "F1")
         book.save(
             self.path(
                 name,
@@ -217,6 +224,7 @@ class Company:
                     ("== Sheet Totals ==", "Totals!3: D=two lines"),
                     ("== Sheet Totals ==", "Totals!5: A=2026-12-01 | B=0.2"),
                     ("== Sheet Old (hidden) ==", "Old!3: B=old price 77.7"),
+                    ("== Sheet Old (hidden) ==", "[picture]"),
                 ],
             )
         )
