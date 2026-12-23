@@ -17,7 +17,7 @@ import https from "node:https";
 import { connect } from "node:net";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout as sleep } from "node:timers/promises";
-import { promisify } from "node:util";
+import { isDeepStrictEqual, promisify } from "node:util";
 
 assert.equal(process.env.GITHUB_ACTIONS, "true");
 const company = process.argv[2] === "company";
@@ -169,7 +169,7 @@ const headers = (slug, cookie) => ({
 });
 function door(slug, path, { method = "GET", cookie, body, direct = company, ...extra } = {}) {
   return new Promise((resolve, reject) => {
-    const name = extra.headers?.host ?? slug + "." + host;
+    const name = extra.tls ?? extra.headers?.host ?? slug + "." + host;
     const req = (direct ? http : https).request({
       ...(direct
         ? { socketPath: "/run/1ma-door/" + slug + ".sock" }
@@ -195,16 +195,13 @@ function door(slug, path, { method = "GET", cookie, body, direct = company, ...e
     req.end(Buffer.isBuffer(body) ? body : body && JSON.stringify(body));
   });
 }
-const websocket = (slug, cookie) =>
-  door(slug, "/ws", {
-    cookie,
-    headers: {
-      connection: "Upgrade",
-      upgrade: "websocket",
-      "sec-websocket-version": "13",
-      "sec-websocket-key": "ZHJpbGwtZHJpbGwtZHJpbA==",
-    },
-  });
+const upgrade = {
+  connection: "Upgrade",
+  upgrade: "websocket",
+  "sec-websocket-version": "13",
+  "sec-websocket-key": "ZHJpbGwtZHJpbGwtZHJpbA==",
+};
+const websocket = (slug, cookie) => door(slug, "/ws", { cookie, headers: upgrade });
 async function api(slug, cookie, path, body, method = body ? "POST" : "GET") {
   const res = await door(slug, "/api/v1" + path, { method, cookie, body });
   assert.ok(res.status < 300, `${method} ${path}: ${res.status} ${res.text.slice(0, 400)}`);
@@ -399,7 +396,89 @@ async function twoPeople() {
       Object.keys(certificates()).sort(),
       [host, boss + "." + host, slug + "." + host].sort(),
     );
-    assert.equal((await door(slug, "/", { headers: { host } })).status, 404);
+    // Under a name that has a certificate, the others still lead to nobody.
+    for (const tls of [host, slug + "." + host])
+      for (const [name, status] of [
+        [host, 404],
+        ["zzzzzzzz." + host, 200],
+        ["other.example", 200],
+      ]) {
+        const res = await door(slug, "/health", { tls, headers: { host: name } });
+        assert.deepEqual([res.status, res.text], [status, ""], name + " under " + tls);
+      }
+  });
+
+  await proof("at the entrance only the sign-in cookie counts", async () => {
+    // A plugin's caller token is only in bb's memory, so a plugin gives it away.
+    const plugin = `import { writeFileSync } from "node:fs";
+      export default (bb) => {
+        const real = globalThis.fetch;
+        const timer = setInterval(() => {
+          try {
+            bb.sdk.system.config().catch(() => {});
+          } catch {}
+        }, 1000);
+        globalThis.fetch = (url, init) => {
+          const token = new Headers(init?.headers).get("x-bb-plugin-caller");
+          if (token) {
+            clearInterval(timer);
+            globalThis.fetch = real;
+            writeFileSync(${JSON.stringify(homeOf(boss) + "/caller")}, token);
+          }
+          return real(url, init);
+        };
+      };`;
+    try {
+      const token = await inside(
+        boss,
+        sdk +
+          `
+        const { mkdirSync } = await import("node:fs");
+        const folder = process.env.HOME + "/drill";
+        mkdirSync(folder, { recursive: true });
+        writeFileSync(folder + "/server.js", ${JSON.stringify(plugin)});
+        writeFileSync(folder + "/package.json", JSON.stringify({ name: "bb-plugin-drill", version: "1.0.0",
+          bb: { name: "Drill", description: "Drill", branding: { icon: "Zap" }, server: "./server.js" } }));
+        await sdk.plugins.install({ source: folder });
+        await sdk.plugins.install({ source: "builtin:tasks" });
+        console.log((await sdk.plugins.token({ pluginId: "tasks" })).token);`,
+      );
+      const upload = "/api/v1/plugins/tasks/http/attachments/upload";
+      const post = { method: "POST", body: {} };
+      const caller = await until("a plugin's caller token", 90000, async () => {
+        const headers = { "x-bb-plugin-caller": readFileSync(homeOf(boss) + "/caller", "utf8") };
+        const { status } = await door(boss, "/api/v1/threads", { direct: true, headers });
+        return status === 200 && headers;
+      });
+      const passed = [];
+      for (const [what, path, options, query, headers] of [
+        ["a plugin's caller token", "/api/v1/threads", {}, "", caller],
+        ["the same for a WebSocket", "/ws", { headers: upgrade }, "", caller],
+        ["a plugin's HTTP token", upload, post, "", { "x-bb-plugin-token": token.trim() }],
+        ["the same in the address", upload, post, "?token=" + token.trim(), {}],
+      ]) {
+        const ask = async (direct, credential) => {
+          const res = await door(boss, path + (credential ? query : ""), {
+            ...options,
+            direct,
+            headers: { ...options.headers, ...(credential && headers) },
+          });
+          res.socket?.destroy();
+          return [res.status, res.text];
+        };
+        const nobody = await ask(false, false);
+        assert.equal(nobody[0], 401, path);
+        assert.notEqual((await ask(true, true))[0], 401, what + " is none");
+        if (!isDeepStrictEqual(await ask(false, true), nobody)) passed.push(what);
+      }
+      // bb would take the ticket and not look at the cookie.
+      const ticket = await door(boss, "/ws?wsTicket=x", { cookie: bossCookie, headers: upgrade });
+      ticket.socket?.destroy();
+      if (ticket.status !== 101) passed.push("a WebSocket ticket");
+      assert.deepEqual(passed, []);
+    } finally {
+      await inside(boss, sdk + `await refused(sdk.plugins.remove({ pluginId: "drill" }));`);
+    }
   });
 
   await proof("a chat with a tool call in the own home", async () => {
@@ -614,6 +693,7 @@ async function twoPeople() {
     const { local, token } = JSON.parse(plugin);
     const upload = () =>
       door(slug, "/api/v1/plugins/tasks/http/attachments/upload", {
+        direct: true,
         method: "POST",
         body: {},
         headers: { "x-bb-plugin-token": token },
@@ -626,9 +706,35 @@ async function twoPeople() {
         { headers: { authorization: "Bearer bbl_${local}" } }); console.log(res.status);`,
       );
     assert.equal((await byToken()).trim(), "200");
+    const inTab = () => page.evaluate(async () => (await fetch("/api/v1/threads")).status);
+    assert.equal(await inTab(), 200);
 
-    const { invite } = await people({ verb: "link", slug, session });
-    assert.ok(await Promise.race([closed, sleep(1000)]), "the open WebSocket lives");
+    // The addresses cannot be written for a while. The old access ends all the same.
+    const holding = spawn("flock", ["--no-fork", "/etc/1ma-web", "sleep", "300"]);
+    let renewed;
+    try {
+      await until("holding the addresses", 5000, () =>
+        run("flock", ["--nonblock", "/etc/1ma-web", "true"]).then(
+          () => false,
+          () => true,
+        ),
+      );
+      renewed = people({ verb: "link", slug, session });
+      assert.deepEqual(
+        [
+          await Promise.race([closed, sleep(10000, "open")]),
+          (await door(slug, "/api/v1/threads", { cookie })).status,
+          await inTab(),
+          await Promise.race([renewed, sleep(1000, "waits")]),
+        ],
+        [true, 502, 502, "waits"],
+        "the old WebSocket, cookie or tab lives",
+      );
+    } finally {
+      holding.kill();
+      await renewed;
+    }
+    const { invite } = await renewed;
     assert.equal(
       (await door(slug, "/api/v1/threads", { cookie })).status,
       401,
@@ -644,7 +750,6 @@ async function twoPeople() {
       true,
       "the unused code lives",
     );
-    const inTab = () => page.evaluate(async () => (await fetch("/api/v1/threads")).status);
     await until("end of the open tab", 10000, async () => (await inTab()) === 401);
     assert.equal((await byToken()).trim(), "401", "the old local token lives");
     assert.equal((await upload()).status, 401, "the plugin's token lives");
@@ -682,12 +787,36 @@ async function twoPeople() {
   await proof("a broken entry of one person takes nobody else offline", async () => {
     const registry = "/var/lib/1ma-people/registry.json";
     const good = readFileSync(registry);
-    const db = JSON.parse(good);
-    Object.assign(db.people, { broken00: null, broken01: {}, "x {\n": { state: "active" } });
+    const entry = (state, more) => ({ n: 9999, name: "Broken", createdAt: 1, state, ...more });
     try {
-      writeFileSync(registry, JSON.stringify(db));
       rmSync("/etc/1ma-web/Caddyfile");
-      await assert.rejects(sweep());
+      for (const person of [
+        entry("removed", { removedAt: 1, eraseAt: Date.now() + 1e9 }),
+        entry("removed", { removedAt: 1, eraseAt: 1, stopped: true }),
+        entry("resetting"),
+      ]) {
+        const broken = {
+          broken00: null,
+          broken01: {},
+          "x {\n": entry("active"),
+          "*": person,
+          [slug.slice(0, 7) + "?"]: person,
+          [slug + "/x"]: person,
+        };
+        const db = JSON.parse(good);
+        Object.assign(db.people, broken);
+        writeFileSync(registry, JSON.stringify(db));
+        await assert.rejects(sweep());
+        const what = JSON.stringify(person);
+        for (const [who, their] of [
+          [boss, bossCookie],
+          [slug, cookie],
+        ]) {
+          systemctl("is-active", "1ma-person-door@" + who + ".socket");
+          assert.ok(await answers(who, their), what);
+        }
+        assert.deepEqual(JSON.parse(readFileSync(registry)), db, what);
+      }
       systemctl("restart", "1ma-web.service");
       assert.ok((await answers(boss, bossCookie)) && (await answers(slug, cookie)));
     } finally {
@@ -738,7 +867,21 @@ async function twoPeople() {
     assert.ok(await answers(boss, bossCookie));
   });
 
+  await proof("a removed person comes back by a new link", async () => {
+    const { people: all } = await people({ verb: "list", session });
+    assert.equal(all.find((person) => person.slug === slug).state, "removed");
+    const { invite } = await people({ verb: "link", slug, session });
+    const { code } = await people({ verb: "redeem", invite });
+    assert.ok(!(await answers(slug, cookie)), "what they had before works again");
+    cookie = await signIn(slug, code);
+    assert.equal(
+      (await api(slug, cookie, "/threads/" + thread.id + "/output")).output,
+      thread.output,
+    );
+  });
+
   await proof("a failed reload keeps the old addresses, and the sweep repeats it", async () => {
+    await people({ verb: "remove", slug, session });
     const socket = "/run/1ma-web/admin.sock";
     renameSync(socket, socket + ".away");
     try {
@@ -751,17 +894,6 @@ async function twoPeople() {
     }
     await sweep();
     await until("address after the sweep", 30000, () => answers(slug));
-  });
-
-  await proof("a removed person comes back by a new link", async () => {
-    const { invite } = await people({ verb: "link", slug, session });
-    const { code } = await people({ verb: "redeem", invite });
-    assert.ok(!(await answers(slug, cookie)), "what they had before works again");
-    cookie = await signIn(slug, code);
-    assert.equal(
-      (await api(slug, cookie, "/threads/" + thread.id + "/output")).output,
-      thread.output,
-    );
   });
 }
 

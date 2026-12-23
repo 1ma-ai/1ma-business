@@ -101,8 +101,29 @@ function change(action) {
     return result;
   });
 }
+// An identifier becomes a unit, a path, an account and an address, so the helper
+// acts only on what it wrote itself. Anything else stays in the file, unused.
+const gone = ["removed", "erasing", "erased"];
+export function sound(slug, person) {
+  return Boolean(
+    /^[a-z][a-z0-9]{7}$/.test(slug) &&
+    person &&
+    ["adding", "active", "resetting", ...gone].includes(person.state) &&
+    Number.isSafeInteger(person.n) &&
+    person.n > 0 &&
+    person.n < 16384 &&
+    Number.isFinite(person.createdAt) &&
+    (gone.includes(person.state)
+      ? Number.isFinite(person.removedAt) && Number.isFinite(person.eraseAt)
+      : typeof person.name === "string") &&
+    [undefined, true].includes(person.stopped),
+  );
+}
+const everybody = (people) => Object.entries(people).filter((entry) => sound(...entry));
 function lookup(db, slug) {
-  requireThat(typeof slug === "string" && Object.hasOwn(db.people, slug));
+  requireThat(
+    typeof slug === "string" && Object.hasOwn(db.people, slug) && sound(slug, db.people[slug]),
+  );
   return db.people[slug];
 }
 export function allowed(person, gate) {
@@ -137,8 +158,7 @@ function revoke(auth, slug) {
 export function allocate(db, name) {
   requireThat(typeof name === "string" && name.trim() && name.length <= 100);
   requireThat(
-    Object.values(db.people).filter((p) => !["removed", "erasing", "erased"].includes(p.state))
-      .length < 15 && db.next < 16384,
+    everybody(db.people).filter(([, p]) => !gone.includes(p.state)).length < 15 && db.next < 16384,
     "Full",
   );
   let slug;
@@ -153,16 +173,20 @@ export function allocate(db, name) {
 }
 
 // One block for each person: Caddy gets a certificate for exactly these names. A
-// wildcard would need one that only a DNS challenge gives.
+// wildcard would need one that only a DNS challenge gives. What a request brings
+// besides the sign-in cookie is no credential for bb: see the table in README.md.
 export function caddyfile(host, people) {
-  const addresses = Object.entries(people)
-    .filter(([slug, person]) => /^[a-z][a-z0-9]{7}$/.test(slug) && person && allowed(person, "run"))
+  const addresses = everybody(people)
+    .filter(([, person]) => allowed(person, "run"))
     .map(
       ([slug]) => `https://${slug}.${host} {
  @private path /internal* /install.sh
  respond @private 404
+ uri query -token
+ uri query -wsTicket
  reverse_proxy unix//run/1ma-door/${slug}.sock {
   header_up -Authorization
+  header_up -X-Bb-*
  }
 }
 `,
@@ -438,7 +462,7 @@ async function link(req) {
           (person.state === "removed" && Date.now() < person.eraseAt && person.stopped),
       );
       if (person.state === "removed")
-        requireThat(Object.values(db.people).filter((p) => allowed(p, "run")).length < 15, "Full");
+        requireThat(everybody(db.people).filter(([, p]) => allowed(p, "run")).length < 15, "Full");
       person.state = "resetting";
       delete person.stopped;
     }
@@ -446,8 +470,10 @@ async function link(req) {
     return target;
   });
   if (!slug) return {};
-  // The address goes first, because its certificate takes seconds. If that fails,
-  // the old access still ends, but nobody gets a link that leads nowhere.
+  // The old access ends before anything that can wait or fail. Then the address,
+  // because its certificate takes seconds. If that fails, the person's 1ma still
+  // starts, but nobody gets a link that leads nowhere.
+  closeDoor(slug);
   const [address] = await Promise.allSettled([publish()]);
   await start(slug, lookup(read(registry), slug));
   if (address.status === "rejected") throw address.reason;
@@ -537,10 +563,11 @@ async function erase(slug, person) {
     });
 }
 async function sweep() {
-  let failed = false;
-  const people = Object.entries(read(registry).people);
+  const all = read(registry).people;
+  const people = everybody(all);
+  let failed = people.length < Object.keys(all).length;
   // Nobody waits for a person whose private start is slow.
-  people.sort(([, a], [, b]) => (b?.state === "active") - (a?.state === "active"));
+  people.sort(([, a], [, b]) => (b.state === "active") - (a.state === "active"));
   for (const [slug, person] of people) {
     try {
       if (allowed(person, "run")) await start(slug, person);
@@ -566,7 +593,7 @@ async function dispatch(req, root) {
         team(db, auth, req.session);
         return {
           admin: db.admin,
-          people: Object.entries(db.people).map(([slug, p]) => ({ slug, ...p })),
+          people: everybody(db.people).map(([slug, p]) => ({ slug, ...p })),
         };
       });
     return locked(links + ".lock", ["-n"], async () => {

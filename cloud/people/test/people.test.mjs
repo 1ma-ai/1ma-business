@@ -13,7 +13,7 @@ import fs, {
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { allocate, allowed, caddyfile, completes, dropTokens, valid } from "../people.mjs";
+import { allocate, allowed, caddyfile, completes, dropTokens, sound, valid } from "../people.mjs";
 
 test("private start, public door and tombstones have separate conditions", () => {
   for (const state of ["adding", "resetting", "active", "removed", "erasing", "erased"]) {
@@ -51,16 +51,24 @@ test("equal names get distinct addresses and uids, with a hard limit on active p
   assert.throws(() => allocate(db, "Example"), /Full/);
 });
 
+const made = (state) => ({
+  n: 1,
+  name: "Example",
+  state,
+  createdAt: 1,
+  ...(["removed", "erasing", "erased"].includes(state) && { removedAt: 1, eraseAt: 2 }),
+});
+
 test("exactly the people who may run have an address, and a broken entry only loses its own", () => {
   const people = {
-    adding00: { state: "adding" },
-    active00: { state: "active" },
-    renewed0: { state: "resetting" },
-    removed0: { state: "removed" },
-    erasing0: { state: "erasing" },
+    adding00: made("adding"),
+    active00: made("active"),
+    renewed0: made("resetting"),
+    removed0: made("removed"),
+    erasing0: made("erasing"),
     nothing0: null,
     stateles: {},
-    "x.example {\n}\nhttps://y": { state: "active" },
+    "x.example {\n}\nhttps://y": made("active"),
   };
   const sites = caddyfile("team.example", people).match(/^https:.*$/gm);
   assert.deepEqual(sites, [
@@ -69,6 +77,37 @@ test("exactly the people who may run have an address, and a broken entry only lo
     "https://active00.team.example {",
     "https://renewed0.team.example {",
   ]);
+});
+
+test("only an entry the helper wrote itself is acted on", () => {
+  for (const state of ["adding", "resetting", "active", "removed", "erasing", "erased"])
+    assert.ok(sound("active00", made(state)), state);
+  assert.ok(sound("active00", { ...made("removed"), stopped: true, signedInAt: 1 }));
+  assert.ok(sound("active00", { ...made("erasing"), name: undefined }));
+  for (const slug of ["*", "active0?", "active0/", "../../..", "Active00", "active000", "0active0", ""])
+    assert.ok(!sound(slug, made("active")), slug);
+  for (const part of [
+    { n: 0 },
+    { n: 45534 },
+    { n: "1" },
+    { n: undefined },
+    { name: undefined },
+    { state: "other" },
+    { state: undefined },
+    { createdAt: undefined },
+    { state: "removed" },
+    { ...made("removed"), eraseAt: null },
+    { ...made("removed"), stopped: "yes" },
+  ])
+    assert.ok(!sound("active00", { ...made("active"), ...part }), JSON.stringify(part));
+  for (const person of [null, undefined, "active", []]) assert.ok(!sound("active00", person));
+});
+
+test("a broken entry stops nobody from being added and takes no place", () => {
+  const db = { people: { "*": made("active"), nothing0: null }, next: 1 };
+  for (let n = 0; n < 15; n++) allocate(db, "Example");
+  assert.throws(() => allocate(db, "Example"), /Full/);
+  assert.deepEqual(db.people["*"], made("active"));
 });
 
 const newHome = () => mkdtempSync(join(tmpdir(), "people-"));

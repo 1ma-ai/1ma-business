@@ -27,6 +27,9 @@ The boot and daily sweep completes unfinished transitions. An interrupted
 operation can leave a person active without a recoverable invite. Use link
 (or admin for the administrator) to issue a fresh one.
 
+The helper acts only on registry entries of the form it writes itself. Any
+other entry is left in the file and unused, and the sweep ends as failed.
+
 While a person's server runs, their agent can stop any process with their uid
 and look at the server through its `/proc` entry. Run such a process only
 inside the unit's namespaces and with a time limit, as `api` in `people.mjs`
@@ -88,16 +91,38 @@ yet; until `/etc/1ma-web` exists the helper leaves it alone.
 The helper writes `/etc/1ma-web/Caddyfile` from the registry on every change of
 people and in the boot and daily sweep. Everybody who may run gets one block:
 `https://<slug>.<host>` leads to their door. `<host>` itself and the internal
-paths of a person's 1ma answer 404, and an `Authorization` header is dropped.
+paths of a person's 1ma answer 404. A request for any other name under one of
+these certificates gets Caddy's empty 200 and reaches nobody.
 Caddy gets a certificate for exactly the names in the file, over port 443, and
 keeps it in `/var/lib/1ma-web`. A wildcard block would need a wildcard
 certificate, which only a DNS challenge gives.
 
 Caddy checks a new file before it replaces the old one. When a reload fails,
-Caddy keeps the addresses it has, a new link is refused, a removal still counts
-(its door is already shut), and the next sweep repeats the reload. A reload
-closes the open WebSockets of everybody; bb connects again by itself.
-Caddy writes no log, because its lines could hold addresses.
+Caddy keeps the addresses it has, a new link is refused, but the old access has
+already ended, a removal still counts (its door is already shut), and the next
+sweep repeats the reload. If Caddy starts anew before that, it reads the newer
+checked file. A reload closes the open WebSockets of everybody; bb connects
+again by itself. Caddy writes no log, because its lines could hold addresses.
+
+To a person's 1ma, a request from the entrance is a browser with that person's
+sign-in cookie or nobody. This is everything bb reads to decide who asks:
+
+| Input | At the entrance |
+| --- | --- |
+| `Cookie` (`bb_session_…`), a pairing code in the body of `/access/pairings/redeem` | passes: the person's own sign-in |
+| `Authorization`: local token, device token, host key | dropped |
+| `X-Bb-Plugin-Caller`, `X-Bb-Plugin-Token`, `X-Bb-Enrollment` | dropped with everything that begins with `X-Bb-`, so a mark that a later bb adds is dropped too |
+| `X-Bb-Tunnel-Marker` with `X-Bb-Gate-*` | dropped; no value is valid here, because a person's 1ma has no tunnel |
+| `X-Bb-Cli`, `X-Bb-Caller-Thread`, `X-Bb-Caller-Thread-Token` | dropped: they name an agent as the author |
+| `X-Bb-App-Surface` | dropped: the only one bb's own page sends (`apps/app/src/lib/app-surface.ts`), a label for logs |
+| `?token=` (a plugin's HTTP token), `?wsTicket=` (a device's WebSocket ticket) | dropped from the address, so a plugin's page cannot use these two names |
+| `X-Forwarded-For`, `-Host`, `-Proto` | overwritten by Caddy |
+| `Host` | the person's own address, or the request does not get here |
+| `Origin` | passes: bb only refuses by it |
+| `DPoP` | passes: proves nothing without a device token or a ticket |
+| `/internal*`, `/install.sh` | 404: for machines, not for a browser |
+
+A plugin's route that asks for no sign-in, such as a webhook, stays open to everybody.
 
 That one person's page cannot act in another person's 1ma rests on bb: their
 addresses are one site for the browser, so it sends the cookie, and bb refuses
