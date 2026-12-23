@@ -115,10 +115,11 @@ export function entry({ host, company, pages, helper = ask }) {
     if (file) {
       const small =
         file.small && /\bbr\b(?!\s*;\s*q=0(\.0*)?\s*(,|$))/.test(req.headers["accept-encoding"]);
-      const body = small ? file.small : file.body;
-      return send(200, body, {
+      // No length is given: Caddy then passes the file on at once and is done with it.
+      // Otherwise it can write to the connection again a minute later, and then
+      // notices a lost browser much later than the keepalive would.
+      return send(200, small ? file.small : file.body, {
         "content-type": file.type,
-        "content-length": body.length,
         // The name changes with the content.
         "cache-control": "public, max-age=31536000, immutable",
         ...(file.small && { vary: "accept-encoding" }),

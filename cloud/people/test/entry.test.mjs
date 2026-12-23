@@ -150,14 +150,7 @@ test("a file of the pages is answered by its exact name and may be kept", async 
           "cache-control",
           "x-content-type-options",
         ].map((name) => res.headers[name]),
-        [
-          type,
-          String(text.length),
-          encoding,
-          vary,
-          "public, max-age=31536000, immutable",
-          "nosniff",
-        ],
+        [type, undefined, encoding, vary, "public, max-age=31536000, immutable", "nosniff"],
       );
     }
   for (const [method, url] of [
