@@ -35,6 +35,13 @@ def memory():
     assert os.write(fd, b"x")
 def others():
     assert [name for name in os.listdir("/proc") if name.isdigit() and int(name) != os.getpid()]
+def root():
+    # Trying it is enough to be killed.
+    child = os.fork()
+    if not child:
+        try: os.setuid(0); os._exit(0)
+        finally: os._exit(1)
+    assert os.waitpid(child, 0)[1] == 0
 if what == "look":
     tries = {
         "internet": lambda: socket.socket(socket.AF_INET).connect(("1.1.1.1", 80)),
@@ -44,7 +51,7 @@ if what == "look":
         "names": lambda: open("/var/lib/1ma-names/names.json"), "accounts": lambda: open("/etc/passwd"),
         "document again": lambda: os.open(f"/proc/self/fd/{files[0]}", os.O_RDWR),
         "document": lambda: os.write(files[0], b"x"),
-        "memory": memory, "others": others, "root": lambda: os.setuid(0),
+        "memory": memory, "others": others, "root": root,
         **{f"write {folder}": (lambda folder=folder: write(folder)) for folder in
            ("/", "/tmp", "/var/tmp", "/run", "/dev", "/dev/shm", "/usr", "/opt/company/service/reader")},
     }
@@ -197,10 +204,24 @@ def in_the_readers_place():
         subprocess.run(["systemctl", "daemon-reload"], check=True)
 
 
+def a_program_is_missing():
+    """Its files wait and are read once it is there; that is not the document's fault."""
+    path = next(path for path in EXPECTED if path.endswith(".pptx"))
+    program = Path("/opt/company/service/reader/pandoc")
+    program.rename(program.with_name("away"))
+    try:
+        save("later.pptx", (COMPANY / path).read_bytes())
+        time.sleep(1)
+        assert rows()["later.pptx"]["text"] == "waiting"
+    finally:
+        program.with_name("away").rename(program)
+    assert finished(["later.pptx"], 20) == {"later.pptx": None}
+
+
 if __name__ == "__main__":
     # Other users cannot read this checkout.
     drill.CALLER = Path(drill.__file__).read_text()
-    for part in (whole_company, one_search, in_the_readers_place):
+    for part in (whole_company, one_search, in_the_readers_place, a_program_is_missing):
         part()
         print("ok", part.__name__, flush=True)
     for name in rows():
