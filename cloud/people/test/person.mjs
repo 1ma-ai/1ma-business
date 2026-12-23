@@ -249,6 +249,22 @@ const sweep = () => {
   systemctl("reset-failed", "1ma-people-sweep.service");
   return run("systemctl", ["start", "1ma-people-sweep.service"]);
 };
+const registry = "/var/lib/1ma-people/registry.json";
+// The action finds a registry with this change and leaves it byte for byte as it is.
+async function untouched(edit, action) {
+  const good = readFileSync(registry, "utf8");
+  const db = JSON.parse(good);
+  edit(db);
+  const changed = JSON.stringify(db);
+  writeFileSync(registry, changed);
+  try {
+    await action();
+    assert.ok(readFileSync(registry, "utf8") === changed, "the registry is another one");
+  } finally {
+    writeFileSync(registry, good);
+    await sweep();
+  }
+}
 // The names with a certificate and when each was issued.
 function certificates() {
   const folder = "/var/lib/1ma-web/.local/share/caddy/certificates/";
@@ -785,7 +801,6 @@ async function twoPeople() {
   });
 
   await proof("a broken entry of one person takes nobody else offline", async () => {
-    const registry = "/var/lib/1ma-people/registry.json";
     const good = readFileSync(registry);
     const entry = (state, more) => ({ n: 9999, name: "Broken", createdAt: 1, state, ...more });
     try {
@@ -823,6 +838,38 @@ async function twoPeople() {
       writeFileSync(registry, good);
       await sweep();
     }
+  });
+
+  await proof("a number that two entries hold belongs to neither", async () => {
+    const server = () => systemctl("show", "-p", "MainPID", "--value", unit(slug));
+    const before = server();
+    const twin = { name: "Twin", state: "removed", createdAt: 1, removedAt: 1 };
+    await untouched(
+      ({ people }) => (people.twin0000 = { ...twin, n: people[slug].n, eraseAt: Date.now() + 1e9 }),
+      async () => {
+        const swept = await sweep().then(
+          () => "done",
+          () => "failed",
+        );
+        assert.equal(server(), before, "the person's 1ma is another process");
+        assert.equal((await door(slug, "/api/v1/threads", { cookie, direct: true })).status, 200);
+        assert.equal(swept, "failed");
+      },
+    );
+    // Nor does the helper itself give a number a second time.
+    await untouched(
+      (db) => (db.next = db.people[slug].n),
+      () => people({ verb: "add", name: "Twin", session }, true),
+    );
+    await until("address of the person", 30000, () => answers(slug, cookie));
+  });
+
+  await proof("a running person whose entry says stopped is not removed", async () => {
+    await untouched(
+      (db) => (db.people[slug].stopped = true),
+      () => people({ verb: "remove", slug, session }, true),
+    );
+    assert.ok(await answers(slug, cookie));
   });
 
   await proof("the journal holds no content", async () => {
@@ -866,6 +913,13 @@ async function twoPeople() {
     await assert.rejects(page.evaluate(() => fetch("/api/v1/threads")));
     assert.ok(await answers(boss, bossCookie));
   });
+
+  await proof("a removed person whose entry has no name does not come back", () =>
+    untouched(
+      (db) => delete db.people[slug].name,
+      () => people({ verb: "link", slug, session }, true),
+    ),
+  );
 
   await proof("a removed person comes back by a new link", async () => {
     const { people: all } = await people({ verb: "list", session });

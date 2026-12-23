@@ -27,8 +27,9 @@ The boot and daily sweep completes unfinished transitions. An interrupted
 operation can leave a person active without a recoverable invite. Use link
 (or admin for the administrator) to issue a fresh one.
 
-The helper acts only on registry entries of the form it writes itself. Any
-other entry is left in the file and unused, and the sweep ends as failed.
+The helper acts only on registry entries of the form it writes itself, whose
+number no other entry holds. Any other entry is left in the file and unused, and
+the sweep ends as failed.
 
 While a person's server runs, their agent can stop any process with their uid
 and look at the server through its `/proc` entry. Run such a process only

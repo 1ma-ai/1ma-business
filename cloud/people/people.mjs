@@ -93,7 +93,10 @@ function change(action) {
     const auth = read(links);
     const before = JSON.stringify(db);
     const old = JSON.stringify(auth);
+    const others = unused(db.people);
     const result = action(db, auth);
+    // The helper never saves an entry that it would not act on afterwards.
+    requireThat(unused(db.people) <= others);
     // Invalidation goes first. A crash between renames can lose a credential,
     // never bring one back. New credentials are issued only after activation.
     if (JSON.stringify(auth) !== old) save(links, JSON.stringify(auth));
@@ -101,30 +104,50 @@ function change(action) {
     return result;
   });
 }
-// An identifier becomes a unit, a path, an account and an address, so the helper
-// acts only on what it wrote itself. Anything else stays in the file, unused.
-const gone = ["removed", "erasing", "erased"];
+// An identifier becomes a unit, a path, an account and an address, and a number
+// becomes a uid. So the helper acts only on an entry of exactly the form it writes
+// in that state. Anything else stays in the file, unused.
 export function sound(slug, person) {
+  const { n, name, state, createdAt, signedInAt, removedAt, eraseAt, stopped } = person ?? {};
+  const named = typeof name === "string" && name && name === name.trim() && name.length <= 100;
+  const dated = Number.isFinite(removedAt) && Number.isFinite(eraseAt);
+  const undated = removedAt === undefined && eraseAt === undefined;
+  const signedIn = signedInAt === undefined || Number.isFinite(signedInAt);
+  const running = stopped === undefined;
+  const forms = {
+    adding: named && undated && running && signedInAt === undefined,
+    active: named && undated && running,
+    // Who comes back keeps the dates of the removal until their 1ma runs.
+    resetting: named && (undated || dated) && running,
+    removed: named && dated && (running || stopped === true),
+    erasing: name === undefined && dated && (running || stopped === true),
+  };
+  forms.erased = forms.erasing;
   return Boolean(
     /^[a-z][a-z0-9]{7}$/.test(slug) &&
-    person &&
-    ["adding", "active", "resetting", ...gone].includes(person.state) &&
-    Number.isSafeInteger(person.n) &&
-    person.n > 0 &&
-    person.n < 16384 &&
-    Number.isFinite(person.createdAt) &&
-    (gone.includes(person.state)
-      ? Number.isFinite(person.removedAt) && Number.isFinite(person.eraseAt)
-      : typeof person.name === "string") &&
-    [undefined, true].includes(person.stopped),
+    Number.isSafeInteger(n) &&
+    n > 0 &&
+    n < 16384 &&
+    Number.isFinite(createdAt) &&
+    signedIn &&
+    typeof state === "string" &&
+    Object.hasOwn(forms, state) &&
+    forms[state],
   );
 }
-const everybody = (people) => Object.entries(people).filter((entry) => sound(...entry));
-function lookup(db, slug) {
-  requireThat(
-    typeof slug === "string" && Object.hasOwn(db.people, slug) && sound(slug, db.people[slug]),
+// Every entry of that form whose number no other entry holds.
+export function everybody(people) {
+  const held = new Map();
+  for (const person of Object.values(people)) held.set(person?.n, held.has(person?.n));
+  return Object.entries(people).filter(
+    ([slug, person]) => sound(slug, person) && !held.get(person.n),
   );
-  return db.people[slug];
+}
+const unused = (people) => Object.keys(people).length - everybody(people).length;
+function lookup(db, slug) {
+  const found = everybody(db.people).find(([known]) => known === slug);
+  requireThat(found);
+  return found[1];
 }
 export function allowed(person, gate) {
   return (
@@ -158,7 +181,7 @@ function revoke(auth, slug) {
 export function allocate(db, name) {
   requireThat(typeof name === "string" && name.trim() && name.length <= 100);
   requireThat(
-    everybody(db.people).filter(([, p]) => !gone.includes(p.state)).length < 15 && db.next < 16384,
+    everybody(db.people).filter(([, p]) => allowed(p, "run")).length < 15 && db.next < 16384,
     "Full",
   );
   let slug;
@@ -565,7 +588,7 @@ async function erase(slug, person) {
 async function sweep() {
   const all = read(registry).people;
   const people = everybody(all);
-  let failed = people.length < Object.keys(all).length;
+  let failed = unused(all) > 0;
   // Nobody waits for a person whose private start is slow.
   people.sort(([, a], [, b]) => (b.state === "active") - (a.state === "active"));
   for (const [slug, person] of people) {

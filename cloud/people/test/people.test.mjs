@@ -13,7 +13,16 @@ import fs, {
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { allocate, allowed, caddyfile, completes, dropTokens, sound, valid } from "../people.mjs";
+import {
+  allocate,
+  allowed,
+  caddyfile,
+  completes,
+  dropTokens,
+  everybody,
+  sound,
+  valid,
+} from "../people.mjs";
 
 test("private start, public door and tombstones have separate conditions", () => {
   for (const state of ["adding", "resetting", "active", "removed", "erasing", "erased"]) {
@@ -51,9 +60,10 @@ test("equal names get distinct addresses and uids, with a hard limit on active p
   assert.throws(() => allocate(db, "Example"), /Full/);
 });
 
-const made = (state) => ({
-  n: 1,
-  name: "Example",
+const states = ["adding", "resetting", "active", "removed", "erasing", "erased"];
+const made = (state, n = 1) => ({
+  n,
+  ...(!["erasing", "erased"].includes(state) && { name: "Example" }),
   state,
   createdAt: 1,
   ...(["removed", "erasing", "erased"].includes(state) && { removedAt: 1, eraseAt: 2 }),
@@ -61,14 +71,14 @@ const made = (state) => ({
 
 test("exactly the people who may run have an address, and a broken entry only loses its own", () => {
   const people = {
-    adding00: made("adding"),
-    active00: made("active"),
-    renewed0: made("resetting"),
-    removed0: made("removed"),
-    erasing0: made("erasing"),
+    adding00: made("adding", 1),
+    active00: made("active", 2),
+    renewed0: made("resetting", 3),
+    removed0: made("removed", 4),
+    erasing0: made("erasing", 5),
     nothing0: null,
     stateles: {},
-    "x.example {\n}\nhttps://y": made("active"),
+    "x.example {\n}\nhttps://y": made("active", 6),
   };
   const sites = caddyfile("team.example", people).match(/^https:.*$/gm);
   assert.deepEqual(sites, [
@@ -80,10 +90,7 @@ test("exactly the people who may run have an address, and a broken entry only lo
 });
 
 test("only an entry the helper wrote itself is acted on", () => {
-  for (const state of ["adding", "resetting", "active", "removed", "erasing", "erased"])
-    assert.ok(sound("active00", made(state)), state);
-  assert.ok(sound("active00", { ...made("removed"), stopped: true, signedInAt: 1 }));
-  assert.ok(sound("active00", { ...made("erasing"), name: undefined }));
+  for (const state of states) assert.ok(sound("active00", made(state)), state);
   for (const slug of [
     "*",
     "active0?",
@@ -104,19 +111,66 @@ test("only an entry the helper wrote itself is acted on", () => {
     { state: "other" },
     { state: undefined },
     { createdAt: undefined },
-    { state: "removed" },
-    { ...made("removed"), eraseAt: null },
-    { ...made("removed"), stopped: "yes" },
+    { state: "toString" },
+    { state: ["active"] },
   ])
     assert.ok(!sound("active00", { ...made("active"), ...part }), JSON.stringify(part));
   for (const person of [null, undefined, "active", []]) assert.ok(!sound("active00", person));
 });
 
+test("each state has the fields the helper writes there and no others", () => {
+  const dates = { removedAt: 1, eraseAt: 2 };
+  const parts = {
+    "no name": { name: undefined },
+    "a name": { name: "Example" },
+    "an empty name": { name: "" },
+    "a name with a space around it": { name: " Example" },
+    "a name that is too long": { name: "x".repeat(101) },
+    dates,
+    "no dates": { removedAt: undefined, eraseAt: undefined },
+    "one date": { removedAt: 1, eraseAt: undefined },
+    "a date that is none": { ...dates, eraseAt: null },
+    stopped: { stopped: true },
+    "stopped in another form": { stopped: false },
+    "signed in": { signedInAt: 1 },
+    "signed in in another form": { signedInAt: null },
+  };
+  const fits = Object.fromEntries(
+    states.map((state) => [
+      state,
+      Object.keys(parts).filter((what) => sound("active00", { ...made(state), ...parts[what] })),
+    ]),
+  );
+  const erased = ["no name", "dates", "stopped", "signed in"];
+  assert.deepEqual(fits, {
+    adding: ["a name", "no dates"],
+    resetting: ["a name", "dates", "no dates", "signed in"],
+    active: ["a name", "no dates", "signed in"],
+    removed: ["a name", "dates", "stopped", "signed in"],
+    erasing: erased,
+    erased,
+  });
+});
+
+test("a number that two entries hold belongs to neither", () => {
+  const people = {
+    active00: made("active", 1),
+    active01: made("active", 2),
+    removed0: made("removed", 2),
+    active02: made("active", 3),
+    broken: { n: 3 },
+  };
+  assert.deepEqual(
+    everybody(people).map(([slug]) => slug),
+    ["active00"],
+  );
+});
+
 test("a broken entry stops nobody from being added and takes no place", () => {
-  const db = { people: { "*": made("active"), nothing0: null }, next: 1 };
+  const db = { people: { "*": made("active", 99), nothing0: null }, next: 1 };
   for (let n = 0; n < 15; n++) allocate(db, "Example");
   assert.throws(() => allocate(db, "Example"), /Full/);
-  assert.deepEqual(db.people["*"], made("active"));
+  assert.deepEqual(db.people["*"], made("active", 99));
 });
 
 const newHome = () => mkdtempSync(join(tmpdir(), "people-"));
