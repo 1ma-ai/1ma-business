@@ -116,11 +116,11 @@ class Company:
         finds = [(f"== Slide 2 == {words['price']}", f"| {good} | {amount} |"), (f"== Slide 3 == {words['pay']}", words["term"].format(term))]
         show.save(str(self.path(name, finds=finds, **more)))
 
-    def pdf(self, name, pages, password=None, **more):
-        """A page is a list of lines; `None` in it is a scan over the whole page."""
+    def pdf(self, name, sheets, password=None, **more):
+        """A sheet is a list of lines; `None` in it is a scan over the whole page."""
         paper = canvas.Canvas(str(self.path(name, **more)), pagesize=A4, encrypt=password)
         picture = self.scanned()
-        for page in pages:
+        for page in sheets:
             paper.setFont("Sans", 11)
             if None in page:
                 paper.drawImage(picture, 0, 0, *A4)
