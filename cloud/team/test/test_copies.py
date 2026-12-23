@@ -182,6 +182,18 @@ class Queue(Base):
             self.one(store)
         self.assertEqual(reader.kinds, ["docx", "docx", "doc", "pptx", "pptx", "excel", "excel", "excel", "pdf"])
 
+    def test_a_name_without_a_dot(self):
+        """It has no ending, whatever it and its folders are called, and nothing waits behind it."""
+        store, reader = self.make(), self.reader()
+        self.save(store, "a.docx")
+        for path in ("pdf", "Offers/pdf", "2026.12/doc", "2026.12/md"):
+            self.save(store, path)
+            self.assertEqual(self.copy(store, path), "!! Text not readable\n")
+        self.save(store, "2026.12/b.pdf")
+        self.assertEqual([self.one(store) for _ in range(3)], [True, True, None])
+        self.assertEqual(reader.kinds, ["pdf", "docx"])
+        self.agree(store)
+
     def test_no_reader(self):
         """Nothing is said about a document that no reader has begun."""
         store = self.make()

@@ -59,7 +59,8 @@ gap, so a program can count them:
 
 What a reader of the copy should know: a picture inside a document is `[picture]`, and in `doc` and
 `xls` it leaves no trace. Headers and footers of Word are left out, and its automatic numbers come as
-a plain list. A percentage is a fraction (`0.2`). A cell with an error is empty in `xls`. A PDF page
+a plain list. Raised and lowered digits are `89⁹⁰` and `H₂O`, other raised text is `^(a)`, lowered
+`_(a)`. A percentage is a fraction (`0.2`). A cell with an error is empty in `xls`. A PDF page
 with fewer than 200 letters under a picture of 10 square inches or more counts as a scan; a small
 photograph on a page with more text than that is not noticed.
 
@@ -68,6 +69,11 @@ first. It runs as the user `1ma-read` and gets the open file and nothing else: n
 files, no place to write, 1 GB of memory and 60 seconds. The service takes at most 20 MB from it and
 checks what it says. A document that ends its reader is tried once more after an hour of quiet. If the
 socket or a program is missing, files wait and the log says so once a minute.
+
+pandoc and calamine come with the bundle, calamine is loaded inside the reader. poppler and catdoc are
+Ubuntu's packages; the tests ran with `poppler-utils` 24.02.0-1ubuntu9.11 and `catdoc` 1:0.95-5build1.
+The socket has no start limit (`TriggerLimitIntervalSec=0`): with one, systemd would shut it for good
+when many short documents follow each other.
 
 The table `text` is the queue. A save puts `!! not ready yet` in place before the file changes, so a
 copy never shows the text of another version. Everything in `text/` can be deleted at any time: the

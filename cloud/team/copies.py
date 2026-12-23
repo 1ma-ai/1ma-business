@@ -30,8 +30,10 @@ WAITING, UNREADABLE = "!! not ready yet", "!! Text not readable"
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
 
-def ending(name):
-    return name.rpartition(".")[2].lower()
+def ending(path):
+    """Of the file's own name; "" without a dot, whatever its folders are called."""
+    _, dot, last = path.rpartition("/")[2].rpartition(".")
+    return last.lower() if dot else ""
 
 
 def first_state(name):

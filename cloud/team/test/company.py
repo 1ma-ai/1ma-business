@@ -11,6 +11,7 @@ from io import BytesIO
 from pathlib import Path
 
 import msoffcrypto
+import xlsxwriter
 import xlwt
 from docx import Document
 from openpyxl import Workbook
@@ -24,6 +25,8 @@ from reportlab.pdfgen import canvas
 
 HERE = Path(__file__).resolve().parent
 A4, RECEIPT, LOGO = (595, 842), (216, 288), (144, 144)
+# A shade: a picture one dot wide, drawn over most of the page.
+SHADE = (500, 700, 1)
 # A shell would run these if the name stood in double quotes or in none.
 TRAP = "It's $(touch trap) `touch trap`"
 WORDS = {
@@ -51,7 +54,8 @@ WORDS = {
 class Company:
     def __init__(self, root):
         self.root, self.expected, self.count = Path(root), {}, 0
-        self.scan = BytesIO()
+        self.scan, self.shade = BytesIO(), BytesIO()
+        Image.linear_gradient("L").resize((1, 200)).convert("RGB").save(self.shade, "PNG")
         Image.effect_noise((1240, 1754), 60).convert("RGB").save(self.scan, "JPEG", quality=30)
         pdfmetrics.registerFont(TTFont("Sans", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"))
 
@@ -122,21 +126,21 @@ class Company:
     def pdf(self, name, sheets, password=None, **more):
         """A sheet is a list of lines, and of sizes: a picture that large."""
         paper = canvas.Canvas(str(self.path(name, **more)), pagesize=A4, encrypt=password)
-        picture = self.scanned()
+        picture, shade = self.picture(self.scan), self.picture(self.shade)
         for page in sheets:
             paper.setFont("Sans", 11)
             for size in page:
                 if isinstance(size, tuple):
-                    paper.drawImage(picture, 0, 0, *size)
+                    paper.drawImage(shade if size == SHADE else picture, 0, 0, *size[:2])
             for number, line in enumerate(line for line in page if isinstance(line, str)):
                 paper.drawString(50, 780 - 18 * number, line)
             paper.showPage()
         paper.save()
 
-    def scanned(self):
+    def picture(self, data):
         from reportlab.lib.utils import ImageReader
 
-        return ImageReader(BytesIO(self.scan.getvalue()))
+        return ImageReader(BytesIO(data.getvalue()))
 
     def invoice(self, words, name, supplier, good, price, term, extra=(), **more):
         amount = words["amount"](price)
@@ -178,6 +182,8 @@ class Company:
         self.pdf("Сложное/Одна страница с подписью.pdf", [[A4, stamp]], **no)
         self.pdf("Сложное/Чек.pdf", [[RECEIPT, "Чек к отчёту"]], **no)
         self.pdf("Сложное/Письмо с логотипом.pdf", [[LOGO, "Скидка 7 %"]], finds=[("== Page 1 ==", "Скидка 7 %")])
+        self.pdf("Сложное/Письмо на цветном фоне.pdf", [[SHADE, "Скидка 8 %"]], finds=[("== Page 1 ==", "Скидка 8 %")])
+        self.pdf("Сложное/Скан с текстом.pdf", [[A4, "Скидка 9 %", *[ru["about"]] * 9]], finds=[("== Page 1 ==", "Скидка 9 %")])
         self.path("Сложное/Фото счёта.jpg", **no).write_bytes(self.scan.getvalue())
         self.pdf("Сложное/Пароль.pdf", [["закрыто"]], password="invented", **no)
         for make, name in ((self.word, "Пароль.docx"), (self.excel, "Пароль.xlsx")):
@@ -194,6 +200,8 @@ class Company:
         self.expected[renamed] = self.expected.pop("Сложное/Новый под старым именем.docx")
         (self.root / renamed).with_suffix(".docx").rename(self.root / renamed)
         self.holes("Hard/Formulas without values.xlsx")
+        self.saved("Hard/Saved formulas.xlsx")
+        self.raised("Сложное/Копейки сверху.docx")
         self.merged(f"{TRAP}/Merged cells.docx")
         self.path("Hard/Not a document.pdf", **no).write_text("not a PDF")
         self.path("Hard/Not a document.doc", **no).write_text("not a Word file")
@@ -228,6 +236,34 @@ class Company:
                 ],
             )
         )
+
+    def saved(self, name):
+        """Formulas with their results, as Excel leaves them: a number, and an empty text."""
+        made = BytesIO()
+        with xlsxwriter.Workbook(made) as book:
+            page = book.add_worksheet("Totals")
+            page.write_row("A1", ["Milk", 89.9])
+            page.write_formula("C1", "=B1*3", None, 269.7)
+            page.write_row("A2", ["Butter", 95.5])
+            page.write_formula("C2", '=IF(B2>99,"dear","")', None, "nothing")
+            page.write("D2", "last")
+        finds = [("== Sheet Totals ==", line) for line in ("Totals!1: A=Milk | B=89.9 | C=269.7", "Totals!2: A=Butter | B=95.5 | D=last")]
+        with zipfile.ZipFile(made) as book, zipfile.ZipFile(self.path(name, finds=finds), "w") as whole:
+            for member in book.namelist():
+                # Excel's own form of an empty result, which xlsxwriter does not write.
+                whole.writestr(member, book.read(member).replace(b"<v>nothing</v>", b"<v></v>"))
+
+    def raised(self, name):
+        doc, finds = Document(), []
+        for before, text, how, after, seen in (
+            ("Молоко 89", "90", "superscript", " €", "Молоко 89⁹⁰ €"), ("Холодильник 12 м", "2", "superscript", "", "Холодильник 12 м²"),
+            ("H", "2", "subscript", "O", "H₂O"), ("Сыр 100", "а", "superscript", " €", "Сыр 100^(а) €"), ("Скидка 1", " ", "superscript", "2", "Скидка 1 2"),
+        ):
+            line = doc.add_paragraph(before)
+            setattr(line.add_run(text).font, how, True)
+            line.add_run(after)
+            finds.append((None, seen))
+        doc.save(self.path(name, finds=finds))
 
     def merged(self, name):
         doc = Document()

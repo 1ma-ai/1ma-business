@@ -17,6 +17,9 @@ from xml.etree.ElementTree import iterparse, parse
 PROGRAMS = "/opt/company/service/reader"
 # A page with less text than this under a picture of this many square inches is a scan with a stamp.
 FEW_LETTERS, LARGE_PICTURE = 200, 10
+# Raised and lowered digits have signs of their own, so that 89 with a raised 90 is not 8990.
+RAISED = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
+LOWERED = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
 
 
 def run(file, *argv):
@@ -43,9 +46,19 @@ def inline(parts):
             text += inside[1]
         elif kind == "Strikeout":
             text += f"~~{inline(inside)}~~"
+        elif kind == "Superscript":
+            text += moved(inline(inside), "^", RAISED)
+        elif kind == "Subscript":
+            text += moved(inline(inside), "_", LOWERED)
         else:  # the text of the others is their only list of parts
             text += inline(next((x for x in [inside, *inside] if x and is_parts(x)), []))
     return text
+
+
+def moved(text, sign, digits):
+    if re.fullmatch("[0-9]+", text):
+        return text.translate(digits)
+    return f"{sign}({text})" if text.strip() else text
 
 
 def is_parts(value):
@@ -144,9 +157,9 @@ def pdf(file):
     if any(0 < count < FEW_LETTERS for count in letters):
         for row in run(file, "/usr/bin/pdfimages", "-list", "-").decode().splitlines()[2:]:
             page, _, _, width, height, *more = row.split()
-            across, down = more[-4:-2]
-            if int(across) and int(down):
-                covered[int(page)] += int(width) / int(across) * int(height) / int(down)
+            across, down = map(float, more[-4:-2])
+            if min(across, down) >= 1:  # fewer dots per inch make a line or a shade, never a scan
+                covered[int(page)] += int(width) / across * int(height) / down
     return [
         (
             {"page": number, "missing": not count or count < FEW_LETTERS and covered[number] >= LARGE_PICTURE},
