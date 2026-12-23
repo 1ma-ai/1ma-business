@@ -1,4 +1,4 @@
-"""Reads one document and sends its text back; the start of every line that counts names the place.
+"""Reads one document and sends its text back, each part under the name of its place.
 
 systemd starts one for every document (1ma-read@.service). It has no network, no files but the one
 handed in, and no place to write. If it ends without an answer, the document is not readable.
@@ -13,7 +13,7 @@ import zipfile
 from collections import defaultdict
 from xml.etree.ElementTree import iterparse, parse
 
-PROGRAMS = "/opt/company/reader"
+PROGRAMS = "/opt/company/service/reader"
 # A page with less text than this under a picture of this many square inches is a scan with a stamp.
 FEW_LETTERS, LARGE_PICTURE = 200, 40
 
@@ -79,7 +79,8 @@ def lines(blocks, slides=False):
         elif kind == "Header":
             level, (name, _, _), parts = inside
             if slides and re.fullmatch(r"slide-\d+", name):
-                yield from ("", f"== Slide {name[6:]} == {inline(parts)}")
+                title = inline(parts)  # pandoc's own title for a slide without one is its number
+                yield from ("", f"== Slide {name[6:]} ==" + ("" if title == f"Slide {name[6:]}" else f" {title}"))
             else:
                 yield from ("", f"{'#' * level} {inline(parts)}")
         elif kind in ("OrderedList", "BulletList"):
