@@ -317,9 +317,11 @@ export async function pages({
       const page = await team();
       const seen = [];
       const reading = [];
-      page.on("response", (res) =>
-        reading.push(res.text().then((text) => seen.push(text, JSON.stringify(res.headers())))),
-      );
+      page.on("response", (res) => {
+        // The browser gives no content for a font it has kept.
+        if (res.request().resourceType() === "font") return;
+        reading.push(res.text().then((text) => seen.push(text, JSON.stringify(res.headers()))));
+      });
       const reload = async () => {
         await Promise.all(reading);
         await page.reload();
