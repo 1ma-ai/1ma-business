@@ -198,9 +198,7 @@ export async function pages({
 
   const { Gateway } = await import(root + "/cloud/proxy/gateway.mjs");
   const { admin } = await import(root + "/cloud/proxy/server.mjs");
-  const vendorKeys = Object.fromEntries(
-    ["first", "slow", "wrong", "down"].map((name) => [name, `${name}-${token()}`]),
-  );
+  const vendorKeys = {};
   let waits;
   let checks = 0;
   const gateway = new Gateway(
@@ -236,6 +234,9 @@ export async function pages({
   await proof(
     "the AI key: saved, refused, limit reached, and it stays with the gateway",
     async () => {
+      for (const name of ["first", "slow", "wrong", "down"])
+        vendorKeys[name] = `${name}-${token()}`;
+      checks = 0;
       delete gateway.key;
       gateway.db.exec("DELETE FROM usage");
       gateway.policy.limit = 1e6;
