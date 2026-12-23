@@ -43,22 +43,28 @@ The answer holds, for every item and in the same order:
 - `sha256` of the UTF-16LE bytes of the mark (`identifier` or nothing), a zero character, the length of the label in UTF-16 units, a zero character, the label and the text;
 - `places`: `[start, end, type]` in UTF-16 units as JavaScript counts them, the end excluded, in order and without overlap. When a range holds an escape of JSON, a fourth value says how it reads (`\u041b\u0435\u0432` is `Лев`).
 
-| Status      | Meaning                                                                                                           |
-| ----------- | ----------------------------------------------------------------------------------------------------------------- |
-| `ok`        | the only one with places                                                                                          |
-| `not ready` | 1,200,000 characters are already being worked on, or 60 seconds have passed. Ask again: finished windows are kept |
-| `broken`    | a model did not find its known text or raised an error. The finder ends, systemd starts it with empty caches      |
-| `refused`   | the request breaks the contract; `why` is one of `json`, `list`, `item`, `text`, `label`, `mark`                  |
+| Status      | Meaning                                                                                               |
+| ----------- | ----------------------------------------------------------------------------------------------------- |
+| `ok`        | the only one with places                                                                              |
+| `not ready` | there is no room for the request now, or 60 seconds have passed. Ask again: finished windows are kept |
+| `broken`    | a model or the reading of a text failed; see below                                                    |
+| `refused`   | the request breaks the contract; `why` is one of `json`, `list`, `item`, `text`, `label`, `mark`      |
+
+`broken` after a model did not find its known text or raised an error: the finder ends, systemd starts it with empty caches. `broken` after the rules failed on a text of this request: only this request is not answered, the finder goes on.
+
+Room is counted in characters of texts and labels, and every item counts 50 more, because an item without a text takes memory too. All requests that are being worked on have 1,600,000 together. A request of 600,000 characters can have 20,000 items; one that is larger than the whole room is never let in.
 
 ## Known texts
 
-Each text of `known.json` holds a name that only one of the two models finds and no rule does. The finder looks for both before it opens its socket and again after the last window of every request, or when a request is given up at 60 seconds. The two are one piece of work that nothing interrupts, and only windows finished before it began may then enter the cache. So a model that finds nothing cannot answer a request and cannot leave an empty answer behind.
+Each text of `known.json` holds a name that only one of the two models finds and no rule does. The finder looks for both before it opens its socket and again after the last window of every request, or when a request is given up at 60 seconds. The two are one piece of work that nothing interrupts, and only windows finished before it began may then enter the cache.
 
 ## Numbers
 
-A number counts by its form alone, by its check digits, or by the word, the column heading or the field name beside it. Beside its word a Belarusian number counts by its form; without a word its check digit must be right.
+A number counts by its form alone, by its check digits, or by the word, the column heading or the field name beside it. Beside its word a number counts by its form; without a word the check digits of a tax, personal or insurance number, a card or an IBAN must be right.
 
 - Tax number of a person in Belarus: resolution of the tax ministry of 31 December 2003 No. 127 (national register 8/10603), points 16–20 and appendices 2 and 3, [as printed](<https://pravo.by/pdf/2004-38/2004-38(010-043).pdf>). Its example 1 gives the printed check digit. Its example 2 does not: the printed terms add up to 950, not to the printed 936, so the digit is 4 and not 1. Do not test with it. The regulation mixes Latin letters with Cyrillic ones that look the same; the rule takes both.
+- Personal number in Belarus: the last digit is the sum of the characters before it with the weights 7, 3, 1 in turn (A is 10, Z is 35), by the remainder of ten: the rule of travel documents (ICAO 9303, part 3). No page of an authority with this rule could be opened. Two open programs hold it, each with its own tests: [one](https://github.com/kirit0s/belarus-passport-personal-number-validator/blob/df48c3c/src/index.ts) and [another](https://github.com/aquahitt/by-data-tools/blob/6793675/src/core/checkDigit.ts), which names the act of the interior ministry of 18 October 2011 No. 345.
+- Insurance number in Russia: numbers up to 001-001-998 have no check digits, so they count only beside their word.
 - Insurance number in Belarus: it is the identification number of the passport, by the [rules of individual accounting](https://ssf.gov.by/uploads/folderForLinks/pravila-v-redaktsii-psm-945-ot-30122022.pdf) (resolution of the Council of Ministers No. 837 in the version of 30 December 2022 No. 945) and the page of the fund [for the insured](https://ssf.gov.by/ru/zastrax-litsu-ru/). People without such a number get one from the fund. So one rule serves both numbers. The site of the fund did not answer while this was written: its words are known from search results only.
 
 ## On the server
@@ -89,7 +95,7 @@ A set is `ru.txt`, `en.txt` and `kinds.json`. A text begins with a line `=== id 
 | ----------- | ------------------------ | ---------------------------------------------------------------------- |
 | `labels`    | every name               | `kind`; `counts`: `N` (all names), `O` (ordinary full names); `o_form` |
 | `addresses` | every address            | `postcode`; `may_stay`: ranges of the value that count as neither      |
-| `numbers`   | every number             | `format`, `place`, `may_stay`                                          |
+| `numbers`   | every number             | `type` (as in the mark), `format`, `place`, `may_stay`                 |
 | `stay`      | what must not be changed | `kind`                                                                 |
 
-A value is judged by its runs of letters and digits: every run must be hidden whole. The scorer first compares the set with the composition in `gate.json` and refuses another one before anything is asked. Then every text is one request to a finder of its own. It prints `PASSED` or `REFUSED`, the reasons and the counts, without a word of the texts; the misses go into the file.
+A value is judged by its runs of letters and digits: every run must be hidden whole. The scorer first compares the set with the composition in `gate.json` and refuses another one before anything is asked. It also refuses a set in which an id stands twice in one language, a row does not stand on a mark of its type, two rows of a list stand on one place, a row of `stay` shares a character with a mark, a clean text has a mark, or a mark that must be hidden has no row. Then every text is one request to a finder of its own. It prints `PASSED` or `REFUSED`, the reasons and the counts, without a word of the texts; the misses go into the file, each with the language and the id of its text.

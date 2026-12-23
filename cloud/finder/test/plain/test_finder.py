@@ -12,13 +12,12 @@ from stand_in import FRESH, KNOWN, Running, StandIn, answer, cut16, finder
 import rules
 
 
-
 class Asks(unittest.TestCase):
-    names = ()
+    names, streets = (), ()
 
     @classmethod
     def setUpClass(cls):
-        cls.finder = cls.enterClassContext(Running(names=cls.names))
+        cls.finder = cls.enterClassContext(Running(names=cls.names, streets=cls.streets))
 
     def hidden(self, *items):
         """What is hidden in each item, as it stands in the text."""
@@ -83,6 +82,7 @@ class Contract(Asks):
 
 class Repeats(Asks):
     names = ("Пётр Лось", "Лось", "директор Петров", "Лев", "Li", "ЖУК", "витьке савельеву", "Матвеи\u0306", "Матвей", "Whitlock", "ибо", "CARD")
+    streets = ("ул. Лесная", "5/2, кв. 7")
 
     def test_what_is_found_once_is_hidden_everywhere(self):
         for texts, expected in [
@@ -109,9 +109,43 @@ class Repeats(Asks):
         self.assertEqual(self.hidden({"text": "12345", "label": "phone"}, "12345"), [["12345"], []])
         self.assertEqual(self.hidden({"text": "123456", "label": "phone"}, "№123456"), [["123456"], ["123456"]])
 
+    def test_a_repeat_that_begins_inside_another_is_hidden_too(self):
+        def number(value):
+            return {"text": value, "label": "phone"}
+
+        for learned, text in [
+            ([number("123456 789012"), number("789012 345678")], "123456 789012 345678"),
+            ([{"text": "ул. Лесная, 5", "label": "адрес"}, {"text": "5, кв. 12", "label": "адрес"}], "ул. Лесная, 5, кв. 12"),
+            ([{"text": "Анна ван Берг", "label": "фио"}, {"text": "Берг де Лонг", "label": "фио"}], "Анна ван Берг де Лонг"),
+        ]:
+            self.assertEqual(self.hidden(*learned, f"итог {text} и")[-1], [text])
+            for shift in range(len(text) + 2):  # over the end of a piece
+                before = "x" * (finder.STRETCH - shift) + " "
+                self.assertEqual(self.hidden(*learned, before + text)[-1], [text], shift)
+
+    def test_people_one_a_line_stay_apart_as_repeats(self):
+        people = ["Иванов И. И.", "Петров П. П.", "Сидоров С. С."]
+        learned = [{"text": person.split()[0], "label": "фио"} for person in people]
+        for between in ("\n", "\r\n", "\t", r"\n", r"\r\n", r"\t"):
+            self.assertEqual(self.hidden(*learned, between.join(people))[-1], people, ascii(between))
+
     def test_a_heading_in_the_first_row_counts_to_the_last(self):
         rows = ["| ФИО | Тел | Сумма |", "|---|---|---|"] + [f"| Демид | 29{i:07} | {i}00000 |" for i in range(400)]
         self.assertEqual(self.hidden("\n".join(rows))[0][-2:], ["Демид", "290000399"])
+
+    def test_a_table_of_200_rows_with_its_word_in_the_first(self):
+        numbers = [f"{4500 + i} {123456 + 7 * i}" for i in range(200)]
+        rows = [f"| {i} | {number} |" for i, number in enumerate(numbers)]
+        heading, no_heading = "| Код | Паспорт |\n|---|---|\n", "| Код | Остаток |\n|---|---|\n"
+        for asked in ("cold", "warm"):
+            self.assertEqual(self.hidden(heading + "\n".join(rows)), [numbers], asked)
+            self.assertEqual(self.hidden(no_heading + "\n".join(rows)), [[]], asked)
+
+    def test_a_house_number_reads_without_its_escape(self):
+        text = r'{\"note\":\"Склад: ул. Лесная, д. 5\/2, кв. 7\"}'
+        places = self.finder.places(text)[0]
+        self.assertEqual([place[2:] for place in places], [("ADDRESS", "ул. Лесная, д. 5/2, кв. 7")])
+        self.assertEqual(cut16(text, *places[0][:2]), r"ул. Лесная, д. 5\/2, кв. 7")
 
     def test_escapes_are_read_as_json_reads_them(self):
         text = r'{\"fio\":\"\u041b\u0435\u0432\",\"path\":\"C:\\\\new\\\\\u041b\u0435\u0432\",\"n\":\"5\/2\"}'
@@ -119,6 +153,10 @@ class Repeats(Asks):
         self.assertEqual([place[3] for place in given], ["Лев", "Лев"])
         self.assertEqual(self.finder.places(r"\nЛев\n")[0], [(2, 5, "PERSON")])
         self.assertEqual(self.finder.places(r"\\nЛев")[0], [])  # a backslash and the word nЛев
+        self.assertEqual(self.finder.places("Лев", r"Стр. 1\fЛев\bЛев")[1], [(8, 11, "PERSON"), (13, 16, "PERSON")])
+        for sign in "\x1c\x1d\x1e":  # no line break of a table, and no space
+            for written in (sign, f"\\u{ord(sign):04x}"):
+                self.assertEqual(self.finder.places(f"Тел;Сумма\\n1{written}234567;5"), [[(11, 18 + len(written), "PHONE", f"1{sign}234567")[: 3 + (written != sign)]]])
 
     def test_a_split_letter_keeps_its_characters(self):
         self.assertEqual(self.finder.places("Матвеи\u0306", "Матвей.txt"), [[(0, 7, "PERSON")], [(0, 6, "PERSON")]])
@@ -137,17 +175,17 @@ class Repeats(Asks):
             letters = "абвгдежзик"
             names = ["Ы" + "".join(letters[int(d)] for d in f"{i:04}") for i in range(count)]
             text = " ".join(names[i % count] for i in range(70_000))  # 420,000 characters
-            repeats = finder.Repeats()
-            for name in names:
-                repeats.learn(name, [(0, len(name), "PERSON")])
-            start = time.perf_counter()
-            found, _ = repeats.find(text, 0, len(text))
-            self.assertEqual(len(found), 70_000)
-            return time.perf_counter() - start
+            items = [{"text": names[i % count], "label": "фио"} for i in range(2000)]
+            request, spent = json.dumps([*items, {"text": text}], ensure_ascii=False).encode(), []
+            for _ in range(6):
+                start = time.perf_counter()
+                given = self.finder.ask(request)
+                spent.append(time.perf_counter() - start)
+                self.assertEqual(len(given["items"][-1]["places"]), 70_000)
+            self.assertLess(spent[0], 60)
+            return statistics.median(spent[1:])  # what the models find is known by then: the rest is the repeats
 
-        few, many = (statistics.median(seconds(count) for _ in range(5)) for count in (20, 2000))
-        self.assertLess(many, 2 * few)
-        self.assertLess(many, 60)
+        self.assertLess(seconds(2000), 2 * seconds(20))
 
 
 class Identifiers(Asks):
@@ -259,7 +297,7 @@ class Work(unittest.TestCase):
             self.assertEqual(self.new_windows(), ["Лось"])
 
     def test_nothing_comes_between_the_two_known_texts(self):
-        """Or a half that fails there for a moment would leave an empty window in the cache."""
+        """They are looked for one right after the other, whoever waits."""
         find, first, down = self.models.find, KNOWN[0]["text"], False
 
         def fails_after_the_first(window):
@@ -295,6 +333,14 @@ class Work(unittest.TestCase):
             self.add(f"short {n}", f"короткое {n}")
         self.run_all()
         self.assertEqual({name.split()[0] for name in self.order[:15]}, {"short"})
+
+    def test_many_small_items_are_no_short_request(self):
+        self.add("oldest", "слово " * 1000)
+        self.add("many", *[""] * 500)
+        self.add("short", "короткое")
+        with mock.patch.object(finder, "TURN", 0):
+            self.run_all()
+        self.assertLess(self.order.index("short"), self.order.index("many"))
 
     def test_a_file_takes_a_quarter_of_the_time_not_of_the_turns(self):
         """A window of a file takes far longer than any piece of a short request."""
@@ -376,27 +422,58 @@ class End(unittest.TestCase):
             self.assertEqual(answers.count("broken"), 6 - answers.count("ok"))
             self.assertGreaterEqual(answers.count("broken"), 3)
 
+    def test_a_text_that_cannot_be_read_breaks_only_its_own_request(self):
+        for where in ("View", "named", "STEPS", "final", "find", "place"):
+            with self.subTest(where), Running(names=["Лось"], fails_in=where, seconds=0.05) as f:
+                planted = [{"text": "Лось Planted", "label": "phone"}]
+                before, asked, after = (f.connect(r) for r in ([{"text": "Лось 1"}], planted, [{"text": "Лось 2"}]))
+                self.assertEqual([answer(s)["status"] for s in (before, asked, after)], ["ok", "broken", "ok"])
+                self.assertEqual(f.ask(planted), {"status": "broken"})  # asked again
+                self.assertEqual(f.places("Лось 3"), [[(0, 4, "PERSON")]])
+                self.assertRegex(f.written(), r"\Afinder: ready\n(finder: broken ValueError stand_in.py \d+\n){2}\Z")
+
 
 class Bound(unittest.TestCase):
     def test_what_passes_the_bound_is_not_ready_and_is_answered_later(self):
         with Running(seconds=0.5) as f:  # a window and the two known texts: nothing is answered before 1.5 s
-            long = [{"text": "слово " * 100_000}]
-            two = [f.connect(long) for _ in range(2)]
-            time.sleep(0.7)
+            half = finder.HELD // 2 - finder.ITEM
+            two = [f.connect([{"text": ("слово " * half)[:half]}]) for _ in range(2)]
+            f.until_full()
             self.assertEqual(f.ask([{"text": "a"}]), {"status": "not ready"})
             self.assertEqual([answer(s)["status"] for s in two], ["ok", "ok"])
             self.assertEqual(f.ask([{"text": "a"}])["status"], "ok")
 
     def test_an_asker_that_leaves_frees_its_place(self):
         with Running(seconds=0.1) as f:  # it alone would take a minute
-            asker, other = f.connect([{"text": " ".join(f"word{i}" for i in range(60_000))}]), [{"text": "a " * 400_000}]
-            time.sleep(1)
+            text = " ".join(f"word{i}" for i in range(200_000))[: finder.HELD - finder.ITEM]
+            asker, other = f.connect([{"text": text}]), [{"text": "a " * 400_000}]
+            f.until_full()
             self.assertEqual(f.ask(other), {"status": "not ready"})
             asker.close()
             until = time.monotonic() + 15
             while (status := f.ask(other)["status"]) == "not ready" and time.monotonic() < until:
                 time.sleep(0.5)
             self.assertEqual(status, "ok")
+
+    def test_an_item_and_its_label_count_beside_its_text(self):
+        with Running() as f:
+            most = finder.HELD // finder.ITEM
+            for request in (
+                [{"text": ""}] * (most + 1),
+                [{"text": "ab"}] * most,
+                [{"text": "", "label": "x" * finder.HELD}],
+                [{"text": "x" * finder.HELD}],
+            ):
+                self.assertEqual(f.ask(request), {"status": "not ready"})
+            self.assertEqual(f.ask([{"text": "a " * 300_000}, *[{"text": ""}] * 19_000])["status"], "ok")  # the longest there is
+
+    def test_items_without_a_text_do_not_fill_the_memory(self):
+        with Running() as f:
+            f.ask(FRESH)
+            before, line = f.most_memory(), b'[{"text":""}' + b',{"text":""}' * 690_000 + b"]"
+            self.assertLess(len(line), finder.LINE)
+            self.assertEqual(f.ask(line), {"status": "not ready"})
+            self.assertLess(f.most_memory() - before, 60_000_000)
 
 
 class Written(Asks):

@@ -24,7 +24,12 @@ ADDRESS_WORDS = set(  # as in the measurement: what stays visible of an address 
     " crescent flat apt unit т г".split()
 )
 PLACES = ["chat", "json", "log", "sentence", "table"]
-LISTS = {"labels": "PERSON", "addresses": "ADDRESS", "numbers": None, "stay": None}
+LISTS = {  # the types of the marks each list has a row for
+    "labels": {"PERSON"},
+    "addresses": {"ADDRESS"},
+    "numbers": {"PHONE", "EMAIL", "DOB", "DOC", "BANK", "SECRET"},
+    "stay": set(),
+}
 
 
 def load(directory):
@@ -34,26 +39,34 @@ def load(directory):
         for block in re.split(r"(?m)^=== ", (directory / f"{lang}.txt").read_text("utf-8"))[1:]:
             head, body = block.split("\n", 1)
             name, kind = (part.strip() for part in head.split("|"))
+            if (lang, name) in texts:
+                raise SystemExit(f"{lang}.txt: two texts have the id {name}")
             text, at, marks = "", 0, {}
             for m in MARK.finditer(body := body.rstrip("\n")):
                 text += body[at : m.start()]
                 marks[len(text), len(text) + len(m[3])] = m[1], bool(m[2])
                 text, at = text + m[3], m.end()
             text += body[at:]
-            texts[name] = {"id": name, "lang": lang, "kind": kind, "text": text, "marks": marks, **{n: [] for n in LISTS}}
+            texts[lang, name] = {"id": name, "lang": lang, "kind": kind, "text": text, "marks": marks, **{n: [] for n in LISTS}}
     lists = json.loads((directory / "kinds.json").read_text("utf-8"))
-    for name, kind in LISTS.items():
+    for name, types in LISTS.items():
         for row in lists[name]:
-            text, place = texts[row["id"]], (row["start"], row["end"])
+            text, place = texts[row["lang"], row["id"]], (row["start"], row["end"])
+            start, end = place
             mark, free = text["marks"].get(place, (None, True))
-            right = mark is None if name == "stay" else not free and mark == (kind or mark)
-            if not right or text["text"][slice(*place)] != row["value"]:
-                raise SystemExit(f"kinds.json: a row of {name} in {row['id']} does not fit its text")
+            if types:
+                right = mark in types and not free and mark == row.get("type", mark)
+            else:
+                right = not any(start < b and a < end for a, b in text["marks"])
+            if not right or text["text"][start:end] != row["value"]:
+                raise SystemExit(f"kinds.json: a row of {name} in {row['lang']} {row['id']} does not fit its text")
+            if any(place == other["at"] for other in text[name]):
+                raise SystemExit(f"kinds.json: two rows of {name} in {row['lang']} {row['id']} have one place")
             text[name].append({**row, "at": place})
     for text in texts.values():
-        for name, kind in LISTS.items():
-            if kind and len(text[name]) != sum(mark == (kind, False) for mark in text["marks"].values()):
-                raise SystemExit(f"kinds.json: {text['id']} has other marks than {name}")
+        for name in ("labels", "addresses"):
+            if len(text[name]) != sum(mark in LISTS[name] and not free for mark, free in text["marks"].values()):
+                raise SystemExit(f"kinds.json: {text['lang']} {text['id']} has other marks than {name}")
     return list(texts.values())
 
 
@@ -96,10 +109,12 @@ def composition(texts):
     """What the texts of one language are made of, to be compared with what was agreed."""
     rows = {name: [row for text in texts for row in text[name]] for name in LISTS}
     sizes = [(text["kind"], len(text["text"])) for text in texts]
-    clean = collections.Counter()
-    for kind, size in sizes:
-        if kind.startswith("clean-"):
-            clean[kind.removeprefix("clean-")] += size
+    clean, marks_in_clean = collections.Counter(), 0
+    for text in texts:
+        if text["kind"].startswith("clean-"):
+            clean[text["kind"].removeprefix("clean-")] += len(text["text"])
+            marks_in_clean += len(text["marks"])
+    must = sum(not free for text in texts for _, free in text["marks"].values())
     formats = collections.defaultdict(list)
     for row in rows["numbers"]:
         formats[row["format"]].append(row["place"])
@@ -116,12 +131,15 @@ def composition(texts):
         "texts_from_3000": sum(size >= 3000 for _, size in sizes),
         "texts_from_4000_to_5000": sum(4000 <= size <= 5000 for _, size in sizes),
         "long_tables": sum(kind.startswith("long-table") for kind, _ in sizes),
+        "long_tables_from_4000_to_5000": sum(kind.startswith("long-table") and 4000 <= size <= 5000 for kind, size in sizes),
+        "marks_in_clean_texts": marks_in_clean,
+        "marks_without_a_row": must - sum(len(rows[name]) for name, types in LISTS.items() if types),
     }
 
 
 def count(texts, places):
     """What was found in the texts of one language, and the list of what was not."""
-    n, misses = collections.Counter(), []
+    n, misses = collections.Counter(), []  # a miss: what, language, id, value
     formats, kinds = collections.Counter(), collections.Counter()
     for text, hidden in zip(texts, places):
         body = text["text"]
@@ -134,7 +152,7 @@ def count(texts, places):
             for m in RUN.finditer(body, *row["at"]):
                 may = m.group().lower() in free or any(a <= m.start() and m.end() <= b for a, b in row.get("may_stay", ()))
                 if not may and any(clear[slice(*m.span())]):
-                    misses.append((what, text["id"], row["value"]))
+                    misses.append((what, text["lang"], text["id"], row["value"]))
                     return True
             return False
 
@@ -154,14 +172,14 @@ def count(texts, places):
         for row in text["stay"]:
             if not all(clear[slice(*row["at"])]):
                 n["stay_changed"] += 1
-                misses.append(("changed", text["id"], row["value"]))
+                misses.append(("changed", text["lang"], text["id"], row["value"]))
         # A range that touches no mark is one wrong hit; beside a value, each run more is one.
         for a, b in hidden:
             touched = [place for place in text["marks"] if a < place[1] and place[0] < b]
             for start, end in [m.span() for m in RUN.finditer(body, a, b)] if touched else [(a, b)]:
                 if not any(start < stop and begin < end for begin, stop in touched):
                     n["wrong"] += 1
-                    misses.append(("wrong", text["id"], body[start:end]))
+                    misses.append(("wrong", text["lang"], text["id"], body[start:end]))
     n["one_format_missed"] = max(formats.values(), default=0)
     return {**n, "names_hidden_by_kind": dict(kinds)}, misses
 

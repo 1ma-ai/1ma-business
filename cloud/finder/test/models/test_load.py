@@ -8,13 +8,14 @@ import unittest
 from pathlib import Path
 
 from real import Real
-from stand_in import FRESH, answer
+from stand_in import FRESH, answer, finder
 
 VNNI = re.search("avx512_vnni|avx_vnni", Path("/proc/cpuinfo").read_text())
 SHORT = 10 if VNNI else 15  # seconds
 AGENT = 45_200  # characters of the pinned agent's own text: instructions and tools (counted in README.md)
 FILE = 50 * 1024  # bytes, as the measurement counted a file: about 30,000 characters of Russian
 MEMORY = 900_000_000  # bytes
+PEOPLE = 24
 WORDS = "the agent reads a file, runs the command and shows what has changed; open it again when a line is missing "
 
 
@@ -29,7 +30,25 @@ def body(size, name, cyrillic=False):
 
 
 SYSTEM = body(AGENT, "x")
+
+
 ITEMS = [{"text": SYSTEM[i : i + 113]} for i in range(0, AGENT, 113)]  # tools come as many small values
+
+
+def small(person):
+    """As much as one of 24 may ask at the bound, in the smallest values a request has: each with the name of its field."""
+    left, items = finder.HELD // PEOPLE, []
+    items.append({"text": f"Please write to Bernard {chr(97 + person)} today."})
+    left -= finder.ITEM + len(items[0]["text"])
+    while left:
+        text, label = f"{person:02}{len(items):05}", "amount"
+        size = finder.ITEM + len(text) + len(label)
+        if left < 2 * size:
+            text = text.ljust(left - finder.ITEM - len(label))
+            size = left
+        items.append({"text": text, "label": label})
+        left -= size
+    return items
 
 
 class Load(Real):
@@ -88,20 +107,28 @@ class Load(Real):
         self.assertLess(seconds, 1)
 
     def test_3_the_bound_reached_by_24_people(self):
+        requests = [(n, small(n)) for n in range(PEOPLE)]
+        print(PEOPLE, "people at the bound:", sum(len(items) for _, items in requests), "items")
+        all_of_them = threading.Thread(target=self.together, args=(requests,))
+        all_of_them.start()
+        self.finder.until_full()
+        self.assertEqual(self.finder.ask([{"text": "a"}]), {"status": "not ready"})
+        all_of_them.join()
+        self.assertEqual([self.asked[n][0]["status"] for n in range(PEOPLE)], ["ok"] * PEOPLE)
+        print("slowest:", round(max(seconds for _, seconds, _ in self.asked.values()), 1), "s")
+        self.memory()
+
+    def test_4_24_people_with_the_agents_text(self):
+        """All are let in: as many as this fit under the bound together, each with room for a message."""
         self.ask_until_ok("agent", ITEMS)
-        del self.asked["agent"]
-        size = 1_200_000 // 24 - AGENT
-        full = [(n, [*ITEMS, {"text": body(size, f"Bernard {chr(97 + n)}")}]) for n in range(24)]
-        late = threading.Timer(1, self.ask, ("late", [{"text": "a"}]))
-        late.start()
-        self.together(full)
-        late.join()
-        self.assertEqual(self.asked.pop("late")[0], {"status": "not ready"})
-        status = [given["status"] for given, *_ in self.asked.values()]
-        print("24 people at the bound:", {s: status.count(s) for s in status})
-        self.assertLessEqual(set(status), {"ok", "not ready"})
-        self.assertIn("ok", status)  # the memory of a whole answer is in the number below
-        peak = int(re.search(r"VmHWM:\s+(\d+) kB", Path(f"/proc/{self.finder.process.pid}/status").read_text())[1]) * 1024
+        room = finder.HELD // PEOPLE - sum(finder.ITEM + len(item["text"]) for item in ITEMS) - finder.ITEM
+        print("room for each one's own message:", room, "characters")
+        self.together([(n, [*ITEMS, {"text": body(room, f"Bernard {chr(97 + n)}")}]) for n in range(PEOPLE)])
+        self.assertEqual([self.asked[n][0]["status"] for n in range(PEOPLE)], ["ok"] * PEOPLE)
+        self.memory()
+
+    def memory(self):
+        peak = self.finder.most_memory()
         print("most memory:", peak // 1_000_000, "MB")
         self.assertLess(peak, MEMORY)
 

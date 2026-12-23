@@ -1,6 +1,7 @@
 """What the finder finds in the used texts, counted as the gate counts, and what it must leave alone.
 
-The people in these texts are invented. `measured` marks the names the measurement of December 2026 found.
+The people in these texts are invented. `measured` marks the names that both runs of the measurement of December
+2026 found, one on each kind of processor; each run found more, and the least number to be found is a count for either.
 It passed over single letters, so it counted «А. Щ.» as found although no model had returned it: that name has no mark."""
 
 import json
@@ -26,7 +27,7 @@ class Texts(Real):
         n, misses = score.count(texts, [places(self.finder, text["text"]) for text in texts])
         print(name, lang, dict(n))
         self.assertEqual(n["addresses_missed"], 0)
-        return texts, n, {(text, value) for what, text, value in misses if what == "name"}
+        return texts, n, {(text, value) for what, _, text, value in misses if what == "name"}
 
     def blind(self, lang, names, wrong):
         texts, n, missed = self.count("blind", lang)

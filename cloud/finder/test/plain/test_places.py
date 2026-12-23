@@ -1,20 +1,22 @@
 """Final ranges without a model: what a name and an address take with them, and what they leave."""
 
+import re
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[2]))
 from places import final  # noqa: E402
+from view import View  # noqa: E402
 
 
 def hidden(text, *found, kind="PERSON"):
-    names, at = [], 0
+    view, names, at = View(text), [], 0
     for value in found:
-        at = text.index(value, at)
+        at = view.seen.index(value, at)
         names.append((at, at + len(value), kind))
         at += len(value)
-    return [text[a:b] for a, b, _ in final(text, names, [])]
+    return [text[a:b] for a, b, *_ in (view.place(*place) for place in final(view, names, []))]
 
 
 class Names(unittest.TestCase):
@@ -48,6 +50,10 @@ class Names(unittest.TestCase):
             whole = [value.rstrip(".") for value in hidden(", ".join(people), *people)]
             self.assertEqual(whole, [person.rstrip(".") for person in people])
         self.assertEqual(hidden("Иванов\tП. Петров", "Иванов", "Петров"), ["Иванов", "П. Петров"])
+        for people in (["Иванов И. И.", "Петров П. П.", "Сидоров С. С."], ["Whitlock, G.", "Drummond, K.", "Sallow, R."]):
+            surnames = [re.match(r"\w+", person)[0] for person in people]
+            for between in ("\n", "\r\n", "\t", r"\n", r"\r\n", r"\t", "\u2028", "\f"):
+                self.assertEqual(hidden(between.join(people), *surnames), people, ascii(between))
         self.assertEqual(hidden("И. Иванов П. Петров", "Иванов", "Петров"), ["И. Иванов", "П. Петров"])
 
 
@@ -62,6 +68,7 @@ class Addresses(unittest.TestCase):
             ("at 14 Mill Lane, Dover, DE 19901.", ["14 Mill Lane"], "14 Mill Lane, Dover, DE 19901"),
         ]:
             self.assertEqual(hidden(text, *pieces, kind="ADDRESS"), [whole])
+        self.assertEqual(hidden("220030, Минск\nул. Лесная, 5", "ул. Лесная, 5", kind="ADDRESS"), ["ул. Лесная, 5"])
 
     def test_a_city_or_a_number_alone_stays(self):
         for text in ("Минск", "Leeds", "220030", "Заказ 220030 на 15 000"):

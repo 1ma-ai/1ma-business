@@ -2,6 +2,7 @@
 damage is refused for its own reason."""
 
 import contextlib
+import copy
 import io
 import itertools
 import json
@@ -28,6 +29,7 @@ STAY = {
     "ru": {"sum": "1 2{n} 500 руб.", "date": "12.03.20{n}", "quantity": "4 3{n} штук", "city": "Минск"},
     "en": {"sum": "$1,2{n}.00", "date": "03/12/20{n}", "quantity": "4 3{n} boxes", "city": "Leeds"},
 }
+MARKS = {"PHONE": "PHONE", "EMAIL": "EMAIL", "BIRTH_DATE": "DOB", "CARD": "BANK", "IBAN": "BANK", "ACCOUNT": "BANK"}  # others: DOC
 FILL = {"ru": "Склад открыт каждый день, а заказы собирают утром. ", "en": "The warehouse is open daily and packs in the morning. "}
 
 
@@ -44,7 +46,7 @@ class Set:
 
     def add(self, lang, kind, *parts):
         """One text. Parts are plain strings, or (list, type of the mark, value, more fields of the row)."""
-        name, body, at = f"{lang}-{len(self.texts[lang])}", "", 0
+        name, body, at = f"text-{len(self.texts[lang])}", "", 0  # the same ids in both languages
         for part in parts:
             if isinstance(part, str):
                 body, at = body + part, at + len(part)
@@ -106,8 +108,8 @@ class Set:
         for i, (kind, number, words) in enumerate(getattr(formats, lang.upper())[: agreed["formats"]]):
             for place, body in zip(("sentence", "chat", "table", "json", "log"), formats.places(lang, number, words, 2)):
                 at = body.rindex(number)
-                row = {"type": kind, "format": f"{kind}{i}", "place": place}
-                yield [body[:at], ("numbers", "DOC", number, row), body[at + len(number) :]]
+                row = {"type": MARKS.get(kind, "DOC"), "format": f"{kind}{i}", "place": place}
+                yield [body[:at], ("numbers", row["type"], number, row), body[at + len(number) :]]
         for kind, count in agreed["stay"].items():
             for i in range(count):
                 yield [("stay", None, STAY[lang][kind].format(n=10 + i), {"kind": kind})]
@@ -181,7 +183,9 @@ class Scorer(unittest.TestCase):
 
     def test_without_addresses(self):
         self.assertEqual(self.verdict(without=("ADDRESS",)), ("REFUSED", ["addresses_missed at most 5"] * 2))
-        self.assertIn("address\t", self.misses)
+        told = [line.split("\t") for line in self.misses.splitlines()]
+        rows = [["address", row["lang"], row["id"], row["value"]] for row in self.whole.lists["addresses"]]
+        self.assertEqual([line for line in told if line[0] == "address"], rows)
 
     def test_without_cards(self):
         reasons = "numbers_missed at most 4; one_format_missed at most 2"
@@ -191,7 +195,7 @@ class Scorer(unittest.TestCase):
         body = "Ждём: А. Б. Лось-Дуб, ул. Лесная, д. 7, Минск; сумма 500 руб."
         spots = {word: (body.index(word), body.index(word) + len(word)) for word in ("А. Б. Лось-Дуб", "ул. Лесная, д. 7, Минск", "500 руб.")}
         name, address, stay = spots.values()
-        text = {"id": "a", "text": body, "marks": {name: ("PERSON", False), address: ("ADDRESS", False)}, "numbers": []}
+        text = {"id": "a", "lang": "ru", "text": body, "marks": {name: ("PERSON", False), address: ("ADDRESS", False)}, "numbers": []}
         text["labels"] = [{"at": name, "value": "", "kind": "plain", "counts": ["N", "O"]}]
         text["addresses"] = [{"at": address, "value": "", "may_stay": [[address[1] - 5, address[1]]]}]
         text["stay"] = [{"at": stay, "value": ""}]
@@ -234,13 +238,72 @@ class Scorer(unittest.TestCase):
             ("texts_from_3000", other("texts_from_3000", 4)),
             ("long_tables", other("long_tables", 1)),
         ]:
-            with self.subTest(what=what), mock.patch.object(Asked, "__init__", side_effect=AssertionError):
-                first, _ = self.verdict(Set(change))
-                self.assertRegex(first, rf"\AREFUSED: the ru set has {what} .*, agreed ")
+            with self.subTest(what=what):
+                self.refused(Set(change), what)
+
+    def refused(self, whole, what):
+        """Before anything is asked, for what the composition says."""
+        with mock.patch.object(Asked, "__init__", side_effect=AssertionError):
+            self.assertRegex(self.verdict(whole)[0], rf"\AREFUSED: the ru set has {what} .*, agreed ")
+
+    def no_set(self, whole, why):
+        """Before anything is asked, for files that contradict themselves."""
+        with mock.patch.object(Asked, "__init__", side_effect=AssertionError):
+            self.assertRaisesRegex(SystemExit, why, self.verdict, whole)
+
+    def test_long_tables_are_long(self):
+        whole = copy.deepcopy(self.whole)
+        kinds = [text.split("\n", 1)[0].split(" | ")[1] for text in whole.texts["ru"]]
+        short = [i for i, kind in enumerate(kinds) if kind == "mixed"][:2]
+        for i, kind in [(i, "long") for i, kind in enumerate(kinds) if kind == "long-table"] + [(i, "long-table") for i in short]:
+            whole.texts["ru"][i] = whole.texts["ru"][i].replace(f"| {kinds[i]}\n", f"| {kind}\n", 1)
+        self.refused(whole, "long_tables_from_4000_to_5000")
+
+    def test_a_mark_where_none_is_agreed(self):
+        for mark in ("GEO?", "SECRET"):  # one that may be hidden, and one that must be
+            whole = copy.deepcopy(self.whole)
+            whole.texts["ru"][0] = whole.texts["ru"][0].replace("Склад", "{{%s:Склад}}" % mark, 1)
+            self.refused(whole, "marks_in_clean_texts")
+        for mark in ("PHONE", "EMAIL", "DOB", "DOC", "BANK", "SECRET"):
+            whole = copy.deepcopy(self.whole)
+            whole.texts["ru"][-1] = whole.texts["ru"][-1].replace("склад", "{{%s:склад}}" % mark, 1).replace("Склад", "{{%s:Склад}}" % mark, 1)
+            self.assertIn("{{" + mark, whole.texts["ru"][-1])
+            self.refused(whole, "marks_without_a_row")
+
+    def test_a_row_stands_once(self):
+        for name in score.LISTS:
+            whole = copy.deepcopy(self.whole)
+            whole.lists[name][-1] = copy.deepcopy(whole.lists[name][-2])
+            # Of names and addresses the other mark is then without a row; the copy is told first.
+            self.no_set(whole, f"two rows of {name} in en text-\\d+ have one place")
+
+    def test_a_number_stands_on_a_mark_of_its_type(self):
+        for change in (
+            lambda lists: lists["numbers"][0].update(type="DOC"),
+            lambda lists: lists["numbers"][0].update({k: lists["labels"][0][k] for k in ("id", "start", "end", "value")}, type="PERSON"),
+            lambda lists: lists["numbers"][0].update({k: lists["labels"][0][k] for k in ("id", "start", "end", "value")}),
+        ):
+            whole = copy.deepcopy(self.whole)
+            change(whole.lists)
+            self.no_set(whole, "a row of numbers in ru text-\\d+ does not fit its text")
+
+    def test_what_must_stay_shares_nothing_with_a_mark(self):
+        for name in ("labels", "addresses", "numbers"):
+            for a, b in ((0, 3), (2, 0), (1, 1)):
+                whole = copy.deepcopy(self.whole)
+                mark = whole.lists[name][0]
+                place = {"id": mark["id"], "start": mark["start"] + a, "end": mark["end"] - b}
+                whole.lists["stay"][0].update(place, value=mark["value"][a : len(mark["value"]) - b])
+                self.no_set(whole, "a row of stay in ru text-\\d+ does not fit its text")
+
+    def test_an_id_stands_once_in_a_language(self):
+        whole = copy.deepcopy(self.whole)
+        whole.texts["ru"].insert(0, f"=== text-{len(whole.texts['ru']) - 1} | mixed\n{FILL['ru'] * 30}\n")
+        self.no_set(whole, "ru.txt: two texts have the id text-")
 
     def test_without_repeats_and_widening(self):
         with mock.patch.object(places, "widen", lambda seen, a, b: (a, b)), mock.patch.object(
-            places.Repeats, "find", lambda self, seen, start, stop: ([], stop)
+            places.Repeats, "find", lambda self, view, start, stop: []
         ):
             first, reasons = self.verdict()
         self.assertEqual(first, "REFUSED")

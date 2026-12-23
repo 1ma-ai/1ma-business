@@ -22,7 +22,7 @@ TAIL = re.compile(
     rf"[ \t\u00a0,;]{{0,4}}\b(?:{UNIT})\b\.?[ \t\u00a0№#]{{0,3}}(?:\d{{1,4}}(?:{G}?[^\W\d_])?|[^\W\d_]\d?)(?![^\W_])", re.I | re.X
 )
 # A postcode counts only beside a found address; what stands between them (city, region) goes with it.
-BEFORE = re.compile(r"(?<![^\W_])\d{6}(?:,[ \t\u00a0]{0,2}|[ \t\u00a0]{1,2}(?=[А-ЯЁA-Zг]))[^\d\n;:!?|\"]{0,80}$")
+BEFORE = re.compile(r"(?<![^\W_])\d{6}(?:,[ \t\u00a0]{0,2}|[ \t\u00a0]{1,2}(?=[А-ЯЁA-Zг]))[^\d\n;:!?|\"]{0,80}\Z")
 CITY = r"[ ]?(?:г\.?[ ]?|город[ ])?[А-ЯЁA-Z][^\W\d_]*(?:[ \-][^\W\d_]+){0,3}"
 AFTER = re.compile(
     rf"""(?:[^\d\n;:!?|"]{{0,60}}?\b(?:[A-Z]{{1,2}}\d[A-Z\d]?[ ]?\d[A-Z]{{2}} | [A-Z]{{2}}[ ,]{{1,2}}\d{{5}}(?:-\d{{4}})?)
@@ -30,9 +30,9 @@ AFTER = re.compile(
     re.X,
 )
 
-S = r"[ \u00a0]"  # no tab: behind it stands another column
+S = r"[ \u00a0]"  # no tab and no line break: behind them stands another column, another person
 INITIALS = rf"(?P<i>[А-ЯЁІЎA-Z]\.(?:{S}{{0,2}}[А-ЯЁІЎA-Z]\.)?)"
-BEFORE_NAME = re.compile(rf"(?<![^\W_]){INITIALS}{S}{{0,3}}$")
+BEFORE_NAME = re.compile(rf"(?<![^\W_]){INITIALS}{S}{{0,3}}\Z")
 # In `Иванов, П. Петров` the letter is the next person's.
 AFTER_NAME = re.compile(rf"(?:,(?!{S}{{0,3}}{INITIALS.replace('?P<i>', '?:')}{S}{{0,3}}[А-ЯЁІЎA-Z]))?{S}{{0,3}}{INITIALS}(?![^\W_])")
 CYRILLIC = re.compile(r"[А-Яа-яЁёІіЎў]")
@@ -51,14 +51,14 @@ def widen(seen, a, b):
     return a, b
 
 
-def _initials(seen, a, b):
-    """`Петров И. С.`, `И. С. Петров`, `Whitlock, G.`; only in the script of the name."""
-    same = bool(CYRILLIC.search(seen, a, b))
-    before = BEFORE_NAME.search(seen[max(0, a - 12) : a])
+def _initials(rows, a, b):
+    """`Петров И. С.`, `И. С. Петров`, `Whitlock, G.`; only in the script of the name and on its line."""
+    same = bool(CYRILLIC.search(rows, a, b))
+    before = BEFORE_NAME.search(rows[max(0, a - 12) : a])
     if before and bool(CYRILLIC.search(before["i"])) == same:
         return a - len(before.group()), b
-    after = AFTER_NAME.match(seen, b)
-    if after and seen[a + 1] != "." and bool(CYRILLIC.search(after["i"])) == same:
+    after = AFTER_NAME.match(rows, b)
+    if after and rows[a + 1] != "." and bool(CYRILLIC.search(after["i"])) == same:
         b = after.end()
     return a, b
 
@@ -98,8 +98,9 @@ def merge(places):
     return [(a, b, kind) for a, b, kind, _ in out]
 
 
-def final(seen, names, numbers):
+def final(view, names, numbers):
     """What the models found (names) and what the rules found (numbers), as it will be hidden."""
+    seen = view.seen
     out = [(*widen(seen, a, b), kind) for a, b, kind in numbers]
     out += _addresses(seen, [(a, b) for a, b, kind in names if kind == "ADDRESS"])
     for a, b, kind in names:
@@ -109,7 +110,7 @@ def final(seen, names, numbers):
             while a < b and not _alnum(seen[b - 1]):
                 b -= 1
             if a < b:
-                out.append((*_initials(seen, *widen(seen, a, b)), kind))
+                out.append((*_initials(view.rows, *widen(seen, a, b)), kind))
     return merge((*widen(seen, a, b), kind) for a, b, kind in out)
 
 
@@ -136,21 +137,21 @@ class Repeats:
         if self.kinds.setdefault(value, kind) == kind:
             self.lengths[first] = sorted({*self.lengths.get(first, ()), len(value)}, reverse=True)
 
-    def find(self, seen, start, stop):
-        """The repeats that begin in seen[start:stop], and where the next piece begins. One look at each word."""
-        out, end = [], start
+    def find(self, view, start, stop):
+        """The repeats that begin between start and stop. One look at each word, also inside a repeat: another may begin there."""
+        out, seen = [], view.seen
         tags = [m.span() for m in TAG.finditer(seen, max(0, start - 45), stop + 45)] if "[[" in seen else []
         for m in WORD.finditer(seen, start):
             at = m.start()
             if at >= stop:
                 break
             inside = at == start and at and _alnum(seen[at - 1])  # the piece before ended in the middle of a word
-            if at < end or inside or any(a < at < b for a, b in tags):
+            if inside or any(a < at < b for a, b in tags):
                 continue
             for n in self.lengths.get(m.group(), ()):
                 kind = self.kinds.get(seen[at : at + n]) if at + n <= len(seen) else None
                 if kind and not (at + n < len(seen) and _alnum(seen[at + n - 1]) and _alnum(seen[at + n])):
-                    end = at + n
-                    out.append((*_initials(seen, at, end), kind) if kind == "PERSON" else (at, end, kind))
+                    place = at, at + n
+                    out.append((*(_initials(view.rows, *place) if kind == "PERSON" else place), kind))
                     break
-        return out, max(stop, end)
+        return out

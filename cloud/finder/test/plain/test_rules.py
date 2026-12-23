@@ -44,13 +44,21 @@ class Rules(unittest.TestCase):
             ("PHONE", "+375 29 123-45-67"),
             ("PASSPORT", "4509 № 123456"),
             ("PASSPORT", "MP1234567"),
-            ("PERSONAL_NUMBER", "3270490A015PB6"),
-            ("INSURANCE_NUMBER", "112-233-445 95"),
+            ("EMAIL", "petrov@example.com"),
             ("ACCOUNT", "40817810099910004312"),
             ("TAX_NUMBER", "MA1953684"),
             ("TAX_NUMBER", "МА1953684"),  # typed with Cyrillic letters
             ("TAX_NUMBER", "500100732259"),
+            ("TAX_NUMBER", "ма1953684"),
+            ("TAX_NUMBER", "МA1953684"),
+            ("PERSONAL_NUMBER", "3270490A015PB9"),
+            ("PERSONAL_NUMBER", "3270490А015РВ9"),  # and with Cyrillic letters
+            ("PERSONAL_NUMBER", "3270490a015pb9"),
+            ("INSURANCE_NUMBER", "11223344595"),
+            ("INSURANCE_NUMBER", "112 233 445 95"),
+            ("INSURANCE_NUMBER", "112-233-445 95"),
             ("CARD", "4111 1111 1111 1111"),
+            ("IBAN", "by13 nbrb 3600 9000 0000 2z00 ab00"),
         ]:
             self.assertEqual(found(f"итог {number} и всё"), [(5, 5 + len(number), kind)], number)
 
@@ -59,12 +67,35 @@ class Rules(unittest.TestCase):
             ("PHONE", "телефон", "29 123 45 67"),
             ("TAX_NUMBER", "УНП", "MA1953685"),
             ("TAX_NUMBER", "ИНН", "500100732258"),
-            ("INSURANCE_NUMBER", "СНИЛС", "11223344595"),
+            ("INSURANCE_NUMBER", "СНИЛС", "11223344596"),
+            ("INSURANCE_NUMBER", "СНИЛС", "112 233 445 96"),
+            ("INSURANCE_NUMBER", "СНИЛС", "112-233-445 96"),
+            ("INSURANCE_NUMBER", "страховой номер", "3270490A015PB6"),
+            ("PERSONAL_NUMBER", "личный номер", "3270490A015PB6"),
+            ("PERSONAL_NUMBER", "Идентификационный №", "3270490а015рв6"),
+            ("PERSONAL_NUMBER", "personal no.", "3270490A015PB6"),
+            ("PERSONAL_NUMBER", "identification number", "3270490A015PB6"),
             ("ACCOUNT", "счёт", "12345678901234567890"),
         ]:
             self.assertEqual(found(f"итог {number} и всё"), [], number)
             start = len(word) + 1
             self.assertEqual(found(f"{word} {number} и всё"), [(start, start + len(number), kind)], number)
+
+    def test_every_letter_a_form_takes_can_be_counted(self):
+        """In small letters, in either script, and those that differ from K, I or S only in the alphabet's case rules."""
+        for text in ("на1500000", "Мр1234567", "паспорт мр1234567", "No12 İstanbul 34", "BY12 İSTANBUL 1234"):
+            self.assertEqual([k for *_, k in found(text)], ["PASSPORT"] * text.startswith("паспорт"), text)
+        letters = [c for c in map(chr, range(0x80, 0x1_0000)) if c.isalpha() and c.lower() != c.upper()]
+        for form in ("{}A1953684", "M{}1953684", "3270490{}015PB9", "3270490A015{0}{0}9", "{}Y13NBRB36009000", "BY13{}BRB36009000"):
+            found(" ".join(form.format(c) for c in [*letters, *"ABCEHKMOPTIS"]))
+
+    def test_the_personal_numbers_check_digit(self):
+        """Valid and invalid examples of github.com/kirit0s/belarus-passport-personal-number-validator (tests, df48c3c)."""
+        for number, good in (("3270287A012PB2", True), ("3041088A042PB2", True), ("3270287A012PB3", False)):
+            self.assertEqual(rules.belarusian_person(number), good)
+
+    def test_an_insurance_number_older_than_check_digits_is_not_decided_by_them(self):
+        self.assertEqual(found("итог 000-000-000 00 и 00000000000"), [])
 
     def test_a_field_inside_a_text_names_its_value(self):
         self.assertEqual(found("phone=291234567, id=291234567"), [(6, 15, "PHONE")])

@@ -22,11 +22,11 @@ FRESH = [{"text": known["text"], "fresh": True} for known in KNOWN]  # as the ga
 
 
 class StandIn:
-    """Finds the names it was given where they stand between spaces. It can be slow, raise, find nothing in some texts, or nothing at all after some windows."""
+    """Finds the names it was given where they stand between spaces, and pieces of addresses anywhere. It can be slow, raise, find nothing in some texts, or nothing at all after some windows."""
 
-    def __init__(self, names=(), seconds=0, blind=(), dies_after=10**9, raises_at="\0"):
+    def __init__(self, names=(), streets=(), seconds=0, blind=(), dies_after=10**9, raises_at="\0"):
         self.names, self.seconds, self.blind, self.dies_after = [*names, RU, EN], seconds, blind, dies_after
-        self.raises_at, self.windows = raises_at, []
+        self.streets, self.raises_at, self.windows = streets, raises_at, []
 
     def find(self, window):
         time.sleep(self.seconds)
@@ -36,7 +36,22 @@ class StandIn:
         if len(self.windows) > self.dies_after or window in self.blind:
             return []
         names = "|".join(map(re.escape, self.names))
-        return [(*m.span(), "PERSON") for m in re.finditer(rf"(?<!\S)(?:{names})(?!\S)", window)]
+        found = [(*m.span(), "PERSON") for m in re.finditer(rf"(?<!\S)(?:{names})(?!\S)", window)]
+        return found + [(*m.span(), "ADDRESS") for piece in self.streets for m in re.finditer(re.escape(piece), window)]
+
+
+def fail_at_planted(where):
+    """One of the steps that read only a text raises when it is given a text with the word Planted."""
+    owner, name = {"place": (finder.View, "place"), "find": (finder.Repeats, "find")}.get(where, (finder, where))
+    real = getattr(owner, name)
+
+    def fails(*given):
+        texts = [getattr(one, "seen", one) for one in given]
+        if any("Planted" in text for text in texts if isinstance(text, str)):
+            raise ValueError(*texts)
+        return () if where == "STEPS" else real(*given)
+
+    setattr(owner, name, [fails] if where == "STEPS" else fails)
 
 
 class Running:
@@ -72,6 +87,18 @@ class Running:
 
     def ask(self, request):
         return answer(self.connect(request))
+
+    def until_full(self):
+        """Waits until the requests let in leave no room for one more item. The question itself is never let in: its
+        second item is refused, unless there was no room to read the first."""
+        until = time.monotonic() + 30
+        while (given := self.ask([{"text": ""}, 1])) != {"status": "not ready"}:
+            assert given == {"status": "refused", "why": "item"} and time.monotonic() < until, given
+            time.sleep(0.01)
+
+    def most_memory(self):
+        """In bytes, since it started."""
+        return int(re.search(r"VmHWM:\s+(\d+) kB", Path(f"/proc/{self.process.pid}/status").read_text())[1]) * 1024
 
     def places(self, *items):
         """The places of each item, after the checks the gateway makes on every answer."""
@@ -109,4 +136,7 @@ def cut16(text, a, b):
 
 
 if __name__ == "__main__":
-    sys.exit(finder.main(StandIn(**json.loads(sys.argv[2])), sys.argv[1]))
+    settings = json.loads(sys.argv[2])
+    if where := settings.pop("fails_in", None):
+        fail_at_planted(where)
+    sys.exit(finder.main(StandIn(**settings), sys.argv[1]))

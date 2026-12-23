@@ -10,7 +10,7 @@ FIELDS = json.loads((Path(__file__).parent / "fields.json").read_text("utf-8"))
 LONGEST = 64  # characters; a longer name is not in the list, however it is spelled
 
 # Belarusian letters of documents are typed in either script.
-LATIN = str.maketrans("АВЕКМНОРСТХІ", "ABEKMHOPCTXI")
+LATIN = str.maketrans("АВЕКМНОРСТХІ", "ABEKMHOPCTXI") | {0x212A: "K", 0x0130: "I"}  # and what `re.I` takes for K and I
 START, END = r"(?<![^\W_])", r"(?![^\W_])"  # `_` is a border: phone_375291234567
 GAP = r"[ \t\u00a0]"
 SEP = r"[ \t\u00a0().\-\u2010-\u2013]{0,3}"  # between two digits of a phone
@@ -24,6 +24,10 @@ def digits(s):
     return [int(c) for c in s if c.isdigit()]
 
 
+def latin(s):
+    return s.upper().translate(LATIN)
+
+
 # --- check digits
 
 
@@ -33,7 +37,7 @@ def luhn(s):
 
 
 def iban(s):
-    s = re.sub(r"\s", "", s).upper()
+    s = latin(re.sub(r"\s", "", s))
     return int("".join(str(int(c, 36)) for c in s[4:] + s[:4])) % 97 == 1
 
 
@@ -42,12 +46,24 @@ def russian_tax(s):
     return [sum(a * b for a, b in zip(ws, d)) % 11 % 10 for ws in (w[1:], w)] == d[10:]
 
 
+def russian_insurance(s):
+    """Two check digits; the first numbers, to 001-001-998, were given without them."""
+    d = digits(s)
+    return d[:9] > digits("001001998") and sum(w * x for w, x in zip(range(9, 0, -1), d)) % 101 % 100 == 10 * d[9] + d[10]
+
+
+def belarusian_person(s):
+    """The check digit of travel documents (ICAO 9303, part 3): weights 7, 3, 1, letters from A = 10."""
+    d = [int(c, 36) for c in latin(s)]
+    return sum(w * x for w, x in zip((7, 3, 1) * 5, d[:13])) % 10 == d[13]
+
+
 # Resolution of the tax ministry of Belarus of 31.12.2003 No. 127, points 16-20 and appendices 2-3.
 TAX_WEIGHTS = 29, 23, 19, 17, 13, 7, 5, 3
 
 
 def belarusian_tax(s):
-    s = s.translate(LATIN).upper()
+    s = latin(s)
     d = [dict(zip("ABCEHKM", (10, 11, 12, 14, 17, 20, 22)))[s[0]], "ABCEHKMOPT".index(s[1]), *digits(s[2:])]
     return sum(w * x for w, x in zip(TAX_WEIGHTS, d)) % 11 == d[8]
 
@@ -66,6 +82,9 @@ MONEY = rf"{GAP}?(?:руб|р\.|₽|byn|usd|eur|rub|\$|€|£|%|шт|тыс|мл
 LOCAL = rf"""(?!{DATE})(?!\d{{1,3}}(?:{GAP}\d{{3}})+(?!{GAP}?[\d-]))
   [+(]{{0,2}}\d(?:{SEP}\d){{4,14}}(?!\d|{MONEY})"""
 
+PERSONAL = r"\d{7}[ABCHKEMАВСНКЕМ]\d{3}(?:[PР][BВ]|[BВ][AАIІ])\d"
+INSURANCE = r"\d{3}[ \-]?\d{3}[ \-]?\d{3}[ \-]?\d\d"
+
 FORMS = {
     "PHONE": rf"""\+7(?:{SEP}\d){{10}} | \+375(?:{SEP}\d){{9}} | \+1(?:{SEP}\d){{10}}
       | \+44(?:{GAP}?\(0\))?(?:{SEP}\d){{9,10}} | \+\d{{1,3}}(?:{SEP}\d){{8,11}}
@@ -82,8 +101,6 @@ FORMS = {
     "PASSPORT": rf"""\d\d{GAP}?\d\d{GAP}?(?:№|N|No\.?){GAP}?\d{{6}}
       | серия{GAP}{{0,2}}:?{GAP}{{0,2}}(?:\d\d{GAP}?\d\d|\d\d|[^\W\d_]{{2}}),?{GAP}{{0,2}}(?:номер|№){GAP}{{0,2}}:?{GAP}{{0,2}}\d{{6,7}}
       | (?-i:[АA][ВB]|[ВB][МM]|[НH][ВB]|[КK][НH]|[МM][РP]|[МM][СC]|[КK][ВB]|[РP]{{2}}|SP|DP){GAP}?(?:№{GAP}?)?\d{{7}}""",
-    "PERSONAL_NUMBER": r"\d{7}[ABCHKEMАВСНКЕМ]\d{3}(?:[PР][BВ]|[BВ][AАIІ])\d",
-    "INSURANCE_NUMBER": r"\d{3}-\d{3}-\d{3}[ \-]?\d\d",
     "ACCOUNT": r"(?:40817|40820|423\d\d|426\d\d)(?:810|643|840|978|933|156)\d{12}",
 }
 NO_PART = r"(?<!\+)(?<!\d[.,\-/])"  # a phone is not the end of a longer number
@@ -91,6 +108,8 @@ FORMS = {
     kind: rule(rf"{START}{NO_PART if kind == 'PHONE' else ''}(?:{form}){END}") for kind, form in FORMS.items()
 }
 CHECKED = [
+    ("PERSONAL_NUMBER", rule(rf"{START}{PERSONAL}{END}"), belarusian_person),
+    ("INSURANCE_NUMBER", rule(rf"{START}{INSURANCE}{END}"), russian_insurance),
     ("TAX_NUMBER", rule(rf"{START}\d{{12}}{END}"), russian_tax),
     ("TAX_NUMBER", rule(rf"{START}[ABCEHKMАВСЕНКМ][ABCEHKMOPTАВСЕНКМОРТ]\d{{7}}{END}"), belarusian_tax),
     ("CARD", rule(rf"{START}(?:[2-6]\d{{15}}|\d{{4}}(?:[ \-\u00a0]{{1,3}}\d{{4}}){{3}}){END}"), luhn),
@@ -116,6 +135,11 @@ WORDS = {
         r"[^\d\n]{0,60}?",
         rf"\d\d{GAP}?\d\d{GAP}?(?:№{GAP}?|номер{GAP})?\d{{6}} | \d\d{GAP}?(?:№{GAP}?)?\d{{7}} | [^\W\d_]{{2}}{GAP}?(?:№{GAP}?)?\d{{7}}",
     ),
+    "PERSONAL_NUMBER": (
+        r"(?:личн|идентификац)[^\W\d_]{2,6}{G}?(?:номер\w{0,2}|№)|(?:personal|identification|national){G}(?:number|no\.?|id)",
+        r"[^\d\n]{0,30}?",
+        PERSONAL,
+    ),
     "TAX_NUMBER": (
         r"инн|унп|плательщик\w{0,2}|inn|unp|tin|tax(?:payer)?",
         r"[^\d\n]{0,30}?",
@@ -124,7 +148,7 @@ WORDS = {
     "INSURANCE_NUMBER": (
         r"снилс|страхов\w{2,8}|snils|insurance|social{G}security",
         r"[^\d\n]{0,40}?",
-        r"\d{3}[ \-]?\d{3}[ \-]?\d{3}[ \-]?\d\d",
+        f"{INSURANCE}|{PERSONAL}",  # in Belarus it is the personal number
     ),
     "ACCOUNT": (
         r"сч[её]т\w{0,3}|р/сч?|л/сч?|accounts?|acct|a/c",

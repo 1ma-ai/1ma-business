@@ -43,7 +43,10 @@
       },
       "texts_from_3000": 5,
       "texts_from_4000_to_5000": 5,
-      "long_tables": 2
+      "long_tables": 2,
+      "long_tables_from_4000_to_5000": 2,
+      "marks_in_clean_texts": 0,
+      "marks_without_a_row": 0
     },
     "names_hidden_at_least": 501,
     "ordinary_missed_at_most": 8,
@@ -95,7 +98,10 @@
       },
       "texts_from_3000": 5,
       "texts_from_4000_to_5000": 5,
-      "long_tables": 2
+      "long_tables": 2,
+      "long_tables_from_4000_to_5000": 2,
+      "marks_in_clean_texts": 0,
+      "marks_without_a_row": 0
     },
     "names_hidden_at_least": 543,
     "ordinary_missed_at_most": 8,

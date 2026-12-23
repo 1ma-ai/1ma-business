@@ -10,22 +10,30 @@ from array import array
 from bisect import bisect_left
 
 ESCAPE = re.compile(
-    r"\\(?:u([dD][89abAB][0-9a-fA-F]{2})\\u([dD][c-fC-F][0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|([\"/\\ntr]))"
+    r"\\(?:u([dD][89abAB][0-9a-fA-F]{2})\\u([dD][c-fC-F][0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|([\"/\\bfntr]))"
 )
 SPLIT = re.compile(r"[^\W\d_][\u0300-\u036f]+")
 HALF = re.compile("[\ud800-\udfff]")  # half of a character pair: no letter, and no tokenizer takes it
 WIDE = re.compile("[\U00010000-\U0010ffff]")  # two units in JavaScript
-# An escaped line break or tab stands as one of these until it is known who reads it.
-MARKS = {"n": "\x1c", "t": "\x1d", "r": "\x1e"}
-AS_SPACE = str.maketrans("\x1c\x1d\x1e", "   ")
-AS_BREAK = str.maketrans("\x1c\x1d\x1e", "\n\t\r")
+SIGNS = {"b": "\b", "f": "\f"}
+# An escaped line break or tab stands as one of these until it is known who reads it. No text holds them: they are
+# halves of a pair, and those are taken out before.
+SIGNS |= {"n": "\ud800", "t": "\ud801", "r": "\ud802"}
+AS_SPACE = str.maketrans("\ud800\ud801\ud802", "   ")
+AS_BREAK = str.maketrans("\ud800\ud801\ud802", "\n\t\r")
 
 
 def _read(m):
     high, low, one, sign = m.groups()
     if high:
         return chr(0x10000 + ((int(high, 16) - 0xD800) << 10) + int(low, 16) - 0xDC00)
-    return HALF.sub("\ufffd", chr(int(one, 16))) if one else MARKS.get(sign, sign)
+    return HALF.sub("\ufffd", chr(int(one, 16))) if one else SIGNS.get(sign, sign)
+
+
+def _joined(m):
+    """A few marks have a joined form that is longer than what is written: they stay, so every letter has its own place."""
+    joined = unicodedata.normalize("NFC", m.group())
+    return joined if len(joined) <= len(m.group()) else m.group()
 
 
 def _replace(pattern, new, text, start):
@@ -41,14 +49,15 @@ def _replace(pattern, new, text, start):
 
 
 class View:
-    """`seen` is searched. `rows` is the same with escaped line breaks and tabs kept, for finding a table's columns."""
+    """`seen` is searched. `rows` is the same with escaped line breaks and tabs kept: a table's
+    columns and the lines of a list end there."""
 
     def __init__(self, text):
         self.text, self.start = text, None
         seen = HALF.sub("\ufffd", text)
         if "\\" in seen or SPLIT.search(seen):
             seen, start = _replace(ESCAPE, _read, seen, array("I", range(len(text) + 1)))
-            seen, self.start = _replace(SPLIT, lambda m: unicodedata.normalize("NFC", m.group()), seen, start)
+            seen, self.start = _replace(SPLIT, _joined, seen, start)
         self.seen = self.rows = seen
         if self.start:
             self.seen, self.rows = seen.translate(AS_SPACE), seen.translate(AS_BREAK)
@@ -60,5 +69,5 @@ class View:
             a, b = self.start[a], self.start[b]
         out = [a + bisect_left(self.wide, a), b + bisect_left(self.wide, b), kind]
         cut = self.text[a:b]
-        reads = ESCAPE.sub(_read, cut).translate(AS_SPACE)
-        return out if reads == cut.translate(AS_SPACE) else [*out, reads]
+        reads = ESCAPE.sub(lambda m: _read(m).translate(AS_SPACE), cut)
+        return out if reads == cut else [*out, reads]

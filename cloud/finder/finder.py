@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 from collections import OrderedDict
+from contextlib import contextmanager
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -23,7 +24,8 @@ from view import View  # noqa: E402
 KNOWN = json.loads((HERE / "known.json").read_text("utf-8"))
 WINDOW, SHARED = 1200, 120  # characters
 STRETCH = 100_000  # characters of the repeat pass that take about as long as a window
-HELD = 1_200_000  # characters of requests in memory at once; with it reached the finder stays under its 0.9 GB
+HELD = 1_600_000  # characters of requests in memory at once; with it reached the finder stays under its 0.9 GB
+ITEM = 50  # an item takes as much memory as this many characters, before its text and its label
 LINE = 8 * 1024 * 1024  # bytes of one request
 CACHED = 200_000  # finished windows and items together with their places
 CHUNK = 64 * 1024
@@ -33,6 +35,10 @@ TURN = 0.05  # seconds of work before the next request is chosen; a window is ne
 
 class Refused(Exception):
     """The request breaks the contract. Its only argument is a fixed word."""
+
+
+class Full(Exception):
+    """With this request the bound would be passed."""
 
 
 class Item:
@@ -53,6 +59,7 @@ class Item:
         # With its length in front a label may hold anything and still ends where it ends.
         whole = units(f"{mark}\0{len(label) // 2}\0") + label + units(self.text)
         self.sha256 = hashlib.sha256(whole).hexdigest()
+        self.size = ITEM + len(self.text) + len(self.label or "")
 
 
 def units(text):
@@ -101,9 +108,24 @@ class Broken(Exception):
     """A known text was not found: a model does not work, whatever it answers."""
 
 
+class Unread(Exception):
+    """A text on which the view, the rules or the places fail. Only its own request is not answered."""
+
+
+@contextmanager
+def reading():
+    """Around what depends on nothing but the text. The models do not belong here: an error of theirs ends the finder."""
+    try:
+        yield
+    except MemoryError:
+        raise
+    except Exception as error:
+        raise Unread from error
+
+
 class Request:
     def __init__(self, items, answer, forgotten):
-        self.items, self.size = items, sum(len(item.text) for item in items)
+        self.items, self.size = items, sum(item.size for item in items)
         self.answer, self.forgotten = answer, forgotten  # called with the answer; called when its texts are let go
         self.left = 0  # windows and stretches still to do; a new request is looked at first, to count them
         self.given_up = self.done = False
@@ -138,10 +160,15 @@ class Finder:
                 request = first if others > 0 else oldest
             start = time.monotonic()
             end = start + TURN
-            for _ in request.work:
-                if request.given_up or time.monotonic() > end:
-                    break
-            else:
+            try:
+                for _ in request.work:
+                    if request.given_up or time.monotonic() > end:
+                        break
+                else:
+                    request.done = True
+            except Unread as error:
+                note_error(error.__cause__)
+                request.answer({"status": "broken"})
                 request.done = True
             if request.given_up and not request.done:
                 self.prove()  # what it has found so far is kept for when it comes again
@@ -154,7 +181,7 @@ class Finder:
 
     def prove(self):
         """Both models find the name only they can find. What was found before this moment may then be kept."""
-        found = [final(known["text"], self.models.find(known["text"]), []) for known in KNOWN]
+        found = [final(View(known["text"]), self.models.find(known["text"]), []) for known in KNOWN]
         for known, places in zip(KNOWN, found):
             start = known["text"].index(known["name"])
             if not any(a <= start and start + len(known["name"]) <= b and k == "PERSON" for a, b, k in places):
@@ -169,7 +196,8 @@ class Finder:
         repeats, texts = Repeats(), {known["text"] for known in KNOWN}
         plain = [item for item in request.items if not item.identifier and not (item.fresh and item.text in texts)]
         for item in request.items:
-            item.view, item.places = View(item.text), []
+            with reading():
+                item.view, item.places = View(item.text), []
             yield
         for item in plain:
             seen = item.view.seen
@@ -181,10 +209,12 @@ class Finder:
             item.numbers = None if item.fresh else self.rules.get(name := self.rules.name(item.sha256))
             if item.numbers is None:
                 item.numbers = []
-                if item.label and (kind := field(item.label)):
-                    item.numbers += named(kind, item.view.seen, 0, len(item.view.seen))
+                with reading():
+                    if item.label and (kind := field(item.label)):
+                        item.numbers += named(kind, item.view.seen, 0, len(item.view.seen))
                 for step in STEPS:
-                    item.numbers += step(item.view)
+                    with reading():
+                        item.numbers += step(item.view)
                     yield
                 if not item.fresh:
                     self.rules.put(name, item.numbers)
@@ -204,20 +234,23 @@ class Finder:
         known = self.prove()
         yield
         for item in plain:
-            item.places = final(item.view.seen, item.names, item.numbers)
-            repeats.learn(item.view.seen, item.places)
+            with reading():
+                item.places = final(item.view, item.names, item.numbers)
+                repeats.learn(item.view.seen, item.places)
             yield
         for item in request.items:
             if item.fresh and item.text in known:
                 item.places = known[item.text]
                 continue
-            at, found = 0, []
-            while at < len(item.view.seen):
-                more, at = repeats.find(item.view.seen, at, at + STRETCH)
-                found += more
+            found = []
+            for at in range(0, len(item.view.seen), STRETCH):
+                with reading():
+                    found += repeats.find(item.view, at, at + STRETCH)
                 yield
-            item.places = merge(item.places + found)
-        places = [[item.view.place(*place) for place in item.places] for item in request.items]
+            with reading():
+                item.places = merge(item.places + found)
+        with reading():
+            places = [[item.view.place(*place) for place in item.places] for item in request.items]
         request.answer(
             {"status": "ok", "items": [{"sha256": i.sha256, "places": p} for i, p in zip(request.items, places)]}
         )
@@ -252,10 +285,7 @@ class Server:
         try:
             self.finder.run()
         except BaseException as error:
-            at = error.__traceback__
-            while at.tb_next:
-                at = at.tb_next
-            note("broken", type(error).__name__, Path(at.tb_frame.f_code.co_filename).name, at.tb_lineno)
+            note_error(error)
             loop.call_soon_threadsafe(self.gone.set)
 
     async def _connection(self, reader, writer):
@@ -277,10 +307,10 @@ class Server:
         until, request, waits = loop.time() + SECONDS, None, []
         try:
             async with asyncio.timeout_at(until), self.one:  # one body at a time, or 24 of them would fill the memory
-                items = await receive(reader)
-                size = sum(len(item.text) for item in items)
+                items = read(await receive(reader), HELD - self.held)
+                size = sum(item.size for item in items)
                 if self.held + size > HELD:
-                    return {"status": "not ready"}
+                    raise Full
                 self.held += size
             answer = loop.create_future()
             request = Request(
@@ -297,7 +327,7 @@ class Server:
             return answer.result() if answer.done() else None
         except Refused as error:
             return {"status": "refused", "why": error.args[0]}
-        except TimeoutError:
+        except (TimeoutError, Full):
             return {"status": "not ready"}
         finally:
             for wait in waits:
@@ -323,17 +353,34 @@ async def receive(reader):
         line += part
         if len(line) > LINE:
             raise Refused("json")
-    return read(line)
+    return line
 
 
-def read(line):
+def read(line, room):
+    """The items of a request. They are counted while the line is read: objects without a text fill the memory too."""
+
+    def count(given):
+        nonlocal room
+        room -= ITEM
+        if room < 0:
+            raise Full
+        return given
+
     try:
-        given = json.loads(line)
+        given = json.loads(line, object_hook=count)
     except (ValueError, RecursionError):
         raise Refused("json") from None
     if not isinstance(given, list) or not given:
         raise Refused("list")
     return [Item(one) for one in given]
+
+
+def note_error(error):
+    """Its type and where it was raised; its words may hold a text."""
+    at = error.__traceback__
+    while at.tb_next:
+        at = at.tb_next
+    note("broken", type(error).__name__, Path(at.tb_frame.f_code.co_filename).name, at.tb_lineno)
 
 
 def note(*words):
