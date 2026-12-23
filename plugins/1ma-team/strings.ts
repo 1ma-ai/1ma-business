@@ -13,6 +13,7 @@ export const strings = {
   uploaded: "Uploaded",
   everyone: "Everyone",
   search: "Search",
+  loading: "Loading files",
   noFiles: "No files yet",
   nothingFound: "Nothing found",
   more: (name: string) => `More: ${name}`,
