@@ -254,44 +254,49 @@ test("no more than eight requests are with the helper at once", async () => {
   assert.equal((await send("POST", "/team", body, good)).status, 200);
 });
 
-test("a request that is left ends its input, and its place is free when the helper ends", async () => {
-  const socket = join(folder, "left.sock");
-  const clients = [];
-  // As the helper: it ends when its input does, unless the operation has begun.
-  const people = createServer({ allowHalfOpen: true }, (client) => {
-    clients.push(client.on("data", () => {}));
-    client.gone = new Promise((resolve) => client.on("end", resolve));
-  });
-  await new Promise((resolve) => people.listen(socket, resolve));
-  helper = (req, sender) => ask(req, sender, socket);
-  const body = JSON.stringify({ verb: "open" });
-  const waiting = Array.from({ length: 8 }, () => {
-    const options = {
-      socketPath: path,
-      method: "POST",
-      path: "/team",
-      agent: false,
-      headers: good,
-    };
-    const req = http.request(options).on("error", () => {});
-    req.end(body);
-    return req;
-  });
-  while (clients.length < 8) await new Promise((resolve) => setTimeout(resolve, 5));
-  waiting[0].destroy();
-  const left = await Promise.race(clients.map((client) => client.gone.then(() => client)));
-  // Its operation has begun: the process is still there, and so is its place.
-  assert.equal((await send("POST", "/team", body, good)).text, '{"error":"Unavailable"}');
-  left.end();
-  await new Promise((resolve) => left.on("close", () => setTimeout(resolve, 20)));
-  const next = send("POST", "/team", body, good);
-  while (clients.length < 9) await new Promise((resolve) => setTimeout(resolve, 5));
-  clients[8].end('{"slug":"admin000","code":"ABCD"}\n');
-  assert.equal((await next).status, 200);
-  for (const req of waiting) req.destroy();
-  for (const client of clients) client.end();
-  await new Promise((resolve) => people.close(resolve));
-});
+test(
+  "a request that is left ends its input, and its place is free when the helper ends",
+  { timeout: 10000 },
+  async (t) => {
+    const socket = join(folder, "left.sock");
+    const clients = [];
+    // As the helper: it ends when its input does, unless the operation has begun.
+    const people = createServer({ allowHalfOpen: true }, (client) => {
+      clients.push(client.on("data", () => {}));
+      client.gone = new Promise((resolve) => client.on("end", resolve));
+    });
+    await new Promise((resolve) => people.listen(socket, resolve));
+    helper = (req, sender) => ask(req, sender, socket);
+    const body = JSON.stringify({ verb: "open" });
+    const waiting = Array.from({ length: 8 }, () => {
+      const options = {
+        socketPath: path,
+        method: "POST",
+        path: "/team",
+        agent: false,
+        headers: good,
+      };
+      const req = http.request(options).on("error", () => {});
+      req.end(body);
+      return req;
+    });
+    t.after(() => {
+      for (const end of [...waiting, ...clients]) end.destroy();
+      people.close();
+    });
+    while (clients.length < 8) await new Promise((resolve) => setTimeout(resolve, 5));
+    waiting[0].destroy();
+    const left = await Promise.race(clients.map((client) => client.gone.then(() => client)));
+    // Its operation has begun: the process is still there, and so is its place.
+    assert.equal((await send("POST", "/team", body, good)).text, '{"error":"Unavailable"}');
+    left.end();
+    await new Promise((resolve) => left.on("close", () => setTimeout(resolve, 20)));
+    const next = send("POST", "/team", body, good);
+    while (clients.length < 9) await new Promise((resolve) => setTimeout(resolve, 5));
+    clients[8].end('{"slug":"admin000","code":"ABCD"}\n');
+    assert.equal((await next).status, 200);
+  },
+);
 
 test("one line goes to the helper's socket and one comes back", async () => {
   const socket = join(folder, "helper.sock");

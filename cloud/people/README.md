@@ -41,7 +41,8 @@ for its turn before it takes the backup lock, so it holds up no backup and no
 update. Whatever an operation waits for once it has its turn has a limit
 (`limits` in `people.mjs`), 195 seconds together. The wait for the turn is what
 is left of the unit's five minutes with 10 seconds to spare: 95 seconds.
-Eight at once, the most the entrance sends, take 5 to 15 seconds each.
+Eight at once, the most the entrance sends, take 5 to 15 seconds each; if they
+are all slow, the last one is told to try again.
 
 Who asks on the socket keeps their side of it open until the answer comes. Its
 end means that the sender has gone: an operation that still waits for its turn

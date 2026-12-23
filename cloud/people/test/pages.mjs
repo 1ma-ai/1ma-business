@@ -101,13 +101,13 @@ export async function pages({
   // The page's next request of this kind waits until it is let go or refused.
   async function gate(page, verb) {
     const [arrived, opened] = [Promise.withResolvers(), Promise.withResolvers()];
-    async function stop(route) {
-      if (route.request().postDataJSON()?.verb !== verb) return route.fallback();
-      await page.unroute("**/team", stop);
+    let next = true;
+    await page.route("**/team", async (route) => {
+      if (!next || route.request().postDataJSON()?.verb !== verb) return route.fallback();
+      next = false;
       arrived.resolve();
       return (await opened.promise) ? route.continue() : route.abort();
-    }
-    await page.route("**/team", stop);
+    });
     return {
       arrived: arrived.promise,
       open: () => opened.resolve(true),
@@ -564,6 +564,7 @@ export async function pages({
     await invite(page, name);
     await shown(page, name);
     await press(dialogOf(page), "Done");
+    await row(page, name).first().waitFor();
     assert.equal(await row(page, name).count(), 1);
     await people({ verb: "remove", slug: named(name), session });
   });
@@ -577,7 +578,7 @@ export async function pages({
       await press(page, "Open");
       await waiting(1);
       const chain = 'chain input { type filter hook input priority 0; iifname "browser" drop; }';
-      execFileSync("nft", [`table inet drill { ${chain} }`]);
+      execFileSync("nft", [`table inet drill { ${chain}; }`]);
       // After 95 seconds the wait would end by itself.
       await waiting(0, 80000);
     } finally {
