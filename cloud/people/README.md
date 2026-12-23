@@ -79,6 +79,15 @@ OpenCode. `test/person.sh` prepares a disposable GitHub machine for
 model stand-in. `drill.sh` tests the space alone, with `test/standin.mjs` in
 place of the server.
 
-The model key files under `/run/1ma-keys` are temporary. The drills supply the
-gateway on host loopback. Backup erasure returns false until the backup package
-implements it, so local deletion leaves the record in `erasing`.
+## The person's model key
+
+Every person who may run has one pair of files: the key in `/run/1ma-keys/<slug>`,
+which only their unit sees, and `/run/1ma-model-people/<SHA-256 of the key>` with
+their slug, which only the gateway's group can read. Adding a person, a new link
+and the sweep complete the pair and drop any other mapping of that person. No
+call to the gateway is needed, and it may be stopped meanwhile. Removing and
+erasing a person deletes every mapping with their slug before the removal counts
+as finished. Both folders are gone after a reboot; the boot sweep issues new keys.
+
+Backup erasure returns false until the backup package implements it, so local
+deletion leaves the record in `erasing`.

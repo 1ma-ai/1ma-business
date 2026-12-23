@@ -30,9 +30,13 @@ sudo tee /run/systemd/system/company.service.d/test.conf >/dev/null <<'UNIT'
 [Service]
 Environment=E2E_TELEGRAM_API_BASE=http://127.0.0.1:18431
 UNIT
-sed '/^ tls {/,/^ }/c\ tls /opt/cert.pem /opt/test-key.pem' cloud/setup/Caddyfile | sudo tee /opt/Caddyfile >/dev/null
+# The runner's own proxy can hold port 443 of another loopback address, so listen
+# only on the one the test uses. A failed start says why in the unit's journal.
+sed -e '/^ tls {/,/^ }/c\ bind 127.0.0.1\n tls /opt/cert.pem /opt/test-key.pem' \
+ -e '/^ log default {/,/^ }/d' cloud/setup/Caddyfile | sudo tee /opt/Caddyfile >/dev/null
 sudo tee /run/systemd/system/1ma-setup.service.d/test.conf >/dev/null <<'UNIT'
 [Service]
 ExecStart=
 ExecStart=/opt/1ma-model/setup/caddy run --config /opt/Caddyfile
+StandardError=journal
 UNIT

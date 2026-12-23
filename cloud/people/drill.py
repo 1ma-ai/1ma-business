@@ -1,7 +1,8 @@
 from http.client import HTTPResponse, HTTPConnection
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import atexit
 import base64
 import fcntl
+import hashlib
 import select
 import threading
 import errno
@@ -10,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import sqlite3
 import subprocess
 import sys
 import time
@@ -18,6 +20,8 @@ from concurrent.futures import ThreadPoolExecutor
 root = Path("/opt/company/service")
 node = [root / "bin/node", root / "cloud/people/people.mjs"]
 state = Path("/var/lib/1ma-people")
+keys = Path("/run/1ma-keys")
+payers = Path("/run/1ma-model-people")
 
 def run(*args, **kw):
     return subprocess.check_output(args, text=True, **kw).strip()
@@ -98,9 +102,11 @@ def denied(call, *args):
     raise AssertionError((call.__name__, args))
 
 
-def model(address):
-    c = HTTPConnection("127.0.0.1", 18443, timeout=5)
-    c.request("POST", "/" + address, headers={"Authorization": Path("/run/1ma-model.key").read_text()})
+def ask(key):
+    c = HTTPConnection("127.0.0.1", 18443, timeout=10)
+    c.request("POST", "/v1/chat/completions", json.dumps({
+        "model": "company", "messages": [{"role": "user", "content": "Hi"}]}),
+        {"Authorization": "Bearer " + key, "Content-Type": "application/json"})
     return c.getresponse().status
 
 
@@ -113,6 +119,9 @@ def probe(t):
     action = t["action"]
     if action == "touch":
         (home / "alive").touch()
+        return
+    if action == "chat":
+        assert ask(Path("/run/1ma-model.key").read_text()) == 200
         return
     if action == "disk":
         try:
@@ -178,8 +187,8 @@ def probe(t):
     assert Path("/etc/1ma-managed-sign-in").is_file()
     assert socket.gethostbyname("github.com")
     assert urllib.request.urlopen("https://github.com",timeout=8).status == 200
-    assert model(t["slug"]) == 200
-    assert model(t["other"]) == 401
+    assert ask(Path("/run/1ma-model.key").read_text()) == 200
+    assert ask("0" * 64) == 403
     master, slave = pty.openpty()
     assert run("sh","-c","test -t 0 && echo terminal", stdin=slave) == "terminal"
     (home / "own").write_text("own")
@@ -221,15 +230,47 @@ if sys.argv[1:] == ["fixture"]:
             s.accept()[0].close()
 
 
-class Gateway(BaseHTTPRequestHandler):
-    def do_POST(self):
-        slug = self.path[1:]
-        valid = slug in (a, b) and Path("/run/1ma-keys", slug).read_text() == self.headers["Authorization"]
-        self.send_response(200 if valid else 401)
-        self.end_headers()
+class Gateway:
+    """The real gateway as its own user. Only the vendor behind it is made up."""
+    ledger = Path("/var/lib/drill-gateway")
+    process = None
 
-    def log_message(self, *args):
-        pass
+    def __init__(self):
+        run("install", "-d", "-m700", "-o1ma-proxy", "-g1ma-proxy", self.ledger)
+        (root / "gateway.mjs").write_text("""
+import { DatabaseSync } from "node:sqlite";
+import { Gateway } from "./cloud/proxy/gateway.mjs";
+import { model } from "./cloud/proxy/server.mjs";
+const usage = { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 };
+const reply = [
+  { choices: [{ index: 0, delta: { role: "assistant", content: "Hi" }, finish_reason: null }] },
+  { choices: [{ index: 0, delta: {}, finish_reason: "stop" }] },
+  { choices: [], usage },
+].map((part) => "data: " + JSON.stringify(part) + "\\n\\n").join("") + "data: [DONE]\\n\\n";
+const policy = { endpoint: "https://vendor.example/v1/chat/completions", model: "drill",
+  context: 1000, input: 1, output: 1, limit: 1e9 };
+const send = async () => new Response(reply);
+const gateway = new Gateway(new DatabaseSync(process.argv[2]), policy, "f".repeat(64), send);
+gateway.save("key-of-the-vendor");
+model(gateway).listen(18443, "127.0.0.1", () => console.log("ready"));
+""")
+        atexit.register(self.stop)
+
+    def start(self):
+        self.process = subprocess.Popen(["setpriv", "--reuid=1ma-proxy", "--regid=1ma-proxy", "--clear-groups",
+            root / "bin/node", root / "gateway.mjs", self.ledger / "usage.db"], stdout=subprocess.PIPE)
+        assert self.process.stdout.readline() == b"ready\n"
+
+    def stop(self):
+        if self.process:
+            self.process.kill()
+            self.process.wait()
+            self.process = None
+            denied(tcp, "127.0.0.1", 18443)
+
+    def last(self):
+        with sqlite3.connect(self.ledger / "usage.db") as db:
+            return db.execute("select slug, outcome from usage order by rowid desc limit 1").fetchone()
 
 
 def unit(slug):
@@ -240,9 +281,9 @@ def pid(slug):
     return int(run("systemctl", "show", "-p", "MainPID", "--value", unit(slug)))
 
 
-def user(slug, *args):
+def user(slug, *args, **kw):
     name = "1ma-p-" + slug
-    return run("setpriv", "--reuid=" + name, "--regid=" + name, "--clear-groups", *args)
+    return run("setpriv", "--reuid=" + name, "--regid=" + name, "--clear-groups", *args, **kw)
 
 
 def home(slug):
@@ -277,8 +318,6 @@ def fixture():
 
 def isolation():
     global targets
-    gateway = ThreadingHTTPServer(("127.0.0.1",18443), Gateway)
-    threading.Thread(target=gateway.serve_forever, daemon=True).start()
     run("ip","addr","add","192.0.2.1/32","dev","lo")
     external = fixture()
     listener = socket.create_server(("0.0.0.0", 0))
@@ -316,24 +355,150 @@ def isolation():
     finally:
         run("nft","-f","/etc/1ma-people/people.nft")
     assert test("isolated",a) == 0
+    assert gateway.last() == (a, "ok")
     run("systemctl","restart","nftables")
     assert test("after nft restart",a) == 0
     external.terminate()
     external.wait()
-    gateway.shutdown()
     listener.close()
     ipv6.close()
 
 
+gateway = Gateway()
+gateway.start()
 print("admin", flush=True)
 admin = request("admin",name="A")
 a = admin["slug"]
 session = request("redeem", invite=admin["invite"])["session"]
-added = request("add",session=session,name="B")
-b = added["slug"]
+b = request("add",session=session,name="B")["slug"]
 print("two people",flush=True)
 assert http(a,"health") == http(b,"health") == "ok"
 isolation()
+
+
+def change(name, edit):
+    path = state / (name + ".json")
+    data = json.loads(path.read_text())
+    edit(data)
+    path.write_text(json.dumps(data))
+
+
+def relink(slug):
+    return request("link",session=session,slug=slug)["invite"]
+
+
+def digest(key):
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+def mapped(slug):
+    return [f.name for f in payers.iterdir() if f.is_file() and f.read_text() == slug]
+
+
+def paired(slug):
+    key = (keys / slug).read_text()
+    assert mapped(slug) == [digest(key)], mapped(slug)
+    return key
+
+
+def sweep():
+    run(*node, "sweep")
+
+
+def settled():
+    for slug, person in json.loads((state / "registry.json").read_text())["people"].items():
+        if person["state"] == "active":
+            paired(slug)
+        else:
+            assert not (keys / slug).exists() and not mapped(slug), person["state"]
+
+
+def pays(slug, key):
+    assert ask(key) == 200
+    assert gateway.last() == (slug, "ok")
+
+
+def model_keys():
+    print("model keys", flush=True)
+    first, second = paired(a), paired(b)
+    file = payers / digest(first)
+    assert run("stat", "-c%U:%G:%a", payers) == "root:1ma-proxy:750"
+    assert run("stat", "-c%U:%G:%a", file) == "root:1ma-proxy:440"
+    for command in (["ls", payers], ["cat", file]):
+        for slug in (a, b):
+            try:
+                user(slug, *command, stderr=subprocess.DEVNULL)
+            except subprocess.CalledProcessError:
+                continue
+            raise AssertionError("an employee reads " + str(command[1]))
+    pays(a, first)
+    pays(b, second)
+
+    print("repair", flush=True)
+    (payers / digest(second)).unlink()
+    assert ask(second) == 403
+    sweep()
+    assert paired(b) == second
+    pays(b, second)
+    (payers / digest(second)).unlink()
+    relink(b)
+    assert paired(b) == second
+
+    print("replaced key", flush=True)
+    (keys / b).unlink()
+    (payers / (digest("other") + ".tmp")).write_text(b)
+    relink(b)
+    fresh = paired(b)
+    assert fresh != second and ask(second) == 403
+    assert test("chat", b) == 0
+    assert gateway.last() == (b, "ok")
+
+    print("gateway stopped", flush=True)
+    gateway.stop()
+    c = request("add", session=session, name="C")["slug"]
+    gateway.start()
+    third = paired(c)
+    pays(c, third)
+    gateway.stop()
+    relink(b)
+    request("remove", session=session, slug=c)
+    assert not mapped(c)
+    gateway.start()
+    assert ask(third) == 403
+    pays(b, paired(b))
+    pays(a, first)
+
+    print("interrupted removals", flush=True)
+    for orphan in ("mapping", "own file"):
+        relink(c)
+        key = paired(c)
+        assert key != third
+        pays(c, key)
+        (keys / c if orphan == "mapping" else payers / digest(key)).unlink()
+        change("registry", lambda db: db["people"][c].update(
+            state="removed", removedAt=0, eraseAt=time.time() * 1000 + 86400000))
+        for _ in range(2):
+            sweep()
+            settled()
+        assert ask(key) == 403
+        third = key
+    relink(c)
+    key = paired(c)
+    obstacle = payers / "obstacle"
+    obstacle.mkdir()
+    request("remove", session=session, slug=c, refused=True)
+    assert "stopped" not in json.loads((state / "registry.json").read_text())["people"][c]
+    obstacle.rmdir()
+    sweep()
+    assert json.loads((state / "registry.json").read_text())["people"][c]["stopped"]
+    settled()
+    assert ask(key) == 403
+    assert paired(a) == first
+
+
+model_keys()
+
+
 def pressure():
     original = pid(b)
     errors = []
@@ -378,17 +543,6 @@ def pressure():
 pressure()
 
 
-def change(name, edit):
-    path = state / (name + ".json")
-    data = json.loads(path.read_text())
-    edit(data)
-    path.write_text(json.dumps(data))
-
-
-def relink(slug):
-    return request("link",session=session,slug=slug)["invite"]
-
-
 def pair(invite):
     redeemed = request("redeem", invite=invite)
     request("redeem", invite=invite, refused=True)
@@ -399,7 +553,7 @@ def pair(invite):
 
 
 def no_access(slug):
-    assert not Path("/run/1ma-keys",slug).exists()
+    assert not (keys / slug).exists() and not mapped(slug)
     denied(door,slug)
     assert not pid(slug)
     assert subprocess.run(["pgrep","-u","1ma-p-"+slug]).returncode == 1
@@ -408,17 +562,18 @@ def no_access(slug):
 def life():
     global session
     print("expiry, reuse, reset",flush=True)
+    invite = relink(b)
     request("admin",clear=True,entry=True,refused=True)
     request("remove",session=session,slug=a,refused=True)
     request("link",session=session,refused=True)
     request("list",session="invalid",refused=True)
     journal = run("journalctl","-b","--no-pager","-o","cat","-u","1ma-*")
-    for value in (admin["invite"], added["invite"], session):
+    for value in (admin["invite"], invite, session):
         assert value not in journal
         assert value not in (state/"links.json").read_text()
         assert value not in (state/"registry.json").read_text()
     change("links",lambda db: db["invites"][b].update(until=0))
-    request("redeem",invite=added["invite"],refused=True)
+    request("redeem",invite=invite,refused=True)
     expired = relink(b)
     fresh = relink(b)
     # A valid token *behind* a link would authenticate if the helper followed it.
@@ -472,7 +627,7 @@ def life():
     # only the start gate now makes the same forbidden start succeed.
     gate = Path("/run/systemd/system", "1ma-person-net@" + b + ".service.d")
     gate.mkdir()
-    key = Path("/run/1ma-keys", b)
+    key = keys / b
     key.touch()
     assert subprocess.run(["systemctl","start",unit(b)]).returncode
     (gate/"control.conf").write_text("[Service]\nExecStartPre=\n")
@@ -493,7 +648,9 @@ def life():
     request("redeem",invite=old,refused=True)
     change("registry",lambda db: db["people"][b].update(eraseAt=0))
     request("link",session=session,slug=b,refused=True)
-    run(*node,"sweep")
+    (payers / digest("left behind")).write_text(b)
+    sweep()
+    assert not mapped(b)
     assert not home(b).exists()
     assert subprocess.run(["id","1ma-p-"+b]).returncode
     assert Path("/opt/company/marker").read_text() == "outside"
@@ -553,8 +710,10 @@ console.log = (...args) => {step(); log(...args);};
                 assert "error" not in json.loads(result.stdout)
             else:
                 assert result.returncode == -signal.SIGKILL and result.stdout == ""
-            run(*node,"sweep")
+            sweep()
+            settled()
             if verb == "remove":
+                sweep()
                 no_access(active)
                 relink(active)
             if verb == "admin":
@@ -565,6 +724,7 @@ console.log = (...args) => {step(); log(...args);};
                 slug = new.pop()
                 assert http(slug,"health") == "ok"
                 request("remove",session=session,slug=slug)
+                no_access(slug)
             assert http(active,"health") == "ok"
             assert request("list",session=session)["admin"] == a
             if done:

@@ -6,6 +6,7 @@ artifact=$RUNNER_TEMP/company
 root=/opt/company/service
 sudo groupadd --system 1ma-worker
 sudo useradd --system cloud-service
+sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin 1ma-proxy
 sudo install -d "$root" /var/lib/1ma-backup /opt/1ma-worker
 sudo tar --no-same-owner -xzf "$artifact/company.tgz" -C "$root"
 sudo install -d -m 750 -g 1ma-worker /opt/company/worker

@@ -3,12 +3,13 @@ set -euo pipefail
 test "$GITHUB_ACTIONS" = true
 root=/opt/company/service
 sudo install -d "$root/bin" "$root/cloud" /var/lib/1ma-backup
-sudo cp -r cloud/people "$root/cloud/"
+sudo cp -r cloud/{people,proxy,setup} "$root/cloud/"
 sudo install -m755 "$(command -v node)" "$root/bin/"
 sudo install -m4755 /usr/bin/id "$root/test-id"
 sudo apt-get update -qq
 sudo apt-get install -y --no-install-recommends nftables quota cron
 sudo systemctl enable --now nftables
+sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin 1ma-proxy
 # A rented server may have only Ubuntu's base kernel package, without this module.
 echo 'install quota_v2 /bin/false' | sudo tee /etc/modprobe.d/drill.conf >/dev/null
 # Use a small disk on the disposable VM. No company or workers run here.
