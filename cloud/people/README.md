@@ -53,12 +53,13 @@ when the browser's request ends; Caddy notices a connection that was lost
 without a word after a minute.
 
 The boot and daily sweep completes unfinished transitions. Removals are also
-completed every minute (`1ma-people-removals.timer`). That run waits for no other
-operation, starts nobody's 1ma and reloads no addresses, because a reload closes
-everybody's WebSockets; with no removal to complete it only reads the registry. Each
-step that stops something has 15 seconds (`step` in `people.mjs`): one that takes
-longer is repeated by the next run and holds up neither the other steps nor other
-people.
+completed every minute (`1ma-people-removals.timer`). That run needs no turn, starts
+nobody's 1ma and reloads no addresses, because a reload closes everybody's
+WebSockets; with no removal to complete it only reads the registry. Each step that
+stops something has 15 seconds (`step` in `people.mjs`): one that takes longer is
+repeated by the next run and holds up neither the other steps nor other people. The
+last write of a removal waits up to 10 seconds (`limits.finish`) for the registry; a
+removal that misses it is completed by the next run.
 
 An interrupted operation can leave a person active without a recoverable invite, and an answer
 that the entry held when it stopped is lost, whether or not its operation was

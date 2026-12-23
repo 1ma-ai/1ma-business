@@ -815,6 +815,7 @@ def removals():
         if completed(slugs[0]):
             break
         time.sleep(1)
+    assert completed(slugs[0])
     no_access(slugs[0])
     settled()
     assert pid(a) == before
