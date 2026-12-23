@@ -26,7 +26,7 @@ def empty():
 
 
 def without(*keys):
-    lines = UNIT.read_text().splitlines(True)
+    lines = good_unit.splitlines(True)
     kept = [line for line in lines if line.split("=")[0] not in keys]
     assert len(lines) - len(kept) >= len(keys), keys
     return "".join(kept)
