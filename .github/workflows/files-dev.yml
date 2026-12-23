@@ -18,7 +18,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends poppler-utils catdoc antiword libreoffice-writer-nogui libreoffice-calc-nogui fonts-dejavu-core >/dev/null
-          dpkg-query -W poppler-utils catdoc antiword; dpkg -L catdoc | xargs -d '\n' du -ch --max-depth=0 2>/dev/null | tail -1
+          dpkg-query -W -f '${Package} ${Version} ${Installed-Size} KB\n' poppler-utils catdoc antiword libpoppler134
           python3 -m venv v && v/bin/pip -q install openpyxl python-docx python-pptx reportlab pillow
           mkdir p f; curl -fsSL https://github.com/jgm/pandoc/releases/download/3.15/pandoc-3.15-linux-amd64.tar.gz | tar -xz -C p
           time v/bin/python cloud/team/trial/make.py f
