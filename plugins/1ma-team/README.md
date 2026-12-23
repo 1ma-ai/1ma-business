@@ -1,0 +1,28 @@
+# Company files
+
+The page **Company files** and the command `1ma files` for the service in
+[`cloud/team`](../../cloud/team/README.md). The plugin decides nothing: every rule and right is
+checked by the service. It is useful only on a company server.
+
+| Command                                          | What it does                                              |
+| ------------------------------------------------ | --------------------------------------------------------- |
+| `1ma files get <path>`                           | copies a file into the current folder, prints its version |
+| `1ma files put <copy> <path> [--from <version>]` | saves; replacing needs the version `get` printed          |
+| `1ma files rm <path>`                            | moves a file or folder to the trash                       |
+
+The command reads and writes files where the person's 1ma server runs, not on another machine
+connected to it. `get` copies under a name of its own, `.company-file-…`, and puts the whole copy in
+place with a hard link, so it never replaces or removes a file it did not make. In a folder whose
+disk has no hard links it copies nothing and answers with the system's error, such as `EPERM`.
+
+Agents get one instruction about the folder (`strings.ts`).
+
+On the first install the page is added to the person's sidebar. Whoever hides it keeps it hidden.
+
+## How an upload travels
+
+The page sends a file as it is, with the header `content-type: application/json`. bb refuses other
+types on a signed-in route, because a foreign site can send those without asking the browser first;
+the header is only that check, nobody reads the body as JSON. If bb ever does, the test
+`cloud/team/test/page.mjs` fails with 100 MB of random bytes. The way out is then a route that may
+declare its own content type, or the file in pieces as JSON.

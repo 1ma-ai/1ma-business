@@ -1,0 +1,483 @@
+// Run by drill.sh as the first employee: the page and the command in a real 1ma, in a browser,
+// against the real service. The second employee acts through sudo.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  statSync,
+  truncateSync,
+  writeFileSync,
+} from "node:fs";
+import { request } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { Server } from "../../../core/e2e/lib/servers.mjs";
+
+const { chromium } = await import(path.resolve("playwright/node_modules/playwright/index.mjs"));
+const root = mkdtempSync(path.join(tmpdir(), "page-"));
+const company = "/srv/company/files/";
+const PAGE = "/plugins/1ma-team/files";
+const FILE = "/api/v1/plugins/1ma-team/http/file";
+const UNAVAILABLE = "Company files are unavailable. Try again later.";
+const server = new Server({
+  name: "anna",
+  port: 39886,
+  daemonPort: 39896,
+  root,
+  packageDir: path.resolve("package"),
+});
+
+const failed = [];
+/** A failed step is named at once and the next one runs: one run on GitHub shows everything. */
+const proof = async (name, work, page) => {
+  const started = Date.now();
+  try {
+    await work();
+    console.log("ok", name, Date.now() - started, "ms");
+  } catch (error) {
+    failed.push(name);
+    console.log("FAILED", name, error);
+    if (!page) return;
+    const picture = `${process.env.SCREENS}/failed-${failed.length}.png`;
+    await page.screenshot({ path: picture }).catch(console.log);
+    await page.unrouteAll();
+    await page.goto(server.url + PAGE);
+  }
+};
+function boris(method, call, query, body = "") {
+  const argv = [
+    "-u",
+    "boris",
+    "python3",
+    "-I",
+    "cloud/team/test/drill.py",
+    "call",
+    method,
+    call,
+    JSON.stringify(query),
+  ];
+  const [, answer] = execFileSync("sudo", argv, { input: body, encoding: "utf8" }).split(/\n(.*)/s);
+  return JSON.parse(answer);
+}
+const listed = () => boris("GET", "/list", {}).items;
+const versionOf = (name) => listed().find((row) => row.name === name).version;
+/** Files to choose from, as on the person's computer. */
+function local(files) {
+  const folder = mkdtempSync(path.join(root, "local-"));
+  return Object.entries(files).map(([name, text]) => {
+    const file = path.join(folder, name);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, text);
+    return file;
+  });
+}
+
+async function visit(browser, { width }) {
+  const phone = width < 600;
+  const context = await browser.newContext({
+    viewport: { width, height: phone ? 812 : 800 },
+    hasTouch: phone,
+    isMobile: phone,
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  const problems = [];
+  page.on("pageerror", (error) => problems.push(error.message));
+  const shot = async (name) => {
+    for (const colorScheme of ["dark", "light"]) {
+      await page.emulateMedia({ colorScheme });
+      await page.waitForTimeout(100);
+      const file = `${process.env.SCREENS}/${name}-${width}-${colorScheme}.png`;
+      await page.screenshot({ path: file, animations: "disabled" });
+    }
+  };
+  /** The open folder's name in the title bar, all of it. */
+  const titled = async (name) => {
+    const title = page.getByRole("heading", { name, exact: true });
+    await title.waitFor();
+    assert.ok(await title.evaluate((one) => one.scrollWidth <= one.clientWidth), `${name} is cut`);
+  };
+  const text = (value) => page.getByText(value, { exact: true });
+  // Not any list item: a toast is one too.
+  const rows = page.locator("ul.divide-y > li");
+  const row = (name) => rows.filter({ hasText: name });
+  const dialog = page.getByRole("dialog");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const choose = async (files, item = "Files") => {
+    const open = async () => {
+      await button("Upload").click();
+      if (!phone) await page.getByRole("menuitem", { name: item }).click();
+    };
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), open()]);
+    await chooser.setFiles(files);
+  };
+  /** A phone cannot choose a folder, a narrow window on a computer can. */
+  const chooseFolder = (folder) =>
+    phone ? page.locator("[data-picker=folder]").setInputFiles(folder) : choose(folder, "Folder");
+  /** The files a dialog names: every letter lies in its row, nothing overflows sideways. */
+  const named = async () => {
+    const names = dialog.getByRole("listitem").locator("p:first-child");
+    for (const name of await names.all())
+      assert.ok(
+        await name.evaluate((one) => {
+          const text = document.createRange();
+          text.selectNodeContents(one);
+          const row = one.closest("li").getBoundingClientRect();
+          return [...text.getClientRects()].every(
+            ({ left, right, top, bottom }) =>
+              left >= row.left && right <= row.right && top >= row.top && bottom <= row.bottom,
+          );
+        }),
+        `${await name.textContent()} is cut`,
+      );
+    for (const box of [dialog, dialog.getByRole("list")])
+      assert.ok(await box.evaluate((one) => one.scrollWidth <= one.clientWidth));
+    return (await names.allTextContents()).toSorted();
+  };
+  const menu = async (name, item) => {
+    await button(`More: ${name}`).click();
+    await page.getByRole("menuitem", { name: item }).click();
+  };
+  /** Chooses files that stay out, reads the reasons, closes. */
+  const refused = async (files, reasons) => {
+    await choose(files);
+    await dialog.getByText("Some files were not added").waitFor();
+    assert.deepEqual(
+      await dialog
+        .getByRole("listitem")
+        .allInnerTexts()
+        .then((all) => all.map((one) => one.split(/\n+/))),
+      reasons,
+    );
+  };
+  const close = async () => {
+    await dialog.getByRole("button", { name: "Close" }).last().click();
+    await dialog.waitFor({ state: "hidden" });
+  };
+
+  const step = (name, work) => proof(`${width}: ${name}`, work, page);
+
+  await page.goto(server.url + PAGE);
+  await step("an empty folder", async () => {
+    await text("No files yet").waitFor();
+    await text("Everyone").waitFor();
+    await titled("Company files");
+    await shot("empty");
+  });
+
+  await step("several files, one of them refused", async () => {
+    await refused(
+      local({ "notes.txt": "one", "Price list.pdf": "x".repeat(296000), "setup.exe": "MZ" }),
+      [["setup.exe", "This type of file can't be added."]],
+    );
+    await shot("not-added");
+    await close();
+    await row("Price list.pdf")
+      .getByText(/^Anna, /)
+      .waitFor();
+    assert.equal(await row("Price list.pdf").getByText("290 KB").isVisible(), !phone);
+    assert.equal(readFileSync(company + "notes.txt", "utf8"), "one");
+  });
+
+  await step("a new folder and files in it", async () => {
+    await button("New folder").click();
+    const name = dialog.getByPlaceholder("Name");
+    for (const [wrong, why] of [
+      ["Knowledge", "This name can't be used."],
+      ["Notes.TXT", "This name is already used."],
+    ]) {
+      await name.fill(wrong);
+      await dialog.getByRole("button", { name: "Create" }).click();
+      await dialog.getByText(why).waitFor();
+    }
+    await shot("new-folder");
+    await name.fill("Client docs");
+    await dialog.getByRole("button", { name: "Create" }).click();
+    await row("Client docs").click();
+    await text("No files yet").waitFor();
+    await button("New folder").click();
+    await name.fill("Drafts");
+    await dialog.getByRole("button", { name: "Create" }).click();
+    await row("Drafts").waitFor();
+    assert.ok(statSync(company + "Client docs/Drafts").isDirectory());
+    await choose(local({ "plan.txt": "plan" }));
+    await row("plan.txt").waitFor();
+    await titled("Client docs");
+    await shot("folder");
+    // The sidebar has a "Company files" too.
+    const back = page
+      .getByRole("navigation")
+      .filter({ has: page.getByRole("heading", { name: "Client docs" }) })
+      .getByRole("button", { name: "Company files" });
+    for (const control of [button("More: plan.txt"), back])
+      assert.equal((await control.boundingBox()).height, phone ? 36 : 28);
+    await back.click();
+    await row("notes.txt").waitFor();
+    assert.equal(readFileSync(company + "Client docs/plan.txt", "utf8"), "plan");
+  });
+
+  await step("a whole folder, without a word about system files", async () => {
+    // Takes the messages of the steps before away.
+    await page.reload();
+    await row("notes.txt").waitFor();
+    if (!phone) {
+      await button("Upload").click();
+      await page.getByRole("menuitem").first().waitFor();
+      assert.deepEqual(await page.getByRole("menuitem").allInnerTexts(), ["Files", "Folder"]);
+      await shot("upload-menu");
+      await page.keyboard.press("Escape");
+      await page.getByRole("menuitem").first().waitFor({ state: "hidden" });
+    }
+    // As long as a name may be, once without a place to break it.
+    const unbroken = "Milk_Farm_supply_contract_".repeat(5).slice(0, 116) + ".txt";
+    const worded = "Milk Farm supply contract ".repeat(5).slice(0, 116) + ".exe";
+    const [file] = local({
+      "Photos/a.txt": "a",
+      "Photos/2026/b.txt": "b",
+      [`Photos/${unbroken}`]: "c",
+      "Photos/.DS_Store": "x",
+    });
+    await chooseFolder(path.dirname(file));
+    await row("Photos").waitFor();
+    await text("Uploaded").first().waitFor();
+    assert.equal(await dialog.count(), 0);
+    assert.equal(readFileSync(company + "Photos/2026/b.txt", "utf8"), "b");
+    assert.deepEqual(
+      boris("GET", "/list", { path: "Photos" }).items.map(({ name }) => name),
+      ["2026", "a.txt", unbroken],
+    );
+    await chooseFolder(path.dirname(file));
+    await dialog.getByRole("heading", { name: "Replace 3 files?" }).waitFor();
+    assert.deepEqual(await named(), [
+      "Photos / 2026 / b.txt",
+      `Photos / ${unbroken}`,
+      "Photos / a.txt",
+    ]);
+    await shot("replace-many");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(readFileSync(company + "Photos/a.txt", "utf8"), "a");
+    const deep = "Pictures for the spring menu and the new price list";
+    const [refusedFile] = local({
+      "Photos/setup.exe": "MZ",
+      [`Photos/${deep}/old.zip`]: "x",
+      [`Photos/${worded}`]: "MZ",
+    });
+    await chooseFolder(path.dirname(refusedFile));
+    await dialog.getByText("Some files were not added").waitFor();
+    assert.deepEqual(await named(), [
+      `Photos / ${worded}`,
+      `Photos / ${deep} / old.zip`,
+      "Photos / setup.exe",
+    ]);
+    await shot("not-added-folder");
+    await close();
+  });
+
+  if (phone)
+    await step("long names", async () => {
+      const deep = "Contracts/Suppliers 2027";
+      const [folder, file] = [
+        "Addenda and price lists signed by both sides",
+        "Milk Farm supply contract with delivery times and payment terms.docx",
+      ];
+      boris("PUT", "/file", { path: `${deep}/${file}` }, "x");
+      boris("POST", "/folder", { path: `${deep}/${folder}` });
+      await page.reload();
+      for (const name of deep.split("/")) await row(name).click();
+      await row(folder).waitFor();
+      await row(file).waitFor();
+      await shot("long-names");
+      await page.goto(server.url + PAGE);
+      await row("notes.txt").waitFor();
+    });
+
+  await step("replace only what the person has seen", async () => {
+    boris("PUT", "/file", { path: "notes.txt", from: versionOf("notes.txt") }, "of Boris");
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await row("notes.txt")
+      .getByText(/^Boris, /)
+      .waitFor();
+    const mine = local({ "notes.txt": "of Anna" });
+    await choose(mine);
+    await dialog.getByText("Replace “notes.txt”?").first().waitFor();
+    await dialog.getByText(/^Last saved by Boris, /).waitFor();
+    await shot("replace");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(readFileSync(company + "notes.txt", "utf8"), "of Boris");
+    await choose(mine);
+    await dialog.getByText(/^Last saved by Boris, /).waitFor();
+    // Saved once more while the question is open: the answer was about another version.
+    boris("PUT", "/file", { path: "notes.txt", from: versionOf("notes.txt") }, "of Boris again");
+    await dialog.getByRole("button", { name: "Replace" }).click();
+    await page.waitForTimeout(1500);
+    await dialog.getByText("Replace “notes.txt”?").first().waitFor();
+    assert.equal(readFileSync(company + "notes.txt", "utf8"), "of Boris again");
+    await dialog.getByRole("button", { name: "Replace" }).click();
+    await row("notes.txt")
+      .getByText(/^Anna, /)
+      .waitFor();
+    assert.equal(readFileSync(company + "notes.txt", "utf8"), "of Anna");
+  });
+
+  await step("search by name", async () => {
+    // Also takes the messages of the steps before off the screenshots.
+    await page.reload();
+    await row("notes.txt").waitFor();
+    await page.getByPlaceholder("Search").last().fill("PRICE");
+    await row("notes.txt").waitFor({ state: "hidden" });
+    assert.equal(await rows.count(), 1);
+    await page.getByPlaceholder("Search").last().fill("zzz");
+    await text("Nothing found").waitFor();
+    await shot("nothing-found");
+    await page.getByPlaceholder("Search").last().fill("");
+    await row("notes.txt").waitFor();
+    await shot("list");
+  });
+
+  await step("download, always as a file to save", async () => {
+    const [file] = await Promise.all([
+      page.waitForEvent("download"),
+      menu("notes.txt", "Download"),
+    ]);
+    assert.equal(file.suggestedFilename(), "notes.txt");
+    assert.equal(readFileSync(await file.path(), "utf8"), "of Anna");
+  });
+
+  await step("delete", async () => {
+    await button("More: notes.txt").click();
+    await shot("menu");
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await text("notes.txt moved to Trash").waitFor();
+    await shot("trashed");
+    await row("notes.txt").waitFor({ state: "hidden" });
+    await button("More: Client docs").click();
+    await page.getByRole("menuitem").first().waitFor();
+    assert.deepEqual(await page.getByRole("menuitem").allInnerTexts(), ["Delete"]);
+    await page.getByRole("menuitem").click();
+    await text("Client docs moved to Trash").waitFor();
+    assert.ok(!listed().some(({ name }) => ["notes.txt", "Client docs"].includes(name)));
+  });
+
+  await step("every reason to stay out", async () => {
+    const files = local({
+      "AGENTS.md": "x",
+      "old.zip": "x",
+      "run.ps1": "x",
+      "long.bin": "",
+      "good.txt": "x",
+    });
+    truncateSync(files[3], 101 * 1024 * 1024);
+    await refused(files, [
+      ["AGENTS.md", "This type of file can't be added."],
+      ["old.zip", "Unpack it first."],
+      ["run.ps1", "This type of file can't be added."],
+      ["long.bin", "Files can be up to 100 MB."],
+    ]);
+    await shot("reasons");
+    await close();
+    await row("good.txt").waitFor();
+    // The two that cannot be had here for the asking.
+    await page.route("**" + FILE + "?*", (route) =>
+      route.fulfill({ status: 409, json: { code: "full" } }),
+    );
+    await refused(local({ "more.txt": "x" }), [["more.txt", "The company folder is full."]]);
+    await close();
+    await page.unroute("**" + FILE + "?*");
+    await page.route("**" + FILE + "?*", (route) => route.abort());
+    await refused(local({ "more.txt": "x", "most.txt": "x" }), [
+      ["more.txt", UNAVAILABLE],
+      ["most.txt", UNAVAILABLE],
+    ]);
+    await close();
+    await page.unroute("**" + FILE + "?*");
+  });
+
+  await step("no error in the page", async () => assert.deepEqual(problems, []));
+  for (const { name } of listed()) boris("DELETE", "/item", { path: name });
+  return { context, page };
+}
+
+/** A request from outside the browser, with headers a browser would not let a page set. */
+const put = (query, headers, body) =>
+  new Promise((resolve, reject) => {
+    const call = request(`${server.url}${FILE}?${query}`, { method: "PUT", headers }, (reply) => {
+      reply.resume();
+      resolve(reply.statusCode);
+    });
+    call.on("error", reject);
+    call.end(body);
+  });
+
+server.start();
+let browser;
+try {
+  await server.waitReady();
+  await proof("the plugin is built and installed", async () =>
+    console.log(server.installPlugin(path.resolve("plugins/1ma-team"))),
+  );
+  // A fresh server puts its first-run setup in front of every page.
+  const { generalSettings } = await server.api("GET", "/system/config");
+  const onboardingCompletedAt = new Date().toISOString();
+  await server.api("PUT", "/settings/general", { ...generalSettings, onboardingCompletedAt });
+  browser = await chromium.launch();
+  const wide = await visit(browser, { width: 1280 });
+
+  await proof("100 MB that are no JSON go up and down unchanged", async () => {
+    // In the page itself, as its upload does it: bb must neither read nor limit the body.
+    const bytes = randomBytes(100 * 1024 * 1024);
+    writeFileSync(path.join(root, "random.bin"), bytes);
+    await wide.page.locator("[data-picker=files]").setInputFiles(path.join(root, "random.bin"));
+    await wide.page
+      .locator("ul.divide-y > li", { hasText: "random.bin" })
+      .waitFor({ timeout: 60000 });
+    const sha256 = (data) => createHash("sha256").update(data).digest("hex");
+    assert.equal(sha256(readFileSync(company + "random.bin")), sha256(bytes));
+    const reply = await fetch(`${server.url}${FILE}?path=random.bin`);
+    assert.match(reply.headers.get("content-disposition"), /^attachment;/);
+    assert.equal(sha256(Buffer.from(await reply.arrayBuffer())), sha256(bytes));
+  });
+  await proof("no other site can upload", async () => {
+    assert.equal(await put("path=x.txt", { "content-type": "text/plain" }, "x"), 415);
+    const foreign = { "content-type": "application/json", origin: "https://other.example" };
+    assert.equal(await put("path=x.txt", foreign, "x"), 403);
+    assert.ok(!listed().some(({ name }) => name === "x.txt"));
+  });
+  await wide.context.close();
+  boris("DELETE", "/item", { path: "random.bin" });
+
+  await proof("the agents' command", async () => {
+    const cwd = mkdtempSync(path.join(root, "agent-"));
+    const files = (...argv) => server.bb(["files", ...argv], { cwd });
+    const copy = path.join(cwd, "plan.txt");
+    boris("PUT", "/file", { path: "plan.txt" }, "of Boris");
+    const [, version] = files("get", "/company/plan.txt").match(/Version (\S+)/);
+    assert.equal(readFileSync(copy, "utf8"), "of Boris");
+    writeFileSync(copy, "of Anna's agent");
+    assert.throws(() => files("put", "plan.txt", "plan.txt"), /get it first/);
+    files("put", "plan.txt", "plan.txt", "--from", version);
+    assert.equal(readFileSync(company + "plan.txt", "utf8"), "of Anna's agent");
+    assert.equal(listed()[0].who, "Anna");
+    assert.throws(
+      () => files("put", "plan.txt", "plan.txt", "--from", version),
+      /Nothing was saved/,
+    );
+    files("rm", "/company/plan.txt");
+    assert.deepEqual(listed(), []);
+  });
+
+  await (await visit(browser, { width: 375 })).context.close();
+} catch (error) {
+  failed.push("the run itself");
+  console.log("FAILED", error);
+} finally {
+  if (failed.length)
+    console.log(readFileSync(server.logFile, "utf8").split("\n").slice(-60).join("\n"));
+  await browser?.close();
+  await server.stop();
+}
+assert.deepEqual(failed, []);

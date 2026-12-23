@@ -1,0 +1,45 @@
+[Unit]
+Description=1ma company files
+RequiresMountsFor=/srv/company
+
+[Service]
+User=1ma-team
+Group=1ma-people
+ExecStart=/usr/bin/python3 -I -B /opt/company/service/team/team.py
+Restart=always
+RestartSec=1
+UMask=0077
+# Kept over a restart: every person's space holds this very directory.
+RuntimeDirectory=1ma-team
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+ReadWritePaths=/srv/company
+MemoryMax=256M
+TasksMax=64
+LimitCORE=0
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+PrivateIPC=yes
+ProtectProc=invisible
+InaccessiblePaths=-/etc/1ma-proxy.json -/etc/1ma-setup -/var/lib/1ma-homes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target
