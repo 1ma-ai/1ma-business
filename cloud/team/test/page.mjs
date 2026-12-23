@@ -101,8 +101,7 @@ async function visit(browser, { width }) {
     assert.ok(await title.evaluate((one) => one.scrollWidth <= one.clientWidth), `${name} is cut`);
   };
   const text = (value) => page.getByText(value, { exact: true });
-  // Not any list item: a toast is one too.
-  const rows = page.locator("ul.divide-y > li");
+  const rows = page.locator("[data-resource-row]");
   const row = (name) => rows.filter({ hasText: name });
   const dialog = page.getByRole("dialog");
   const button = (name) => page.getByRole("button", { name, exact: true });
@@ -119,13 +118,13 @@ async function visit(browser, { width }) {
     phone ? page.locator("[data-picker=folder]").setInputFiles(folder) : choose(folder, "Folder");
   /** The files a dialog names: every letter lies in its row, nothing overflows sideways. */
   const named = async () => {
-    const names = dialog.getByRole("listitem").locator("p:first-child");
+    const names = dialog.getByRole("listitem").locator(".break-words");
     for (const name of await names.all())
       assert.ok(
         await name.evaluate((one) => {
           const text = document.createRange();
           text.selectNodeContents(one);
-          const row = one.closest("li").getBoundingClientRect();
+          const row = one.closest("[role=listitem]").getBoundingClientRect();
           return [...text.getClientRects()].every(
             ({ left, right, top, bottom }) =>
               left >= row.left && right <= row.right && top >= row.top && bottom <= row.bottom,
@@ -153,6 +152,10 @@ async function visit(browser, { width }) {
       reasons,
     );
   };
+  /** On a phone the "…" menu is a sheet with a name of its own. */
+  const sheet = async (name) => {
+    if (phone) await page.getByRole("dialog", { name: `More: ${name}`, exact: true }).waitFor();
+  };
   const close = async () => {
     await dialog.getByRole("button", { name: "Close" }).last().click();
     await dialog.waitFor({ state: "hidden" });
@@ -178,7 +181,7 @@ async function visit(browser, { width }) {
     await row("Price list.pdf")
       .getByText(/^Anna, /)
       .waitFor();
-    assert.equal(await row("Price list.pdf").getByText("290 KB").isVisible(), !phone);
+    await row("Price list.pdf").getByText("290 KB").waitFor();
     assert.equal(readFileSync(company + "notes.txt", "utf8"), "one");
   });
 
@@ -212,8 +215,8 @@ async function visit(browser, { width }) {
       .getByRole("navigation")
       .filter({ has: page.getByRole("heading", { name: "Client docs" }) })
       .getByRole("button", { name: "Company files" });
-    for (const control of [button("More: plan.txt"), back])
-      assert.equal((await control.boundingBox()).height, phone ? 36 : 28);
+    assert.equal((await button("More: plan.txt").boundingBox()).height, 28);
+    assert.equal((await back.boundingBox()).height, phone ? 36 : 28);
     await back.click();
     await row("notes.txt").waitFor();
     assert.equal(readFileSync(company + "Client docs/plan.txt", "utf8"), "plan");
@@ -340,22 +343,23 @@ async function visit(browser, { width }) {
   });
 
   await step("download, always as a file to save", async () => {
-    const [file] = await Promise.all([
-      page.waitForEvent("download"),
-      menu("notes.txt", "Download"),
-    ]);
-    assert.equal(file.suggestedFilename(), "notes.txt");
-    assert.equal(readFileSync(await file.path(), "utf8"), "of Anna");
+    for (const start of [() => menu("notes.txt", "Download"), () => row("notes.txt").click()]) {
+      const [file] = await Promise.all([page.waitForEvent("download"), start()]);
+      assert.equal(file.suggestedFilename(), "notes.txt");
+      assert.equal(readFileSync(await file.path(), "utf8"), "of Anna");
+    }
   });
 
   await step("delete", async () => {
     await button("More: notes.txt").click();
+    await sheet("notes.txt");
     await shot("menu");
     await page.getByRole("menuitem", { name: "Delete" }).click();
     await text("notes.txt moved to Trash").waitFor();
     await shot("trashed");
     await row("notes.txt").waitFor({ state: "hidden" });
     await button("More: Client docs").click();
+    await sheet("Client docs");
     await page.getByRole("menuitem").first().waitFor();
     assert.deepEqual(await page.getByRole("menuitem").allInnerTexts(), ["Delete"]);
     await page.getByRole("menuitem").click();
@@ -433,7 +437,7 @@ try {
     writeFileSync(path.join(root, "random.bin"), bytes);
     await wide.page.locator("[data-picker=files]").setInputFiles(path.join(root, "random.bin"));
     await wide.page
-      .locator("ul.divide-y > li", { hasText: "random.bin" })
+      .locator("[data-resource-row]", { hasText: "random.bin" })
       .waitFor({ timeout: 60000 });
     const sha256 = (data) => createHash("sha256").update(data).digest("hex");
     assert.equal(sha256(readFileSync(company + "random.bin")), sha256(bytes));

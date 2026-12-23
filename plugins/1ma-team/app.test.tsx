@@ -3,14 +3,16 @@ import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  COARSE_POINTER_COMPACT_ROW_HEIGHT_CLASS,
-  COARSE_POINTER_ROW_ACTION_SIZE_CLASS,
-} from "./components/ui/coarse-pointer-sizing.js";
+import { COARSE_POINTER_COMPACT_ROW_HEIGHT_CLASS } from "./components/ui/coarse-pointer-sizing.js";
 import type { Checked, Row } from "./src/contract.js";
 import { refusal, strings } from "./strings.js";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+const saveFile = vi.hoisted(() => vi.fn(async () => "started"));
+vi.mock("@get-bb/plugin-sdk/app", async (original) => ({
+  ...(await original<object>()),
+  experimental_saveFile: saveFile,
+}));
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
@@ -55,6 +57,7 @@ const pick = (...files: File[]) =>
     const input = document.querySelector<HTMLInputElement>("[data-picker=files]")!;
     fireEvent.change(input, { target: { files } });
   });
+const rows = () => Array.from(document.querySelectorAll<HTMLElement>("[data-resource-row]"));
 const menu = async (name: string) => {
   fireEvent.keyDown(await screen.findByLabelText(strings.more(name)), { key: "Enter" });
   return within(await screen.findByRole("menu"));
@@ -63,9 +66,11 @@ const menu = async (name: string) => {
 describe("the list", () => {
   it("shows name, size, who and when; a folder only its name", async () => {
     show();
-    const [folder, row] = await screen.findAllByRole("listitem");
-    expect(folder!.textContent).toBe("Client docs");
-    expect(row!.textContent).toBe("Price list.pdf290 KBAnna, Dec 2");
+    await screen.findByText("Price list.pdf");
+    expect(rows().map((row) => row.textContent)).toEqual([
+      "Client docs",
+      "Price list.pdf290 KB·Anna, Dec 2",
+    ]);
     screen.getByText(strings.everyone);
   });
 
@@ -73,14 +78,15 @@ describe("the list", () => {
     calls.list = ({ after }: { after: string | null }) =>
       after ? { items: [file("b")], next: null } : { items: [file("a")], next: "a" };
     show();
-    expect(await screen.findAllByRole("listitem")).toHaveLength(2);
+    await screen.findByText("b");
+    expect(rows()).toHaveLength(2);
   });
 
   it("filters by name and says when nothing is left", async () => {
     show();
     await screen.findByText("Price list.pdf");
     fireEvent.change(screen.getByPlaceholderText(strings.search), { target: { value: "PRICE" } });
-    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(rows()).toHaveLength(1);
     fireEvent.change(screen.getByPlaceholderText(strings.search), { target: { value: "zzz" } });
     screen.getByText(strings.nothingFound);
   });
@@ -92,7 +98,18 @@ describe("the list", () => {
     cleanup();
     calls.list = () => ({ code: "unavailable" });
     show();
-    expect((await screen.findByRole("alert")).textContent).toBe(refusal("unavailable"));
+    within(await screen.findByRole("alert")).getByText(refusal("unavailable"));
+    calls.list = () => ({ items: [file("a")], next: null });
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await screen.findByText("a");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows that a slow folder is on its way", async () => {
+    calls.list = () => new Promise(() => {});
+    show();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect((await screen.findByRole("status")).textContent).toBe(strings.loading);
   });
 
   it("opens a folder, and leaves one that is gone", async () => {
@@ -108,6 +125,27 @@ describe("the list", () => {
         { path: "files", options: { subPath: "", replace: true } },
       ]),
     );
+  });
+
+  it("downloads a file on a click, on its name, beside it or from its menu", async () => {
+    folders[""] = [file("A&B.pdf")];
+    show(panel.component);
+    const name = await screen.findByRole("button", { name: "Download: A&B.pdf" });
+    const once = () => {
+      expect(saveFile.mock.calls).toEqual([
+        [{ fileName: "A&B.pdf", url: "/api/v1/plugins/1ma-team/http/file?path=A%26B.pdf" }],
+      ]);
+      saveFile.mockClear();
+    };
+    fireEvent.click(name);
+    once();
+    fireEvent.click(rows()[0]!);
+    once();
+    fireEvent.click((await menu("A&B.pdf")).getByText(strings.download));
+    once();
+    fireEvent.click((await menu("A&B.pdf")).getByText(strings.delete));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(saveFile).not.toHaveBeenCalled();
   });
 
   it("deletes without a question and looks again", async () => {
@@ -151,15 +189,11 @@ describe("the title bar", () => {
     ]);
   });
 
-  it("gives a finger what the app's own rows give it", async () => {
+  it("gives a finger what the app's own rows give it", () => {
     show(panel.experimental_headerTitle as typeof panel.component, "A");
     expect(screen.getByText(strings.title).className).toContain(
       COARSE_POINTER_COMPACT_ROW_HEIGHT_CLASS,
     );
-    cleanup();
-    show();
-    const more = await screen.findByLabelText(strings.more("Price list.pdf"));
-    expect(more.className).toContain(COARSE_POINTER_ROW_ACTION_SIZE_CLASS);
   });
 
   it("leaves its buttons to the page on a narrow screen", async () => {
@@ -278,7 +312,7 @@ describe("Upload", () => {
     // jsdom has no layout: cloud/team/test/page.mjs measures the lines.
     const whole = () => {
       for (const row of screen.getAllByRole("listitem")) {
-        expect(row.firstElementChild!.className).toContain("break-words");
+        expect(within(row).getByText(/^long/).parentElement!.className).toContain("break-words");
         for (const part of [row, ...row.querySelectorAll("*")]) {
           expect(part.className).not.toMatch(/truncate|ellipsis|overflow|line-clamp|whitespace/);
           expect(part.hasAttribute("title")).toBe(false);

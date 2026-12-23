@@ -7,17 +7,17 @@ import {
   type PluginNavPanelProps,
 } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
-import { Button } from "../components/ui/button.js";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "../components/ui/dropdown-menu.js";
-import { COARSE_POINTER_ROW_ACTION_SIZE_CLASS } from "../components/ui/coarse-pointer-sizing.js";
+import { DelayedLoading } from "../components/ui/delayed-loading.js";
 import { useIsCompactViewport } from "../components/ui/hooks/use-compact-viewport.js";
-import { Input } from "../components/ui/input.js";
-import { cn } from "../lib/utils.js";
+import { ResourceMeta } from "../components/ui/resource/atoms.js";
+import {
+  ResourceListPanel,
+  ResourceListState,
+  ResourceOverflowMenu,
+  ResourceRow,
+  ResourceRowDetailChevron,
+} from "../components/ui/resource/row.js";
+import { ResourceToolbar } from "../components/ui/resource/toolbar.js";
 import { refusal, strings } from "../strings.js";
 import { changed, useChanges } from "./changes.js";
 import type { filesRpc, Row } from "./contract.js";
@@ -69,7 +69,7 @@ export function FilesPage({ subPath }: PluginNavPanelProps) {
       <div className="mx-auto w-full max-w-3xl space-y-3">
         <div className="flex items-center justify-between gap-3">
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <EveryoneIcon />
+            <Icon name={EVERYONE} aria-hidden className="size-4 shrink-0" />
             {strings.everyone}
           </p>
           {compact && <Buttons folder={folder} />}
@@ -98,29 +98,31 @@ function Folder({ folder }: { folder: string }) {
       : null;
   return (
     <>
-      <Input
-        type="search"
-        aria-label={strings.search}
-        placeholder={strings.search}
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
+      <ResourceToolbar
+        searchValue={search}
+        searchPlaceholder={strings.search}
+        onSearchChange={setSearch}
       />
-      {shown && "code" in shown && !gone && (
-        <p role="alert" className="py-7 text-center text-sm text-destructive-text">
-          {refusal(shown.code)}
-        </p>
+      {!shown && (
+        <DelayedLoading>
+          <ResourceListState state="loading" message={strings.loading} />
+        </DelayedLoading>
       )}
-      {rows && (
-        <ul className="divide-y divide-border rounded-md border border-border text-sm">
+      {shown && "code" in shown && !gone && (
+        <ResourceListState state="error" message={refusal(shown.code)} onRetry={changed} />
+      )}
+      {rows?.length === 0 && (
+        <ResourceListState
+          state="empty"
+          message={wanted ? strings.nothingFound : strings.noFiles}
+        />
+      )}
+      {rows && rows.length > 0 && (
+        <ResourceListPanel>
           {rows.map((row) => (
             <FileRow key={row.name} row={row} path={join(folder, row.name)} />
           ))}
-          {rows.length === 0 && (
-            <li className="px-3.5 py-7 text-center text-muted-foreground">
-              {wanted ? strings.nothingFound : strings.noFiles}
-            </li>
-          )}
-        </ul>
+        </ResourceListPanel>
       )}
     </>
   );
@@ -129,7 +131,6 @@ function Folder({ folder }: { folder: string }) {
 function FileRow({ row, path }: { row: Row; path: string }) {
   const rpc = useRpc<typeof filesRpc>();
   const navigate = useBbNavigate();
-  const name = <span className="min-w-0 flex-1 truncate font-medium">{row.name}</span>;
 
   const remove = async () => {
     const { code } = await rpc
@@ -141,68 +142,63 @@ function FileRow({ row, path }: { row: Row; path: string }) {
     changed();
   };
 
+  const download = () =>
+    void saveFile({ fileName: row.name, url: `${FILE_URL}?${new URLSearchParams({ path })}` });
+  const menu = (
+    <ResourceOverflowMenu
+      label={strings.more(row.name)}
+      items={[
+        ...(row.folder
+          ? []
+          : [{ label: strings.download, icon: "Download", onSelect: download } as const]),
+        {
+          label: strings.delete,
+          icon: "Trash2",
+          tone: "destructive",
+          onSelect: () => void remove(),
+        },
+      ]}
+    />
+  );
+
   return (
-    <li className="relative flex min-h-11 items-center gap-2.5 py-0.5 pr-1.5 pl-3.5 [contain-intrinsic-size:auto_44px] [content-visibility:auto]">
-      {row.folder ? (
-        <button
-          type="button"
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left after:absolute after:inset-0 after:content-[''] hover:after:bg-state-hover focus-visible:outline-none focus-visible:after:ring-1 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-          onClick={() => navigate.toPluginPanel(PANEL, { subPath: path })}
-        >
-          <Icon name="Folder" aria-hidden className="size-4 shrink-0 text-subtle-foreground" />
-          {name}
-        </button>
-      ) : (
-        <>
+    <div className={OFF_SCREEN}>
+      <ResourceRow
+        leading={
           <Icon
-            name="File"
+            name={row.folder ? "Folder" : "File"}
             fallback="FileText"
             aria-hidden
-            className="size-4 shrink-0 text-subtle-foreground"
+            className="size-4 text-subtle-foreground"
           />
-          {name}
-          <span className="shrink-0 text-xs text-muted-foreground max-sm:hidden">
-            {size(row.size)}
-          </span>
-          <span className="max-w-1/2 shrink-0 truncate text-right text-xs text-muted-foreground sm:min-w-24">
-            {row.who === null ? day(row.time) : `${row.who}, ${day(row.time)}`}
-          </span>
-        </>
-      )}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={strings.more(row.name)}
-            className={cn("relative shrink-0", COARSE_POINTER_ROW_ACTION_SIZE_CLASS)}
-          >
-            <Icon name="MoreHorizontal" aria-hidden className="size-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {!row.folder && (
-            <DropdownMenuItem
-              onSelect={() =>
-                void saveFile({
-                  fileName: row.name,
-                  url: `${FILE_URL}?${new URLSearchParams({ path })}`,
-                })
-              }
-            >
-              {strings.download}
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem onSelect={() => void remove()}>{strings.delete}</DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </li>
+        }
+        title={row.name}
+        description={
+          !row.folder && (
+            <ResourceMeta
+              items={[
+                size(row.size),
+                row.who === null ? day(row.time) : `${row.who}, ${day(row.time)}`,
+              ]}
+            />
+          )
+        }
+        openLabel={row.folder ? undefined : `${strings.download}: ${row.name}`}
+        onOpen={row.folder ? () => navigate.toPluginPanel(PANEL, { subPath: path }) : download}
+        actions={menu}
+        actionsVisibility="always"
+        // Empty for a file, so that every "…" stands on one line.
+        trailingVisual={row.folder ? <ResourceRowDetailChevron /> : <span />}
+      />
+    </div>
   );
 }
 
-/** From the mockup; bb has no icon for several people. */
-function EveryoneIcon() {
+const OFF_SCREEN = "[contain-intrinsic-size:auto_62px] [content-visibility:auto]";
+
+/** Registered with bb in app.tsx: from the mockup, bb has no icon for several people. */
+export const EVERYONE = "1ma-team/everyone";
+export function EveryoneIcon({ className }: { className?: string }) {
   return (
     <svg
       aria-hidden
@@ -212,7 +208,7 @@ function EveryoneIcon() {
       strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className="size-4 shrink-0"
+      className={className}
     >
       <circle cx="9" cy="8" r="3" />
       <path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5.5a3 3 0 0 1 0 5M18 14.5c1.8.9 3 2.9 3 5.5" />
