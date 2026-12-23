@@ -77,7 +77,7 @@ class People:
 
     @contextmanager
     def held(self, caller):
-        """Remove takes this lock alone, so it returns before or after a change, never within."""
+        """Remove takes this lock alone, so it returns before or after what is done in here."""
         with open(self.lock) as lock:
             fcntl.flock(lock, fcntl.LOCK_SH)
             self.same(caller.number, caller.since)
@@ -155,6 +155,12 @@ class Store:
             else:  # every directory: a program may already stand in one further down
                 for folder, _, _ in os.walk(top):
                     os.chmod(folder, 0o700)
+
+    @contextmanager
+    def held(self, caller):
+        """Whatever is selected or changed in here is for a person who is still here."""
+        with self.turn, self.people.held(caller):
+            yield
 
     # Reading
 
@@ -271,7 +277,8 @@ class Store:
     # Changing
 
     def save(self, caller, path, stream, size, start=None):
-        parts = self.check(path, size, start)
+        with self.held(caller):
+            parts = self.check(path, size, start)
         with self.room(size, len(parts) + 4), self.staging() as (stage, tree):
             sha256 = self.receive(stream, size, stage / "file")
             with self.change(caller) as change:
@@ -344,7 +351,7 @@ class Store:
     @contextmanager
     def change(self, caller):
         """One change at a time, by a person who is still here, after any that was cut off."""
-        with self.turn, self.people.held(caller):
+        with self.held(caller):
             self.settle()
             change = Change(caller)
             if self.db.execute(

@@ -26,6 +26,8 @@ from store import Caller, People, Store
 NOTE = re.compile(r"[\w-]{1,64}", re.ASCII)
 # In all; of one person; of one person with those that wait; for one request.
 AT_ONCE, EACH, WAITING, SECONDS = 8, 2, 16, 60
+# One check: files, and bytes of the list, which can take 26 times as much memory once read.
+PIECE, PIECE_BYTES = 100, 512 << 10
 
 
 class Body:
@@ -111,25 +113,31 @@ class Handler(BaseHTTPRequestHandler):
         self.answer({"/item": self.delete})
 
     def list(self):
-        return self.server.store.list(self.asked.get("path", ""), self.asked.get("after"))
+        with self.server.store.held(self.caller()):
+            return self.server.store.list(self.asked.get("path", ""), self.asked.get("after"))
 
     def file(self):
-        file, version = self.server.store.read(self.asked.get("path", ""))
+        with self.server.store.held(self.caller()):
+            file, version = self.server.store.read(self.asked.get("path", ""))
         with file:
             size = os.fstat(file.fileno()).st_size
             self.start(200, size, "application/octet-stream", version=version)
             shutil.copyfileobj(file, self.wfile, 1 << 20)
 
     def check(self):
-        if self.body.left > 16 << 20:
+        if self.body.left > PIECE_BYTES:
+            raise Refused("size")
+        files = json.loads(self.body.read(self.body.left))
+        if len(files) > PIECE:
             raise Refused("size")
         found = []
-        for file in json.loads(self.body.read(self.body.left)):
-            try:
-                self.server.store.check(file["path"], file["size"])
-                found.append({})
-            except Refused as refused:
-                found.append({"code": refused.code, **refused.facts})
+        with self.server.store.held(self.caller()):
+            for file in files:
+                try:
+                    self.server.store.check(file["path"], file["size"])
+                    found.append({})
+                except Refused as refused:
+                    found.append({"code": refused.code, **refused.facts})
         return {"files": found}
 
     def save(self):

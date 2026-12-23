@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Checked } from "./contract.js";
-import { day, folderOf, size } from "./format.js";
+import { day, folderOf, placeFrom, size } from "./format.js";
+import { CHECKED_AT_ONCE } from "./limits.js";
 import { upload, type Picked, type UploadSteps } from "./upload.js";
 
 const picked = (...paths: string[]): Picked[] =>
@@ -40,6 +41,21 @@ describe("upload", () => {
     const { log, steps } = person({ check: { a: there("1"), c: there("5") }, replace: [true] });
     expect(await upload(picked("a", "b", "c"), steps)).toEqual({ saved: 3, notAdded: [] });
     expect(log).toEqual(["? a 1, c 5", "b", "a over 1", "c over 5"]);
+  });
+
+  it("checks a large choice in pieces and still asks once", async () => {
+    const paths = Array.from({ length: 2 * CHECKED_AT_ONCE + 1 }, (_, index) => `${index}`);
+    const last = paths.at(-1)!;
+    const { log, steps } = person({ check: { 0: there("1"), [last]: there("5") } });
+    const pieces: number[] = [];
+    const check = steps.check;
+    steps.check = (files) => {
+      pieces.push(files.length);
+      return check(files);
+    };
+    expect((await upload(picked(...paths), steps)).saved).toBe(paths.length - 2);
+    expect(pieces).toEqual([CHECKED_AT_ONCE, CHECKED_AT_ONCE, 1]);
+    expect(log.filter((line) => line.startsWith("?"))).toEqual([`? 0 1, ${last} 5`]);
   });
 
   it("leaves what exists alone after Cancel and saves the rest", async () => {
@@ -96,6 +112,14 @@ describe("what a row shows", () => {
       "3 MB",
       "48 MB",
     ]);
+  });
+
+  it("writes a file's place from the open folder", () => {
+    expect(placeFrom("", "a.txt")).toEqual(["", "a.txt"]);
+    expect(placeFrom("Photos", "Photos/a.txt")).toEqual(["", "a.txt"]);
+    expect(placeFrom("", "Photos/2026/a.txt")).toEqual(["Photos / 2026", "a.txt"]);
+    // The person has gone to another folder meanwhile.
+    expect(placeFrom("Pho", "Photos/a.txt")).toEqual(["Photos", "a.txt"]);
   });
 
   it("reads the folder from the address", () => {

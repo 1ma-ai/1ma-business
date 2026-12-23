@@ -14,8 +14,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu.js";
+import { COARSE_POINTER_ROW_ACTION_SIZE_CLASS } from "../components/ui/coarse-pointer-sizing.js";
 import { useIsCompactViewport } from "../components/ui/hooks/use-compact-viewport.js";
 import { Input } from "../components/ui/input.js";
+import { cn } from "../lib/utils.js";
 import { refusal, strings } from "../strings.js";
 import { changed, useChanges } from "./changes.js";
 import type { filesRpc, Row } from "./contract.js";
@@ -140,7 +142,7 @@ function FileRow({ row, path }: { row: Row; path: string }) {
   };
 
   return (
-    <li className="relative flex min-h-11 items-center gap-2.5 py-1.5 pr-1.5 pl-3.5 [contain-intrinsic-size:auto_44px] [content-visibility:auto]">
+    <li className="relative flex min-h-11 items-center gap-2.5 py-0.5 pr-1.5 pl-3.5 [contain-intrinsic-size:auto_44px] [content-visibility:auto]">
       {row.folder ? (
         <button
           type="button"
@@ -174,7 +176,7 @@ function FileRow({ row, path }: { row: Row; path: string }) {
             variant="ghost"
             size="icon"
             aria-label={strings.more(row.name)}
-            className="relative size-7 shrink-0"
+            className={cn("relative shrink-0", COARSE_POINTER_ROW_ACTION_SIZE_CLASS)}
           >
             <Icon name="MoreHorizontal" aria-hidden className="size-4" />
           </Button>

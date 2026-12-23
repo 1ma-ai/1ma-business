@@ -3,6 +3,10 @@ import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  COARSE_POINTER_COMPACT_ROW_HEIGHT_CLASS,
+  COARSE_POINTER_ROW_ACTION_SIZE_CLASS,
+} from "./components/ui/coarse-pointer-sizing.js";
 import type { Checked, Row } from "./src/contract.js";
 import { refusal, strings } from "./strings.js";
 
@@ -147,6 +151,17 @@ describe("the title bar", () => {
     ]);
   });
 
+  it("gives a finger what the app's own rows give it", async () => {
+    show(panel.experimental_headerTitle as typeof panel.component, "A");
+    expect(screen.getByText(strings.title).className).toContain(
+      COARSE_POINTER_COMPACT_ROW_HEIGHT_CLASS,
+    );
+    cleanup();
+    show();
+    const more = await screen.findByLabelText(strings.more("Price list.pdf"));
+    expect(more.className).toContain(COARSE_POINTER_ROW_ACTION_SIZE_CLASS);
+  });
+
   it("leaves its buttons to the page on a narrow screen", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query.includes("max-width"),
@@ -203,6 +218,60 @@ describe("Upload", () => {
       method: "PUT",
       headers: { "content-type": "application/json" },
     });
+  });
+
+  it("offers files or a whole folder", async () => {
+    toolbar();
+    const opened: string[] = [];
+    for (const input of document.querySelectorAll<HTMLInputElement>("[data-picker]"))
+      input.click = () => void opened.push(input.dataset.picker!);
+    for (const item of [strings.uploadFiles, strings.uploadFolder]) {
+      fireEvent.keyDown(screen.getByText(strings.upload), { key: "Enter" });
+      fireEvent.click(within(await screen.findByRole("menu")).getByText(item));
+    }
+    expect(opened).toEqual(["files", "folder"]);
+  });
+
+  it("gives all files of one choice one operation, the next choice another", async () => {
+    toolbar();
+    await pick(new File(["x"], "a.txt"), new File(["x"], "b.txt"));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    await pick(new File(["x"], "c.txt"));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2));
+    const [a, b, c] = sent.map(({ url }) => url.searchParams.get("op"));
+    expect(a).toMatch(/^[0-9a-f]{32}$/);
+    expect(b).toBe(a);
+    expect(c).toMatch(/^[0-9a-f]{32}$/);
+    expect(c).not.toBe(a);
+  });
+
+  it("names a file with its place in the open folder", async () => {
+    const inFolder = (path: string) => {
+      const chosen = new File(["x"], path.split("/").at(-1)!);
+      Object.defineProperty(chosen, "webkitRelativePath", { value: path });
+      return chosen;
+    };
+    calls.check = () => ({ files: [there, there, { code: "type" }, { code: "type" }] });
+    toolbar("Client%20docs");
+    await pick(...["Photos/a.txt", "b.txt", "Photos/2026/c.exe", "d.exe"].map(inFolder));
+    await screen.findByRole("heading", { name: strings.replaceMany(2) });
+    expect(screen.getByRole("dialog").getAttribute("aria-describedby")).toBeNull();
+    expect(screen.getAllByText(strings.replaceMany(2))).toHaveLength(1);
+    expect(screen.getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+      "Photos / a.txtLast saved by Boris, Dec 2",
+      "b.txtLast saved by Boris, Dec 2",
+    ]);
+    fireEvent.click(screen.getByText(strings.cancel));
+    await screen.findByText(strings.notAdded);
+    expect(screen.getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+      `Photos / 2026 / c.exe${refusal("type")}`,
+      `d.exe${refusal("type")}`,
+    ]);
+    fireEvent.click(screen.getAllByText(strings.close)[0]!);
+    calls.check = () => ({ files: [there] });
+    await pick(inFolder("Photos/a.txt"));
+    await screen.findByText("Replace “Photos / a.txt”?");
+    screen.getByText("Last saved by Boris, Dec 2");
   });
 
   it("replaces only after the question, and only the version it named", async () => {

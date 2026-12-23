@@ -1,4 +1,5 @@
 """The calls over the socket: who asks, what is answered, how many at once."""
+import fcntl
 import http.client
 import io
 import json
@@ -100,6 +101,56 @@ class Service(unittest.TestCase):
         self.people(state="active")
         self.assertEqual(len(self.ask("GET", "/list")[1]["items"]), 1)
 
+    def remove(self, **back):
+        """As the controller does it: with the lock alone, and with `back` the person returns."""
+        with open(self.folder / "people" / "lock") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            self.people(state="removed")
+        if back:
+            with open(self.folder / "people" / "lock") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                self.people(state="active", **back)
+
+    def test_removed_while_a_read_waits(self):
+        """Nothing is selected for a person once Remove has returned."""
+        self.ask("PUT", "/file", b"one", path="a.txt")
+        same = self.store.people.same
+        for method, call, body in (("GET", "/list", None), ("GET", "/file", None),
+                                   ("POST", "/check", b'[{"path": "a.txt", "size": 1}]'), ("PUT", "/file", b"x")):
+            with self.subTest(f"{method} {call}"):
+                self.people(state="active")
+                let_in, replies = threading.Event(), []
+
+                def seen(*who):
+                    same(*who)
+                    let_in.set()
+
+                query = {"path": "" if call == "/list" else "a.txt"}
+                asking = threading.Thread(target=lambda: replies.append(self.ask(method, call, body, **query)[:2]))
+                with patch.object(self.store.people, "same", seen):
+                    with self.store.turn:
+                        asking.start()
+                        self.assertTrue(let_in.wait(10))
+                        self.remove()
+                    asking.join()
+                self.assertEqual(replies, [(409, {"code": "who"})])
+
+    def test_removed_and_taken_back_after_connecting(self):
+        """The activation is the one at the moment the service accepts, not when the request is read."""
+        line = Local(self.folder / "sock")
+        self.addCleanup(line.close)
+        line.connect()
+        end = time.monotonic() + 10
+        while not self.server.open[os.getuid()] and time.monotonic() < end:
+            time.sleep(0.01)
+        self.assertEqual(self.server.open[os.getuid()], 1)
+        self.remove(since="a2")
+        line.request("PUT", "/file?path=a.txt", b"late")
+        reply = line.getresponse()
+        self.assertEqual((reply.status, json.loads(reply.read())), (409, {"code": "who"}))
+        self.assertEqual(list(self.store.files.iterdir()), [])
+        self.assertEqual(self.ask("PUT", "/file", b"new", path="a.txt")[0], 200)
+
     def test_no_names_file_means_nobody(self):
         (self.folder / "people" / "names.json").unlink()
         with patch("sys.stderr", io.StringIO()) as log:
@@ -116,6 +167,13 @@ class Service(unittest.TestCase):
         self.assertEqual([f.get("code") for f in reply["files"]],
                          [None, "exists", "taken", "type", "archive", "skipped", "size", "name"])
         self.assertEqual(reply["files"][1]["who"], "Anna")
+
+    def test_a_check_is_bounded(self):
+        files = [{"path": f"{n}.txt", "size": 1} for n in range(team.PIECE + 1)]
+        self.assertEqual(self.ask("POST", "/check", json.dumps(files))[:2], (409, {"code": "size"}))
+        self.assertEqual(self.ask("POST", "/check", json.dumps(files[1:]))[:2], (200, {"files": [{}] * team.PIECE}))
+        long = [{"path": "x" * team.PIECE_BYTES, "size": 1}]
+        self.assertEqual(self.ask("POST", "/check", json.dumps(long))[:2], (409, {"code": "size"}))
 
     def test_a_refusal_is_read_although_the_bytes_were_on_their_way(self):
         status, reply, _ = self.ask("PUT", "/file", b"x" * 5_000_000, path="a.txt")
@@ -158,7 +216,7 @@ class Service(unittest.TestCase):
             return {}
 
         replies = []
-        with patch.object(self.store, "list", slow):
+        with patch.object(team.Handler, "list", slow):
             threads = [threading.Thread(target=lambda: replies.append(self.ask("GET", "/list")[0]))
                        for _ in range(6)]
             for thread in threads:

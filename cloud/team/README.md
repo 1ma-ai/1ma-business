@@ -38,10 +38,12 @@ file `/var/lib/1ma-names/names.json` says who that is:
 { "7": { "name": "Anna", "state": "active", "since": "any value, new at every activation" } }
 ```
 
-Anyone who is not `active` gets nothing. A change also needs the same `since` as when its request
-came in, checked under a shared lock on `/var/lib/1ma-names/lock`. Whoever removes a person takes
-that lock alone, replaces the names file and releases it; after that nothing of this person takes
-effect. The lock file is never replaced.
+Anyone who is not `active` gets nothing. Every call also needs the same `since` as when its request
+came in. That is checked under a shared lock on `/var/lib/1ma-names/lock`, held while a change is
+made or while what a list, a file or a check answers with is selected; the bytes of a file already
+selected still go out. Whoever removes a person takes that lock alone, replaces the names file and
+releases it; after that nothing of this person takes effect and nothing more is selected for them.
+The lock file is never replaced.
 
 ## Calls
 
@@ -56,6 +58,10 @@ the moment they connect.
 | `PUT /file?path&from&op&chat`  | `version`; `from` is the version it replaces                   |
 | `POST /folder?path&op&chat`    | `{}`                                                           |
 | `DELETE /item?path&op&chat`    | `{}`; the file or folder is in the trash                       |
+
+A check takes at most 100 files and 512 KB of list; more is refused with `size`, and the page asks
+in pieces of 100. Read into memory, the worst list of that size takes 13 MB (measured), so eight at
+work take about 105 MB of the unit's 256 MB.
 
 `op` is one id for everything a person does at once, `chat` is a note for the journal and decides
 nothing. A refusal is `409` with a `code`: `who`, `missing`, `exists` (with the present version, its

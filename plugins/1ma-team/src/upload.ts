@@ -1,4 +1,5 @@
 import type { Checked, Saved } from "./contract.js";
+import { CHECKED_AT_ONCE } from "./limits.js";
 
 export interface Picked {
   /** In the company folder. */
@@ -38,8 +39,11 @@ export async function upload(picked: Picked[], steps: UploadSteps) {
     down ||= answer.code === "unavailable";
   };
 
-  const answers = await steps.check(picked.map(({ path, file }) => ({ path, size: file.size })));
-  picked.forEach((file, index) => sort(file, answers[index]!, () => waiting.push(file)));
+  for (let start = 0; start < picked.length; start += CHECKED_AT_ONCE) {
+    const piece = picked.slice(start, start + CHECKED_AT_ONCE);
+    const answers = await steps.check(piece.map(({ path, file }) => ({ path, size: file.size })));
+    piece.forEach((file, index) => sort(file, answers[index]!, () => waiting.push(file)));
+  }
 
   while (waiting.length || conflicts.length) {
     if (conflicts.length) {

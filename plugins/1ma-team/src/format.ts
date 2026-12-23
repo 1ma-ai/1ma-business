@@ -16,7 +16,12 @@ export function size(bytes: number) {
 }
 
 export const join = (folder: string, name: string) => (folder ? `${folder}/${name}` : name);
-export const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+/** Folder and name of a file, seen from the open folder; the folder as the path line writes it. */
+export const placeFrom = (open: string, path: string): [folder: string, name: string] => {
+  const parts = (path.startsWith(`${open}/`) ? path.slice(open.length + 1) : path).split("/");
+  const name = parts.pop()!;
+  return [parts.join(" / "), name];
+};
 /** The part of the address after the page's own; every segment is still encoded there. */
 export const folderOf = (subPath: string) =>
   subPath

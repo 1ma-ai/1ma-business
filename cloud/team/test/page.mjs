@@ -106,13 +106,23 @@ async function visit(browser, { width }) {
   const row = (name) => rows.filter({ hasText: name });
   const dialog = page.getByRole("dialog");
   const button = (name) => page.getByRole("button", { name, exact: true });
-  const choose = async (files) => {
+  const choose = async (files, item = "Files") => {
     const open = async () => {
       await button("Upload").click();
-      if (!phone) await page.getByRole("menuitem", { name: "Files" }).click();
+      if (!phone) await page.getByRole("menuitem", { name: item }).click();
     };
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), open()]);
     await chooser.setFiles(files);
+  };
+  /** A phone cannot choose a folder, a narrow window on a computer can. */
+  const chooseFolder = (folder) =>
+    phone ? page.locator("[data-picker=folder]").setInputFiles(folder) : choose(folder, "Folder");
+  /** The files a dialog names; every name can be read to its end. */
+  const named = async () => {
+    const names = dialog.getByRole("listitem").locator("p:first-child");
+    for (const name of await names.locator("span:last-child").all())
+      assert.ok(await name.evaluate((one) => one.scrollWidth <= one.clientWidth + 1));
+    return (await names.allTextContents()).toSorted();
   };
   const menu = async (name, item) => {
     await button(`More: ${name}`).click();
@@ -184,37 +194,76 @@ async function visit(browser, { width }) {
     await row("plan.txt").waitFor();
     await titled("Client docs");
     await shot("folder");
-    await page
+    // The sidebar has a "Company files" too.
+    const back = page
       .getByRole("navigation")
-      .getByRole("button", { name: "Company files" })
-      .last()
-      .click();
+      .filter({ has: page.getByRole("heading", { name: "Client docs" }) })
+      .getByRole("button", { name: "Company files" });
+    for (const control of [button("More: plan.txt"), back])
+      assert.equal((await control.boundingBox()).height, phone ? 36 : 28);
+    await back.click();
     await row("notes.txt").waitFor();
     assert.equal(readFileSync(company + "Client docs/plan.txt", "utf8"), "plan");
   });
 
-  if (!phone)
-    await step("a whole folder, without a word about system files", async () => {
-      const [file] = local({
-        "Photos/a.txt": "a",
-        "Photos/2026/b.txt": "b",
-        "Photos/.DS_Store": "x",
-      });
-      await page.locator("[data-picker=folder]").setInputFiles(path.dirname(file));
-      await row("Photos").waitFor();
-      await text("Uploaded").first().waitFor();
-      assert.equal(await dialog.count(), 0);
-      assert.equal(readFileSync(company + "Photos/2026/b.txt", "utf8"), "b");
-      assert.deepEqual(
-        boris("GET", "/list", { path: "Photos" }).items.map(({ name }) => name),
-        ["2026", "a.txt"],
-      );
-      const before = readFileSync(company + "Photos/a.txt", "utf8");
-      await page.locator("[data-picker=folder]").setInputFiles(path.dirname(file));
-      await dialog.getByRole("heading", { name: "Replace 2 files?" }).waitFor();
-      await shot("replace-many");
-      await dialog.getByRole("button", { name: "Cancel" }).click();
-      assert.equal(readFileSync(company + "Photos/a.txt", "utf8"), before);
+  await step("a whole folder, without a word about system files", async () => {
+    // Takes the messages of the steps before away.
+    await page.reload();
+    await row("notes.txt").waitFor();
+    if (!phone) {
+      await button("Upload").click();
+      await page.getByRole("menuitem").first().waitFor();
+      assert.deepEqual(await page.getByRole("menuitem").allInnerTexts(), ["Files", "Folder"]);
+      await shot("upload-menu");
+      await page.keyboard.press("Escape");
+      await page.getByRole("menuitem").first().waitFor({ state: "hidden" });
+    }
+    const [file] = local({
+      "Photos/a.txt": "a",
+      "Photos/2026/b.txt": "b",
+      "Photos/.DS_Store": "x",
+    });
+    await chooseFolder(path.dirname(file));
+    await row("Photos").waitFor();
+    await text("Uploaded").first().waitFor();
+    assert.equal(await dialog.count(), 0);
+    assert.equal(readFileSync(company + "Photos/2026/b.txt", "utf8"), "b");
+    assert.deepEqual(
+      boris("GET", "/list", { path: "Photos" }).items.map(({ name }) => name),
+      ["2026", "a.txt"],
+    );
+    await chooseFolder(path.dirname(file));
+    await dialog.getByRole("heading", { name: "Replace 2 files?" }).waitFor();
+    assert.deepEqual(await named(), ["Photos / 2026 / b.txt", "Photos / a.txt"]);
+    await shot("replace-many");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(readFileSync(company + "Photos/a.txt", "utf8"), "a");
+    const deep = "Pictures for the spring menu and the new price list";
+    const [refusedFile] = local({ "Photos/setup.exe": "MZ", [`Photos/${deep}/old.zip`]: "x" });
+    await chooseFolder(path.dirname(refusedFile));
+    await dialog.getByText("Some files were not added").waitFor();
+    assert.deepEqual(await named(), [`Photos / ${deep} / old.zip`, "Photos / setup.exe"]);
+    await shot("not-added-folder");
+    await close();
+  });
+
+  if (phone)
+    await step("long names", async () => {
+      const deep = "Contracts/Suppliers 2027";
+      const [folder, file] = [
+        "Addenda and price lists signed by both sides",
+        "Milk Farm supply contract with delivery times and payment terms.docx",
+      ];
+      boris("PUT", "/file", { path: `${deep}/${file}` }, "x");
+      boris("POST", "/folder", { path: `${deep}/${folder}` });
+      await page.reload();
+      for (const name of deep.split("/")) await row(name).click();
+      await row(folder).waitFor();
+      await row(file).waitFor();
+      await shot("long-names");
+      await page.goto(server.url + PAGE);
+      await row("notes.txt").waitFor();
     });
 
   await step("replace only what the person has seen", async () => {

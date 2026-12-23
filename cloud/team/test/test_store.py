@@ -146,13 +146,13 @@ class Saves(Base):
         def other():
             try:
                 second.append(self.save(store, "a.txt", b"max", first, MAX))
-            except Refused as refused:
-                second.append(refused.code)
+            except Exception as error:
+                second.append(getattr(error, "code", error))
 
         def link(*args):
             thread = threading.Thread(target=other)
             thread.start()
-            thread.join(0.3)
+            thread.join(1)
             running.append(thread)
             return real(*args)
 
@@ -437,6 +437,7 @@ class Kill(Base):
         "new folder": lambda t, s: s.make_folder(ANNA, "N"),
         "delete a file": lambda t, s: s.delete(ANNA, "A/a.txt"),
         "delete a folder": lambda t, s: s.delete(ANNA, "A"),
+        "delete an empty folder": lambda t, s: s.delete(ANNA, "Empty"),
     }
 
     def dies(self, step, work):
@@ -481,6 +482,7 @@ class Kill(Base):
         store = self.make(name)
         self.save(store, "A/a.txt")
         self.save(store, "A/B/c.txt")
+        store.make_folder(ANNA, "Empty")
         store.db.close()
 
     def seen(self, name):

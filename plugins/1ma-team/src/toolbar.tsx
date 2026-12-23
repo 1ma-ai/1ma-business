@@ -16,13 +16,15 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu.js";
+import { COARSE_POINTER_COMPACT_ROW_HEIGHT_CLASS } from "../components/ui/coarse-pointer-sizing.js";
 import { useIsCompactViewport } from "../components/ui/hooks/use-compact-viewport.js";
 import { usePointerCoarse } from "../components/ui/hooks/use-pointer-coarse.js";
 import { Input } from "../components/ui/input.js";
+import { cn } from "../lib/utils.js";
 import { refusal, strings } from "../strings.js";
 import { changed } from "./changes.js";
 import type { Checked, filesRpc } from "./contract.js";
-import { day, folderOf, join, nameOf } from "./format.js";
+import { day, folderOf, join, placeFrom } from "./format.js";
 import { operation } from "./limits.js";
 import { upload, type Conflict, type NotAdded, type Picked } from "./upload.js";
 
@@ -45,7 +47,10 @@ export function PathLine({ subPath }: PluginNavPanelProps) {
           <span key={index} className="flex min-w-0 shrink items-center gap-1.5">
             <button
               type="button"
-              className="min-w-0 cursor-pointer truncate rounded-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+              className={cn(
+                "min-w-0 cursor-pointer truncate rounded-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none",
+                COARSE_POINTER_COMPACT_ROW_HEIGHT_CLASS,
+              )}
               onClick={() =>
                 navigate.toPluginPanel(PANEL, { subPath: parts.slice(0, index).join("/") })
               }
@@ -251,8 +256,11 @@ function Upload({ folder }: { folder: string }) {
         </DropdownMenu>
       )}
       <Dialog open={question !== null} onOpenChange={(open) => open || question?.answer(false)}>
-        <DialogContent className="sm:max-w-sm">
-          {question && <Replace {...question} />}
+        <DialogContent
+          className="sm:max-w-sm"
+          {...(question?.files.length === 1 ? {} : { "aria-describedby": undefined })}
+        >
+          {question && <Replace {...question} folder={folder} />}
         </DialogContent>
       </Dialog>
       <Dialog open={notAdded.length > 0} onOpenChange={(open) => open || setNotAdded([])}>
@@ -261,7 +269,8 @@ function Upload({ folder }: { folder: string }) {
             <DialogTitle>{strings.notAdded}</DialogTitle>
           </DialogHeader>
           <Names
-            rows={notAdded.map(({ path, code }) => ({ name: nameOf(path), about: refusal(code) }))}
+            folder={folder}
+            rows={notAdded.map(({ path, code }) => ({ path, about: refusal(code) }))}
           />
           <DialogFooter>
             <Button type="button" size="sm" onClick={() => setNotAdded([])}>
@@ -274,9 +283,9 @@ function Upload({ folder }: { folder: string }) {
   );
 }
 
-function Replace({ files, answer }: Question) {
+function Replace({ files, answer, folder }: Question & { folder: string }) {
   const rows = files.map(({ path, saved }) => ({
-    name: nameOf(path),
+    path,
     about: strings.savedBy(saved.who, day(saved.time)),
   }));
   const only = rows.length === 1 ? rows[0] : undefined;
@@ -284,13 +293,13 @@ function Replace({ files, answer }: Question) {
     <>
       <DialogHeader>
         <DialogTitle className="leading-snug break-words">
-          {only ? strings.replaceOne(only.name) : strings.replaceMany(rows.length)}
+          {only
+            ? strings.replaceOne(placeFrom(folder, only.path).filter(Boolean).join(" / "))
+            : strings.replaceMany(rows.length)}
         </DialogTitle>
-        <DialogDescription className={only ? undefined : "sr-only"}>
-          {only ? only.about : strings.replaceMany(rows.length)}
-        </DialogDescription>
+        {only && <DialogDescription>{only.about}</DialogDescription>}
       </DialogHeader>
-      {!only && <Names rows={rows} />}
+      {!only && <Names folder={folder} rows={rows} />}
       <DialogFooter>
         <Button type="button" variant="outline" size="sm" onClick={() => answer(false)}>
           {strings.cancel}
@@ -303,17 +312,25 @@ function Replace({ files, answer }: Question) {
   );
 }
 
-function Names({ rows }: { rows: { name: string; about: string }[] }) {
+function Names({ folder, rows }: { folder: string; rows: { path: string; about: string }[] }) {
   return (
     <ul className="max-h-64 divide-y divide-border overflow-y-auto rounded-md border border-border text-sm">
-      {rows.map(({ name, about }, index) => (
-        <li key={index} className="px-3 py-2">
-          <p className="truncate font-medium" title={name}>
-            {name}
-          </p>
-          <p className="text-xs text-muted-foreground">{about}</p>
-        </li>
-      ))}
+      {rows.map(({ path, about }, index) => {
+        const [above, name] = placeFrom(folder, path);
+        return (
+          <li key={index} className="px-3 py-2">
+            {/* On a long line the folders give way, the file's name stays. */}
+            <p className="flex font-medium" title={above ? `${above} / ${name}` : name}>
+              {above && <span className="min-w-0 truncate">{above}</span>}
+              <span className="max-w-full shrink-0 overflow-hidden text-ellipsis whitespace-pre">
+                {above && " / "}
+                {name}
+              </span>
+            </p>
+            <p className="text-xs text-muted-foreground">{about}</p>
+          </li>
+        );
+      })}
     </ul>
   );
 }

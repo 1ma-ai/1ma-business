@@ -48,5 +48,5 @@
 ["plugins/1ma-team/lib/utils.ts","shadow: [\"lift\", \"banner\"],"],
 ["plugins/1ma-team/src/list.tsx","<ul className=\"divide-y divide-border rounded-md border border-border text-sm\">"],
 ["plugins/1ma-team/src/toolbar.tsx","<ul className=\"max-h-64 divide-y divide-border overflow-y-auto rounded-md border border-border text-sm\">"],
-["plugins/1ma-team/src/toolbar.tsx","className=\"min-w-0 cursor-pointer truncate rounded-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none\""]
+["plugins/1ma-team/src/toolbar.tsx","\"min-w-0 cursor-pointer truncate rounded-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none\","]
 ]
