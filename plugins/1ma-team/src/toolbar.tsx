@@ -1,6 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { useBbNavigate, useRpc, type PluginNavPanelProps } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbSeparator,
+} from "../components/ui/breadcrumb.js";
 import { Button } from "../components/ui/button.js";
 import {
   Dialog,
@@ -20,6 +27,8 @@ import { COARSE_POINTER_COMPACT_ROW_HEIGHT_CLASS } from "../components/ui/coarse
 import { useIsCompactViewport } from "../components/ui/hooks/use-compact-viewport.js";
 import { usePointerCoarse } from "../components/ui/hooks/use-pointer-coarse.js";
 import { Input } from "../components/ui/input.js";
+import { ResourceDetailCollection } from "../components/ui/resource/detail-shell.js";
+import { SettingsListItem, SettingsListRows } from "../components/ui/settings-section.js";
 import { cn } from "../lib/utils.js";
 import { refusal, strings } from "../strings.js";
 import { changed } from "./changes.js";
@@ -37,31 +46,39 @@ export function PathLine({ subPath }: PluginNavPanelProps) {
   const parts = folderOf(subPath).split("/").filter(Boolean);
   const steps = [strings.title, ...parts];
   return (
-    <nav className="flex min-w-0 items-center gap-1.5 text-sm">
-      {steps.map((name, index) =>
-        index === parts.length ? (
-          <h1 key={index} className="min-w-0 truncate font-semibold">
-            {name}
-          </h1>
-        ) : (
-          <span key={index} className="flex min-w-0 shrink items-center gap-1.5">
-            <button
-              type="button"
-              className={cn(
-                "min-w-0 cursor-pointer truncate rounded-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none",
-                COARSE_POINTER_COMPACT_ROW_HEIGHT_CLASS,
-              )}
-              onClick={() =>
-                navigate.toPluginPanel(PANEL, { subPath: parts.slice(0, index).join("/") })
-              }
-            >
-              {name}
-            </button>
-            <span className="text-muted-foreground">/</span>
-          </span>
-        ),
-      )}
-    </nav>
+    <Breadcrumb className="min-w-0">
+      <BreadcrumbList className="flex-nowrap sm:gap-1.5">
+        {steps.map((name, index) =>
+          index === parts.length ? (
+            <BreadcrumbItem key={index} className="min-w-0">
+              <h1 className="truncate font-semibold text-foreground">{name}</h1>
+            </BreadcrumbItem>
+          ) : (
+            <Fragment key={index}>
+              <BreadcrumbItem className="min-w-0">
+                <BreadcrumbLink
+                  asChild
+                  className={cn(
+                    "cursor-pointer truncate rounded-sm font-semibold focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none",
+                    COARSE_POINTER_COMPACT_ROW_HEIGHT_CLASS,
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate.toPluginPanel(PANEL, { subPath: parts.slice(0, index).join("/") })
+                    }
+                  >
+                    {name}
+                  </button>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator>/</BreadcrumbSeparator>
+            </Fragment>
+          ),
+        )}
+      </BreadcrumbList>
+    </Breadcrumb>
   );
 }
 
@@ -141,10 +158,10 @@ function NewFolder({ folder }: { folder: string }) {
               )}
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" size="sm" onClick={() => show(false)}>
+              <Button type="button" variant="outline" onClick={() => show(false)}>
                 {strings.cancel}
               </Button>
-              <Button type="submit" size="sm" disabled={busy}>
+              <Button type="submit" disabled={busy}>
                 {strings.create}
               </Button>
             </DialogFooter>
@@ -273,7 +290,7 @@ function Upload({ folder }: { folder: string }) {
             rows={notAdded.map(({ path, code }) => ({ path, about: refusal(code) }))}
           />
           <DialogFooter>
-            <Button type="button" size="sm" onClick={() => setNotAdded([])}>
+            <Button type="button" onClick={() => setNotAdded([])}>
               {strings.close}
             </Button>
           </DialogFooter>
@@ -301,10 +318,10 @@ function Replace({ files, answer, folder }: Question & { folder: string }) {
       </DialogHeader>
       {!only && <Names folder={folder} rows={rows} />}
       <DialogFooter>
-        <Button type="button" variant="outline" size="sm" onClick={() => answer(false)}>
+        <Button type="button" variant="outline" onClick={() => answer(false)}>
           {strings.cancel}
         </Button>
-        <Button type="button" size="sm" onClick={() => answer(true)}>
+        <Button type="button" onClick={() => answer(true)}>
           {strings.replace}
         </Button>
       </DialogFooter>
@@ -314,14 +331,15 @@ function Replace({ files, answer, folder }: Question & { folder: string }) {
 
 function Names({ folder, rows }: { folder: string; rows: { path: string; about: string }[] }) {
   return (
-    <ul className="max-h-64 divide-y divide-border overflow-y-auto rounded-md border border-border text-sm">
-      {rows.map(({ path, about }, index) => (
-        <li key={index} className="px-3 py-2">
-          <p className="font-medium break-words">{placeFrom(folder, path)}</p>
-          <p className="text-xs text-muted-foreground">{about}</p>
-        </li>
-      ))}
-    </ul>
+    <ResourceDetailCollection className="max-h-80 overflow-y-auto">
+      <SettingsListRows>
+        {rows.map(({ path, about }, index) => (
+          <div key={index} className="px-3 py-2">
+            <SettingsListItem title={placeFrom(folder, path)} description={about} />
+          </div>
+        ))}
+      </SettingsListRows>
+    </ResourceDetailCollection>
   );
 }
 
