@@ -43,14 +43,14 @@ def p(text, use=None, at=0, more=""):
     return f"<w:p><w:pPr>{about}{more}</w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>"
 
 
-def word(body, numbering, styles=STYLES, start=""):
+def word(body, numbering, styles=STYLES, start="", document=f"<w:document {W}><w:body>%s</w:body></w:document>"):
     """A Word file; `start` stands before the root of the numbering."""
     texts = {
         "_rels/.rels": f'<Relationships xmlns="{LINKS}"><Relationship Id="a" Type="{OFFICE}/officeDocument" Target="word/document.xml"/></Relationships>',
         "word/_rels/document.xml.rels": f'<Relationships xmlns="{LINKS}">'
         + "".join(f'<Relationship Id="{name}" Type="{OFFICE}/{name}" Target="{name}.xml"/>' for name in ("numbering", "styles"))
         + "</Relationships>",
-        "word/document.xml": f"<w:document {W}><w:body>{body}</w:body></w:document>",
+        "word/document.xml": document % body,
         "word/numbering.xml": f"{start}<w:numbering {W}>{numbering}</w:numbering>",
         "word/styles.xml": f"<w:styles {W}>{styles}</w:styles>",
     }
@@ -209,6 +209,15 @@ class Numbers(unittest.TestCase):
     def test_signs_of_xml(self):
         self.lines(word(p("x", 1), rules(level(0, "&lt;§&amp;%1&gt;"))), "<§&1> x")
         self.lines(word(p("x", 1).replace("<w:p>", "<w:p w:rsidR='\"a>'>"), rules(level(0))), "1. x")
+
+    def test_another_prefix(self):
+        """Pandoc reads a document only if its root declares `w`, and then the numbers may use it anywhere."""
+        body, other = p("x", 1).replace("w:", "x:"), W.replace(":w=", ":x=")
+        root = f"<x:document {other} %s><x:body>%%s</x:body></x:document>"
+        self.lines(word(body * 2, rules(level(0, "№ %1")), document=root % W), "№ 1 x", "№ 2 x")
+        for read_it in (before, text):
+            with self.assertRaises(subprocess.CalledProcessError):
+                read_it(word(body, rules(level(0)), document=root % ""))
 
     def test_broken_rules(self):
         """The document is read as before, whatever is wrong with the parts that hold the rules."""
