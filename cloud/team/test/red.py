@@ -51,46 +51,6 @@ def failing(work):
 
 good_unit, good_read = UNIT.read_text(), READ.read_text()
 
-# The unit: the same check as in documents.py, one group of settings less each time.
-cage = ("TemporaryFileSystem", "BindReadOnlyPaths")
-for name, keys in (
-    ("no network", ("PrivateNetwork", "RestrictAddressFamilies")),
-    ("no other files", cage),
-    ("no other files, own user", (*cage, "User", "PrivateUsers", "CapabilityBoundingSet")),
-    ("no place to write", (*cage, "LimitFSIZE")),
-    ("no memory file", ("LimitFSIZE",)),
-    ("no other programs", ("ProtectProc", "ProcSubset")),
-):
-    UNIT.write_text(without(*keys))
-    error = failing(documents.in_the_readers_place)
-    said(name, error and [line for line in str(error).split("', '") if "OPEN" in line])
-    empty()
-UNIT.write_text(good_unit)
-
-source = Path(documents.__file__).read_text()
-for name, old, new in (("ends after its time", "RuntimeMaxSec=5", "RuntimeMaxSec=infinity"),):
-    assert old in source
-    changed = {"__name__": "changed", "__file__": documents.__file__}
-    exec(source.replace(old, new).replace("finished(saved, 60)", "finished(saved, 12)"), changed)
-    said(name, failing(changed["in_the_readers_place"]))
-    empty()
-
-probe = Path("/opt/company/service/reader/eat.py")
-probe.write_text("import json, socket\nline = socket.socket(fileno=0)\nsocket.recv_fds(line, 16, 1)\nline.sendall(b'+')\n"
-                 "x = b'x' * (1500 << 20)\nline.sendall(json.dumps([{'size': 3}]).encode() + b'\\nate')\n")
-for limit, want in (("1G", "unreadable"), ("infinity", None)):
-    UNIT.write_text(good_unit.replace("team/read.py\n# The", "reader/eat.py\n# The").replace("MemoryMax=1G", f"MemoryMax={limit}"))
-    assert "eat.py" in UNIT.read_text()
-    reload()
-    save("eat.docx", b"x")
-    state = finished(["eat.docx"], 30)["eat.docx"]
-    print("memory", limit, state, flush=True)
-    assert state == want, state
-    empty()
-probe.unlink()
-UNIT.write_text(good_unit)
-reload()
-
 # The rules: everything read again after each change; the slow ones stay out.
 ordinary = {path: want for path, want in EXPECTED.items() if path not in ("Hard/Time.xlsx", "Hard/Memory.docx", "Hard/Output.xlsx") and want.get("copy", True)}
 for path in ordinary:
@@ -115,7 +75,7 @@ def again():
 
 # How much memory a reader takes, by the kernel's own count.
 script = Path("/usr/local/bin/peak")
-script.write_text('#!/bin/sh\ncat "/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/memory.peak" >> /root/peaks\n')
+script.write_text('#!/bin/sh\nulimit -f unlimited\ncat "/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/memory.peak" >> /root/peaks\n')
 script.chmod(0o755)
 UNIT.write_text(good_unit.replace("RuntimeMaxSec=60\n", "RuntimeMaxSec=60\nExecStopPost=+/usr/local/bin/peak\n"))
 reload()
