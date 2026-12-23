@@ -7,6 +7,7 @@ import fs, {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -19,9 +20,15 @@ import {
   caddyfile,
   completes,
   dropTokens,
+  ensureAccount,
   everybody,
+  limits,
+  margin,
   sound,
+  turn,
+  unit,
   valid,
+  within,
 } from "../people.mjs";
 
 test("private start, public door and tombstones have separate conditions", () => {
@@ -69,7 +76,7 @@ const made = (state, n = 1) => ({
   ...(["removed", "erasing", "erased"].includes(state) && { removedAt: 1, eraseAt: 2 }),
 });
 
-test("exactly the people who may run have an address, and a broken entry only loses its own", () => {
+test("exactly the people who may run or were removed have an address, and a broken entry only loses its own", () => {
   const people = {
     adding00: made("adding", 1),
     active00: made("active", 2),
@@ -80,13 +87,25 @@ test("exactly the people who may run have an address, and a broken entry only lo
     stateles: {},
     "x.example {\n}\nhttps://y": made("active", 6),
   };
-  const sites = caddyfile("team.example", people).match(/^https:.*$/gm);
+  const file = caddyfile("team.example", people);
+  const sites = file.match(/^https:.*$/gm);
   assert.deepEqual(sites, [
     "https://team.example {",
     "https://adding00.team.example {",
     "https://active00.team.example {",
     "https://renewed0.team.example {",
+    "https://removed0.team.example {",
   ]);
+  const block = (name) => file.split(`https://${name} {\n`)[1].split("\n}")[0];
+  // The entrance's own process never stands behind the address of somebody who may run.
+  const entry = " reverse_proxy unix//run/1ma-entry.sock";
+  assert.equal(block("removed0.team.example"), " rewrite * /ended\n" + entry);
+  assert.equal(
+    block("team.example"),
+    " @other not path /join /team\n respond @other 404\n" + entry,
+  );
+  for (const slug of ["adding00", "active00", "renewed0"])
+    assert.ok(!block(slug + ".team.example").includes("1ma-entry"));
 });
 
 test("only an entry the helper wrote itself is acted on", () => {
@@ -300,7 +319,48 @@ test("the root helper itself never looks into a home", () => {
   assert.deepEqual(seen, []);
 });
 
-test("a person without plugins gets a link; a folder that hides a token refuses it", () => {
+test("an operation that waited for its turn ends before its unit does", () => {
+  const file = readFileSync(join(import.meta.dirname, "../1ma-people@.service"), "utf8");
+  const minutes = Number(/^RuntimeMaxSec=(\d+)min$/m.exec(file)[1]);
+  const own = Object.values(limits).reduce((sum, limit) => sum + limit, 0);
+  assert.ok(
+    margin >= 10 && turn + own + margin <= minutes * 60,
+    "an operation can outlive its unit",
+  );
+  assert.equal(unit, minutes * 60);
+  // One server ahead that takes all its time refuses nobody.
+  assert.ok(turn >= limits.start, "the turn is shorter than one start");
+});
+
+test("an account lookup that runs into the limit of its step is no answer", async () => {
+  const bin = mkdtempSync(join(tmpdir(), "people-"));
+  const log = join(bin, "log");
+  const program = (name, lines) =>
+    writeFileSync(join(bin, name), `#!/bin/sh\n${lines}\n`, { mode: 0o755 });
+  for (const name of ["groupadd", "useradd"]) program(name, `echo ${name} >> ${log}`);
+  const path = process.env.PATH;
+  process.env.PATH = bin + ":" + path;
+  try {
+    for (const [held, getent, id] of [
+      ["getent", "exec sleep 5", "exit 1"],
+      ["id", "echo example:x:20001:", "exec sleep 5"],
+    ]) {
+      program("getent", getent);
+      program("id", id);
+      const began = Date.now();
+      await assert.rejects(
+        within(1, () => ensureAccount("example", { n: 1 })),
+        { code: "ETIMEDOUT", syscall: "spawnSync " + held },
+      );
+      assert.ok(Date.now() - began < 3000, held + " holds the step");
+      assert.ok(!existsSync(log), held + " passes for a missing account");
+    }
+  } finally {
+    process.env.PATH = path;
+  }
+});
+
+test("a person without plugins gets a link; a folder that hides a token refuses it", async () => {
   const data = join(newHome(), "data");
   dropTokens(data, []);
   const plugins = join(data, "plugins");
@@ -330,7 +390,8 @@ test("a person without plugins gets a link; a folder that hides a token refuses 
   }
   dropTokens(data, []);
   assert.deepEqual(left(tokens), []);
-  assert.throws(() => dropTokens(data, ["sh", "-c", "exec sleep 3"], 200), { signal: "SIGKILL" });
+  const slow = () => dropTokens(data, ["sh", "-c", "exec sleep 3"]);
+  await assert.rejects(within(0.2, slow), { signal: "SIGKILL" });
 });
 
 test("only a list without sign-ins passes for a finished new link", () => {

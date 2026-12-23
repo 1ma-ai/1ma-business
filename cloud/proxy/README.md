@@ -61,7 +61,7 @@ Bots keep their 2 MiB body limit. Employees can send 16 MiB including attachment
 
 ## Private key management
 
-Root uses HTTP over `/run/1ma-proxy/admin.sock`. `GET /state` returns `{provider, connected, lastRefused}`. The last definitive key result is read from the ledger. `POST /key` takes `{"key":"…"}` and returns an empty 204 on save, 422 if verification failed or 429 if the monthly limit prevented verification. A failed check leaves the saved key untouched. The controller sends a key only for the owner’s `1ma cloud ai-key <company>` operation. Never include a key in arguments or diagnostics.
+Root uses HTTP over `/run/1ma-proxy/admin.sock`. `GET /state` returns `{provider, connected, lastRefused, limitReached}`. The first two flags are about the saved key: `lastRefused` is its last definitive result in the ledger, where a refused check of another key does not count. `limitReached` is true when a chat without `max_tokens` would now get 402. `POST /key` takes `{"key":"…"}` and returns an empty 204 on save, 422 if the key has no valid form or the vendor refused it, 429 if the monthly limit prevented the check and 503 if the check failed for any other reason. A failed check leaves the saved key untouched. The controller sends a key only for the owner’s `1ma cloud ai-key <company>` operation. The people helper sends the one an administrator saves on the Team page. Never include a key in arguments or diagnostics.
 
 ## Enrollment
 

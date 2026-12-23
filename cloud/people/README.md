@@ -11,10 +11,23 @@ command arguments and logs.
 | admin (root) | name for a new administrator or slug for an existing person | slug, invite                                   |
 | admin (root) | clear set to true before a handover                         | none                                           |
 | redeem       | invite                                                      | slug, code, session for the administrator only |
-| list         | session                                                     | admin, people                                  |
+| list         | session                                                     | admin, people, key                             |
 | add          | session, name                                               | slug, invite                                   |
-| link         | session, slug                                               | slug, invite                                   |
+| link         | session, slug, standing                                     | slug, invite                                   |
 | remove       | session, slug                                               | none                                           |
+| open         | session                                                     | slug, code of the administrator                |
+| key          | session, key                                                | none                                           |
+
+In `list` a person is the registry's entry with `slug` and `standing`: `invited`
+(nobody has used their last link yet), `joined` or `removed`. `key` is the gateway's `/state`, or null while the
+gateway does not answer. The verb `key` hands a new AI key to the gateway, which
+checks it with the vendor for up to minutes; the helper holds no lock meanwhile
+and keeps nothing. Its own failures are `Key refused` and `Limit reached`.
+
+A link or session that is no good is denied before the helper takes a lock.
+`link` also finishes adding a person whose first start failed. It ends the
+person's sign-ins. `standing` is what the sender saw in the list: when it is no
+longer so, `link` refuses with `Changed` and changes nothing.
 
 Only one administrator can hold the Team session. Calling admin again for that
 person performs the same reset as link. The entrance must finish enrollment
@@ -22,10 +35,25 @@ before calling admin after a handover. Dates are Unix milliseconds.
 
 The registry and link hashes in `/var/lib/1ma-people` survive in-place recovery.
 The helper takes a shared nonblocking lock on the backup directory, except for
-remove. Changes to the registry and links use a separate short directory lock.
+remove and key. Changes to the registry and links use a separate short directory lock.
+Operations other than list, remove and key run one at a time. The next one waits
+for its turn before it takes the backup lock, so it holds up no backup and no
+update. Whatever an operation waits for once it has its turn has a limit
+(`limits` in `people.mjs`), 195 seconds together. The wait for the turn is what
+is left of the unit's five minutes with 10 seconds to spare: 95 seconds.
+Eight at once, the most the entrance sends, take 5 to 15 seconds each; if they
+are all slow, the last one is told to try again.
+
+Who asks on the socket keeps their side of it open until the answer comes. Its
+end means that the sender has gone: an operation that still waits for its turn
+is then not carried out, and one that has begun is finished. The entry ends it
+when the browser's request ends; Caddy notices a connection that was lost
+without a word after a minute.
+
 The boot and daily sweep completes unfinished transitions. An interrupted
-operation can leave a person active without a recoverable invite. Use link
-(or admin for the administrator) to issue a fresh one.
+operation can leave a person active without a recoverable invite, and an answer
+that the entry held when it stopped is lost, whether or not its operation was
+finished. Use link (or admin for the administrator) to issue a fresh one.
 
 The helper acts only on registry entries of the form it writes itself, whose
 number no other entry holds. Any other entry is left in the file and unused, and
@@ -71,10 +99,10 @@ stays stopped until an operator removes that link. A new link ends sign-ins; it
 does not clean a 1ma that somebody else has programmed, for example with a
 plugin that lets them in again.
 
-Deleting the tokens of a renewed server may take 30 seconds. An operation waits
-up to 90 seconds for a new or renewed server, then up to 30 for its sign-ins to
-end. Backups and updates wait for no more than that. People
-who are already active are never waited for.
+To stop a renewed server and delete its tokens may take 30 seconds. An operation
+waits up to 90 seconds for a new or renewed server, then up to 30 for its
+sign-ins to end. Backups and updates wait for no more than the 195 seconds of
+`limits`. People who are already active are never waited for.
 
 `access.mjs` is what the helper runs in a person's unit, `tokens.mjs` what it
 runs as the person while that unit is stopped, and `agent` starts their
@@ -91,8 +119,10 @@ yet; until `/etc/1ma-web` exists the helper leaves it alone.
 
 The helper writes `/etc/1ma-web/Caddyfile` from the registry on every change of
 people and in the boot and daily sweep. Everybody who may run gets one block:
-`https://<slug>.<host>` leads to their door. `<host>` itself and the internal
-paths of a person's 1ma answer 404. A request for any other name under one of
+`https://<slug>.<host>` leads to their door. The address of a removed person
+shows one page, "Your access has ended", until their files are erased. `<host>`
+has `/join` and `/team`; everything else there and the internal paths of a
+person's 1ma answer 404. A request for any other name under one of
 these certificates gets Caddy's empty 200 and reaches nobody.
 Caddy gets a certificate for exactly the names in the file, over port 443, and
 keeps it in `/var/lib/1ma-web`. A wildcard block would need a wildcard
@@ -124,6 +154,22 @@ sign-in cookie or nobody. This is everything bb reads to decide who asks:
 | `/internal*`, `/install.sh`                                                        | 404: for machines, not for a browser                                                            |
 
 A plugin's route that asks for no sign-in, such as a webhook, stays open to everybody.
+
+### The join page and the Team page
+
+`cloud/web/entry.mjs` runs as `1ma-entry` behind `/run/1ma-entry.sock`, which
+only Caddy can open. It draws the pages (`page.mjs`) and passes what their
+buttons ask to `/run/1ma-people.sock`. It has no storage, no network and no other
+socket. systemd holds the socket, so requests wait while the process starts anew.
+`install` writes the company's name for it to `/etc/1ma-people/company`.
+
+The token of a link stands after `#`, so it comes only with the button "Open".
+Opening a page asks the helper nothing. A POST needs the exact `Origin` of
+`<host>`, because everybody's 1ma is the same site for the browser. The Team
+session is the cookie `__Host-team`, and it lasts as long as in the helper: 30 days.
+A new link names the `standing` of the row that was pressed; anything but the
+three values is denied. At most eight requests are with the helper at once: each
+is a process, and has its place until that process ends.
 
 That one person's page cannot act in another person's 1ma rests on bb: their
 addresses are one site for the browser, so it sends the cookie, and bb refuses

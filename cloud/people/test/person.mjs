@@ -44,7 +44,12 @@ const proof = async (name, action) => {
   console.log("proved: " + name);
 };
 
+// A new link is about a person as the list shows them.
 async function people(request, refused = false) {
+  if (request.verb === "link" && !request.standing) {
+    const { people: all } = await people({ verb: "list", session: request.session });
+    request.standing = all.find(({ slug }) => slug === request.slug)?.standing;
+  }
   const running = run(root + "/bin/node", [root + "/cloud/people/people.mjs"]);
   running.child.stdin.end(JSON.stringify(request) + "\n");
   const reply = JSON.parse((await running).stdout);
@@ -244,6 +249,10 @@ async function chat(slug, cookie, text) {
 
 const answers = async (slug, cookie) =>
   (await door(slug, "/api/v1/threads", { cookie })).status === (cookie ? 200 : 401);
+const ended = async (slug) => {
+  const { status, text } = await door(slug, "/");
+  return status === 403 && text.includes("Your access has ended");
+};
 const sweep = () => {
   // systemd counts starts, and the proofs sweep more often than the timer.
   systemctl("reset-failed", "1ma-people-sweep.service");
@@ -280,10 +289,11 @@ function certificates() {
 async function openBrowser() {
   const { chromium } = await import(process.env.TMPDIR + "/node_modules/playwright/index.mjs");
   const chrome = await chromium.launch({
+    executablePath: process.env.TMPDIR + "/browser",
     chromiumSandbox: false,
     // Its pages run without root's rights and cannot use our private folder.
     env: { ...process.env, TMPDIR: "/tmp" },
-    args: ["--host-resolver-rules=MAP *." + host + " 127.0.0.1"],
+    args: [`--host-resolver-rules=MAP *.${host} 192.0.2.1,MAP ${host} 192.0.2.1`],
   });
   return chrome.newContext({ ignoreHTTPSErrors: true });
 }
@@ -909,15 +919,15 @@ async function twoPeople() {
       }),
     );
     assert.ok(await Promise.race([closed, sleep(1000)]), "the open WebSocket lives");
-    await assert.rejects(door(slug, "/"), /alert/, "the address still leads somewhere");
-    await assert.rejects(page.evaluate(() => fetch("/api/v1/threads")));
+    assert.ok(await ended(slug), "the address still leads somewhere");
+    assert.equal(await page.evaluate(async () => (await fetch("/api/v1/threads")).status), 403);
     assert.ok(await answers(boss, bossCookie));
   });
 
   await proof("a removed person whose entry has no name does not come back", () =>
     untouched(
       (db) => delete db.people[slug].name,
-      () => people({ verb: "link", slug, session }, true),
+      () => people({ verb: "link", slug, session, standing: "removed" }, true),
     ),
   );
 
@@ -941,13 +951,30 @@ async function twoPeople() {
     try {
       await people({ verb: "link", slug, session }, true);
       assert.ok(await answers(boss, bossCookie));
-      await assert.rejects(door(slug, "/"), /alert/);
+      assert.ok(await ended(slug));
       await assert.rejects(sweep());
     } finally {
       renameSync(socket + ".away", socket);
     }
     await sweep();
     await until("address after the sweep", 30000, () => answers(slug));
+  });
+
+  const { pages } = await import("./pages.mjs");
+  const browser = context.browser();
+  await pages({
+    proof,
+    until,
+    people,
+    access,
+    door,
+    systemctl,
+    root,
+    host,
+    addressOf,
+    browser,
+    boss,
+    slug,
   });
 }
 

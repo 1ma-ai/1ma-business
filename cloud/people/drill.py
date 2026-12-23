@@ -383,8 +383,12 @@ def change(name, edit):
     path.write_text(json.dumps(data))
 
 
+def standing(slug):
+    return next(p["standing"] for p in request("list",session=session)["people"] if p["slug"] == slug)
+
+
 def relink(slug):
-    return request("link",session=session,slug=slug)["invite"]
+    return request("link",session=session,slug=slug,standing=standing(slug))["invite"]
 
 
 def digest(key):
@@ -610,8 +614,12 @@ def life():
     print("remove during recovery",flush=True)
     lock = os.open("/var/lib/1ma-backup",os.O_RDONLY)
     fcntl.flock(lock,fcntl.LOCK_EX)
+    # A link that works, put there by hand: asking for one would end the open socket.
+    good = digest("good")
+    until = time.time() * 1000 + 600000
+    change("links",lambda db: db["invites"].update({b: dict(hash=digest(good),until=until)}))
     for verb in ["list","add","link","admin","redeem"]:
-        reply = request(verb,session=session,slug=b,refused=True)
+        reply = request(verb,session=session,slug=b,invite=good,refused=True)
         assert reply["error"] == "Updating, try again in a few minutes"
     request("remove",session=session,slug=b)
     os.close(lock)
@@ -647,7 +655,7 @@ def life():
     request("remove",session=session,slug=b)
     request("redeem",invite=old,refused=True)
     change("registry",lambda db: db["people"][b].update(eraseAt=0))
-    request("link",session=session,slug=b,refused=True)
+    request("link",session=session,slug=b,standing="removed",refused=True)
     (payers / digest("left behind")).write_text(b)
     sweep()
     assert not mapped(b)
@@ -702,6 +710,8 @@ console.log = (...args) => {step(); log(...args);};
             data = dict(verb=verb,session=session,name="Example",slug=a if verb == "admin" else active)
             if verb == "redeem":
                 data.update(invite=relink(active))
+            if verb == "link":
+                data.update(standing=standing(active))
             before = set(json.loads((state/"registry.json").read_text())["people"])
             result = subprocess.run([node[0],"--import",hook,node[1]],input=json.dumps(data)+"\n",text=True,
                                     stdout=subprocess.PIPE,env=dict(os.environ,INTERRUPT=str(n)))

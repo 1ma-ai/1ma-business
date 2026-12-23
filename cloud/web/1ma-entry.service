@@ -1,0 +1,20 @@
+[Unit]
+Description=1ma join and Team pages
+StartLimitIntervalSec=0
+[Service]
+User=1ma-entry
+Group=1ma-entry
+ExecStart=/opt/company/service/bin/node /opt/company/service/cloud/web/entry.mjs
+Restart=always
+RestartSec=1
+CapabilityBoundingSet=
+TimeoutStopSec=5
+LimitCORE=0
+MemoryMax=256M
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+PrivateNetwork=true
+NoNewPrivileges=true
+RestrictAddressFamilies=AF_UNIX
