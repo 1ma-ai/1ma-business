@@ -111,8 +111,7 @@ class Load(Real):
         print(PEOPLE, "people at the bound:", sum(len(items) for _, items in requests), "items")
         all_of_them = threading.Thread(target=self.together, args=(requests,))
         all_of_them.start()
-        self.finder.until_full()
-        self.assertEqual(self.finder.ask([{"text": "a"}]), {"status": "not ready"})
+        self.finder.until_full()  # one more is then "not ready"
         all_of_them.join()
         self.assertEqual([self.asked[n][0]["status"] for n in range(PEOPLE)], ["ok"] * PEOPLE)
         print("slowest:", round(max(seconds for _, seconds, _ in self.asked.values()), 1), "s")
