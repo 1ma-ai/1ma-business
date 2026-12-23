@@ -139,5 +139,5 @@ are among them; check that list again whenever the version of an agent changes.
 
 `pnpm run test:scripts` runs the tests in `test/`. `test/drill.sh` needs a disposable VM: the units,
 a disk with quotas, employees as OS users, an invented company of a hundred documents
-(`test/company.py`), Word's numbers (`test/numbers.py`: made-up contracts, and files of Word itself in
+(`test/company.py`), Word's numbers (`test/word_numbers.py`: made-up contracts, and files of Word itself in
 `test/word-numbers/`), and the page in a real 1ma. The job `company-files` of `ci.yml` runs it.

@@ -1,6 +1,6 @@
 import importlib.util, shutil, sys
 sys.path.insert(0, "cloud/team/test")
-spec = importlib.util.spec_from_file_location("ours", "cloud/team/test/numbers.py")
+spec = importlib.util.spec_from_file_location("ours", "cloud/team/test/word_numbers.py")
 ours = importlib.util.module_from_spec(spec); 
 folder = sys.argv[1]; sys.argv[1:] = ["x"]
 spec.loader.exec_module(ours)

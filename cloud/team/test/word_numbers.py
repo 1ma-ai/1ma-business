@@ -1,6 +1,6 @@
 """The numbers that Word puts in front of paragraphs, in the text of a document. Run by drill.sh.
 
-`numbers.py <folder with pandoc>`: made-up contracts (contracts.py), files of Word itself with the numbers
+`word_numbers.py <folder with pandoc>`: made-up contracts (contracts.py), files of Word itself with the numbers
 that Word shows (word-numbers/), and small documents for one rule each.
 """
 import json

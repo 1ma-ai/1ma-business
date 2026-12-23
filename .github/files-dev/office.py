@@ -3,7 +3,7 @@ import importlib.util, json, shutil, subprocess, sys, unittest
 from pathlib import Path
 pandoc, out = sys.argv[1], Path(sys.argv[2])
 sys.argv[1:] = [pandoc]
-spec = importlib.util.spec_from_file_location("ours", "cloud/team/test/numbers.py")
+spec = importlib.util.spec_from_file_location("ours", "cloud/team/test/word_numbers.py")
 ours = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ours)
 import read
@@ -31,14 +31,17 @@ def names():
         frame = frame.f_back
 ours.text = keep
 unittest.main(ours, argv=["x"], exit=False)
+ours.text = real
+def plainly(path):
+    return real(path)
 for name in ("cn-1-labels-word365", "numbering-linked-level-other-style", "numbering-shared-abstract-styles", "numbering-stories", "numbering-unlinked-level-claim"):
     shutil.copy(f"cloud/team/test/word-numbers/{name}.docx", made)
-    given[name] = real(made / f"{name}.docx")
+    given[name] = plainly(made / f"{name}.docx")
 for kind, legal in (("legal over 01", "<w:isLgl/>"), ("no legal over 01", "")):
     file = ours.word(ours.p("x", 1) + ours.p("y", 1, 1), ours.rules(ours.level(0, form="decimalZero") + ours.level(1, more=legal)))
     with open(made / f"{kind}.docx", "wb") as copy:
         file.seek(0); shutil.copyfileobj(file, copy)
-    given[kind] = real(made / f"{kind}.docx")
+    given[kind] = plainly(made / f"{kind}.docx")
 def office(form, source, target):
     subprocess.run(["soffice", "--headless", "--convert-to", form, "--outdir", target, *source], check=True, stdout=subprocess.DEVNULL)
 office("txt:Text (encoded):UTF8", sorted(made.glob("*.docx")), out / "made-txt")
