@@ -22,6 +22,10 @@ class Names(unittest.TestCase):
         self.assertEqual(hidden("(Петрова-Лось)", "етрова-Ло"), ["Петрова-Лось"])
         self.assertEqual(hidden("file_Петров_1.pdf", "file_Петров"[5:]), ["Петров"])
 
+    def test_signs_are_no_part_of_a_name(self):
+        """The models return them now and then, beside a name and alone."""
+        self.assertEqual(hidden("«Гайфуллин» - Зотова.", "«Гайфуллин»", "-", "Зотова."), ["Гайфуллин", "Зотова"])
+
     def test_initials_go_with_their_name(self):
         for text, name, whole in [
             ("для И. С. Петрова", "Петрова", "И. С. Петрова"),

@@ -136,17 +136,18 @@ class Repeats(Asks):
         def seconds(count):
             letters = "абвгдежзик"
             names = ["Ы" + "".join(letters[int(d)] for d in f"{i:04}") for i in range(count)]
-            text = " ".join(names[i % count] for i in range(60_000))
+            text = " ".join(names[i % count] for i in range(70_000))  # 420,000 characters
             repeats = finder.Repeats()
             for name in names:
                 repeats.learn(name, [(0, len(name), "PERSON")])
             start = time.perf_counter()
             found, _ = repeats.find(text, 0, len(text))
-            self.assertEqual(len(found), 60_000)
+            self.assertEqual(len(found), 70_000)
             return time.perf_counter() - start
 
         few, many = (statistics.median(seconds(count) for _ in range(5)) for count in (20, 2000))
         self.assertLess(many, 2 * few)
+        self.assertLess(many, 60)
 
 
 class Identifiers(Asks):

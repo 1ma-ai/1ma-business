@@ -1,6 +1,7 @@
 """What the finder finds in the used texts, counted as the gate counts, and what it must leave alone.
 
-The people in these texts are invented. `measured` marks the names the measurement of December 2026 found."""
+The people in these texts are invented. `measured` marks the names the measurement of December 2026 found.
+It passed over single letters, so it counted «А. Щ.» as found although no model had returned it: that name has no mark."""
 
 import json
 import unittest

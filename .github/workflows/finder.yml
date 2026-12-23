@@ -46,20 +46,17 @@ jobs:
           python -m venv "$RUNNER_TEMP/build"
           "$RUNNER_TEMP/build/bin/pip" install -q --disable-pip-version-check --require-hashes --only-binary=:all: -r cloud/finder/requirements-build.txt
           "$RUNNER_TEMP/build/bin/python" -I cloud/finder/build.py "$FINDER_MODELS"
-      - if: steps.models.outputs.cache-hit != 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: finder-models
-          path: /opt/1ma-finder/models
-          retention-days: 7
       - name: Install what the finder runs with
         run: |
           python -m venv /opt/1ma-finder/python
           /opt/1ma-finder/python/bin/pip install -q --disable-pip-version-check --no-deps --require-hashes --only-binary=:all: -r cloud/finder/requirements.txt
       - name: Files, known texts, used texts, clean texts, load
         run: |
+          failed=0 # one failure does not hide the others: a run is paid for
           for test in files known texts load; do
-            /opt/1ma-finder/python/bin/python -B "cloud/finder/test/models/test_$test.py"
+            /opt/1ma-finder/python/bin/python -B "cloud/finder/test/models/test_$test.py" || failed=1
           done
+          exit "$failed"
       - name: The unit has no network, no file, no key
+        if: ${{ !cancelled() }}
         run: sudo /opt/1ma-finder/python/bin/python -B cloud/finder/test/unit/test_unit.py
