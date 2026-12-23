@@ -335,6 +335,7 @@ export async function pages({
     const first = await shown(page, "Olga");
     assert.ok(!(await allowed(olga, cookie)), "the old sign-in lives");
     await press(dialogOf(page), "Done");
+    await see(row(page, "Olga"), "Invited");
     await press(row(page, "Olga"), "New link");
     const second = await shown(page, "Olga");
     await refused(first);
