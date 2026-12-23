@@ -212,7 +212,14 @@ export async function dialogs(browser, web, only = "") {
       await titled(page, title);
       await quiet(page);
       const before = await place();
-      const [x, y] = [before.x + before.width / 2, before.y + 16];
+      // Where the sheet has its handle, as high as the title lets it be.
+      const heading = await dialog(page).getByRole("heading").boundingBox();
+      const [left, top] = [heading.x - before.x, heading.y - before.y];
+      assert.ok(
+        Math.abs(top - left) <= 1,
+        `the title is ${top} from the top, ${left} from the side`,
+      );
+      const [x, y] = [before.x + before.width / 2, before.y + 5];
       const send = (type, points) =>
         touch.send("Input.dispatchTouchEvent", { type, touchPoints: points });
       await send("touchStart", [{ x, y }]);
@@ -386,6 +393,41 @@ export async function dialogs(browser, web, only = "") {
       }),
       link,
     );
+  });
+
+  // The window becomes a phone's, or stops being one, while the browser still thinks.
+  await proof("a refused copy after a turn", both, async (start, size) => {
+    const [here, there] =
+      size === "phone"
+        ? [sizes.phone.viewport, { width: 812, height: 375 }]
+        : [sizes.computer.viewport, { width: 700, height: 800 }];
+    for (const [from, to] of [
+      [here, there],
+      [there, here],
+    ])
+      for (const when of ["in the turn", "after it"]) {
+        const { page } = await start({ add: [{ invite: link }] });
+        await page.setViewportSize(from);
+        await page.evaluate((when) => {
+          navigator.clipboard.writeText = () => new Promise((_, no) => (window.refuse = no));
+          if (when === "in the turn")
+            matchMedia("(max-width: 767px)").addEventListener("change", () => window.refuse());
+        }, when);
+        await page.getByLabel("Name", { exact: true }).fill("Olga");
+        await press(page, "Invite");
+        await titled(page, "Link for Olga");
+        await press(dialog(page), "Copy");
+        await page.setViewportSize(to);
+        await titled(page, "Link for Olga");
+        await quiet(page);
+        if (when === "after it") await page.evaluate(() => window.refuse());
+        await page.locator("[data-link]:focus").waitFor({ timeout: 5000 });
+        const { value, selectionStart, selectionEnd } = await page.evaluate(() => {
+          const { value, selectionStart, selectionEnd } = document.activeElement;
+          return { value, selectionStart, selectionEnd };
+        });
+        assert.equal(value.slice(selectionStart, selectionEnd), link, `${from.width}, ${when}`);
+      }
   });
 
   await proof("another link in the same tab", ["computer"], async (start) => {

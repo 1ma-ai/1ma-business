@@ -39,6 +39,27 @@ async function coloured(page, scheme) {
   assert.deepEqual(is, must, "not the colours of the theme, " + scheme);
 }
 
+// The buttons beside a field that do not begin and end where the field does.
+function uneven() {
+  const seen = (selector) =>
+    [...document.querySelectorAll(selector)]
+      .map((node) => [node, node.getBoundingClientRect()])
+      .filter(([, { height }]) => height);
+  return seen("input").flatMap(([field, a]) =>
+    seen("button")
+      .filter(
+        ([button, b]) =>
+          (field.form ?? field.parentElement).contains(button) &&
+          b.top < a.bottom &&
+          b.bottom > a.top,
+      )
+      .filter(([, b]) => b.top !== a.top || b.bottom !== a.bottom)
+      .map(
+        ([button, b]) => `${button.textContent}: ${[a.top, a.bottom, b.top, b.bottom].join(" ")}`,
+      ),
+  );
+}
+
 export async function screens(browser, web, folder) {
   const serve = await service(web);
   const press = (scope, name) => scope.getByRole("button", { name, exact: true }).click();
@@ -185,6 +206,7 @@ export async function screens(browser, web, folder) {
           await sign.waitFor({ timeout: 10000 }).catch(() => assert.fail("shows no " + must));
           await page.evaluate(() => document.fonts.ready);
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+          assert.deepEqual(await page.evaluate(uneven), [], "not in one line with its field");
           await page.screenshot({ path: `${place}/${name}.png`, animations: "disabled" });
           await coloured(page, colorScheme);
           await page.emulateMedia({ colorScheme: other });

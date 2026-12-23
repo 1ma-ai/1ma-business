@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "../parts/components/ui/dialog";
 import { useCopiedFeedback } from "../parts/components/ui/copy-button";
+import { useCompactPointerCoarse } from "../parts/components/ui/hooks/use-pointer-coarse";
 import { Input } from "../parts/components/ui/input";
 import { SettingsList, SettingsListItem } from "../parts/components/ui/settings-section";
 import { Brand, CardPage, Problem, updatingCard, Working } from "./frame";
@@ -37,6 +38,8 @@ export function Team({ company }: { company: string }) {
 
 function Page({ company, list: { people, key } }: { company: string; list: List }) {
   const { busy, working, error, replacing, dialog } = useView();
+  // Where a field is as high as a finger needs it, the buttons beside it are too.
+  const phone = useCompactPointerCoarse();
   const team = useRef<HTMLElement>(null);
   // The button behind the open dialog, and every control as they stood then.
   const pressed = useRef<Element | null>(null);
@@ -115,7 +118,7 @@ function Page({ company, list: { people, key } }: { company: string; list: List 
           onSubmit={send(operations.invite)}
         >
           <Input id="name" placeholder="Name" aria-label="Name" maxLength={60} disabled={busy} />
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" size={phone ? "lg" : "default"} disabled={busy}>
             {working === "add" && <Working />}
             Invite
           </Button>
@@ -127,11 +130,14 @@ function Page({ company, list: { people, key } }: { company: string; list: List 
             <SettingsList>
               <SettingsListItem
                 title={key.provider}
-                {...(key.lastRefused
-                  ? { error: "Key not accepted." }
-                  : key.limitReached
-                    ? { error: "Monthly limit reached" }
-                    : { description: "Connected" })}
+                description={key.lastRefused || key.limitReached ? undefined : "Connected"}
+                error={
+                  key.lastRefused
+                    ? "Key not accepted."
+                    : key.limitReached
+                      ? "Monthly limit reached"
+                      : undefined
+                }
                 control={
                   <Button
                     id="replace"
@@ -154,37 +160,42 @@ function Page({ company, list: { people, key } }: { company: string; list: List 
         <form
           id="model"
           hidden={!key || (key.connected && !replacing)}
-          className="flex items-center gap-2"
+          className="flex flex-wrap items-center gap-2"
           onSubmit={send(operations.saveKey)}
         >
-          <Input
-            id="key"
-            type="password"
-            placeholder={provider ?? undefined}
-            aria-label={provider ?? undefined}
-            maxLength={512}
-            autoCapitalize="off"
-            spellCheck={false}
-            disabled={busy}
-          />
-          {key?.connected && (
-            <Button
-              id="cancel"
-              type="button"
-              variant="outline"
+          <div className="min-w-48 flex-1">
+            <Input
+              id="key"
+              type="password"
+              placeholder={provider ?? undefined}
+              aria-label={provider ?? undefined}
+              maxLength={512}
+              autoCapitalize="off"
+              spellCheck={false}
               disabled={busy}
-              onClick={() => {
-                flushSync(operations.keepKey);
-                document.getElementById("replace")!.focus();
-              }}
-            >
-              Cancel
+            />
+          </div>
+          <div className="flex gap-2">
+            {key?.connected && (
+              <Button
+                id="cancel"
+                type="button"
+                variant="outline"
+                size={phone ? "lg" : "default"}
+                disabled={busy}
+                onClick={() => {
+                  flushSync(operations.keepKey);
+                  document.getElementById("replace")!.focus();
+                }}
+              >
+                Cancel
+              </Button>
+            )}
+            <Button type="submit" size={phone ? "lg" : "default"} disabled={busy}>
+              {working === "key" && <Working />}
+              Save
             </Button>
-          )}
-          <Button type="submit" disabled={busy}>
-            {working === "key" && <Working />}
-            Save
-          </Button>
+          </div>
         </form>
         <div id="key-error">
           {key ? (
@@ -197,6 +208,10 @@ function Page({ company, list: { people, key } }: { company: string; list: List 
       <Dialogs />
     </>
   );
+}
+
+function Muted({ children }: { children: string }) {
+  return <span className="text-muted-foreground">{children}</span>;
 }
 
 function Row({
@@ -221,7 +236,7 @@ function Row({
         : undefined;
   return (
     <SettingsListItem
-      title={removed ? <span className="text-muted-foreground">{name}</span> : name}
+      title={removed ? <Muted>{name}</Muted> : name}
       description={note}
       error={error}
       control={
@@ -258,6 +273,8 @@ function Dialogs() {
   const { dialog, busy, error } = useView();
   const { copied, markCopied } = useCopiedFeedback();
   const [copiedIn, setCopiedIn] = useState<Link>();
+  // A new object for each refusal, so that each one selects the link.
+  const [refused, setRefused] = useState<{ dialog: Link }>();
   return (
     <Dialog open={dialog !== undefined}>
       <DialogContent
@@ -286,6 +303,8 @@ function Dialogs() {
               setCopiedIn(dialog);
               markCopied();
             }}
+            refused={refused?.dialog === dialog ? refused : undefined}
+            onRefused={() => setRefused({ dialog })}
           />
         )}
       </DialogContent>
@@ -341,25 +360,32 @@ function Shown({
   dialog,
   copied,
   onCopied,
+  refused,
+  onRefused,
 }: {
   dialog: Link;
   copied: boolean;
   onCopied: () => void;
+  refused?: object;
+  onRefused: () => void;
 }) {
+  const phone = useCompactPointerCoarse();
   const field = useRef<HTMLInputElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     field.current!.value = operations.linkOf(dialog);
-    // Otherwise the dialog starts in the field, scrolled to the end of the link.
-    button.current!.focus();
-  }, [dialog]);
+    // Otherwise the dialog starts in the field, scrolled to the end of the link. In the
+    // field the link is selected: a person copies it themselves when the page may not.
+    (refused ? field : button).current!.focus();
+  }, [dialog, refused]);
   async function copy() {
     if (!operations.isOpen(dialog)) return;
     try {
       await navigator.clipboard.writeText(operations.linkOf(dialog));
       onCopied();
     } catch {
-      if (operations.isOpen(dialog)) field.current!.focus();
+      // The phone may have been turned meanwhile, and the field is another one.
+      onRefused();
     }
   }
   return (
@@ -373,7 +399,7 @@ function Shown({
           aria-label="Link"
           onFocus={(event) => event.currentTarget.select()}
         />
-        <Button ref={button} type="button" onClick={copy}>
+        <Button ref={button} type="button" size={phone ? "lg" : "default"} onClick={copy}>
           {copied ? "Copied" : "Copy"}
         </Button>
       </div>
