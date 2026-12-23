@@ -15,7 +15,7 @@ echo '{"key":"key-of-the-bots","limit":{"context":32768,"output":8192}}' |
   sudo install -m 600 /dev/stdin /opt/1ma-worker/proxy.json
 echo 'SETUP_HOST=drill.example' | sudo install -m 600 /dev/stdin /etc/1ma-setup
 sudo apt-get update -qq
-sudo apt-get install -y --no-install-recommends nftables quota
+sudo apt-get install -y --no-install-recommends nftables quota dnsmasq-base
 sudo systemctl enable --now nftables
 sudo sed -i '/^mib=\$(( mib/c mib=8192' "$root/cloud/people/install"
 sudo "$root/cloud/people/install"
@@ -23,14 +23,58 @@ sudo "$root/cloud/people/install"
 sudo systemctl set-property --runtime 1ma-people.slice MemoryMax=6G
 npm install --prefix "$TMPDIR" --no-audit --no-fund playwright@1.55.0
 "$TMPDIR/node_modules/.bin/playwright" install --with-deps chromium
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=drill.example' \
-  -keyout "$TMPDIR/door.key" -out "$TMPDIR/door.crt" 2>/dev/null
+# A certificate authority of our own, asked the way the real one is: it finds each
+# name by DNS and checks it with TLS-ALPN on port 443.
+echo 'nameserver 127.0.0.99' >"$TMPDIR/resolv.conf"
+cat >"$TMPDIR/authority" <<'END'
+{
+ admin off
+ auto_https disable_redirects
+ skip_install_trust
+}
+https://127.0.0.1:9443 {
+ tls internal
+ acme_server
+}
+END
+chmod 755 "$TMPDIR"
+sudo systemd-run --quiet --unit drill-dns dnsmasq --keep-in-foreground --conf-file=/dev/null \
+  --no-resolv --no-hosts --bind-interfaces --listen-address=127.0.0.99 --address=/drill.example/127.0.0.1
+sudo systemd-run --quiet --unit drill-authority --setenv=HOME=/var/lib/drill-authority \
+  -p StateDirectory=drill-authority -p "BindReadOnlyPaths=$TMPDIR/resolv.conf:/etc/resolv.conf" \
+  "$root/cloud/setup/caddy" run --config "$TMPDIR/authority" --adapter caddyfile
+certificate=/var/lib/drill-authority/.local/share/caddy/pki/authorities/local/root.crt
+timeout 30 bash -c "until sudo test -s $certificate; do sleep 0.5; done"
+sudo install -m 644 "$certificate" /etc/drill-root.crt
+# The runner's own proxy can hold port 443 of another loopback address.
+sudo sed -i 's|^  disable_http_challenge$|&\n  dir https://127.0.0.1:9443/acme/local/directory\n  trusted_roots /etc/drill-root.crt|
+  s|^ persist_config off$|&\n default_bind 127.0.0.1|' "$root/cloud/people/people.mjs"
+sudo "$root/cloud/web/install"
 mkdir -p "$RUNNER_TEMP/screens"
 drill() {
   sudo env GITHUB_ACTIONS=true TMPDIR="$TMPDIR" RUNNER_TEMP="$RUNNER_TEMP" REST="${REST:-}" \
     PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright" "$(command -v node)" cloud/people/test/person.mjs
 }
+# What is needed to find out why one person's 1ma did not start. No environment
+# and no key files.
+dump() {
+  local unit
+  echo "== kernel: memory kills"
+  sudo journalctl -k -b --no-pager -o short-precise | grep -iE 'oom|out of memory|killed process' || echo none
+  echo "== memory of all people together and of each unit"
+  systemctl show 1ma-people.slice -p MemoryCurrent -p MemoryPeak -p MemoryMax
+  sudo grep -r . /sys/fs/cgroup/1ma.slice/1ma-people.slice --include=memory.events --include=memory.peak
+  free -m
+  for unit in $(systemctl list-units --all --plain --no-legend '1ma-person@*' | cut -d ' ' -f 1); do
+    echo "== $unit"
+    systemctl show "$unit" -p ActiveState -p SubState -p Result -p ExecMainCode -p ExecMainStatus \
+      -p ExecMainStartTimestamp -p NRestarts -p MemoryCurrent -p MemoryPeak
+    sudo journalctl -b --no-pager -o short-precise -u "$unit"
+  done
+  echo "== the other units"
+  sudo journalctl -b --no-pager -o short-precise -u '1ma-people*' -u '1ma-person-*' -u 1ma-web
+}
 if ! REST=60 drill; then
-  sudo journalctl -b --no-pager -o cat -u '1ma-*' | tail -80
+  dump || true
   exit 1
 fi

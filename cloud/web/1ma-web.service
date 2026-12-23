@@ -1,0 +1,29 @@
+[Unit]
+Description=1ma HTTPS entrance
+StartLimitIntervalSec=0
+[Service]
+Type=notify
+User=1ma-web
+Group=1ma-web
+Environment=HOME=/var/lib/1ma-web
+StateDirectory=1ma-web
+StateDirectoryMode=0700
+RuntimeDirectory=1ma-web
+RuntimeDirectoryMode=0700
+ExecStart=/opt/company/service/cloud/setup/caddy run --config /etc/1ma-web/Caddyfile --adapter caddyfile
+ExecReload=/opt/company/service/cloud/setup/caddy reload --config /etc/1ma-web/Caddyfile --adapter caddyfile
+Restart=always
+RestartSec=3
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+TimeoutStopSec=5
+LimitCORE=0
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+StandardOutput=null
+StandardError=null
+[Install]
+WantedBy=multi-user.target
