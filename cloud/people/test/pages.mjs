@@ -367,8 +367,9 @@ export async function pages({
         ...["people", "backup", "staging", "web"].map((name) => "/var/lib/1ma-" + name),
       ];
       for (const folder of folders) assert.ok(existsSync(folder), folder);
+      // netns: handles of network namespaces, which have nothing to read.
       const search = run("grep", [
-        ..."-rlF -D skip --exclude=homes.img -f -".split(" "),
+        ..."-rlF -D skip --exclude=homes.img --exclude-dir=netns -f -".split(" "),
         ...folders,
       ]);
       search.child.stdin.end(secrets.join("\n"));
@@ -378,8 +379,8 @@ export async function pages({
       const unread = stderr.split("\n").filter(Boolean);
       // A file of a running system can go between the look into a folder and the reading.
       const gone = unread.filter((line) => line.endsWith(": No such file or directory"));
-      assert.ok([0, 1].includes(code) || (code === 2 && gone.length), "no search: " + code);
       assert.deepEqual([places, unread], [[], gone]);
+      assert.ok([0, 1].includes(code) || (code === 2 && gone.length), "no search: " + code);
     },
   );
 
