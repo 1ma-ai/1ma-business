@@ -401,13 +401,17 @@ function team({ $, el, post, only, card, update, turn, failed, updating }) {
       done();
     };
   }
+  // A handler that returns false would cancel the event too.
+  const stay = (event) => {
+    if (busy) event.preventDefault();
+  };
   dialog.addEventListener("close", () => {
     // The event comes after the closing. By then the dialog may be open again.
     if (dialog.open) return;
     dialog.replaceChildren();
-    dialog.oncancel = (event) => busy && event.preventDefault();
+    dialog.oncancel = stay;
   });
-  dialog.oncancel = (event) => busy && event.preventDefault();
+  dialog.oncancel = stay;
   $("team").addEventListener("click", ({ target }) => (pressed = target), true);
   $("enter").onclick = async () => {
     const reply = await act("open", { verb: "open" });

@@ -635,6 +635,12 @@ export async function pages({
     await until("list", 10000, async () => !(await linkOf("Olga").isDisabled()));
     assert.equal(await dialogOf(page).count(), 0, "the link comes twice");
 
+    // Escape closes a question.
+    await press(row(page, "Boss"), "New link");
+    await see(dialogOf(page), "New link for Boss?");
+    await page.keyboard.press("Escape");
+    await closed();
+
     // Escape closes a dialog the second time, even while its operation runs.
     await press(row(page, "Olga"), "New link");
     await inside(await open(await shown(page, "Olga")), olga);
