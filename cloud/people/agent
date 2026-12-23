@@ -1,0 +1,25 @@
+#!/usr/bin/python3 -I
+"""bb starts this as the employee's agent: OpenCode with the employee's own model key."""
+import json
+import os
+import sys
+from pathlib import Path
+
+model = "company"
+config = {
+    "autoupdate": False, "enabled_providers": ["company"],
+    "model": f"company/{model}",
+    "provider": {"company": {
+        "npm": "@ai-sdk/openai-compatible", "name": "Company",
+        "options": {"baseURL": "http://127.0.0.1:18443/v1",
+                    "apiKey": Path("/run/1ma-model.key").read_text()},
+        "models": {model: {
+            "name": model, "limit": json.loads(Path("/etc/1ma-people/limit.json").read_text()),
+            "modalities": {"input": ["text"], "output": ["text"]},
+        }},
+    }},
+}
+os.execve("/opt/1ma-opencode", ["opencode", *sys.argv[1:]], {
+    **os.environ, "OPENCODE_CONFIG_CONTENT": json.dumps(config),
+    "OPENCODE_DISABLE_AUTOUPDATE": "1", "OPENCODE_DISABLE_MODELS_FETCH": "1",
+    "OPENCODE_CLIENT": "acp", "OPENCODE_ENABLE_QUESTION_TOOL": "false"})

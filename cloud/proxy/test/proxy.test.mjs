@@ -49,7 +49,8 @@ function setup(send = async () => stream(), file) {
 test("reserve the worst case before dispatch, reconcile and refuse before spending", async () => {
   const { db, call, upstream } = setup();
   const first = call();
-  assert.equal((await call()).status, 402);
+  const { status, headers } = await call();
+  assert.deepEqual({ status, headers }, { status: 429, headers: { "retry-after": "1" } });
   const reply = await first;
   assert.equal(reply.status, 200);
   assert.match(reply.body, /hello/u);
@@ -68,6 +69,38 @@ test("reserve the worst case before dispatch, reconcile and refuse before spendi
   }
   assert.ok(!JSON.stringify(rows).includes(vendor));
   assert.ok(!JSON.stringify(rows).includes("private prompt"));
+});
+test("a call that spent money leaves no room for gets the limit, also beside a running call", async () => {
+  const { call, upstream } = setup();
+  await call();
+  await call();
+  const hold = Promise.withResolvers();
+  upstream.mock.mockImplementationOnce(async () => {
+    await hold.promise;
+    return stream();
+  });
+  const small = { ...request, max_tokens: 1 };
+  const running = call(small);
+  assert.equal((await call()).status, 402);
+  assert.equal((await call(small)).status, 429);
+  hold.resolve();
+  assert.equal((await running).status, 200);
+  assert.equal(upstream.mock.callCount(), 3);
+});
+test("a key check beside a running chat reports the limit, not a refused key", async () => {
+  const { call, gateway, upstream } = setup();
+  const running = call();
+  assert.equal(await gateway.probe(vendor), 429);
+  assert.equal((await running).status, 200);
+  assert.equal(upstream.mock.callCount(), 1);
+});
+test("a reservation without a running call counts as spent", async () => {
+  const { call, db, upstream } = setup();
+  db.prepare(
+    "INSERT INTO usage (time,model,purpose,cost,outcome) VALUES(?, 'fixture','chat',250,'reserved')",
+  ).run(new Date().toISOString());
+  assert.equal((await call()).status, 402);
+  assert.equal(upstream.mock.callCount(), 0);
 });
 test("reject other routes, models and credentials and strip routing and billing options", async () => {
   const { call, upstream } = setup();

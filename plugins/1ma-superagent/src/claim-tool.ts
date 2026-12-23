@@ -50,7 +50,8 @@ export function registerClaimTool(
             });
       let projectRepo = repoFromRemoteUrl(project.gitRemoteUrl);
       let branch = environment?.branchName ?? null;
-      const fromCheckout = project.gitRemoteUrl === null;
+      let checkoutRepo = projectRepo;
+      const fromCheckout = project.gitRemoteUrl === null || checkout !== undefined;
       if (fromCheckout) {
         const confirmed = environment?.path
           ? await inspect(
@@ -67,21 +68,27 @@ export function registerClaimTool(
             )
           : null;
         if (confirmed === null) return refuse(strings.claimNeedsCheckout);
-        projectRepo = repoFromRemoteUrl(confirmed.origin);
+        checkoutRepo = repoFromRemoteUrl(confirmed.origin);
+        if (project.gitRemoteUrl === null) projectRepo = checkoutRepo;
         branch = confirmed.branch;
       }
       const current = policy();
       if (isExcludedRepo(current, projectRepo)) {
         return refuse("This project is excluded from the superagent; nothing was claimed.");
       }
-      if (!isWatchedRepo(current, projectRepo) || projectRepo !== ref.repo) {
+      if (
+        !isWatchedRepo(current, projectRepo) ||
+        projectRepo !== ref.repo ||
+        checkoutRepo !== ref.repo
+      ) {
         return refuse(
           fromCheckout
             ? strings.claimCheckoutMismatch(ref.repo)
             : `This chat's project is not ${ref.repo}, a watched repository; nothing was claimed.`,
         );
       }
-      if (fromCheckout && !branch) return refuse(strings.claimNeedsBranch);
+      // The pass drops a claim made off the pull request's branch, and none comes from `main`.
+      if (!branch || branch === "main") return refuse(strings.claimNeedsBranch);
       const existing = readClaims(
         await bb.sdk.threads.getPluginMetadata({ threadId: ctx.threadId, signal: ctx.signal }),
       );
@@ -103,7 +110,7 @@ export function registerClaimTool(
         }),
       );
       onClaimed(ctx.threadId);
-      return `Claimed ${ref.repo}#${ref.number} for this chat${branch === null ? "" : ` on branch ${branch}`}. The superagent checks the claim against GitHub on its next pass.`;
+      return `Claimed ${ref.repo}#${ref.number} for this chat on branch ${branch}. The superagent checks the claim against GitHub on its next pass and drops it if that is not the pull request's branch; then claim again with checkout.`;
     },
   });
 }

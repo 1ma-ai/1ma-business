@@ -2,6 +2,7 @@
 // transport. Model traffic still crosses a real HTTPS connection.
 import { appendFileSync, readFileSync } from "node:fs";
 import { createServer } from "node:https";
+import { setTimeout as sleep } from "node:timers/promises";
 
 const base = "/var/lib/1ma-proxy/";
 const fetchReal = globalThis.fetch;
@@ -30,6 +31,9 @@ createServer({ cert: read("cert.pem"), key: read("key.pem") }, async (req, res) 
   }
   appendFileSync(base + "calls", "call\n");
   if (body.includes("fixture-vendor-never-disclose")) throw Error("Credential reached model input");
+  // OpenCode names a new chat in the background. A slow name keeps the budget's only
+  // reservation open while the chat itself asks, so the gateway has to refuse one.
+  if (body.includes("FIRST_TURN") && !input.tools) await sleep(1000);
   const tool = input.messages.find((m) => m.role === "tool" && m.tool_call_id === "call_read");
   const readWorkspace =
     body.includes("FIRST_TURN") && !tool && input.tools?.some((t) => t.function.name === "read");

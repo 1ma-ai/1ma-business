@@ -19,14 +19,31 @@ async function completed(sdk, threadId, count, answer) {
     });
     last.push(...page);
     const done = last.filter((e) => e.type === "turn/completed").length;
-    if (done >= count || last.some((e) => e.type === "turn/failed") || Date.now() > deadline) break;
+    if (done >= count || Date.now() > deadline) break;
   }
   const serialized = JSON.stringify(last);
   assert.ok(!serialized.includes("fixture-vendor-never-disclose"));
-  if (
-    !serialized.includes(answer) ||
-    last.filter((e) => e.type === "turn/completed").length !== count
-  ) {
+  const turns = last.filter((e) => e.type === "turn/completed").map((e) => e.data);
+  // The stand-in's answer is also the chat's name.
+  const answered = last.some(
+    (e) => e.type !== "thread/name/updated" && JSON.stringify(e).includes(answer),
+  );
+  let passed =
+    answered && turns.length === count && turns.every(({ status }) => status === "completed");
+  if (passed)
+    try {
+      await sdk.threads.wait({ threadId, status: "idle", timeoutMs: 30000 });
+    } catch {
+      passed = false;
+    }
+  if (!passed) {
+    const { status } = await sdk.threads.get({ threadId });
+    const reasons = JSON.stringify({
+      status,
+      answered,
+      turns: turns.map((turn) => [turn.status, turn.error?.message]),
+      errors: last.filter((e) => e.type === "provider/error").map((e) => e.data.message),
+    });
     const codes = last.map((e) => e.type);
     const flags = [
       "Worker protocol or launch failed",
@@ -50,9 +67,8 @@ async function completed(sdk, threadId, count, answer) {
       "502",
       "503",
     ].filter((k) => serialized.includes(k));
-    throw Error("Turn " + count + " failed. Events " + codes + " diagnostics " + flags);
+    throw Error(`Turn ${count} failed. Events ${codes} diagnostics ${flags} ${reasons}`);
   }
-  await sdk.threads.wait({ threadId, status: "idle", timeoutMs: 30000 });
 }
 
 const first = await launch("start", home);

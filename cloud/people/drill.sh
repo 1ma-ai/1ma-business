@@ -13,18 +13,26 @@ sudo systemctl enable --now nftables
 echo 'install quota_v2 /bin/false' | sudo tee /etc/modprobe.d/drill.conf >/dev/null
 # Use a small disk on the disposable VM. No company or workers run here.
 sudo sed -i '/^mib=\$(( mib/c mib=1024' "$root/cloud/people/install"
+# This drill is about the space. test/person.sh runs a real 1ma in it.
+sudo mv "$root/cloud/people/test/standin.mjs" "$root/cloud/people/access.mjs"
+sudo install -D /dev/null /opt/company/worker/opencode
+sudo install -d /opt/1ma-worker
+echo '{"limit":{}}' | sudo tee /opt/1ma-worker/proxy.json >/dev/null
+echo 'SETUP_HOST=drill.example' | sudo tee /etc/1ma-setup >/dev/null
 sudo mkdir -p /run/systemd/system/1ma-person@.service.d
 sudo tee /run/systemd/system/1ma-person@.service.d/zz-drill.conf >/dev/null <<'UNIT'
 [Service]
 MemoryHigh=510M
 MemoryMax=512M
+ExecStart=
+ExecStart=/opt/1ma/bin/node /opt/1ma/cloud/people/access.mjs
 ExecReload=/usr/bin/python3 -I /opt/1ma/cloud/people/drill.py probe
 StandardError=journal
 UNIT
 trap 'sudo journalctl -b --no-pager -o cat -u "1ma-*" | tail -100; sudo journalctl -b --no-pager -o cat | grep -E "1ma-person@|Failed at step" | tail -40' ERR
 sudo "$root/cloud/people/install"
 sudo systemctl start 1ma-people-sweep.service
-sudo tee -a "$root/cloud/people/standin.mjs" >/dev/null <<'JS'
+sudo tee -a "$root/cloud/people/access.mjs" >/dev/null <<'JS'
 if (!action) {
   const {createServer: listen} = await import("node:net");
   listen(s => s.end()).listen(38896, "0.0.0.0");
@@ -32,5 +40,5 @@ if (!action) {
   browser.listen(0, "0.0.0.0", () => writeFileSync(homedir()+"/port", String(browser.address().port)));
 }
 JS
-sudo sed -i 's|listen(38886, "127.0.0.1")|listen(38886, "0.0.0.0")|' "$root/cloud/people/standin.mjs"
+sudo sed -i 's|listen(38886, "127.0.0.1")|listen(38886, "0.0.0.0")|' "$root/cloud/people/access.mjs"
 sudo python3 -I "$root/cloud/people/drill.py"
