@@ -1,0 +1,6 @@
+[Socket]
+ListenStream=/run/1ma-entry.sock
+SocketGroup=1ma-web
+SocketMode=0660
+[Install]
+WantedBy=sockets.target

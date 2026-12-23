@@ -17,6 +17,7 @@ import {
   fchmodSync,
   rmdirSync,
 } from "node:fs";
+import { request } from "node:http";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -34,6 +35,7 @@ const home = (slug) => homes + "/" + slug;
 const key = (slug) => "/run/1ma-keys/" + slug;
 const payers = "/run/1ma-model-people";
 const web = "/etc/1ma-web";
+const gateway = "/run/1ma-proxy/admin.sock";
 const uid = (person) => 20000 + person.n;
 const server = (slug) => "1ma-person@" + slug + ".service";
 const door = (slug) => "1ma-person-door@" + slug;
@@ -174,6 +176,11 @@ function team(db, auth, value) {
       valid(auth.team, value),
   );
 }
+function invited(db, auth, value) {
+  const slug = Object.keys(auth.invites).find((s) => valid(auth.invites[s], value));
+  requireThat(slug && allowed(lookup(db, slug), "door"));
+  return slug;
+}
 function revoke(auth, slug) {
   delete auth.invites[slug];
   if (auth.team?.slug === slug) delete auth.team;
@@ -200,9 +207,15 @@ export function allocate(db, name) {
 // besides the sign-in cookie is no credential for bb: see the table in README.md.
 export function caddyfile(host, people) {
   const addresses = everybody(people)
-    .filter(([, person]) => allowed(person, "run"))
-    .map(
-      ([slug]) => `https://${slug}.${host} {
+    .filter(([, person]) => allowed(person, "run") || person.state === "removed")
+    .map(([slug, person]) =>
+      person.state === "removed"
+        ? `https://${slug}.${host} {
+ rewrite * /ended
+ reverse_proxy unix//run/1ma-entry.sock
+}
+`
+        : `https://${slug}.${host} {
  @private path /internal* /install.sh
  respond @private 404
  uri query -token
@@ -233,7 +246,9 @@ export function caddyfile(host, people) {
  }
 }
 https://${host} {
- respond 404
+ @other not path /join /team
+ respond @other 404
+ reverse_proxy unix//run/1ma-entry.sock
 }
 ${addresses.join("")}`;
 }
@@ -480,13 +495,13 @@ async function link(req) {
     const person = lookup(db, target);
     if (!adding) {
       requireThat(
-        person.state === "active" ||
-          person.state === "resetting" ||
+        allowed(person, "run") ||
           (person.state === "removed" && Date.now() < person.eraseAt && person.stopped),
       );
       if (person.state === "removed")
         requireThat(everybody(db.people).filter(([, p]) => allowed(p, "run")).length < 15, "Full");
-      person.state = "resetting";
+      // Nobody has been in a 1ma that is still being added: its start is repeated.
+      if (person.state !== "adding") person.state = "resetting";
       delete person.stopped;
     }
     if (admin) db.admin = target;
@@ -507,18 +522,16 @@ async function link(req) {
     return { slug, invite };
   });
 }
-async function redeem(req) {
-  const slug = await change((db, auth) => {
-    const match = Object.keys(auth.invites).find((s) => valid(auth.invites[s], req.invite));
-    requireThat(match && allowed(lookup(db, match), "door"));
-    return match;
-  });
-  let code;
+function mint(slug) {
   try {
-    code = api(slug, "mint");
+    return api(slug, "mint");
   } catch {
     throw new Refused("Try again in a minute");
   }
+}
+async function redeem(req) {
+  const slug = await change((db, auth) => invited(db, auth, req.invite));
+  const code = mint(slug);
   return change((db, auth) => {
     const person = lookup(db, slug);
     requireThat(allowed(person, "door") && valid(auth.invites[slug], req.invite));
@@ -531,6 +544,55 @@ async function redeem(req) {
     }
     return reply;
   });
+}
+// The administrator's own 1ma and no other.
+async function open(req) {
+  const slug = await change((db, auth) => {
+    team(db, auth, req.session);
+    return db.admin;
+  });
+  return { slug, code: mint(slug) };
+}
+function ask(method, path, body, limit) {
+  return new Promise((resolve, reject) => {
+    const req = request(
+      { socketPath: gateway, method, path, agent: false, signal: AbortSignal.timeout(limit) },
+      async (res) => {
+        try {
+          let text = "";
+          for await (const chunk of res.setEncoding("utf8")) text += chunk;
+          resolve({ status: res.statusCode, text });
+        } catch (error) {
+          reject(error);
+        }
+      },
+    );
+    req.on("error", reject);
+    req.end(body);
+  });
+}
+// The vendor may take minutes to check a key, so nothing is locked meanwhile.
+async function setKey(req) {
+  await change((db, auth) => team(db, auth, req.session));
+  const { status } = await ask("POST", "/key", JSON.stringify({ key: req.key }), 285000);
+  requireThat(status !== 422, "Key refused");
+  requireThat(status !== 429, "Limit reached");
+  if (status !== 204) throw new Error();
+  return {};
+}
+async function list(req) {
+  const reply = await change((db, auth) => {
+    team(db, auth, req.session);
+    const people = everybody(db.people).map(([slug, p]) => ({
+      slug,
+      ...p,
+      invited: p.state !== "active" || !p.signedInAt || slug in auth.invites,
+    }));
+    return { admin: db.admin, people };
+  });
+  // Without the gateway the administrator can still remove somebody.
+  const state = await ask("GET", "/state", undefined, 5000).catch(() => {});
+  return { ...reply, key: state?.status === 200 ? JSON.parse(state.text) : null };
 }
 async function remove(req) {
   const slug = req.slug;
@@ -608,19 +670,20 @@ async function sweep() {
   requireThat(!failed);
 }
 async function dispatch(req, root) {
+  // Anybody can send a link or a session through the entrance. One that is no
+  // good ends here, before a lock that somebody else's request needs.
+  if (!root || !["admin", "sweep"].includes(req.verb)) {
+    const check = req.verb === "redeem" ? invited : team;
+    check(read(registry), read(links), req.verb === "redeem" ? req.invite : req.session);
+  }
   if (req.verb === "remove") return remove(req);
+  if (req.verb === "key") return setKey(req);
   return locked(backup, ["-s", "-n"], async () => {
     requireThat(!existsSync(backup + "/blocked"), updating);
-    if (req.verb === "list")
-      return change((db, auth) => {
-        team(db, auth, req.session);
-        return {
-          admin: db.admin,
-          people: everybody(db.people).map(([slug, p]) => ({ slug, ...p })),
-        };
-      });
+    if (req.verb === "list") return list(req);
     return locked(links + ".lock", ["-n"], async () => {
       if (req.verb === "redeem") return redeem(req);
+      if (req.verb === "open") return open(req);
       if (root && req.verb === "sweep") return sweep();
       requireThat(["add", "link"].includes(req.verb) || (root && req.verb === "admin"));
       return link(req);

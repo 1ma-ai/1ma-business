@@ -1,0 +1,150 @@
+// The pages of the company's address and what their buttons ask the people helper.
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { connect } from "node:net";
+import { page } from "./page.mjs";
+
+const token = /^[a-f0-9]{64}$/;
+const cookie = "__Host-team";
+// Each request to the helper starts a process of its own.
+const most = 8;
+
+export function ask(req, path = "/run/1ma-people.sock") {
+  return new Promise((resolve, reject) => {
+    let text = "";
+    const socket = connect(path, () => socket.write(JSON.stringify(req) + "\n"));
+    socket
+      .setEncoding("utf8")
+      .on("data", (chunk) => (text += chunk))
+      .on("error", reject)
+      .on("end", () => {
+        try {
+          resolve(JSON.parse(text));
+        } catch (error) {
+          reject(error);
+        }
+      });
+  });
+}
+
+function shown({ admin, people }, now = Date.now()) {
+  return people
+    .filter(
+      ({ state, eraseAt }) =>
+        state !== "erasing" && state !== "erased" && !(state === "removed" && eraseAt <= now),
+    )
+    .map(({ slug, name, state, invited, eraseAt }) => ({
+      slug,
+      name,
+      admin: slug === admin,
+      invited,
+      ...(state === "removed" && { days: Math.ceil((eraseAt - now) / 86400000) }),
+    }))
+    .toSorted((a, b) => b.admin - a.admin || (a.days !== undefined) - (b.days !== undefined));
+}
+
+export function entry({ host, company, helper = ask }) {
+  const origin = "https://" + host;
+  const joined = (invite) => `${origin}/join#${invite}`;
+  const inside = ({ slug, code }) =>
+    `https://${slug}.${host}/pair#code=${encodeURIComponent(code)}`;
+  let running = 0;
+
+  async function call(req) {
+    if (running >= most) return { error: "Unavailable" };
+    running++;
+    try {
+      return await helper(req);
+    } catch {
+      return { error: "Unavailable" };
+    } finally {
+      running--;
+    }
+  }
+  async function join({ invite }) {
+    if (!token.test(invite)) return { error: "Denied" };
+    const reply = await call({ verb: "redeem", invite });
+    if (reply.error) return reply;
+    return reply.session ? { url: "/team", session: reply.session } : { url: inside(reply) };
+  }
+  async function team({ verb, slug, name, key }, session) {
+    if (!session) return { error: "Denied" };
+    const fields = {
+      list: {},
+      open: {},
+      add: { name },
+      link: { slug },
+      remove: { slug },
+      key: { key },
+    };
+    if (!Object.hasOwn(fields, verb)) return { error: "Denied" };
+    const reply = await call({ verb, session, ...fields[verb] });
+    if (reply.error) return reply;
+    if (verb === "list") return { people: shown(reply), key: reply.key };
+    if (verb === "open") return { url: inside(reply) };
+    return reply.invite ? { invite: joined(reply.invite) } : {};
+  }
+
+  return createServer({ requestTimeout: 15000, headersTimeout: 10000 }, async (req, res) => {
+    const send = (status, body = "", headers = {}) => {
+      res.writeHead(status, {
+        "cache-control": "no-store",
+        "referrer-policy": "no-referrer",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        connection: "close",
+        ...headers,
+      });
+      res.end(body);
+    };
+    const path = req.url.split("?")[0];
+    // Caddy sends everything on the address of somebody removed here.
+    if (!["/join", "/team", "/ended"].includes(path)) return send(404);
+    if (path === "/ended" || req.method === "GET" || req.method === "HEAD") {
+      const { csp, html } = page(path.slice(1), company);
+      return send(path === "/ended" ? 403 : 200, html, {
+        "content-type": "text/html; charset=utf-8",
+        "content-security-policy": csp,
+      });
+    }
+    if (req.method !== "POST") return send(405);
+    // Everybody's own 1ma is the same site for the browser, so only the origin tells.
+    if (req.headers.origin !== origin || req.headers["content-type"] !== "application/json")
+      return send(403);
+    let body = "";
+    try {
+      for await (const chunk of req.setEncoding("utf8").iterator({ destroyOnReturn: false })) {
+        body += chunk;
+        if (body.length > 2048) return send(413);
+      }
+      body = JSON.parse(body);
+    } catch {
+      return send(400);
+    }
+    const session = req.headers.cookie
+      ?.split("; ")
+      .find((part) => part.startsWith(cookie + "="))
+      ?.slice(cookie.length + 1);
+    const { session: fresh, ...reply } = await (path === "/join"
+      ? join(body ?? {})
+      : team(body ?? {}, token.test(session) && session));
+    send(reply.error ? 400 : 200, JSON.stringify(reply), {
+      "content-type": "application/json",
+      ...(fresh && {
+        "set-cookie": `${cookie}=${fresh}; Max-Age=2592000; Path=/; Secure; HttpOnly; SameSite=Strict`,
+      }),
+    });
+  });
+}
+
+if (import.meta.main) {
+  // A request can hold a key or a link, so no error is ever printed.
+  process.on("uncaughtException", () => {
+    console.error("1ma: the entrance's pages stopped");
+    process.exit(1);
+  });
+  const [host, company] = ["host", "company"].map((name) =>
+    readFileSync("/etc/1ma-people/" + name, "utf8").trim(),
+  );
+  entry({ host, company }).listen({ fd: 3 });
+}

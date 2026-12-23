@@ -69,7 +69,7 @@ const made = (state, n = 1) => ({
   ...(["removed", "erasing", "erased"].includes(state) && { removedAt: 1, eraseAt: 2 }),
 });
 
-test("exactly the people who may run have an address, and a broken entry only loses its own", () => {
+test("exactly the people who may run or were removed have an address, and a broken entry only loses its own", () => {
   const people = {
     adding00: made("adding", 1),
     active00: made("active", 2),
@@ -80,13 +80,25 @@ test("exactly the people who may run have an address, and a broken entry only lo
     stateles: {},
     "x.example {\n}\nhttps://y": made("active", 6),
   };
-  const sites = caddyfile("team.example", people).match(/^https:.*$/gm);
+  const file = caddyfile("team.example", people);
+  const sites = file.match(/^https:.*$/gm);
   assert.deepEqual(sites, [
     "https://team.example {",
     "https://adding00.team.example {",
     "https://active00.team.example {",
     "https://renewed0.team.example {",
+    "https://removed0.team.example {",
   ]);
+  const block = (name) => file.split(`https://${name} {\n`)[1].split("\n}")[0];
+  // The entrance's own process never stands behind the address of somebody who may run.
+  const entry = " reverse_proxy unix//run/1ma-entry.sock";
+  assert.equal(block("removed0.team.example"), " rewrite * /ended\n" + entry);
+  assert.equal(
+    block("team.example"),
+    " @other not path /join /team\n respond @other 404\n" + entry,
+  );
+  for (const slug of ["adding00", "active00", "renewed0"])
+    assert.ok(!block(slug + ".team.example").includes("1ma-entry"));
 });
 
 test("only an entry the helper wrote itself is acted on", () => {

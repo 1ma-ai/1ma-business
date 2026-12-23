@@ -11,10 +11,21 @@ command arguments and logs.
 | admin (root) | name for a new administrator or slug for an existing person | slug, invite                                   |
 | admin (root) | clear set to true before a handover                         | none                                           |
 | redeem       | invite                                                      | slug, code, session for the administrator only |
-| list         | session                                                     | admin, people                                  |
+| list         | session                                                     | admin, people, key                             |
 | add          | session, name                                               | slug, invite                                   |
 | link         | session, slug                                               | slug, invite                                   |
 | remove       | session, slug                                               | none                                           |
+| open         | session                                                     | slug, code of the administrator                |
+| key          | session, key                                                | none                                           |
+
+In `list` a person is the registry's entry with `slug` and `invited`: nobody has
+used their last link yet. `key` is the gateway's `/state`, or null while the
+gateway does not answer. The verb `key` hands a new AI key to the gateway, which
+checks it with the vendor for up to minutes; the helper holds no lock meanwhile
+and keeps nothing. Its own failures are `Key refused` and `Limit reached`.
+
+A link or session that is no good is denied before the helper takes a lock.
+`link` also finishes adding a person whose first start failed.
 
 Only one administrator can hold the Team session. Calling admin again for that
 person performs the same reset as link. The entrance must finish enrollment
@@ -91,8 +102,10 @@ yet; until `/etc/1ma-web` exists the helper leaves it alone.
 
 The helper writes `/etc/1ma-web/Caddyfile` from the registry on every change of
 people and in the boot and daily sweep. Everybody who may run gets one block:
-`https://<slug>.<host>` leads to their door. `<host>` itself and the internal
-paths of a person's 1ma answer 404. A request for any other name under one of
+`https://<slug>.<host>` leads to their door. The address of a removed person
+shows one page, "Your access has ended", until their files are erased. `<host>`
+has `/join` and `/team`; everything else there and the internal paths of a
+person's 1ma answer 404. A request for any other name under one of
 these certificates gets Caddy's empty 200 and reaches nobody.
 Caddy gets a certificate for exactly the names in the file, over port 443, and
 keeps it in `/var/lib/1ma-web`. A wildcard block would need a wildcard
@@ -124,6 +137,20 @@ sign-in cookie or nobody. This is everything bb reads to decide who asks:
 | `/internal*`, `/install.sh`                                                        | 404: for machines, not for a browser                                                            |
 
 A plugin's route that asks for no sign-in, such as a webhook, stays open to everybody.
+
+### The join page and the Team page
+
+`cloud/web/entry.mjs` runs as `1ma-entry` behind `/run/1ma-entry.sock`, which
+only Caddy can open. It draws the pages (`page.mjs`) and passes what their
+buttons ask to `/run/1ma-people.sock`. It has no storage, no network and no other
+socket. systemd holds the socket, so requests wait while the process starts anew.
+`install` writes the company's name for it to `/etc/1ma-people/company`.
+
+The token of a link stands after `#`, so it comes only with the button "Open".
+Opening a page asks the helper nothing. A POST needs the exact `Origin` of
+`<host>`, because everybody's 1ma is the same site for the browser. The Team
+session is the cookie `__Host-team`, and it lasts as long as in the helper: 30 days.
+At most eight requests are with the helper at once: each is a process.
 
 That one person's page cannot act in another person's 1ma rests on bb: their
 addresses are one site for the browser, so it sends the cookie, and bb refuses
