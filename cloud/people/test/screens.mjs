@@ -1,8 +1,8 @@
-// Every state of the join page and the Team page as a picture, taken when the page
-// shows what the state is about. The pages are the real ones; what the entry would
-// answer is written here.
+// Every state of the pages as a picture, taken when the page shows what the state is
+// about. The pages are the real ones; what the entry would answer is written here.
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+import { host, open as visit, service } from "./site.mjs";
 
 const link = "a".repeat(64);
 const key = { provider: "Example", connected: true, lastRefused: false, limitReached: false };
@@ -11,16 +11,39 @@ const everybody = [
   { slug: "b", name: "Max", admin: false, standing: "joined" },
   { slug: "c", name: "Olga", admin: false, standing: "invited" },
   { slug: "d", name: "Peter", admin: false, standing: "removed", days: 29 },
+  { slug: "e", name: "Vera", admin: false, standing: "removed", days: 1 },
 ];
 const long = "-Example".repeat(6);
 const full = { people: everybody, key };
 const failure = { error: "Unavailable" };
 const failed = "Couldn’t do that. Try again.";
+const palette = readFileSync(
+  new URL("../../../core/plugins/1ma-theme/themes/1ma.css", import.meta.url),
+  "utf8",
+);
+// The page stands in the theme's own colours for this scheme.
+async function coloured(page, scheme) {
+  const [block] = palette.split(`\n.${scheme} {`)[1].split("\n}");
+  const wanted = ["canvas", "1ma-text"].map(
+    (name) => new RegExp(`\\n *--${name}: ([^;]+);`).exec(block)[1],
+  );
+  const [is, must] = await page.evaluate((wanted) => {
+    const { backgroundColor, color } = getComputedStyle(document.body);
+    const probe = document.body.appendChild(document.createElement("i"));
+    [probe.style.backgroundColor, probe.style.color] = wanted;
+    const { backgroundColor: ground, color: ink } = getComputedStyle(probe);
+    const must = [ground, ink];
+    probe.remove();
+    return [[backgroundColor, color], must];
+  }, wanted);
+  assert.deepEqual(is, must, "not the colours of the theme, " + scheme);
+}
 
-export async function screens(browser, host, removed, folder) {
+export async function screens(browser, web, folder) {
+  const serve = await service(web);
   const press = (scope, name) => scope.getByRole("button", { name, exact: true }).click();
   const inRow = (name, action) => (page) =>
-    press(page.locator("#people .row", { hasText: name }), action);
+    press(page.locator("#people [role=listitem]", { hasText: name }), action);
   const inDialog = (name, action, text) => async (page) => {
     await inRow(name, action)(page);
     await press(page.getByRole("dialog"), text);
@@ -45,7 +68,7 @@ export async function screens(browser, host, removed, folder) {
     page
       .locator(`${part}[aria-busy=true]`)
       .getByRole("button", { name, exact: true, disabled: true })
-      .locator(".spin");
+      .locator("[data-motion=spin]");
   const field = (page) => page.getByLabel("Example API key", { exact: true });
   const ready = (part, name) => (page) =>
     page.locator(part).getByRole("button", { name, exact: true, disabled: false });
@@ -67,7 +90,7 @@ export async function screens(browser, host, removed, folder) {
       open,
     ],
     "join-failed": [failed, join, { reply: failure }, open],
-    "access-ended": ["Your access has ended", removed],
+    "access-ended": ["Your access has ended", "/ended"],
     "team-first": [
       field,
       ...team({ people: everybody.slice(0, 1), key: { ...key, connected: false } }),
@@ -131,45 +154,52 @@ export async function screens(browser, host, removed, folder) {
   };
   for (const [width, height] of [
     [375, 812],
+    [820, 1180],
     [1280, 800],
-  ])
-    for (const colorScheme of ["light", "dark"]) {
-      const phone = width < 768;
-      const context = await browser.newContext({
-        ignoreHTTPSErrors: true,
+  ]) {
+    const draw = async (colorScheme) => {
+      const other = colorScheme === "light" ? "dark" : "light";
+      const options = {
         viewport: { width, height },
         colorScheme,
         reducedMotion: "reduce",
-        isMobile: phone,
-        hasTouch: phone,
-        deviceScaleFactor: phone ? 2 : 1,
-      });
-      await context.grantPermissions(["clipboard-write"], { origin: "https://" + host });
+        hasTouch: width < 1024,
+        deviceScaleFactor: width < 768 ? 2 : 1,
+      };
       const place = `${folder}/${width}-${colorScheme}`;
       mkdirSync(place, { recursive: true });
       for (const [name, state] of Object.entries(states)) {
         const [must, path, { list, reply } = {}, action] = state;
-        const page = await context.newPage();
-        const wrong = [];
-        page.on("pageerror", (error) => wrong.push(error.message));
-        page.on("console", (message) => {
-          if (/content security policy/i.test(message.text())) wrong.push(message.text());
-        });
-        await page.route("**/*", (route) => {
-          if (route.request().method() !== "POST") return route.continue();
-          const answer = route.request().postDataJSON().verb === "list" ? list : reply;
-          // Without an answer the page shows how it waits.
-          return answer && route.fulfill({ status: answer.error ? 400 : 200, json: answer });
-        });
-        await page.goto(path.startsWith("https:") ? path : `https://${host}${path}`);
-        await action?.(page);
-        const sign = typeof must === "string" ? page.getByText(must, { exact: true }) : must(page);
-        await sign.waitFor({ timeout: 10000 }).catch(() => assert.fail(`${name} shows no ${must}`));
-        const wide = await page.evaluate(() => document.documentElement.scrollWidth);
-        assert.deepEqual([wide, wrong], [width, []], `${name} at ${width}, ${colorScheme}`);
-        await page.screenshot({ path: `${place}/${name}.png`, animations: "disabled" });
-        await page.close();
+        const answers = Object.fromEntries(
+          (reply ? ["join", "open", "add", "link", "remove", "key"] : []).map((verb) => [
+            verb,
+            [reply],
+          ]),
+        );
+        if (list) answers.list = [list];
+        const { page, close } = await visit(browser, serve, path, answers, options);
+        try {
+          await action?.(page);
+          const sign =
+            typeof must === "string" ? page.getByText(must, { exact: true }) : must(page);
+          await sign.waitFor({ timeout: 10000 }).catch(() => assert.fail("shows no " + must));
+          await page.evaluate(() => document.fonts.ready);
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+          await page.screenshot({ path: `${place}/${name}.png`, animations: "disabled" });
+          await coloured(page, colorScheme);
+          await page.emulateMedia({ colorScheme: other });
+          // The page hears of it with a frame.
+          await page.evaluate(
+            () => new Promise((heard) => requestAnimationFrame(() => requestAnimationFrame(heard))),
+          );
+          await coloured(page, other);
+          await close();
+        } catch (error) {
+          error.message = `${name} at ${width}, ${colorScheme}: ${error.message}`;
+          throw error;
+        }
       }
-      await context.close();
-    }
+    };
+    await Promise.all(["light", "dark"].map(draw));
+  }
 }

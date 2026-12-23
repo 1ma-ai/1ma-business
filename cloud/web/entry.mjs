@@ -3,7 +3,7 @@ import { addAbortListener } from "node:events";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { connect } from "node:net";
-import { page } from "./page.mjs";
+import { load, page } from "./page.mjs";
 
 const isToken = (value) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 const cookie = "__Host-team";
@@ -50,7 +50,7 @@ function shown({ admin, people }, now = Date.now()) {
     .toSorted((a, b) => b.admin - a.admin || (a.days !== undefined) - (b.days !== undefined));
 }
 
-export function entry({ host, company, helper = ask }) {
+export function entry({ host, company, pages, helper = ask }) {
   const origin = "https://" + host;
   const joined = (invite) => `${origin}/join#${invite}`;
   const inside = ({ slug, code }) =>
@@ -111,10 +111,24 @@ export function entry({ host, company, helper = ask }) {
     const sender = new AbortController();
     res.on("close", () => sender.abort());
     const path = req.url.split("?")[0];
+    const file = ["GET", "HEAD"].includes(req.method) && pages.files.get(path);
+    if (file) {
+      const small =
+        file.small && /\bbr\b(?!\s*;\s*q=0(\.0*)?\s*(,|$))/.test(req.headers["accept-encoding"]);
+      const body = small ? file.small : file.body;
+      return send(200, body, {
+        "content-type": file.type,
+        "content-length": body.length,
+        // The name changes with the content.
+        "cache-control": "public, max-age=31536000, immutable",
+        ...(file.small && { vary: "accept-encoding" }),
+        ...(small && { "content-encoding": "br" }),
+      });
+    }
     // Caddy sends everything on the address of somebody removed here.
     if (!["/join", "/team", "/ended"].includes(path)) return send(404);
     if (path === "/ended" || req.method === "GET" || req.method === "HEAD") {
-      const { csp, html } = page(path.slice(1), company);
+      const { csp, html } = page(path.slice(1), company, pages);
       return send(path === "/ended" ? 403 : 200, html, {
         "content-type": "text/html; charset=utf-8",
         "content-security-policy": csp,
@@ -163,5 +177,6 @@ if (import.meta.main) {
   const [host, company] = ["host", "company"].map((name) =>
     readFileSync("/etc/1ma-people/" + name, "utf8").trim(),
   );
-  entry({ host, company }).listen({ fd: 3 });
+  const pages = load(new URL("pages/dist/", import.meta.url));
+  entry({ host, company, pages }).listen({ fd: 3 });
 }

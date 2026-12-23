@@ -960,8 +960,29 @@ async function twoPeople() {
     await until("address after the sweep", 30000, () => answers(slug));
   });
 
-  const { pages } = await import("./pages.mjs");
   const browser = context.browser();
+  await proof("the parts of the pages look as in the app", async () => {
+    const { compare } = await import("./compare.mjs");
+    const [name, value] = bossCookie.split("=");
+    const app = async (options) => {
+      const profile = await browser.newContext({ ...options, ignoreHTTPSErrors: true });
+      await profile.addCookies([{ name, value, url: addressOf(boss), secure: true }]);
+      const page = await profile.newPage();
+      await page.goto(addressOf(boss));
+      await page.getByText("Company / Company", { exact: true }).first().waitFor();
+      await until("the app's theme", 30000, () =>
+        page.evaluate(() =>
+          document.getElementById("bb-app-theme")?.textContent.includes("--1ma-text"),
+        ),
+      );
+      return page;
+    };
+    const { RUNNER_TEMP: temp } = process.env;
+    const samples = readFileSync(temp + "/parts/samples.js", "utf8");
+    await compare(browser, `file://${root}/cloud/web/`, app, samples, temp + "/differences.txt");
+  });
+
+  const { pages } = await import("./pages.mjs");
   await pages({
     proof,
     until,

@@ -132,8 +132,9 @@ people and in the boot and daily sweep. Everybody who may run gets one block:
 `https://<slug>.<host>` leads to their door. The address of a removed person
 shows one page, "Your access has ended", until their files are erased. `<host>`
 has `/join` and `/team`; everything else there and the internal paths of a
-person's 1ma answer 404. A request for any other name under one of
-these certificates gets Caddy's empty 200 and reaches nobody.
+person's 1ma answer 404. Both addresses also pass the page files, `/_pages/*`;
+any other name there is 404. A request for any other host under one of these
+certificates gets Caddy's empty 200 and reaches nobody.
 Caddy gets a certificate for exactly the names in the file, over port 443, and
 keeps it in `/var/lib/1ma-web`. A wildcard block would need a wildcard
 certificate, which only a DNS challenge gives.
@@ -168,10 +169,16 @@ A plugin's route that asks for no sign-in, such as a webhook, stays open to ever
 ### The join page and the Team page
 
 `cloud/web/entry.mjs` runs as `1ma-entry` behind `/run/1ma-entry.sock`, which
-only Caddy can open. It draws the pages (`page.mjs`) and passes what their
+only Caddy can open. It answers with the pages (`page.mjs`) and passes what their
 buttons ask to `/run/1ma-people.sock`. It has no storage, no network and no other
 socket. systemd holds the socket, so requests wait while the process starts anew.
 `install` writes the company's name for it to `/etc/1ma-people/company`.
+
+The pages are drawn by the app's own parts: `cloud/web/pages/build.mjs` takes
+them and the theme from the pinned `core` when the bundle is built, and names
+each file by its content, so a browser keeps it for a year. `page.mjs` reads the
+files when the service starts. Pages and answers are never kept.
+`test/compare.mjs` compares the parts with the same parts inside the running app.
 
 The token of a link stands after `#`, so it comes only with the button "Open".
 Opening a page asks the helper nothing. A POST needs the exact `Origin` of

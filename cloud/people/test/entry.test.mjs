@@ -1,11 +1,13 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { ask, entry } from "../../web/entry.mjs";
+import { load } from "../../web/page.mjs";
 
 const folder = mkdtempSync(join(tmpdir(), "entry-"));
 const token = "a".repeat(64);
@@ -15,9 +17,28 @@ const day = 86400000;
 let calls = [];
 let helper = () => ({});
 const path = join(folder, "entry.sock");
+// A small stand-in for what the build makes.
+const built = join(folder, "built");
+const made = {
+  "pages.json": JSON.stringify({
+    script: "/_pages/pages-1.js",
+    style: "/_pages/pages-2.css",
+    files: ["pages-1.js", "pages-2.css", "font-3.woff2"],
+    ended: ["<main>", " Your access has ended</main>"],
+  }),
+  "pages-1.js": "the script",
+  "pages-1.js.br": "small script",
+  "pages-2.css": "the style",
+  "pages-2.css.br": "small style",
+  "font-3.woff2": "the font",
+};
+mkdirSync(built);
+for (const [name, text] of Object.entries(made)) writeFileSync(join(built, name), text);
+const pages = load(pathToFileURL(built + "/"));
 const server = entry({
   host: "team.example",
-  company: 'A<b>"&',
+  company: 'Ж$&A<b>"&',
+  pages,
   helper: async (req, sender) => {
     calls.push(req);
     return helper(req, sender);
@@ -56,6 +77,7 @@ test("opening a page asks the helper nothing, and every answer keeps the strict 
     ["GET", "/team?x=1", 200],
     ["GET", "/ended", 403],
     ["POST", "/ended", 403],
+    ["PUT", "/ended", 403],
     ["PUT", "/team", 405],
     ["GET", "/", 404],
     ["GET", "/join/x", 404],
@@ -70,16 +92,110 @@ test("opening a page asks the helper nothing, and every answer keeps the strict 
     nonces.add(nonce);
     assert.equal(
       csp,
-      `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+      `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
     );
     if (method === "HEAD") continue;
-    assert.ok(text.includes("A&#60;b&#62;&#34;&#38;"));
+    assert.ok(text.includes("Ж$&#38;A&#60;b&#62;&#34;&#38;"));
     assert.equal(text.includes("Your access has ended"), url === "/ended");
-    for (const [tag] of text.matchAll(/<(script|style)[^>]*>/g))
-      assert.ok(tag.includes(`nonce="${nonce}"`));
+    const tags = [...text.matchAll(/<(script|style|link)[^>]*>/g)].map(([tag]) => tag);
+    for (const tag of tags) assert.ok(tag.includes(`nonce="${nonce}"`));
+    assert.ok(tags.some((tag) => tag.includes('href="/_pages/pages-2.css"')));
+    assert.equal(tags.filter((tag) => tag.includes("src=")).length, url === "/ended" ? 0 : 1);
+    assert.doesNotMatch(text, /<style| style=| class=/);
   }
-  assert.equal(nonces.size, 5);
+  assert.equal(nonces.size, 6);
   assert.deepEqual(calls, []);
+});
+
+test("a file of the pages is answered by its exact name and may be kept", async () => {
+  calls = [];
+  const br = { "accept-encoding": "gzip, br" };
+  for (const [url, headers, text, type, encoding, vary] of [
+    [
+      "pages-1.js",
+      {},
+      "the script",
+      "text/javascript; charset=utf-8",
+      undefined,
+      "accept-encoding",
+    ],
+    [
+      "pages-1.js?x=1",
+      br,
+      "small script",
+      "text/javascript; charset=utf-8",
+      "br",
+      "accept-encoding",
+    ],
+    ["pages-2.css", br, "small style", "text/css; charset=utf-8", "br", "accept-encoding"],
+    [
+      "pages-2.css",
+      { "accept-encoding": "br;q=0, gzip" },
+      "the style",
+      "text/css; charset=utf-8",
+      undefined,
+      "accept-encoding",
+    ],
+    ["font-3.woff2", br, "the font", "font/woff2", undefined, undefined],
+  ])
+    for (const method of ["GET", "HEAD"]) {
+      const res = await send(method, "/_pages/" + url, undefined, headers);
+      assert.deepEqual([res.status, res.text], [200, method === "GET" ? text : ""], url);
+      assert.deepEqual(
+        [
+          "content-type",
+          "content-length",
+          "content-encoding",
+          "vary",
+          "cache-control",
+          "x-content-type-options",
+        ].map((name) => res.headers[name]),
+        [
+          type,
+          String(text.length),
+          encoding,
+          vary,
+          "public, max-age=31536000, immutable",
+          "nosniff",
+        ],
+      );
+    }
+  for (const [method, url] of [
+    ["GET", "/_pages/"],
+    ["GET", "/_pages/pages.json"],
+    ["GET", "/_pages/pages-1.js.br"],
+    ["GET", "/_pages/pages-1.js/"],
+    ["GET", "/_pages/../entry.mjs"],
+    ["GET", "/_pages/x/../pages-1.js"],
+    ["GET", "/_pages/%2e%2e%2fentry.mjs"],
+    ["GET", "/_pages%2Fpages-1.js"],
+    ["GET", "/_pages/toString"],
+    ["GET", "/pages-1.js"],
+    ["POST", "/_pages/pages-1.js"],
+    ["PUT", "/_pages/pages-1.js"],
+    ["DELETE", "/_pages/pages-1.js"],
+  ]) {
+    const { status, text, headers } = await send(method, url);
+    const what = method + " " + url;
+    assert.deepEqual([status, text, headers["cache-control"]], [404, "", "no-store"], what);
+  }
+  assert.deepEqual(calls, []);
+});
+
+test("the service does not start without one of the files", () => {
+  const start = () => load(pathToFileURL(built + "/"));
+  for (const [name, text] of Object.entries(made)) {
+    rmSync(join(built, name));
+    assert.throws(start, { code: "ENOENT" }, name);
+    writeFileSync(join(built, name), text);
+  }
+  for (const change of [{ files: ["pages-1.js"] }, { files: ["pages-2.css"] }, { ended: ["x"] }]) {
+    const list = { ...JSON.parse(made["pages.json"]), ...change };
+    writeFileSync(join(built, "pages.json"), JSON.stringify(list));
+    assert.throws(start, /incomplete/);
+  }
+  writeFileSync(join(built, "pages.json"), made["pages.json"]);
+  start();
 });
 
 test("only a small JSON request from the company's own page reaches the helper", async () => {
