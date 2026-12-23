@@ -117,11 +117,24 @@ async function visit(browser, { width }) {
   /** A phone cannot choose a folder, a narrow window on a computer can. */
   const chooseFolder = (folder) =>
     phone ? page.locator("[data-picker=folder]").setInputFiles(folder) : choose(folder, "Folder");
-  /** The files a dialog names; every name can be read to its end. */
+  /** The files a dialog names: every letter lies in its row, nothing overflows sideways. */
   const named = async () => {
     const names = dialog.getByRole("listitem").locator("p:first-child");
-    for (const name of await names.locator("span:last-child").all())
-      assert.ok(await name.evaluate((one) => one.scrollWidth <= one.clientWidth + 1));
+    for (const name of await names.all())
+      assert.ok(
+        await name.evaluate((one) => {
+          const text = document.createRange();
+          text.selectNodeContents(one);
+          const row = one.closest("li").getBoundingClientRect();
+          return [...text.getClientRects()].every(
+            ({ left, right, top, bottom }) =>
+              left >= row.left && right <= row.right && top >= row.top && bottom <= row.bottom,
+          );
+        }),
+        `${await name.textContent()} is cut`,
+      );
+    for (const box of [dialog, dialog.getByRole("list")])
+      assert.ok(await box.evaluate((one) => one.scrollWidth <= one.clientWidth));
     return (await names.allTextContents()).toSorted();
   };
   const menu = async (name, item) => {
@@ -218,9 +231,13 @@ async function visit(browser, { width }) {
       await page.keyboard.press("Escape");
       await page.getByRole("menuitem").first().waitFor({ state: "hidden" });
     }
+    // As long as a name may be, once without a place to break it.
+    const unbroken = "Milk_Farm_supply_contract_".repeat(5).slice(0, 116) + ".txt";
+    const worded = "Milk Farm supply contract ".repeat(5).slice(0, 116) + ".exe";
     const [file] = local({
       "Photos/a.txt": "a",
       "Photos/2026/b.txt": "b",
+      [`Photos/${unbroken}`]: "c",
       "Photos/.DS_Store": "x",
     });
     await chooseFolder(path.dirname(file));
@@ -230,20 +247,32 @@ async function visit(browser, { width }) {
     assert.equal(readFileSync(company + "Photos/2026/b.txt", "utf8"), "b");
     assert.deepEqual(
       boris("GET", "/list", { path: "Photos" }).items.map(({ name }) => name),
-      ["2026", "a.txt"],
+      ["2026", "a.txt", unbroken],
     );
     await chooseFolder(path.dirname(file));
-    await dialog.getByRole("heading", { name: "Replace 2 files?" }).waitFor();
-    assert.deepEqual(await named(), ["Photos / 2026 / b.txt", "Photos / a.txt"]);
+    await dialog.getByRole("heading", { name: "Replace 3 files?" }).waitFor();
+    assert.deepEqual(await named(), [
+      "Photos / 2026 / b.txt",
+      `Photos / ${unbroken}`,
+      "Photos / a.txt",
+    ]);
     await shot("replace-many");
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await dialog.waitFor({ state: "hidden" });
     assert.equal(readFileSync(company + "Photos/a.txt", "utf8"), "a");
     const deep = "Pictures for the spring menu and the new price list";
-    const [refusedFile] = local({ "Photos/setup.exe": "MZ", [`Photos/${deep}/old.zip`]: "x" });
+    const [refusedFile] = local({
+      "Photos/setup.exe": "MZ",
+      [`Photos/${deep}/old.zip`]: "x",
+      [`Photos/${worded}`]: "MZ",
+    });
     await chooseFolder(path.dirname(refusedFile));
     await dialog.getByText("Some files were not added").waitFor();
-    assert.deepEqual(await named(), [`Photos / ${deep} / old.zip`, "Photos / setup.exe"]);
+    assert.deepEqual(await named(), [
+      `Photos / ${worded}`,
+      `Photos / ${deep} / old.zip`,
+      "Photos / setup.exe",
+    ]);
     await shot("not-added-folder");
     await close();
   });

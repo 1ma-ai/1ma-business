@@ -1,5 +1,5 @@
 import type { Checked, Saved } from "./contract.js";
-import { CHECKED_AT_ONCE } from "./limits.js";
+import { CHECKED_AT_ONCE, CHECKED_BYTES } from "./limits.js";
 
 export interface Picked {
   /** In the company folder. */
@@ -21,6 +21,24 @@ export interface UploadSteps {
   progress(now: number, all: number): void;
 }
 
+const asked = ({ path, file }: Picked) => ({ path, size: file.size });
+
+/** Cut by both bounds of the service, so it never refuses a whole piece for one long path. */
+function pieces(picked: Picked[]) {
+  const all: Picked[][] = [];
+  let bytes = Infinity;
+  for (const file of picked) {
+    const own = new TextEncoder().encode(JSON.stringify(asked(file))).length + 1;
+    if (bytes + own > CHECKED_BYTES || all.at(-1)!.length === CHECKED_AT_ONCE) {
+      all.push([]);
+      bytes = 1;
+    }
+    all.at(-1)!.push(file);
+    bytes += own;
+  }
+  return all;
+}
+
 /** One person's choice of files: asks once about what exists, saves the rest, names what stayed out. */
 export async function upload(picked: Picked[], steps: UploadSteps) {
   const notAdded: NotAdded[] = [];
@@ -39,19 +57,18 @@ export async function upload(picked: Picked[], steps: UploadSteps) {
     down ||= answer.code === "unavailable";
   };
 
-  for (let start = 0; start < picked.length; start += CHECKED_AT_ONCE) {
-    const piece = picked.slice(start, start + CHECKED_AT_ONCE);
-    const answers = await steps.check(piece.map(({ path, file }) => ({ path, size: file.size })));
+  for (const piece of pieces(picked)) {
+    const answers = await steps.check(piece.map(asked));
     piece.forEach((file, index) => sort(file, answers[index]!, () => waiting.push(file)));
   }
 
   while (waiting.length || conflicts.length) {
     if (conflicts.length) {
-      const asked = conflicts;
+      const shown = conflicts;
       conflicts = [];
       // Holds for the versions shown: if someone saves in between, it is asked again.
-      if (await steps.replace(asked))
-        waiting.push(...asked.map((file) => ({ ...file, from: file.saved.version })));
+      if (await steps.replace(shown))
+        waiting.push(...shown.map((file) => ({ ...file, from: file.saved.version })));
     }
     const now = waiting;
     waiting = [];

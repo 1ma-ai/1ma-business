@@ -274,6 +274,27 @@ describe("Upload", () => {
     screen.getByText("Last saved by Boris, Dec 2");
   });
 
+  it("cuts nothing of a long path in either dialog", async () => {
+    // jsdom has no layout: cloud/team/test/page.mjs measures the lines.
+    const whole = () => {
+      for (const row of screen.getAllByRole("listitem")) {
+        expect(row.firstElementChild!.className).toContain("break-words");
+        for (const part of [row, ...row.querySelectorAll("*")]) {
+          expect(part.className).not.toMatch(/truncate|ellipsis|overflow|line-clamp|whitespace/);
+          expect(part.hasAttribute("title")).toBe(false);
+        }
+      }
+    };
+    calls.check = () => ({ files: [there, there, { code: "type" }] });
+    toolbar();
+    await pick(...["a", "b", "c"].map((end) => new File(["x"], `${"long ".repeat(23)}${end}`)));
+    await screen.findByText(strings.replaceMany(2));
+    whole();
+    fireEvent.click(screen.getByText(strings.cancel));
+    await screen.findByText(strings.notAdded);
+    whole();
+  });
+
   it("replaces only after the question, and only the version it named", async () => {
     calls.check = () => ({ files: [there] });
     toolbar();

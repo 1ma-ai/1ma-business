@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { open, rm } from "node:fs/promises";
+import { link, lstat, open, rm } from "node:fs/promises";
 import path from "node:path";
 import { cliCommand, defineCli, PluginCliError, type PluginCliContext } from "@get-bb/plugin-sdk";
 import { agent, refusal } from "../strings.js";
@@ -39,18 +39,22 @@ export const filesCommands = (service: Service) =>
           const { file, version } = await told(service.get(from), {
             missing: agent.missing(from),
           });
+          const inTheWay = () => new PluginCliError(agent.inTheWay(name), { code: "in_the_way" });
           try {
-            const copy = await open(to, "wx").catch((error: NodeJS.ErrnoException) => {
-              if (error.code !== "EEXIST") throw error;
-              throw new PluginCliError(agent.inTheWay(name), { code: "in_the_way" });
-            });
+            if (await lstat(to).catch(() => null)) throw inTheWay();
+            // Under a name of its own until it is whole: another program may take `to` meanwhile.
+            const own = here(ctx, `.company-file-${operation()}`);
+            const copy = await open(own, "wx");
             try {
-              await copy.writeFile(file.createReadStream({ start: 0, autoClose: false }));
-            } catch (error) {
-              await rm(to, { force: true });
-              throw error;
+              await copy
+                .writeFile(file.createReadStream({ start: 0, autoClose: false }))
+                .finally(() => copy.close());
+              // Refuses a name that exists; a rename would write over it.
+              await link(own, to).catch((error: NodeJS.ErrnoException) => {
+                throw error.code === "EEXIST" ? inTheWay() : error;
+              });
             } finally {
-              await copy.close();
+              await rm(own, { force: true });
             }
           } finally {
             await file.close();

@@ -1,10 +1,12 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connect } from "./server.js";
+import { Service } from "./src/service.js";
 import { refusal } from "./strings.js";
 
 type Answer = { status?: number; json?: unknown; bytes?: Buffer; version?: string; cut?: boolean };
@@ -154,6 +156,33 @@ describe("the agents' command", () => {
     const result = await run("get", "plan.md");
     expect(said(result)).toContain(refusal("unavailable"));
     expect(readdirSync(folder)).toEqual(["sock"]);
+  });
+
+  it.each([
+    ["fails", true],
+    ["arrives whole", false],
+  ])("leaves a file that took the name alone when the copy %s", async (_, fails) => {
+    const plan = path.join(folder, "plan.md");
+    const bytes = async function* () {
+      yield Buffer.from("half");
+      // Another program saves its own file under the name while the copy runs.
+      writeFileSync(path.join(folder, "theirs"), "theirs");
+      renameSync(path.join(folder, "theirs"), plan);
+      if (fails) throw new Error("the disk is full");
+      yield Buffer.from("the rest");
+    };
+    const file = { createReadStream: () => Readable.from(bytes()), close: async () => {} };
+    const get = vi.spyOn(Service.prototype, "get");
+    get.mockResolvedValue({ file: file as never, size: 12, version: "3" });
+    const result = await run("get", "plan.md").catch((error: Error) => ({
+      exitCode: 1,
+      stderr: error.message,
+    }));
+    get.mockRestore();
+    expect(result.exitCode).not.toBe(0);
+    expect(said(result)).toContain(fails ? "the disk is full" : "plan.md exists here already.");
+    expect(readFileSync(plan, "utf8")).toBe("theirs");
+    expect(readdirSync(folder)).toEqual(["plan.md", "sock"]);
   });
 
   it("saves over exactly the version it was given, and names the chat", async () => {

@@ -294,7 +294,7 @@ function Replace({ files, answer, folder }: Question & { folder: string }) {
       <DialogHeader>
         <DialogTitle className="leading-snug break-words">
           {only
-            ? strings.replaceOne(placeFrom(folder, only.path).filter(Boolean).join(" / "))
+            ? strings.replaceOne(placeFrom(folder, only.path))
             : strings.replaceMany(rows.length)}
         </DialogTitle>
         {only && <DialogDescription>{only.about}</DialogDescription>}
@@ -315,22 +315,12 @@ function Replace({ files, answer, folder }: Question & { folder: string }) {
 function Names({ folder, rows }: { folder: string; rows: { path: string; about: string }[] }) {
   return (
     <ul className="max-h-64 divide-y divide-border overflow-y-auto rounded-md border border-border text-sm">
-      {rows.map(({ path, about }, index) => {
-        const [above, name] = placeFrom(folder, path);
-        return (
-          <li key={index} className="px-3 py-2">
-            {/* On a long line the folders give way, the file's name stays. */}
-            <p className="flex font-medium" title={above ? `${above} / ${name}` : name}>
-              {above && <span className="min-w-0 truncate">{above}</span>}
-              <span className="max-w-full shrink-0 overflow-hidden text-ellipsis whitespace-pre">
-                {above && " / "}
-                {name}
-              </span>
-            </p>
-            <p className="text-xs text-muted-foreground">{about}</p>
-          </li>
-        );
-      })}
+      {rows.map(({ path, about }, index) => (
+        <li key={index} className="px-3 py-2">
+          <p className="font-medium break-words">{placeFrom(folder, path)}</p>
+          <p className="text-xs text-muted-foreground">{about}</p>
+        </li>
+      ))}
     </ul>
   );
 }

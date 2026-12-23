@@ -11,7 +11,11 @@ checked by the service. It is useful only on a company server.
 | `1ma files rm <path>`                            | moves a file or folder to the trash                       |
 
 The command reads and writes files where the person's 1ma server runs, not on another machine
-connected to it. Agents get one instruction about the folder (`strings.ts`).
+connected to it. `get` copies under a name of its own, `.company-file-…`, and puts the whole copy in
+place with a hard link, so it never replaces or removes a file it did not make. In a folder whose
+disk has no hard links it copies nothing and answers with the system's error, such as `EPERM`.
+
+Agents get one instruction about the folder (`strings.ts`).
 
 On the first install the page is added to the person's sidebar. Whoever hides it keeps it hidden.
 

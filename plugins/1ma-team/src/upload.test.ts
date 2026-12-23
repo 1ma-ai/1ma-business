@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Checked } from "./contract.js";
 import { day, folderOf, placeFrom, size } from "./format.js";
-import { CHECKED_AT_ONCE } from "./limits.js";
+import { CHECKED_AT_ONCE, CHECKED_BYTES } from "./limits.js";
 import { upload, type Picked, type UploadSteps } from "./upload.js";
 
 const picked = (...paths: string[]): Picked[] =>
@@ -56,6 +56,30 @@ describe("upload", () => {
     expect((await upload(picked(...paths), steps)).saved).toBe(paths.length - 2);
     expect(pieces).toEqual([CHECKED_AT_ONCE, CHECKED_AT_ONCE, 1]);
     expect(log.filter((line) => line.startsWith("?"))).toEqual([`? 0 1, ${last} 5`]);
+  });
+
+  it("never sends a list the service refuses, however long the paths", async () => {
+    // Fewer files than one check takes, more bytes.
+    const long = Array.from({ length: 90 }, (_, index) => `${index}${'"Ж'.repeat(2000)}`);
+    const name: Checked = { code: "name" };
+    const { log, steps } = person({
+      check: {
+        a: there("1"),
+        z: there("5"),
+        ...Object.fromEntries(long.map((one) => [one, name])),
+      },
+    });
+    const sizes: number[] = [];
+    const check = steps.check;
+    steps.check = (files) => {
+      sizes.push(Buffer.byteLength(JSON.stringify(files)));
+      return check(files);
+    };
+    const { saved, notAdded } = await upload(picked("a", ...long, "short.txt", "z"), steps);
+    expect(sizes.length).toBeGreaterThan(1);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(CHECKED_BYTES);
+    expect([saved, log]).toEqual([1, ["? a 1, z 5", "short.txt"]]);
+    expect(notAdded).toEqual(long.map((path) => ({ path, code: "name" })));
   });
 
   it("leaves what exists alone after Cancel and saves the rest", async () => {
@@ -115,11 +139,11 @@ describe("what a row shows", () => {
   });
 
   it("writes a file's place from the open folder", () => {
-    expect(placeFrom("", "a.txt")).toEqual(["", "a.txt"]);
-    expect(placeFrom("Photos", "Photos/a.txt")).toEqual(["", "a.txt"]);
-    expect(placeFrom("", "Photos/2026/a.txt")).toEqual(["Photos / 2026", "a.txt"]);
+    expect(placeFrom("", "a.txt")).toBe("a.txt");
+    expect(placeFrom("Photos", "Photos/a.txt")).toBe("a.txt");
+    expect(placeFrom("", "Photos/2026/a.txt")).toBe("Photos / 2026 / a.txt");
     // The person has gone to another folder meanwhile.
-    expect(placeFrom("Pho", "Photos/a.txt")).toEqual(["Photos", "a.txt"]);
+    expect(placeFrom("Pho", "Photos/a.txt")).toBe("Photos / a.txt");
   });
 
   it("reads the folder from the address", () => {

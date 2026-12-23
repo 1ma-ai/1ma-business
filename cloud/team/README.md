@@ -59,9 +59,10 @@ the moment they connect.
 | `POST /folder?path&op&chat`    | `{}`                                                           |
 | `DELETE /item?path&op&chat`    | `{}`; the file or folder is in the trash                       |
 
-A check takes at most 100 files and 512 KB of list; more is refused with `size`, and the page asks
-in pieces of 100. Read into memory, the worst list of that size takes 13 MB (measured), so eight at
-work take about 105 MB of the unit's 256 MB.
+A check takes at most 100 files and 512 KB of list; more is refused with `size`. The page cuts a
+choice by the same two bounds (`limits.ts` there, `PIECE` in `team.py` here). Read into memory, the
+worst list of that size takes 13 MB (measured), so eight at work take about 105 MB of the unit's 256
+MB.
 
 `op` is one id for everything a person does at once, `chat` is a note for the journal and decides
 nothing. A refusal is `409` with a `code`: `who`, `missing`, `exists` (with the present version, its
