@@ -39,10 +39,12 @@ papers=$RUNNER_TEMP/papers/bin/python
 "$papers" cloud/team/trial/parts.py "$sets/parts" &
 wait %1; wait %2; wait %3
 # The same contracts as LibreOffice saves them, and as it prints them: the check of the expected numbers.
-office() { soffice --headless --convert-to "$1" --outdir "$2" "$sets"/contracts/*.docx >/dev/null; }
+office() { soffice --headless --convert-to "$1" --outdir "$2" "$sets/${3:-contracts}"/*.do* >/dev/null; }
 office docx "$sets/saved"
 office doc "$sets/old"
-office pdf "$sets/printed"
+office pdf "$sets/printed/contracts"
+office pdf "$sets/printed/saved" saved
+office pdf "$sets/printed/old" old
 python3 - "$sets" <<'PY'
 import json, subprocess, sys
 from pathlib import Path
@@ -50,8 +52,9 @@ sys.path.insert(0, "cloud/team/trial")
 from count import count
 sets = Path(sys.argv[1])
 for name, want in json.loads((sets / "contracts/numbers.json").read_text()).items():
-    text = subprocess.check_output(["pdftotext", "-layout", sets / "printed" / f"{Path(name).stem}.pdf", "-"], text=True)
-    print("printed by LibreOffice:", name, len(want["clauses"]), "numbers, other than expected:", count(text, want["clauses"]))
+    for folder in ("contracts", "saved", "old"):
+        text = subprocess.check_output(["pdftotext", "-layout", sets / "printed" / folder / f"{Path(name).stem}.pdf", "-"], text=True)
+        print("printed by LibreOffice:", folder, name, len(want["clauses"]), "numbers, other than expected:", count(text, want["clauses"]))
 PY
 
 sudo cp cloud/team/1ma-read{.socket,@.service} /etc/systemd/system/
@@ -60,7 +63,10 @@ sudo systemctl start 1ma-read.socket
 trap 'sudo journalctl -b --no-pager -o cat -u "1ma-read*" | tail -30; sudo dmesg | grep -i seccomp | tail -5 || true' ERR
 sudo cmp cloud/team/1ma-read@.service /etc/systemd/system/1ma-read@.service
 test ! -e /etc/systemd/system/1ma-read@.service.d
+# What the kernel says of refused system calls, before the readers and after them.
+echo "before: $(sudo dmesg | grep -i seccomp || true)"
 sudo python3 -I -B cloud/team/trial/run.py "$sets" "$out"
-sudo dmesg | grep -ci seccomp || true
+echo "after: $(sudo dmesg | grep -i seccomp || true)"
+echo "units ended by a refused call: $(sudo journalctl -b --no-pager -o cat -u '1ma-read@*' | grep -c 'status=31/SYS' || true)"
 cp -r "$sets/saved" "$sets/old" "$out/"
 sudo chown -R "$(id -u)" "$out"
