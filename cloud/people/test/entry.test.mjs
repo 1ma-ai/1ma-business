@@ -65,6 +65,8 @@ const good = { origin, "content-type": "application/json", cookie: `x=1; __Host-
 async function post(url, body, headers) {
   calls = [];
   const res = await send("POST", url, JSON.stringify(body), { ...good, ...headers });
+  // Accepted or refused, an answer is never kept.
+  assert.equal(res.headers["cache-control"], "no-store");
   return { ...res, reply: res.text && JSON.parse(res.text) };
 }
 
@@ -152,6 +154,25 @@ test("a file of the pages is answered by its exact name and may be kept", async 
         ].map((name) => res.headers[name]),
         [type, undefined, encoding, vary, "public, max-age=31536000, immutable", "nosniff"],
       );
+    }
+  for (const [accepts, encoding] of [
+    ["br", "br"],
+    ["BR", "br"],
+    ["gzip;q=0, Br ; Q=0.001", "br"],
+    ["br;q=1.0,gzip;q=0", "br"],
+    ["br;q=0", undefined],
+    ["gzip, br;Q=0", undefined],
+    ["BR ; q=0.000 , gzip", undefined],
+    ["x-br", undefined],
+    ["br-x, gzip", undefined],
+    ["gzip;br", undefined],
+    ["", undefined],
+  ])
+    for (const method of ["GET", "HEAD"]) {
+      const headers = { "accept-encoding": accepts };
+      const res = await send(method, "/_pages/pages-1.js", undefined, headers);
+      const text = method === "HEAD" ? "" : encoding ? "small script" : "the script";
+      assert.deepEqual([res.headers["content-encoding"], res.text], [encoding, text], accepts);
     }
   for (const [method, url] of [
     ["GET", "/_pages/"],

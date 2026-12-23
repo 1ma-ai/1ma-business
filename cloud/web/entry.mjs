@@ -50,6 +50,14 @@ function shown({ admin, people }, now = Date.now()) {
     .toSorted((a, b) => b.admin - a.admin || (a.days !== undefined) - (b.days !== undefined));
 }
 
+// Whether the browser takes the small copy. A weight of 0 says no.
+const takesBrotli = (header = "") =>
+  header
+    .toLowerCase()
+    .split(",")
+    .map((one) => one.split(";").map((part) => part.trim()))
+    .some(([coding, ...rest]) => coding === "br" && !rest.some((one) => /^q=0(\.0*)?$/.test(one)));
+
 export function entry({ host, company, pages, helper = ask }) {
   const origin = "https://" + host;
   const joined = (invite) => `${origin}/join#${invite}`;
@@ -113,8 +121,7 @@ export function entry({ host, company, pages, helper = ask }) {
     const path = req.url.split("?")[0];
     const file = ["GET", "HEAD"].includes(req.method) && pages.files.get(path);
     if (file) {
-      const small =
-        file.small && /\bbr\b(?!\s*;\s*q=0(\.0*)?\s*(,|$))/.test(req.headers["accept-encoding"]);
+      const small = file.small && takesBrotli(req.headers["accept-encoding"]);
       // No length is given: Caddy then passes the file on at once and is done with it.
       // Otherwise it can write to the connection again a minute later, and then
       // notices a lost browser much later than the keepalive would.
