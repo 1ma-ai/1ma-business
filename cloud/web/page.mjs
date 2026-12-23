@@ -402,6 +402,8 @@ function team({ $, el, post, only, card, update, turn, failed, updating }) {
     };
   }
   dialog.addEventListener("close", () => {
+    // The event comes after the closing. By then the dialog may be open again.
+    if (dialog.open) return;
     dialog.replaceChildren();
     dialog.oncancel = (event) => busy && event.preventDefault();
   });

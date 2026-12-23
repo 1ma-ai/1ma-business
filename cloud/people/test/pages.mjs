@@ -655,8 +655,16 @@ export async function pages({
         await see(row(page, "Olga"), "Removed. Erased in 30 days");
         continue;
       }
-      await shown(page, "Olga");
-      await press(dialogOf(page), "Done");
+      const link = await shown(page, "Olga");
+      // The event of that closing may come only now. It is not about the open dialog.
+      await dialogOf(page).evaluate((node) => node.dispatchEvent(new Event("close")));
+      assert.equal(await shown(page, "Olga"), link);
+      await dialogOf(page).getByRole("button", { name: "Done", exact: true }).waitFor();
+      asked.length = 0;
+      await page.keyboard.press("Escape");
+      await closed();
+      await until("list", 10000, async () => !(await linkOf("Olga").isDisabled()));
+      assert.deepEqual(asked, ["list"], "Escape is not Done");
     }
     assert.equal(await dialogOf(page).count(), 0);
 
