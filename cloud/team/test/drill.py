@@ -107,8 +107,8 @@ def only_employees():
 
 
 def rights():
-    ask(ANNA, "PUT", "/file", b"in a folder", path="Offers/2026/May/offer.txt")
-    ask(ANNA, "PUT", "/file", b"no document", path="Offers/2026/May/offer.docx")
+    ask(ANNA, "PUT", "/file", b"in a folder", path="Board/2026/May/offer.txt")
+    ask(ANNA, "PUT", "/file", b"no document", path="Board/2026/May/offer.docx")
     ask(ANNA, "PUT", "/file", b"at the top", path="top.txt")
     # Programs of the second person stand further down in both trees and stay there.
     script = (
@@ -121,23 +121,23 @@ def rights():
             ["/usr/bin/python3", "-I", "-c", script, ROOT / place, name], stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, text=True, user=BORIS, group=BORIS, extra_groups=[people_group],
         )
-        for place, name in (("files/Offers/2026/May", "offer.txt"), ("text/Offers/2026/May/offer.docx", "text.txt"))
+        for place, name in (("files/Board/2026/May", "offer.txt"), ("text/Board/2026/May/offer.docx", "text.txt"))
     ]
     assert [one.stdout.readline() for one in inside] == ["True\n"] * 2
     service("stop")
     with sqlite3.connect(ROOT / "journal.sqlite") as db:
-        gone = db.execute("DELETE FROM rights WHERE unit = (SELECT unit FROM item WHERE name = 'Offers')")
+        gone = db.execute("DELETE FROM rights WHERE unit = (SELECT unit FROM item WHERE name = 'Board')")
         assert gone.rowcount == 1
     db.close()
     subprocess.run(["chown", "-R", "1ma-team:1ma-people", ROOT / "journal.sqlite"], check=True)
     service("start")
     assert [one.communicate("\n", timeout=20)[0] for one in inside] == ["closed\n"] * 2
     for tree in ("files", "text"):
-        assert run(BORIS, "ls", ROOT / tree / "Offers").returncode != 0, tree
+        assert run(BORIS, "ls", ROOT / tree / "Board").returncode != 0, tree
         assert run(NO_GROUP, "ls", ROOT / tree).returncode != 0, tree
-    assert "Offers" not in rows(BORIS)
-    assert ask(BORIS, "GET", "/file", path="Offers/2026/May/offer.txt") == {"code": "missing"}
-    assert ask(BORIS, "DELETE", "/item", path="Offers") == {"code": "missing"}
+    assert "Board" not in rows(BORIS)
+    assert ask(BORIS, "GET", "/file", path="Board/2026/May/offer.txt") == {"code": "missing"}
+    assert ask(BORIS, "DELETE", "/item", path="Board") == {"code": "missing"}
     assert run(BORIS, "cat", ROOT / "files/top.txt").stdout == b"at the top"
     assert ask(ANNA, "POST", "/folder", path="Knowledge") == {"code": "name"}
 

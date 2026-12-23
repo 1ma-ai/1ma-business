@@ -206,4 +206,4 @@ if __name__ == "__main__":
     for name in rows():
         assert ask(ANNA, "DELETE", "/item", path=name) == {}
     # drill.py closed this folder; nobody can delete it.
-    assert [folder.name for folder in TEXT.iterdir()] == ["Offers"]
+    assert [folder.name for folder in TEXT.iterdir()] == ["Board"]
