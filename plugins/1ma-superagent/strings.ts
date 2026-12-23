@@ -729,12 +729,13 @@ export const strings = {
   invalidServerUrl: "Use an http:// or https:// address without a path.",
   invalidThreadId: "Use a task id that starts with thr_.",
   claimNeedsCheckout:
-    "Pass checkout, the folder you worked in relative to this task’s environment.",
+    "Pass checkout, the folder you worked in: an absolute path, or one relative to this task’s environment. It must be a clone or worktree of this project’s repository.",
   claimCheckoutMismatch: (repo: string) =>
     `The checkout must belong to the watched repository ${repo} to claim this PR.`,
-  claimNeedsBranch: "Switch the checkout to the pull request branch before claiming it.",
+  claimNeedsBranch:
+    "That folder is on main or on no branch, not on the pull request’s branch; nothing was claimed. Pass checkout, the folder where the pull request’s branch is checked out.",
   claimInstruction:
-    "After you open a PR in a watched repository, call sa_claim_pr with its URL. In a project folder holding several repositories, pass checkout, the path to the checkout you worked in relative to the task’s environment.",
+    "After you open a PR in a watched repository, call sa_claim_pr with its URL. Unless the task’s environment is itself on the PR’s branch, pass checkout: the folder where you worked on it, absolute or relative to the environment.",
   claimToolDescription:
     "Tell the 1ma superagent that this task opened the given pull request, so that review results and questions about it come back here. Call it once per pull request, right after opening it.",
   claimPending: "Claiming the pull request",

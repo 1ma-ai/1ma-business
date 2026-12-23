@@ -167,7 +167,7 @@ def probe(t):
                     continue
                 denied(os.listdir, view + "/opt/company")
                 denied(unix, view + "/run/dbus/system_bus_socket")
-                assert os.listdir(view + "/opt") == ["1ma"]
+                assert sorted(os.listdir(view + "/opt")) == ["1ma", "1ma-opencode"]
                 time.sleep(12)
                 return
         raise AssertionError("no process of the helper seen")
@@ -423,7 +423,7 @@ def life():
     fresh = relink(b)
     # A valid token *behind* a link would authenticate if the helper followed it.
     # It stays in the home: the helper sees nothing else of the server's /var.
-    local_file = home(b)/"local-access-token"
+    local_file = home(b)/"data/local-access-token"
     decoy = home(b)/"decoy"
     user(b,"mv",local_file,decoy)
     user(b,"ln","-s",decoy,local_file)
@@ -442,7 +442,7 @@ def life():
     ws = websocket(b,identity)
     local = ["ip","netns","exec","1ma-"+b,"setpriv","--reuid=1ma-p-"+b,
              "--regid=1ma-p-"+b,"--clear-groups","env","HOME="+str(home(b)),
-             root/"bin/node",root/"cloud/people/standin.mjs"]
+             root/"bin/node",root/"cloud/people/access.mjs"]
     unused = run(*local,"mint")
     old = pid(b)
     fresh = relink(b)

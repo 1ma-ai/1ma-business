@@ -118,6 +118,7 @@ function busy(delay) {
 export class Gateway {
   active = new Map();
   peopleActive = 0;
+  reserved = 0;
   constructor(db, policy, worker, send = fetch, file, people = "/run/1ma-model-people") {
     const { endpoint, context, input, output, limit, model } = policy;
     const url = new URL(endpoint);
@@ -261,10 +262,19 @@ export class Gateway {
       month + "Z",
       limit - ceiling,
     );
-    if (!changes) return failure(402, "limit");
+    if (!changes) {
+      // Room that only running calls hold comes back, spent money does not. A key
+      // check always gets the limit: probe() would take a 429 for a refused key.
+      const { spent } = this.db
+        .prepare("SELECT coalesce(sum(cost),0) AS spent FROM usage WHERE time>=? AND time<?")
+        .get(month, month + "Z");
+      if (purpose === "chat" && spent - this.reserved + ceiling <= limit) return busy();
+      return failure(402, "limit");
+    }
     const refused = (outcome = "refused") =>
       this.db.prepare("UPDATE usage SET cost=0,outcome=? WHERE rowid=?").run(outcome, id);
     let response;
+    this.reserved += ceiling;
     try {
       response = await this.upstream({ key, request: data }, AbortSignal.timeout(280000));
       if (!response.ok) {
@@ -303,6 +313,8 @@ export class Gateway {
       }
       this.db.prepare("UPDATE usage SET outcome='unknown' WHERE rowid=?").run(id);
       return failure(503, "offline", { "x-should-retry": "false" });
+    } finally {
+      this.reserved -= ceiling;
     }
   }
 }

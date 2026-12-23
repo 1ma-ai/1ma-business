@@ -39,7 +39,7 @@ OpenCode declares text-only model input so inline images stay out of requests, i
 
 OpenCode receives the combined context window for automatic compaction. Both the worker and the proxy cap a reply at half the window or 8192 tokens, whichever is smaller. Verify that the vendor accepts this cap and that the window fits the initial system prompt, the configured tool schemas and a reply. OpenCode counts them before the first turn. The policy's `output` field is a price per token. The upstream deadline is 280 seconds, below the 290-second proxy socket timeout and OpenCode 2.6.4’s 300-second default header timeout.
 
-One conditional SQLite insert reserves `C × i + min(C, M) × max(0, o − i)` before dispatch. Here C is the combined window, M the enforced answer cap on this request, i the input rate and o the output rate. This prices the entire window as input and adds the largest possible premium for output. The one-token key check uses the same rule. A request that does not fit gets HTTP 402 without a ledger row. Periods follow UTC dispatch time.
+One conditional SQLite insert reserves `C × i + min(C, M) × max(0, o − i)` before dispatch. Here C is the combined window, M the enforced answer cap on this request, i the input rate and o the output rate. This prices the entire window as input and adds the largest possible premium for output. The one-token key check uses the same rule. A request that does not fit gets no ledger row. A chat gets HTTP 429 with `retry-after: 1` if it would fit once the calls now running give back their reservations, and HTTP 402 otherwise. A key check always gets 402. Reservations left by an earlier process count as spent. Periods follow UTC dispatch time.
 
 The `usage` table in `/var/lib/1ma-proxy/usage.db` contains ISO UTC `time`, `slug` (empty for bots and setup), configured `model`, `purpose` (setup/chat), `input` and `output` token counts, `cost` and `outcome`. Sum all costs for the amount counted against the limit.
 
@@ -51,7 +51,7 @@ The `usage` table in `/var/lib/1ma-proxy/usage.db` contains ISO UTC `time`, `slu
 | `unknown`     | HTTP 504 or 524, ambiguous timeout, lost stream, missing usage, invalid or oversized reply | Null          | Full reservation                                                          |
 | `reserved`    | In progress or interrupted before reconciliation                                           | Null          | Full reservation                                                          |
 
-The hard limit depends on the vendor honoring those bounds and leaving refused calls unbilled. OpenCode gets HTTP 424 for a missing or rejected key, 429 with a retry delay for throttling, and 503 for provider failures. Ambiguous failures and deterministic rejections set `x-should-retry: false`. After streaming starts, a failure ends the stream with numeric `error.code` 424 so OpenCode does not retry the charged call.
+The hard limit depends on the vendor honoring those bounds and leaving refused calls unbilled. OpenCode gets HTTP 424 for a missing or rejected key, 429 with a retry delay for throttling and for a request that only running calls leave no room for, 402 when the monthly limit is spent, and 503 for provider failures. Ambiguous failures and deterministic rejections set `x-should-retry: false`. After streaming starts, a failure ends the stream with numeric `error.code` 424 so OpenCode does not retry the charged call.
 
 ## Employee access
 

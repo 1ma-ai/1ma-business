@@ -39,7 +39,46 @@ Each uid gets at most one sixteenth of the initially available blocks and
 inodes. The initial limits are in `limits`. The drill uses a 1 GiB image and
 a 512 MiB memory maximum so the unit reaches its own cap before the slice.
 
-The person API in `standin.mjs` and the model key files under `/run/1ma-keys`
-are temporary. The drill supplies the gateway on host loopback. Backup erasure
-returns false until the backup package implements it, so local deletion leaves
-the record in `erasing`.
+## The person's 1ma
+
+The unit runs `service.mjs person <home>`. Each start puts back what the
+product needs: the address and ports, sign-in required, updates off, idle sessions closed
+after five minutes, and the company's model, which it waits for up to a
+minute. The first start also turns the plugins a company does not use off and
+makes the company's agent the default; each of these is remembered once it
+worked and never repeated.
+Everything else belongs to the person. A setting that cannot be applied is
+logged and does not stop the server. The only check that stops it is an
+anonymous request that is not refused.
+
+The journal of `1ma-person@<slug>` has only fixed lines that start with `1ma:`.
+The server's own output is dropped, because it can quote the person's chats.
+
+`install` writes two files that everybody's 1ma can read: `/etc/1ma-people/host`
+from `/etc/1ma-setup`, and `/etc/1ma-people/limit.json` with only the token
+limits of the bots' `proxy.json`.
+
+A new link (`link` or `admin`) shuts the door, stops the server, deletes its
+local token and the HTTP tokens of its plugins, starts it, ends every sign-in,
+checks that none is left and opens the door. Chats stay. Whoever used a
+plugin's HTTP token has to take the new one from 1ma. A link in place of `data`
+or of a folder between it and such a token refuses the new link, and the server
+stays stopped until an operator removes that link. A new link ends sign-ins; it
+does not clean a 1ma that somebody else has programmed, for example with a
+plugin that lets them in again.
+
+Deleting the tokens of a renewed server may take 30 seconds. An operation waits
+up to 90 seconds for a new or renewed server, then up to 30 for its sign-ins to
+end. Backups and updates wait for no more than that. People
+who are already active are never waited for.
+
+`access.mjs` is what the helper runs in a person's unit, `tokens.mjs` what it
+runs as the person while that unit is stopped, and `agent` starts their
+OpenCode. `test/person.sh` prepares a disposable GitHub machine for
+`test/person.mjs`, which proves this with two people, the real bundle and a
+model stand-in. `drill.sh` tests the space alone, with `test/standin.mjs` in
+place of the server.
+
+The model key files under `/run/1ma-keys` are temporary. The drills supply the
+gateway on host loopback. Backup erasure returns false until the backup package
+implements it, so local deletion leaves the record in `erasing`.

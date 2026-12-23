@@ -1,10 +1,11 @@
-// Temporary person API. Package 4 replaces both ends with bb's local API.
+// Stands in for a person's 1ma and for access.mjs, so that the drill of the
+// space itself needs no build. drill.sh puts it in the place of access.mjs.
 import { randomBytes, createHash } from "node:crypto";
-import { constants, openSync, readSync, unlinkSync, writeFileSync } from "node:fs";
+import { constants, mkdirSync, openSync, readSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 
-const file = homedir() + "/local-access-token";
+const file = homedir() + "/data/local-access-token";
 const random = () => randomBytes(32).toString("hex");
 const endpoint = "http://127.0.0.1:38886/";
 const action = process.argv[2];
@@ -30,6 +31,7 @@ if (action) {
   process.stdout.write(reply);
 } else {
   const local = random();
+  mkdirSync(homedir() + "/data", { recursive: true });
   try {
     unlinkSync(file);
   } catch (error) {

@@ -27,7 +27,8 @@ echo "$worker_digest  $work/worker/opencode" | sha256sum -c -
 )
 if id 1ma-worker >/dev/null 2>&1; then
   chgrp 1ma-worker "$work/worker" "$work/worker/opencode"
-  chmod 750 "$work/worker" "$work/worker/opencode"
+  chmod 750 "$work/worker"
+  chmod 755 "$work/worker/opencode"
 fi
 if [[ ! -e releases/$service_digest ]]; then
   mv -T "$work" "releases/$service_digest"

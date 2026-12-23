@@ -1,11 +1,20 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { coreCommit } from "./core.mjs";
 import { inventory, verify } from "./manifest.mjs";
+import { agent, apply, checkAnonymous, dropOurs, model, unfinished, withAgent } from "./person.mjs";
 import { checkPolicy, checkResponse, pluginsReady, routes } from "./policy.mjs";
 import { answered } from "./telegram.mjs";
 
@@ -153,4 +162,124 @@ test("the launcher must return ACP version 1 and create a real session without a
   assert.deepEqual(calls, ["initialize", "session/new"]);
   await assert.rejects(startSession(async () => ({ protocolVersion: 2 })));
   await assert.rejects(startSession(async () => ({ protocolVersion: 1, sessionId: "" })));
+});
+
+test("only what our start decides leaves the person's settings files", () => {
+  const data = mkdtempSync(join(tmpdir(), "person-"));
+  const other = "https://other.example";
+  const saved = (name) => JSON.parse(readFileSync(join(data, name), "utf8"));
+  writeFileSync(
+    join(data, "config.json"),
+    JSON.stringify({ config: { BB_APP_URL: other, BB_LOG_LEVEL: "debug" }, serverUrl: other }),
+  );
+  writeFileSync(
+    join(data, "env.json"),
+    JSON.stringify({
+      env: {
+        BB_APP_URL: other,
+        BB_DATA_DIR: "/elsewhere",
+        BB_HOST_DAEMON_PORT: "2",
+        BB_SERVER_BIND_HOST: "0.0.0.0",
+        BB_SERVER_PORT: "1",
+        BB_SKIP_ONBOARDING: "0",
+        BB_TELEMETRY: "true",
+        MINE: "1",
+      },
+    }),
+  );
+  writeFileSync(join(data, "chats"), "kept");
+  for (const name of ["config.json.tmp", "env.json.tmp"])
+    symlinkSync(join(data, "chats"), join(data, name));
+  dropOurs(data);
+  assert.equal(readFileSync(join(data, "chats"), "utf8"), "kept");
+  assert.deepEqual(readdirSync(data).sort(), [
+    "chats",
+    "config.json",
+    "config.json.tmp",
+    "env.json",
+    "env.json.tmp",
+  ]);
+  assert.deepEqual(saved("config.json"), { config: { BB_LOG_LEVEL: "debug" }, serverUrl: other });
+  assert.deepEqual(saved("env.json"), { env: { MINE: "1" } });
+  dropOurs(mkdtempSync(join(tmpdir(), "person-")));
+});
+
+test("our agent is put back whatever the person made of the list", () => {
+  const theirs = { id: "theirs", displayName: "Theirs", command: "/bin/theirs", args: [] };
+  const changed = { ...agent, command: "/bin/other" };
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(withAgent(JSON.stringify([theirs, changed, changed])))),
+    [agent, theirs],
+  );
+  for (const broken of [undefined, "", "{", "null", "{}"])
+    assert.deepEqual(withAgent(broken), [agent]);
+});
+
+test("the start waits until our agent lists its model", async () => {
+  const lists = [
+    { models: [], modelLoadError: { code: "failed" } },
+    { models: [], modelLoadError: null },
+    { models: [{ model: "company" }], modelLoadError: null },
+  ];
+  await model({
+    plugins: {
+      list: async () => ({ plugins: [{ id: "provider-acp", enabled: true }] }),
+      getSettings: async () => ({ values: { customAgents: "[]" } }),
+      updateSettings: async () => {},
+    },
+    providers: { setEnabled: async () => {}, models: async () => lists.shift() },
+  });
+  assert.equal(lists.length, 0);
+});
+
+test("a setting that cannot be applied does not keep the next one from it", async () => {
+  const done = [];
+  const steps = {
+    first: async () => {
+      throw new Error("refused");
+    },
+    second: async (sdk) => void done.push(sdk),
+  };
+  await apply("sdk", steps);
+  assert.deepEqual(done, ["sdk"]);
+});
+
+test("a first-start default that failed is tried again, one that worked is not", async () => {
+  const folder = join(mkdtempSync(join(tmpdir(), "person-")), "defaults");
+  const done = [];
+  let refused = true;
+  const steps = {
+    fails: async () => {
+      if (refused) throw new Error("refused");
+      done.push("fails");
+    },
+    works: async () => void done.push("works"),
+  };
+  await apply("sdk", unfinished(steps, folder));
+  refused = false;
+  await apply("sdk", unfinished(steps, folder));
+  await apply("sdk", unfinished(steps, folder));
+  assert.deepEqual(done, ["works", "fails"]);
+});
+
+test("only 401 for a request and for a WebSocket passes the sign-in check", async () => {
+  let [rest, socket] = [401, 401];
+  const server = createServer((req, res) => res.writeHead(rest).end());
+  server.on("upgrade", (req, client) => client.end(`HTTP/1.1 ${socket} X\r\n\r\n`));
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const base = "http://127.0.0.1:" + server.address().port;
+  try {
+    await checkAnonymous(base, 1000);
+    for ([rest, socket] of [
+      [200, 401],
+      [401, 101],
+      [302, 401],
+      [500, 401],
+    ])
+      await assert.rejects(checkAnonymous(base, 1000), /was not refused/);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+  await assert.rejects(checkAnonymous(base, 1), /got no answer/);
 });
