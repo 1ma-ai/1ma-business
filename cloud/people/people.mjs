@@ -686,6 +686,24 @@ async function finishRemoval(slug, person) {
     }
   });
 }
+// Runs every minute, so it touches nobody else, and without a removal to complete it
+// ends before the lock. The turn keeps a new link from starting what this stops.
+async function removals() {
+  const begun = () =>
+    everybody(read(registry).people).filter(([, p]) => p.state === "removed" && !p.stopped);
+  if (!begun().length) return;
+  await locked(links + ".lock", ["-w", String(turn)], async () => {
+    let failed = false;
+    for (const [slug, person] of begun()) {
+      try {
+        await finishRemoval(slug, person);
+      } catch {
+        failed = true;
+      }
+    }
+    requireThat(!failed);
+  });
+}
 function eraseBackups() {
   return false; // Package 7: only forget followed by successful prune counts.
 }
@@ -768,6 +786,7 @@ async function main(mode, slug) {
       writeFileSync(path, JSON.stringify(data), { flag: "wx" });
     writeFileSync(links + ".lock", "", { flag: "wx" });
   } else if (mode === "sweep") await dispatch({ verb: "sweep" }, true);
+  else if (mode === "removals") await removals();
   else if (mode === "web") await publish();
   else if (["number", "run", "door"].includes(mode)) {
     const person = lookup(read(registry), slug);

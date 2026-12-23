@@ -50,7 +50,10 @@ is then not carried out, and one that has begun is finished. The entry ends it
 when the browser's request ends; Caddy notices a connection that was lost
 without a word after a minute.
 
-The boot and daily sweep completes unfinished transitions. An interrupted
+The boot and daily sweep completes unfinished transitions. Removals are also
+completed every minute (`1ma-people-removals.timer`). That run starts nobody's 1ma
+and reloads no addresses, because a reload closes everybody's WebSockets; with no
+removal to complete it only reads the registry. An interrupted
 operation can leave a person active without a recoverable invite, and an answer
 that the entry held when it stopped is lost, whether or not its operation was
 finished. Use link (or admin for the administrator) to issue a fresh one.

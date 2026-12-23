@@ -745,3 +745,37 @@ console.log = (...args) => {step(); log(...args);};
 
 
 interruptions()
+
+
+def removals():
+    print("removals are completed every minute",flush=True)
+    people = lambda: json.loads((state/"registry.json").read_text())["people"]
+    before = pid(a)
+    slugs = [request("add",session=session,name="Example")["slug"] for _ in range(8)]
+    # Just after a full minute, so all of them are there before the next one.
+    time.sleep(61 - time.time() % 60)
+    began = time.time()
+    # A folder in place of a key's file fails one step and nothing else.
+    obstacle = payers / "obstacle"
+    obstacle.mkdir()
+    request("remove",session=session,slug=slugs[0],refused=True)
+    obstacle.rmdir()
+    for n, slug in enumerate(slugs[1:],1):
+        subprocess.run([node[0],"--import",root/"interrupt.mjs",node[1]],text=True,
+                       input=json.dumps(dict(verb="remove",session=session,slug=slug))+"\n",
+                       env=dict(os.environ,INTERRUPT=str(n)))
+    assert [people()[slug]["state"] for slug in slugs] == ["removed"] * 8
+    assert not any("stopped" in people()[slug] for slug in slugs)
+    assert pid(slugs[1]) and not pid(slugs[-1])
+    assert time.time() - began < 50
+    while not all("stopped" in people()[slug] for slug in slugs):
+        assert time.time() - began < 75, [slug for slug in slugs if "stopped" not in people()[slug]]
+        time.sleep(1)
+    for slug in slugs:
+        no_access(slug)
+    settled()
+    assert pid(a) == before
+    print("seconds:",round(time.time() - began),flush=True)
+
+
+removals()
