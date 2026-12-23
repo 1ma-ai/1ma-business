@@ -75,6 +75,14 @@ function local(files) {
   });
 }
 
+const madeUp = (name) => readFileSync(path.resolve("made-up", name));
+/** A PDF with a text, made longer the way PDFs grow: its end is written once more. */
+function priceList(size) {
+  const pdf = madeUp("Invoices/Green Hill Dairy 1.pdf");
+  const end = pdf.subarray(pdf.lastIndexOf("startxref"));
+  return Buffer.concat([pdf, Buffer.alloc(size - pdf.length - end.length, "\n"), end]);
+}
+
 async function visit(browser, { width }) {
   const phone = width < 600;
   const context = await browser.newContext({
@@ -173,7 +181,7 @@ async function visit(browser, { width }) {
 
   await step("several files, one of them refused", async () => {
     await refused(
-      local({ "notes.txt": "one", "Price list.pdf": "x".repeat(296000), "setup.exe": "MZ" }),
+      local({ "notes.txt": "one", "Price list.pdf": priceList(296000), "setup.exe": "MZ" }),
       [["setup.exe", "This type of file can't be added."]],
     );
     await shot("not-added");
@@ -183,6 +191,20 @@ async function visit(browser, { width }) {
       .waitFor();
     await row("Price list.pdf").getByText("290 KB").waitFor();
     assert.equal(readFileSync(company + "notes.txt", "utf8"), "one");
+  });
+
+  await step("a document without readable text", async () => {
+    await choose(local({ "Receipt.pdf": madeUp("Сложное/Чек.pdf") }));
+    // Nobody touches the page: it looks again by itself.
+    const line = row("Receipt.pdf").getByText("Text not readable", { exact: true });
+    await line.waitFor();
+    assert.ok(await line.evaluate((one) => one.scrollWidth <= one.clientWidth), "it is cut");
+    while (listed().some((one) => one.text === "waiting")) await page.waitForTimeout(500);
+    await page.reload();
+    await row("Receipt.pdf").waitFor();
+    assert.equal(await text("Text not readable").count(), 1);
+    await shot("not-readable");
+    boris("DELETE", "/item", { path: "Receipt.pdf" });
   });
 
   await step("a new folder and files in it", async () => {

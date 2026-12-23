@@ -85,6 +85,13 @@ describe("the page's calls", () => {
     expect(asked[0]).toMatchObject({ call: "GET /list", query: { path: "A" } });
   });
 
+  it("tells the page how far the text of a document is", async () => {
+    const row = { name: "a.pdf", folder: false, version: "1", size: 1, time: "", who: null };
+    const list = { items: [{ ...row, text: "unreadable" }], next: null };
+    answer = () => ({ json: list });
+    expect(await host.harness.behavior.callRpc("list", { path: "", after: null })).toEqual(list);
+  });
+
   it("answers unavailable when the service is not there", async () => {
     await stop();
     stop = async () => {};

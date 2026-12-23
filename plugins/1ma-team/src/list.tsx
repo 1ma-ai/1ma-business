@@ -26,6 +26,9 @@ import { Buttons, FILE_URL, PANEL } from "./toolbar.js";
 
 type Shown = { folder: string; rows: Row[] } | { folder: string; code: string };
 
+/** How soon the list looks again while the text of one of its documents is being read. */
+const AGAIN = 5000;
+
 /** The rows of one folder, read again after every change and when the window comes back. */
 function useRows(folder: string): Shown | null {
   const rpc = useRpc<typeof filesRpc>();
@@ -57,6 +60,13 @@ function useRows(folder: string): Shown | null {
       .then((next) => late || setShown(next));
     return () => void (late = true);
   }, [folder, count]);
+
+  useEffect(() => {
+    if (!shown || !("rows" in shown)) return;
+    if (!shown.rows.some((row) => !row.folder && row.text === "waiting")) return;
+    const timer = setTimeout(changed, AGAIN);
+    return () => clearTimeout(timer);
+  }, [shown]);
 
   return shown?.folder === folder ? shown : null;
 }
@@ -179,6 +189,7 @@ function FileRow({ row, path }: { row: Row; path: string }) {
               items={[
                 size(row.size),
                 row.who === null ? day(row.time) : `${row.who}, ${day(row.time)}`,
+                row.text === "unreadable" && strings.notReadable,
               ]}
             />
           )

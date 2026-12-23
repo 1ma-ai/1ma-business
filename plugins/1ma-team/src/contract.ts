@@ -12,7 +12,12 @@ export type Saved = z.infer<typeof savedSchema>;
 
 const row = z.union([
   z.object({ name: z.string(), folder: z.literal(true) }),
-  savedSchema.extend({ name: z.string(), folder: z.literal(false) }),
+  savedSchema.extend({
+    name: z.string(),
+    folder: z.literal(false),
+    /** The text of a document for agents; null: it is there, or the file is no document. */
+    text: z.enum(["waiting", "unreadable"]).nullable(),
+  }),
 ]);
 export type Row = z.infer<typeof row>;
 
