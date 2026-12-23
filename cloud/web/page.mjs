@@ -55,13 +55,13 @@ width:100%;max-width:352px;margin:auto;padding:24px 16px;text-align:center}
 .card p{margin-top:4px;color:var(--muted)}
 .card button{width:100%;height:40px;margin-top:16px}
 .card .error{margin-top:12px;color:var(--destructive-text)}
-.card small{margin-top:14px;font:var(--xs) var(--sans);color:var(--muted)}
+.card small{display:block;margin-top:14px;font:var(--xs) var(--sans);color:var(--muted)}
 .team{max-width:672px;margin:auto;padding:24px}
 @media (max-width:767px){.team{padding:16px}}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .top button{flex:none}
-.team h1{margin:20px 0 12px;font:600 20px/26px var(--sans)}
-.team h2{margin:32px 0 12px;font:600 var(--sm) var(--sans)}
+.team>h1{margin:20px 0 12px;font:600 20px/26px var(--sans)}
+.team>h2{margin:32px 0 12px;font:600 var(--sm) var(--sans)}
 .list{padding:14px 16px;border:1px solid var(--border);border-radius:var(--radius-lg)}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:32px;padding:10px 0}
 .row:first-child{padding-top:0}.row:last-child{padding-bottom:0}
@@ -344,6 +344,8 @@ function team({ $, el, post, card, update, failed, updating }) {
       copy.textContent = "Copied";
       setTimeout(() => (copy.textContent = "Copy"), 2000);
     });
+    // Otherwise the dialog starts in the field, scrolled to the end of the link.
+    copy.autofocus = true;
     const done = async () => {
       dialog.close();
       if (await load()) draw();
