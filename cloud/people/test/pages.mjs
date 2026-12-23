@@ -263,21 +263,24 @@ export async function pages({
       waits = Promise.withResolvers();
       await press(saved, "Replace");
       await save(vendorKeys.slow);
-      await until("check of the key", 10000, async () => checks === 2);
-      for (const lock of ["/var/lib/1ma-backup", links + ".lock", files])
-        await run("flock", ["--nonblock", lock, "true"]).catch(() =>
-          assert.fail("the vendor's check holds " + lock),
-        );
       const places = [];
-      for (const pid of readdirSync("/proc").filter((name) => /^\d+$/.test(name)))
-        for (const name of ["cmdline", "environ"])
-          try {
-            const text = readFileSync(`/proc/${pid}/${name}`, "utf8");
-            if (text.includes(vendorKeys.slow)) places.push(name);
-          } catch {
-            /* the process has ended */
-          }
-      waits.resolve();
+      try {
+        await until("check of the key", 10000, async () => checks === 2);
+        for (const lock of ["/var/lib/1ma-backup", links + ".lock", files])
+          await run("flock", ["--nonblock", lock, "true"]).catch(() =>
+            assert.fail("the vendor's check holds " + lock),
+          );
+        for (const pid of readdirSync("/proc").filter((name) => /^\d+$/.test(name)))
+          for (const name of ["cmdline", "environ"])
+            try {
+              const text = readFileSync(`/proc/${pid}/${name}`, "utf8");
+              if (text.includes(vendorKeys.slow)) places.push(name);
+            } catch {
+              /* the process has ended */
+            }
+      } finally {
+        waits.resolve();
+      }
       await see(saved, "Example");
       assert.equal(gateway.key, vendorKeys.slow);
 
@@ -386,10 +389,10 @@ export async function pages({
           },
           [origin + path, way, body],
         );
-        const request = (await answered).request();
-        const { cookie } = await request.allHeaders();
+        const response = await answered;
+        assert.equal(response.status(), 403, way + " to " + path);
+        const { cookie } = await response.request().allHeaders();
         assert.ok(cookie?.includes(session), "the browser sends no session with it");
-        assert.equal((await answered).status(), 403, way + " to " + path);
         await tab.close();
       }
     assert.ok(readFileSync(registry, "utf8") === before);
