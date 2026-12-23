@@ -309,8 +309,10 @@ class Numbers:
                     raise LookupError(form)
                 form = "decimal"
             least, largest, text = FORMATS[form]
-            if step > level or not least <= numbers[step] <= largest:
+            if step > level:
                 raise LookupError(step)
+            if not least <= numbers[step] <= largest:
+                raise OverflowError(step)
             return text(numbers[step])
 
         try:
@@ -318,6 +320,8 @@ class Numbers:
                 return re.sub("%([1-9])", one, pattern)
         except LookupError:
             pass
+        except OverflowError:
+            return ""  # pandoc would begin a list of its own after the known numbers, with a wrong 1
         return None
 
 

@@ -144,11 +144,21 @@ class Numbers(unittest.TestCase):
             with self.subTest(why):
                 self.as_before(word(p("x", 1, at) * 2, numbering), *wanted)
 
-        self.as_before(word(p("x", 1), rules(level(0, "%1.", "lowerLetter", start=0))), "0. x")
-        self.as_before(word(p("x", 1), rules(level(0, "%1.", "russianLower", start=26))), "26. x")
         self.lines(word(p("x", 1) + p("y", 1, 4) + p("z", 1), rules(level(0, "№ %1"))), "№ 1 x", "y", "№ 2 z")
         kept = rules(level(0, "%2.") + level(1, more='<w:lvlRestart w:val="0"/>'))
         self.lines(word(p("x", 1) + p("y", 1, 1) + p("z", 1), kept), "1. x", "   1.1. y", "2. z")
+
+    def test_after_the_last_known_number(self):
+        """There is none, and no 1 of a new list."""
+        for form, start, *wanted in (
+            ("russianLower", 25, "щ. x", "x"),
+            ("russianUpper", 25, "Щ. x", "x"),
+            ("lowerLetter", 780, "z" * 30 + ". x", "x"),
+            ("upperRoman", 3999, "MMMCMXCIX. x", "x"),
+            ("lowerLetter", 0, "x", "a. x"),
+        ):
+            with self.subTest(form):
+                self.lines(word(p("x", 1) * 2, rules(level(0, "%1.", form, start=start))), *wanted)
 
     def test_a_list_beside_an_unknown_level(self):
         """The unknown level keeps the reader's own number, and the level below has Word's."""
