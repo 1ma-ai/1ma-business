@@ -20,6 +20,7 @@ import {
   caddyfile,
   completes,
   dropTokens,
+  ensureAccount,
   everybody,
   limits,
   margin,
@@ -329,6 +330,34 @@ test("an operation that waited for its turn ends before its unit does", () => {
   assert.equal(unit, minutes * 60);
   // One server ahead that takes all its time refuses nobody.
   assert.ok(turn >= limits.start, "the turn is shorter than one start");
+});
+
+test("an account lookup that runs into the limit of its step is no answer", async () => {
+  const bin = mkdtempSync(join(tmpdir(), "people-"));
+  const log = join(bin, "log");
+  const program = (name, lines) =>
+    writeFileSync(join(bin, name), `#!/bin/sh\n${lines}\n`, { mode: 0o755 });
+  for (const name of ["groupadd", "useradd"]) program(name, `echo ${name} >> ${log}`);
+  const path = process.env.PATH;
+  process.env.PATH = bin + ":" + path;
+  try {
+    for (const [held, getent, id] of [
+      ["getent", "exec sleep 5", "exit 1"],
+      ["id", "echo example:x:20001:", "exec sleep 5"],
+    ]) {
+      program("getent", getent);
+      program("id", id);
+      const began = Date.now();
+      await assert.rejects(
+        within(1, () => ensureAccount("example", { n: 1 })),
+        { code: "ETIMEDOUT", syscall: "spawnSync " + held },
+      );
+      assert.ok(Date.now() - began < 3000, held + " holds the step");
+      assert.ok(!existsSync(log), held + " passes for a missing account");
+    }
+  } finally {
+    process.env.PATH = path;
+  }
 });
 
 test("a person without plugins gets a link; a folder that hides a token refuses it", async () => {

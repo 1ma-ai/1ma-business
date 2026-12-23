@@ -79,6 +79,12 @@ function command(program, ...args) {
   }).trim();
 }
 const system = (...args) => command("systemctl", ...args);
+// For a program whose exit status is its answer. One that ran into the limit gave none.
+function status(program, ...args) {
+  const result = spawnSync(program, args, { timeout: left(), killSignal: "SIGKILL" });
+  if (result.error?.code === "ETIMEDOUT") throw result.error;
+  return result.status;
+}
 
 function save(path, data, group) {
   const fd = openSync(path + ".tmp", "w", 0o600);
@@ -316,12 +322,12 @@ async function publish() {
   await within(limits.publish, () => locked(web, [], write));
 }
 
-function ensureAccount(slug, person) {
+export function ensureAccount(slug, person) {
   const user = account(slug);
   const id = String(uid(person));
-  if (spawnSync("getent", ["group", user]).status !== 0) command("groupadd", "-g", id, user);
+  if (status("getent", "group", user) !== 0) command("groupadd", "-g", id, user);
   requireThat(command("getent", "group", user).split(":")[2] === id);
-  if (spawnSync("id", [user]).status !== 0)
+  if (status("id", user) !== 0)
     command(
       "useradd",
       "-M",
@@ -437,8 +443,8 @@ async function shut(slug, person) {
     async () => {
       // A killed process stays listed until the kernel has taken it apart.
       for (const end = Date.now() + 10000; ; await sleep(100)) {
-        spawnSync("pkill", ["-KILL", "-u", id]);
-        if (spawnSync("pgrep", ["-u", id]).status === 1) return;
+        status("pkill", "-KILL", "-u", id);
+        if (status("pgrep", "-u", id) === 1) return;
         requireThat(Date.now() < end);
       }
     },
@@ -698,8 +704,8 @@ async function erase(slug, person) {
     rmdirSync(path);
   }
   const user = account(slug);
-  if (spawnSync("id", [user]).status === 0) command("userdel", user);
-  if (spawnSync("getent", ["group", user]).status === 0) command("groupdel", user);
+  if (status("id", user) === 0) command("userdel", user);
+  if (status("getent", "group", user) === 0) command("groupdel", user);
   if (eraseBackups(slug))
     await change((db) => {
       lookup(db, slug).state = "erased";
