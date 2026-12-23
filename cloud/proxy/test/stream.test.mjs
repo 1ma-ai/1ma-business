@@ -364,28 +364,66 @@ for (const [code, status, text, retry] of [
     if (code === "offline") assert.equal(rows()[0].cost, 0);
   });
 test("admin only saves verified streaming keys and reports refusal or limit without secrets", async (t) => {
-  let reply = event({ content: "no usage" }, "stop") + done;
-  const { gateway, open } = setup(
-    t,
-    async () => (reply ? new Response(reply) : new Response(vendor, { status: 401 })),
-    { limit: 450 },
-  );
+  let reply = () => new Response(event({ content: "no usage" }, "stop") + done);
+  const { gateway, open, ask } = setup(t, async () => reply(), { limit: 650 });
   const send = await serve(t, servers.admin(gateway));
   const state = async () => await (await send(worker, null, "/state")).json();
   const replacement = "fixture-replacement-key";
-  const save = () => send(worker, { key: replacement }, "/key");
-  assert.deepEqual(await state(), { provider: "Fixture", connected: true, lastRefused: false });
-  assert.equal((await save()).status, 422);
-  reply = null;
-  assert.equal((await save()).status, 422);
-  assert.equal((await state()).lastRefused, true);
-  assert.equal(open().key, vendor);
-  reply = ok;
-  assert.equal((await save()).status, 204);
-  assert.equal((await state()).lastRefused, false);
+  const save = async (key = replacement) => (await send(worker, { key }, "/key")).status;
+  const fine = { provider: "Fixture", connected: true, lastRefused: false, limitReached: false };
+  const refuse = () => new Response(vendor, { status: 401 });
+  assert.deepEqual(await state(), fine);
+  assert.equal(await save(), 503);
+  assert.equal(await save("not a key"), 422);
+  for (const [answer, status] of [
+    [refuse, 422],
+    [() => new Response(vendor, { status: 403 }), 422],
+    [() => new Response(vendor, { status: 429 }), 503],
+    [() => new Response(vendor, { status: 500 }), 503],
+    [() => Promise.reject(Error(vendor, { cause: { code: "ECONNREFUSED" } })), 503],
+  ]) {
+    reply = answer;
+    assert.equal(await save(), status);
+    // The saved key is still the one that works.
+    assert.deepEqual(await state(), fine);
+    assert.equal(open().key, vendor);
+  }
+  reply = refuse;
+  await ask();
+  assert.deepEqual(await state(), { ...fine, lastRefused: true });
+  assert.equal(await save(), 422);
+  assert.deepEqual(await state(), { ...fine, lastRefused: true });
+  reply = () => new Response(ok);
+  assert.equal(await save(), 204);
+  assert.deepEqual(await state(), fine);
   assert.equal(open().key, replacement);
-  assert.equal((await save()).status, 204);
-  assert.equal((await save()).status, 429);
+  gateway.policy.limit = 1;
+  assert.equal(await save(vendor), 429);
+  assert.deepEqual(await state(), { ...fine, limitReached: true });
+  assert.equal(open().key, replacement);
+});
+test("the state reports the limit exactly when an ordinary chat gets 402", async (t) => {
+  const { gateway, ask } = setup(t);
+  const seen = new Set();
+  for (let limit = 200; limit < 700; limit += 10) {
+    gateway.policy.limit = limit;
+    const { limitReached } = gateway.state();
+    assert.equal((await ask()).status, limitReached ? 402 : 200, String(limit));
+    seen.add(limitReached);
+  }
+  assert.equal(seen.size, 2);
+  // What a running call holds comes back, so it is not the limit.
+  gateway.policy.limit = 1e6;
+  const pending = Promise.withResolvers();
+  gateway.send = () => pending.promise;
+  const running = ask();
+  await new Promise(setImmediate);
+  const { total } = gateway.db.prepare("SELECT sum(cost) AS total FROM usage").get();
+  gateway.policy.limit = total;
+  assert.equal((await ask()).status, 429);
+  assert.equal(gateway.state().limitReached, false);
+  pending.resolve(new Response(ok));
+  await running;
 });
 test("OpenRouter usage trailer settles the key probe and emits no second finish", async (t) => {
   const trailer = {

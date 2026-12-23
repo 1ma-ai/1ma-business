@@ -167,14 +167,24 @@ export class Gateway {
   state() {
     const latest = this.db
       .prepare(
-        "SELECT outcome FROM usage WHERE outcome IN ('ok','key-refused') ORDER BY rowid DESC LIMIT 1",
+        // A refused check was of another key: only a checked and saved one replaces ours.
+        `SELECT outcome FROM usage WHERE outcome='ok' OR outcome='key-refused' AND purpose<>'setup'
+        ORDER BY rowid DESC LIMIT 1`,
       )
       .get();
     return {
       provider: this.policy.provider,
       connected: !!this.key,
       lastRefused: latest?.outcome === "key-refused",
+      limitReached: this.spent(reservation(this.policy)),
     };
+  }
+  // Room that only running calls hold comes back, spent money does not.
+  spent(ceiling, month = new Date().toISOString().slice(0, 7)) {
+    const { spent } = this.db
+      .prepare("SELECT coalesce(sum(cost),0) AS spent FROM usage WHERE time>=? AND time<?")
+      .get(month, month + "Z");
+    return spent - this.reserved + ceiling > this.policy.limit;
   }
   async probe(key) {
     if (!validKey(key)) return 422;
@@ -184,8 +194,8 @@ export class Gateway {
       "setup",
       "",
     );
-    if (result.status === 402) return 429;
-    return result.status === 200 ? 204 : 422;
+    // Anything but these three says nothing about the key.
+    return { 200: 204, 402: 429, 424: 422 }[result.status] ?? 503;
   }
   async verify(key) {
     return (await this.probe(key)) === 204;
@@ -263,12 +273,8 @@ export class Gateway {
       limit - ceiling,
     );
     if (!changes) {
-      // Room that only running calls hold comes back, spent money does not. A key
-      // check always gets the limit: probe() would take a 429 for a refused key.
-      const { spent } = this.db
-        .prepare("SELECT coalesce(sum(cost),0) AS spent FROM usage WHERE time>=? AND time<?")
-        .get(month, month + "Z");
-      if (purpose === "chat" && spent - this.reserved + ceiling <= limit) return busy();
+      // A key check has no retry of its own, so it always gets the limit.
+      if (purpose === "chat" && !this.spent(ceiling, month)) return busy();
       return failure(402, "limit");
     }
     const refused = (outcome = "refused") =>
