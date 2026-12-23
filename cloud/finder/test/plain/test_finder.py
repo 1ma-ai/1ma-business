@@ -63,7 +63,7 @@ class Contract(Asks):
                 self.assertEqual(self.finder.ask(given), {"status": "refused", "why": why})
 
     def test_a_label_counts_in_every_spelling(self):
-        for label in ("phone", "PHONE", " Телефон: ", "\ufeffphone\r\n", '"phone"', "**Телефон**", "домашний-телефон", "домашний  телефон", "Домашнии\u0306_телефон"):
+        for label in ("phone", "PHONE", " Телефон: ", "\ufeffphone\r\n", '"phone"', "**Телефон**", "домашний-телефон", "домашний\u202fтелефон", "домашний\u2212телефон", "домашний  телефон", "Домашнии\u0306_телефон"):
             self.assertEqual(self.hidden({"text": "29 123 45 67", "label": label}), [["29 123 45 67"]], label)
 
     def test_an_unlisted_label_changes_only_the_digest(self):
@@ -222,8 +222,39 @@ class Rows(unittest.TestCase):
                     ("адрес", ["ул. Лесная", "5"]),
                 ]:
                     self.assertEqual(self.hidden({"text": sign.join(rows) + sign, "label": label}), [rows])
-                    if "\\" in sign and (label, sign) != ("phone", r"\t"):  # a phone may hold a tab
+                    if "\\" in sign:
                         self.assertEqual(self.hidden('{"%s":"%s"}' % (label, sign.join(rows))), [rows])
+
+    def test_a_row_of_a_field_is_not_learned_by_itself(self):
+        """In its place every row is hidden; elsewhere the field counts as a whole, or by what else was found in it. The
+        second time everything comes from the cache."""
+        house, city, land = "22 Harbour Road", "Leeds", "United Kingdom"
+        for sign in ("\n", "\r\n", r"\n", r"\r\n", r"\u000a", r"\u000d\u000a"):
+            for field in (lambda label, rows: '{"%s":"%s"}' % (label, sign.join(rows)), lambda label, rows: {"text": sign.join(rows), "label": label}):
+                for cache in ("cold", "warm"):
+                    with self.subTest(sign=ascii(sign), field=field("a", ["b"]), cache=cache):
+                        rows = [house, city, land]
+                        others = ["Leeds office", "sent to the United Kingdom", f"Ship to {house}, {city}, {land}", f"{city}\n{land}"]
+                        self.assertEqual(self.hidden(field("address", rows), *others), [rows, [], [], [], []])
+                        for end in ("\n", "\r\n", r"\n", r"\u000d\u000a"):
+                            self.assertEqual(self.hidden(field("address", rows), f"To: {end.join(rows)}{end}Total"), [rows, rows])
+                        self.assertEqual(self.hidden(field("address", [house, "150000"]), "Total 150000 EUR"), [[house, "150000"], []])
+                        people = ["Лукьян Сыч", "ведущий бухгалтер"]
+                        others = ["Пишет бухгалтер", "ведущий мастер", "Сыч уехал", "Лукьяну и Лукьян"]
+                        self.assertEqual(self.hidden(field("фио", people), *others), [people, [], [], ["Сыч"], ["Лукьян"]])
+                        # What a model or a rule finds in a row is learned from there.
+                        rows = ["ул. Кирова, д. 12", "Минск"]
+                        self.assertEqual(self.hidden(field("адрес", rows), "см. ул. Кирова, д. 12", "Минск"), [rows, rows[:1], []])
+                        rows = ["Ковалёв Артём", "ведущий бухгалтер"]
+                        self.assertEqual(self.hidden(field("фио", rows), "Ковалёв, бухгалтер"), [rows, ["Ковалёв"]])
+                        phones = ["29 611 22 33", "29 700 11 22"]
+                        self.assertEqual(self.hidden(field("phone", phones), *(f"id {p}" for p in phones)), [phones, phones[:1], phones[1:]])
+
+    def test_a_part_of_a_number_is_not_learned_by_itself(self):
+        for _ in ("cold", "warm"):
+            for sign in ("\n", r"\n"):
+                texts = f"Паспорт 4510{sign}123456", "Total 123456 EUR", f"итог 4510{sign}123456 и всё"
+                self.assertEqual(self.hidden(*texts), [["4510", "123456"], [], ["4510", "123456"]])
 
     def test_a_number_ends_with_its_line(self):
         for sign in ("\n", "\r\n", r"\n", r"\r\n"):

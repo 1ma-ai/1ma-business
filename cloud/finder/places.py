@@ -9,6 +9,8 @@ WORD = re.compile(r"(?:[^\W_]|[\u0300-\u036f])+")
 TAG = re.compile(r"\[\[[A-Z_]{2,30}_\d{1,6}\]\]")
 S = r"[ \u00a0]"  # between the parts of one value
 ROW = r"\n\r\t\f\v\x85\u2028\u2029"  # between two rows or two columns
+LINE_END = re.compile(r"\r\n?|\n")
+LINE = re.compile(rf"[^{ROW} \u00a0](?:[^{ROW}]*[^{ROW} \u00a0])?")
 # The models give a value in pieces; they may stand this far apart.
 PIECES = {"PERSON": re.compile(r"[ .\-–'’]{0,2}"), "ADDRESS": re.compile(r"[ ,.\-–/№#]{0,3}")}
 
@@ -139,7 +141,9 @@ class Repeats:
             words = [m for m in WORD.finditer(rows, a, b)]
             letters = [m.group() for m in words if not m.group().isdigit()]
             if b - a >= 4 and (letters or sum(len(m.group()) for m in words) >= 6):
-                self._add(rows[words[0].start() : b], words[0].group(), kind)
+                value = rows[words[0].start() : b]
+                for same in {value, *(LINE_END.sub(end, value) for end in ("\n", "\r\n", "\r"))}:
+                    self._add(same, words[0].group(), kind)
             if kind == "PERSON":
                 capital = any(w[0].isupper() for w in letters)
                 for w in letters:
@@ -165,7 +169,7 @@ class Repeats:
             for n in self.lengths.get(m.group(), ()):
                 kind = self.kinds.get(rows[at : at + n]) if at + n <= len(rows) else None
                 if kind and not (at + n < len(rows) and _alnum(rows[at + n - 1]) and _alnum(rows[at + n])):
-                    place = at, at + n
-                    out.append((*(_initials(rows, *place) if kind == "PERSON" else place), kind))
+                    place = _initials(rows, at, at + n) if kind == "PERSON" else (at, at + n)
+                    out += [(*row.span(), kind) for row in LINE.finditer(rows, *place)]
                     break
         return out

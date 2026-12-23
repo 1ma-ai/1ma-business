@@ -62,7 +62,21 @@ Each text of `known.json` holds a name that only one of the two models finds and
 
 A number counts by its form alone, by its check digits, or by the word, the column heading or the field name beside it. A phone, a date of birth, a passport, a personal, tax, insurance or account number counts by its form beside its word. A card and an IBAN have no such word. Without a word, a column heading or a field name the check digits of a tax, personal or insurance number, a card or an IBAN must be right.
 
-Between two groups of digits a no-break space counts as a space, and U+2010 to U+2013 count as a hyphen.
+How the signs are read, the same in a sentence, a heading, a field name and a table:
+
+- Every space of Unicode (category Zs) counts as a space; the hyphens, the en dash, the figure dash and the minus sign (U+2212) count as a hyphen. The long dash (U+2014, U+2015) is a sign of the sentence: no number holds one.
+- A tab is the border of a cell: no number holds one.
+- One line end, as itself or as an escape, counts as a space: a word and its number may stand on two lines, and a number may go on in the next line. Then each line has a range of its own, because no range holds a line end. This only adds to what each line gives by itself.
+- An empty line is the end of a paragraph: nothing is looked for over it.
+
+What the rules take:
+
+- A phone behind its word is the phone and nothing after it: another number behind a hyphen with spaces around it, or in brackets, stays. The word counts for each phone of a list too, in the line and below it. A price, a range of prices and a date with a year of four digits are no phone; `25-12-40` right behind the word is one.
+- A number with check digits is tried at every place, so digits in front of it do not matter. If two such numbers share digits, both are hidden.
+- In a table a line may hold a listed word and still be a row (`card` as a way to pay). It is a row if another of its cells holds the number its column names. It is a heading, and the columns above it are over, if a listed word stands where the column names a person. Else it is read as both: what is found in it is hidden, and the columns above it go on together with its own.
+- A field of several rows is hidden row by row. In the rest of the request it counts as a whole, or by a number or a name that was found in a row; a row alone does not count.
+
+What they leave, as decided: groups of digits that could be any numbers when no word stands beside them (`234 56 78`, `29 555 11 22`, `1 415 555 2671`); a number, or a word and its number, over more than one line end; a phone with dots written like a date (`25.12.40`).
 
 - Tax number of a person in Belarus: resolution of the tax ministry of 31 December 2003 No. 127 (national register 8/10603), points 16–20 and appendices 2 and 3, [as printed](<https://pravo.by/pdf/2004-38/2004-38(010-043).pdf>). Its example 1 gives the printed check digit. Its example 2 does not: the printed terms add up to 950, not to the printed 936, so the digit is 4 and not 1. Do not test with it. The regulation mixes Latin letters with Cyrillic ones that look the same; the rule takes both.
 - Personal number in Belarus: the last digit is the sum of the characters before it with the weights 7, 3, 1 in turn (A is 10, Z is 35), by the remainder of ten: the rule of travel documents (ICAO 9303, part 3). No page of an authority with this rule could be opened. Two open programs hold it, each with its own tests: [one](https://github.com/kirit0s/belarus-passport-personal-number-validator/blob/df48c3c/src/index.ts) and [another](https://github.com/aquahitt/by-data-tools/blob/6793675/src/core/checkDigit.ts), which names the act of the interior ministry of 18 October 2011 No. 345.

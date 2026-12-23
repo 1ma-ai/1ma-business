@@ -18,7 +18,7 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))  # `python -I` leaves it out
 
 from places import Repeats, final, merge  # noqa: E402
-from rules import STEPS, field, named  # noqa: E402
+from rules import STEPS, Row, clean, field, named  # noqa: E402
 from view import View  # noqa: E402
 
 KNOWN = json.loads((HERE / "known.json").read_text("utf-8"))
@@ -211,7 +211,7 @@ class Finder:
                 item.numbers = []
                 with reading():
                     if item.label and (kind := field(item.label)):
-                        item.numbers += named(kind, item.view.seen, 0, len(item.view.seen))
+                        item.numbers += named(kind, clean(item.view))
                 for step in STEPS:
                     with reading():
                         item.numbers += step(item.view)
@@ -236,7 +236,10 @@ class Finder:
         for item in plain:
             with reading():
                 item.places = final(item.view, item.names, item.numbers)
-                repeats.learn(item.view.rows, item.places)
+                learned, whole = item.places, sorted({(*n.whole, n[2]) for n in item.numbers if isinstance(n, Row)})
+                if whole:  # its rows are hidden here; elsewhere they count together, or by what else was found in them
+                    learned = final(item.view, item.names, [n for n in item.numbers if not isinstance(n, Row)])
+                repeats.learn(item.view.rows, [*learned, *whole])
             yield
         for item in request.items:
             if item.fresh and item.text in known:
