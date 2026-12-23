@@ -105,10 +105,8 @@ export async function screens(browser, host, removed, folder) {
         await page.locator("main:visible").waitFor();
         await action?.(page);
         await page.waitForTimeout(300);
-        const over = await page.evaluate(
-          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        );
-        assert.deepEqual([over, wrong], [0, []], `${name} at ${width}, ${colorScheme}`);
+        const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+        assert.deepEqual([wide, wrong], [width, []], `${name} at ${width}, ${colorScheme}`);
         await page.screenshot({ path: `${place}/${name}.png` });
         await page.close();
       }
