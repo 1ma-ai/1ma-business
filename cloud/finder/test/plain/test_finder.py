@@ -63,7 +63,7 @@ class Contract(Asks):
                 self.assertEqual(self.finder.ask(given), {"status": "refused", "why": why})
 
     def test_a_label_counts_in_every_spelling(self):
-        for label in ("phone", "PHONE", " Телефон: ", '"phone"', "**Телефон**", "домашний-телефон", "домашний  телефон", "Домашнии\u0306_телефон"):
+        for label in ("phone", "PHONE", " Телефон: ", "\ufeffphone\r\n", '"phone"', "**Телефон**", "домашний-телефон", "домашний  телефон", "Домашнии\u0306_телефон"):
             self.assertEqual(self.hidden({"text": "29 123 45 67", "label": label}), [["29 123 45 67"]], label)
 
     def test_an_unlisted_label_changes_only_the_digest(self):
@@ -186,6 +186,50 @@ class Repeats(Asks):
             return statistics.median(spent[1:])  # what the models find is known by then: the rest is the repeats
 
         self.assertLess(seconds(2000), 2 * seconds(20))
+
+
+class Rows(unittest.TestCase):
+    """Behind a line break or a tab stands another person, whether it is written as itself or as an escape."""
+
+    def setUp(self):
+        words = "Ковалёв|Артём|Лисицкая|Марина|Дроздов|Илья|Anna|Weber|John|Smith", r"ул\. (?:Сурганова|Кирова)|(?<=[дв]\. )\d+"
+        self.finder = self.enterContext(Running(joins=words))
+
+    def hidden(self, *items):
+        items = [{"text": item} if isinstance(item, str) else item for item in items]
+        found = self.finder.places(*items)
+        return [[cut16(item["text"], *place[:2]) for place in places] for item, places in zip(items, found)]
+
+    def test_a_range_ends_with_its_row(self):
+        streets = ["ул. Сурганова, д. 5, кв. 7", "ул. Кирова, д. 12, кв. 3"]
+        for sign in ("\n", "\r\n", "\t", r"\n", r"\r\n", r"\t"):
+            with self.subTest(sign=ascii(sign)):
+                for people in (["Ковалёв Артём", "Лисицкая Марина", "Дроздов Илья"], ["Anna Weber", "John Smith"]):
+                    self.assertEqual(self.hidden('{"employees":"%s"}' % sign.join(people)), [people])
+                self.assertEqual(self.hidden('{"sites":"%s"}' % sign.join(streets)), [streets])
+                self.assertEqual(self.hidden(f"{streets[0]}{sign}150000 руб. оплачено"), [streets[:1]])
+                self.assertEqual(self.hidden(f"Итого 150000{sign}Минск, {streets[0]}"), [streets[:1]])
+                learned = {"text": "Иванов П.", "label": "фио"}, {"text": "Петров", "label": "фио"}
+                self.assertEqual(self.hidden(*learned, f"Иванов{sign}П. Петров")[-1], ["Иванов", "П. Петров"])
+
+    def test_a_labelled_value_is_hidden_row_by_row(self):
+        for sign in ("\n", "\r\n", "\t", r"\n", r"\r\n", r"\t"):
+            with self.subTest(sign=ascii(sign)):
+                for label, rows in [
+                    ("фио", ["Демид Лось", "Лукьян Сыч"]),
+                    ("phone", ["29 123 45 67", "29 765 43 21"]),
+                    ("адрес", ["г. Минск", "ул. Лесная, 5"]),
+                    ("адрес", ["ул. Лесная", "5"]),
+                ]:
+                    self.assertEqual(self.hidden({"text": sign.join(rows) + sign, "label": label}), [rows])
+                    if "\\" in sign and (label, sign) != ("phone", r"\t"):  # a phone may hold a tab
+                        self.assertEqual(self.hidden('{"%s":"%s"}' % (label, sign.join(rows))), [rows])
+
+    def test_a_number_ends_with_its_line(self):
+        for sign in ("\n", "\r\n", r"\n", r"\r\n"):
+            with self.subTest(sign=ascii(sign)):
+                self.assertEqual(self.hidden(f"тел. 29 123 45 67{sign}12 500 рублей"), [["29 123 45 67"]])
+                self.assertEqual(self.hidden(f"+49 30 1234567{sign}17 коробок"), [["+49 30 1234567"]])
 
 
 class Identifiers(Asks):

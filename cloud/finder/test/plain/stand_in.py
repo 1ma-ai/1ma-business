@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).parents[2]
 sys.path.insert(0, str(ROOT))
 import finder  # noqa: E402
-
+from places import join  # noqa: E402
 
 KNOWN = finder.KNOWN
 RU, EN = (known["name"] for known in KNOWN)
@@ -22,10 +22,12 @@ FRESH = [{"text": known["text"], "fresh": True} for known in KNOWN]  # as the ga
 
 
 class StandIn:
-    """Finds the names it was given where they stand between spaces, and pieces of addresses anywhere. It can be slow, raise, find nothing in some texts, or nothing at all after some windows."""
+    """Finds the names it was given where they stand between spaces, and pieces of addresses anywhere; the words of `joins`
+    it gives as tokens, which are joined as those of the models are. It can be slow, raise, find nothing in some texts, or nothing at all after some windows."""
 
-    def __init__(self, names=(), streets=(), seconds=0, blind=(), dies_after=10**9, raises_at="\0"):
+    def __init__(self, names=(), streets=(), joins=(), seconds=0, blind=(), dies_after=10**9, raises_at="\0"):
         self.names, self.seconds, self.blind, self.dies_after = [*names, RU, EN], seconds, blind, dies_after
+        self.joins = [re.compile(words) for words in joins]
         self.streets, self.raises_at, self.windows = streets, raises_at, []
 
     def find(self, window):
@@ -37,6 +39,8 @@ class StandIn:
             return []
         names = "|".join(map(re.escape, self.names))
         found = [(*m.span(), "PERSON") for m in re.finditer(rf"(?<!\S)(?:{names})(?!\S)", window)]
+        for words, kind in zip(self.joins, ("PERSON", "ADDRESS")):
+            found += join(window, [(*m.span(), kind) for m in words.finditer(window)])
         return found + [(*m.span(), "ADDRESS") for piece in self.streets for m in re.finditer(re.escape(piece), window)]
 
 

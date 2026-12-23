@@ -6,8 +6,10 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[2]))
-from places import final  # noqa: E402
+from places import final, join  # noqa: E402
 from view import View  # noqa: E402
+
+BREAKS = ("\n", "\r\n", "\t", "\r", "\f", "\u2028", r"\n", r"\r\n", r"\t", r"\r", r"\f", r"\u000a", r"\u2028")
 
 
 def hidden(text, *found, kind="PERSON"):
@@ -55,6 +57,29 @@ class Names(unittest.TestCase):
             for between in ("\n", "\r\n", "\t", r"\n", r"\r\n", r"\t", "\u2028", "\f"):
                 self.assertEqual(hidden(between.join(people), *surnames), people, ascii(between))
         self.assertEqual(hidden("И. Иванов П. Петров", "Иванов", "Петров"), ["И. Иванов", "П. Петров"])
+
+    def test_a_break_of_a_row_ends_a_name_and_an_address(self):
+        """As itself and as an escape: one a row, whatever the models gave."""
+        streets = ["ул. Сурганова, д. 5, кв. 7", "ул. Кирова, д. 12, кв. 3", "14 Mill Lane, Flat 7"]
+        for sign in BREAKS:
+            for rows, words, kind in (
+                (["Ковалёв Артём", "Лисицкая Марина", "Anna Weber"], r"\w+", "PERSON"),
+                (streets, r"ул\. \w+|\d+|Mill|Lane", "ADDRESS"),
+            ):
+                text = sign.join(rows)
+                view = View(text)
+                tokens = join(view.rows, [(*m.span(), kind) for m in re.finditer(words, view.rows)])
+                self.assertEqual([text[a:b] for a, b, *_ in (view.place(*p) for p in final(view, tokens, []))], rows, ascii(sign))
+            for text, street in [
+                ("ул. Лесная, д. 5{}150000 руб. оплачено", "ул. Лесная, д. 5"),
+                ("ул. Лесная, д. 5,{}Минск, 150000", "ул. Лесная, д. 5"),
+                ("Итого 150000{}Минск, ул. Лесная, 5", "ул. Лесная, 5"),
+                ("Итого 150000,{}ул. Лесная, 5", "ул. Лесная, 5"),
+                ("ул. Лесная, 5{}кв. 12 продана", "ул. Лесная, 5"),
+                ("ул. Лесная, 5, кв.{}12 продано", "ул. Лесная, 5"),
+                ("14 Mill Lane{}Leeds LS1 4AP", "14 Mill Lane"),
+            ]:
+                self.assertEqual(hidden(text.format(sign), street, kind="ADDRESS"), [street], ascii((text, sign)))
 
 
 class Addresses(unittest.TestCase):

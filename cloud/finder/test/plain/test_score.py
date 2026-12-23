@@ -55,7 +55,8 @@ class Set:
             body += value if mark is None else "{{%s:%s}}" % (mark, value)
             may = [[at + a, at + b] for a, b in row.get("may_stay", ())]
             place = {"id": name, "lang": lang, "start": at, "end": at + len(value), "value": value}
-            self.lists[which].append({**row, **place, "may_stay": may})
+            place |= {"may_stay": may} if which in ("addresses", "numbers") else {}
+            self.lists[which].append({**row, **place})
             at += len(value)
         self.texts[lang].append(f"=== {name} | {kind}\n{body}\n")
         return at
@@ -275,17 +276,83 @@ class Scorer(unittest.TestCase):
             whole = copy.deepcopy(self.whole)
             whole.lists[name][-1] = copy.deepcopy(whole.lists[name][-2])
             # Of names and addresses the other mark is then without a row; the copy is told first.
-            self.no_set(whole, f"two rows of {name} in en text-\\d+ have one place")
+            self.no_set(whole, f"two rows of {name} in en text-\\d+ share a place")
+
+    def test_two_rows_share_nothing(self):
+        for name in ("stay",):  # the marks of the other lists cannot share a character
+            for a, b in ((0, 1), (1, 0), (1, 1)):
+                whole = copy.deepcopy(self.whole)
+                row = whole.lists[name][0]
+                part = {"start": row["start"] + a, "end": row["end"] - b, "value": row["value"][a : len(row["value"]) - b]}
+                whole.lists[name].insert(1, row | part)
+                self.no_set(whole, f"two rows of {name} in ru text-\\d+ share a place")
+
+    def test_a_place_is_two_whole_numbers_inside_the_text(self):
+        size = len(score.MARK.sub(r"\3", self.whole.texts["ru"][0].split("\n", 1)[1].rstrip("\n")))
+        for place in (
+            *({"start": size - 5, "end": size + 9}, {"start": -5, "end": size}, {"start": -9, "end": -5}, {"start": 5, "end": 5}),
+            *({"start": 9, "end": 5}, {"start": 5.0, "end": 9}, {"start": False, "end": 5}, {"start": "5", "end": 9}, {"start": 5, "end": None}),
+        ):
+            for name in score.LISTS:
+                whole = copy.deepcopy(self.whole)
+                text = whole.texts["ru"][0].split("\n", 1)[1].rstrip("\n")
+                try:
+                    value = text[place["start"] : place["end"]]
+                except TypeError:
+                    value = ""
+                whole.lists[name][0].update(place, id="text-0", value=value)
+                with self.subTest(place=place, name=name):
+                    self.no_set(whole, f"a row of {name} in ru text-0 does not fit its text")
+
+    def test_what_may_stay_lies_inside_its_value(self):
+        def of(name, change):
+            whole = copy.deepcopy(self.whole)
+            row = whole.lists[name][0]
+            row["may_stay"] = change(row["start"], row["end"])
+            return whole
+
+        for change in (
+            *(lambda a, b: None, lambda a, b: [a, b - 1], lambda a, b: [[a]], lambda a, b: [[a, a + 1, b]], lambda a, b: "", lambda a, b: {}),
+            *(lambda a, b: [[a - 1, a + 1]], lambda a, b: [[b - 1, b + 1]], lambda a, b: [[a + 1, a + 1]], lambda a, b: [[a + 2, a + 1]]),
+            *(lambda a, b: [[a, a + 1], [b, b + 1]], lambda a, b: [[a + 0.0, a + 1]], lambda a, b: [[a, None]], lambda a, b: [[False, b]]),
+        ):
+            for name in ("addresses", "numbers"):
+                self.no_set(of(name, change), f"a row of {name} in ru text-\\d+ has no such may_stay")
+        for name in ("labels", "stay"):
+            for change in (lambda a, b: [], lambda a, b: [[a, a + 1]]):
+                self.no_set(of(name, change), f"a row of {name} in ru text-\\d+ has no such may_stay")
+
+    def test_something_of_every_value_is_judged(self):
+        for name, first in (("addresses", "220030"), ("numbers", "+7")):
+            whole = copy.deepcopy(self.whole)
+            row = whole.lists[name][0]
+            self.assertTrue(row["value"].startswith(first))
+            cut = row["start"] + len(first)
+            row["may_stay"] = [[row["start"], cut], [cut, row["end"]]]
+            self.no_set(whole, f"a row of {name} in ru text-\\d+ leaves nothing to judge")
+        whole = copy.deepcopy(self.whole)
+        row = next(row for row in whole.lists["addresses"] if row["value"].startswith("ул. Лесная"))
+        row["may_stay"] = [[row["start"] + 4, row["start"] + 17], [row["end"] - 1, row["end"]]]  # `ул` and `кв` are left
+        self.assertEqual(row["value"], "ул. Лесная, д. %s, кв. 7" % row["value"][15:-7])
+        self.no_set(whole, "a row of addresses in ru text-\\d+ leaves nothing to judge")
 
     def test_a_number_stands_on_a_mark_of_its_type(self):
         for change in (
             lambda lists: lists["numbers"][0].update(type="DOC"),
+            lambda lists: lists["numbers"][0].pop("type"),
             lambda lists: lists["numbers"][0].update({k: lists["labels"][0][k] for k in ("id", "start", "end", "value")}, type="PERSON"),
             lambda lists: lists["numbers"][0].update({k: lists["labels"][0][k] for k in ("id", "start", "end", "value")}),
         ):
             whole = copy.deepcopy(self.whole)
             change(whole.lists)
             self.no_set(whole, "a row of numbers in ru text-\\d+ does not fit its text")
+
+    def test_a_secret_has_no_row_among_the_numbers(self):
+        whole = copy.deepcopy(self.whole)
+        row = whole.lists["numbers"][0]
+        row["type"], at = "SECRET", int(row["id"].split("-")[1])
+        whole.texts["ru"][at] = whole.texts["ru"][at].replace("{{PHONE:%s}}" % row["value"], "{{SECRET:%s}}" % row["value"], 1)
+        self.no_set(whole, "a row of numbers in ru text-\\d+ does not fit its text")
 
     def test_what_must_stay_shares_nothing_with_a_mark(self):
         for name in ("labels", "addresses", "numbers"):

@@ -200,8 +200,8 @@ class Finder:
                 item.view, item.places = View(item.text), []
             yield
         for item in plain:
-            seen = item.view.seen
-            item.windows = [(a, b, self.windows.name(seen[a:b])) for a, b in windows(seen)]
+            rows = item.view.rows
+            item.windows = [(a, b, self.windows.name(rows[a:b])) for a, b in windows(rows)]
             yield
         missing = {name for item in plain for *_, name in item.windows if item.fresh or self._found(name) is None}
         request.left = len(missing) + request.size // STRETCH
@@ -223,7 +223,7 @@ class Finder:
             for start, end, name in item.windows:
                 places = None if item.fresh else self._found(name)
                 if places is None:
-                    places = self.models.find(item.view.seen[start:end])
+                    places = self.models.find(item.view.rows[start:end])
                     if not item.fresh:
                         self.unproven[name] = places
                     yield
@@ -236,14 +236,14 @@ class Finder:
         for item in plain:
             with reading():
                 item.places = final(item.view, item.names, item.numbers)
-                repeats.learn(item.view.seen, item.places)
+                repeats.learn(item.view.rows, item.places)
             yield
         for item in request.items:
             if item.fresh and item.text in known:
                 item.places = known[item.text]
                 continue
             found = []
-            for at in range(0, len(item.view.seen), STRETCH):
+            for at in range(0, len(item.view.rows), STRETCH):
                 with reading():
                     found += repeats.find(item.view, at, at + STRETCH)
                 yield

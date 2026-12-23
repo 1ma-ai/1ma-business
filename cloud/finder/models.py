@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 from tokenizers import Tokenizer
 
-from places import widen
+from places import join
 
 os.environ["ORT_DISABLE_TELEMETRY"] = "1"  # read when it is imported; its builds for Linux report to their maker by default
 import onnxruntime  # noqa: E402
@@ -20,8 +20,6 @@ THREADS = 2
 CYRILLIC = re.compile(r"[А-Яа-яЁёІіЎў]")
 LATIN = re.compile(r"[A-Za-z]")
 LATIN_WORD = re.compile(r"[A-Za-z]{2}")
-# Pieces of one value may stand this far apart.
-BETWEEN = {"PERSON": re.compile(r"[ .\-–'’]{0,2}"), "ADDRESS": re.compile(r"[ ,.\-–/№#]{0,3}")}
 
 
 class Models:
@@ -96,16 +94,10 @@ class Model:
         if not read.ids:
             return []
         p = self._read(read.ids)
-        out = []
+        tokens = []
         for (a, b), hidden, best in zip(read.offsets, p.sum(1), p.argmax(1)):
             while a < b and text[a].isspace():
                 a += 1
-            if a >= b or hidden < self.threshold:
-                continue
-            kind = self.kinds[best]
-            between = BETWEEN.get(kind, BETWEEN["PERSON"])
-            if out and out[-1][2] == kind and between.fullmatch(text, out[-1][1], a):
-                out[-1][1] = max(b, out[-1][1])
-            else:
-                out.append([a, b, kind])
-        return [(*widen(text, a, b), kind) for a, b, kind in out if kind in BETWEEN]
+            if a < b and hidden >= self.threshold:
+                tokens.append((a, b, self.kinds[best]))
+        return join(text, tokens)

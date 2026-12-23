@@ -27,9 +27,25 @@ PLACES = ["chat", "json", "log", "sentence", "table"]
 LISTS = {  # the types of the marks each list has a row for
     "labels": {"PERSON"},
     "addresses": {"ADDRESS"},
-    "numbers": {"PHONE", "EMAIL", "DOB", "DOC", "BANK", "SECRET"},
+    "numbers": {"PHONE", "EMAIL", "DOB", "DOC", "BANK"},
     "stay": set(),
 }
+
+
+def inside(places, start, end):
+    """Whether this is a list of [start, end], all of it between start and end."""
+    return isinstance(places, list) and all(
+        isinstance(place, list) and [type(at) for at in place] == [int, int] and start <= place[0] < place[1] <= end
+        for place in places
+    )
+
+
+def judged(name, row, body):
+    """The runs of a value that must be hidden: all but the parts and the words of an address that may stay."""
+    for m in RUN.finditer(body, *row["at"]):
+        free = name == "addresses" and m.group().lower() in ADDRESS_WORDS
+        if not free and not any(a <= m.start() and m.end() <= b for a, b in row.get("may_stay", ())):
+            yield m.span()
 
 
 def load(directory):
@@ -53,16 +69,22 @@ def load(directory):
         for row in lists[name]:
             text, place = texts[row["lang"], row["id"]], (row["start"], row["end"])
             start, end = place
-            mark, free = text["marks"].get(place, (None, True))
-            if types:
-                right = mark in types and not free and mark == row.get("type", mark)
-            else:
+            where = f"{name} in {row['lang']} {row['id']}"
+            right = inside([[start, end]], 0, len(text["text"])) and text["text"][start:end] == row["value"]
+            if right and types:
+                mark, free = text["marks"].get(place, (None, True))
+                right = mark in types and not free and (name != "numbers" or mark == row.get("type"))
+            elif right:
                 right = not any(start < b and a < end for a, b in text["marks"])
-            if not right or text["text"][start:end] != row["value"]:
-                raise SystemExit(f"kinds.json: a row of {name} in {row['lang']} {row['id']} does not fit its text")
-            if any(place == other["at"] for other in text[name]):
-                raise SystemExit(f"kinds.json: two rows of {name} in {row['lang']} {row['id']} have one place")
-            text[name].append({**row, "at": place})
+            if not right:
+                raise SystemExit(f"kinds.json: a row of {where} does not fit its text")
+            if any(start < other["end"] and other["start"] < end for other in text[name]):
+                raise SystemExit(f"kinds.json: two rows of {where} share a place")
+            if "may_stay" in row and not (name in ("addresses", "numbers") and inside(row["may_stay"], start, end)):
+                raise SystemExit(f"kinds.json: a row of {where} has no such may_stay")
+            text[name].append(row := {**row, "at": place})
+            if types and not any(judged(name, row, text["text"])):
+                raise SystemExit(f"kinds.json: a row of {where} leaves nothing to judge")
     for text in texts.values():
         for name in ("labels", "addresses"):
             if len(text[name]) != sum(mark in LISTS[name] and not free for mark, free in text["marks"].values()):
@@ -147,26 +169,23 @@ def count(texts, places):
         for a, b in hidden:
             clear[a:b] = [False] * (b - a)
 
-        def missed(what, row, free=()):
-            """Whether a run of the value can still be read, in part or whole, outside the parts that may stay."""
-            for m in RUN.finditer(body, *row["at"]):
-                may = m.group().lower() in free or any(a <= m.start() and m.end() <= b for a, b in row.get("may_stay", ()))
-                if not may and any(clear[slice(*m.span())]):
-                    misses.append((what, text["lang"], text["id"], row["value"]))
-                    return True
-            return False
+        def missed(what, name, row):
+            """Whether a run of the value that must be hidden can still be read, in part or whole."""
+            if gone := any(any(clear[a:b]) for a, b in judged(name, row, body)):
+                misses.append((what, text["lang"], text["id"], row["value"]))
+            return gone
 
         for row in text["labels"]:
-            gone = missed("name", row)
+            gone = missed("name", "labels", row)
             if "N" in row["counts"]:
                 n["names_hidden"] += not gone
                 kinds[row["kind"]] += not gone
             if "O" in row["counts"]:
                 n["ordinary_missed"] += gone
         for row in text["addresses"]:
-            n["addresses_missed"] += missed("address", row, ADDRESS_WORDS)
+            n["addresses_missed"] += missed("address", "addresses", row)
         for row in text["numbers"]:
-            gone = missed(row["format"], row)
+            gone = missed(row["format"], "numbers", row)
             n["numbers_missed"] += gone
             formats[row["format"]] += gone
         for row in text["stay"]:

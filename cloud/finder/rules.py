@@ -12,8 +12,14 @@ LONGEST = 64  # characters; a longer name is not in the list, however it is spel
 # Belarusian letters of documents are typed in either script.
 LATIN = str.maketrans("АВЕКМНОРСТХІ", "ABEKMHOPCTXI") | {0x212A: "K", 0x0130: "I"}  # and what `re.I` takes for K and I
 START, END = r"(?<![^\W_])", r"(?![^\W_])"  # `_` is a border: phone_375291234567
-GAP = r"[ \t\u00a0]"
-SEP = r"[ \t\u00a0().\-\u2010-\u2013]{0,3}"  # between two digits of a phone
+# What stands between two groups of a number, the same in every form: a form names the class and never the sign.
+SPACE, HYPHEN = r" \u00a0", r"\-\u2010-\u2013"
+GAP = rf"[\t{SPACE}]"
+SEP = rf"[\t{SPACE}().{HYPHEN}]{{0,3}}"  # between two digits of a phone
+JOIN = rf"[{SPACE}{HYPHEN}]"
+DOT = rf"[{SPACE}.{HYPHEN}]"
+EDGE = " \t\r\n\ufeff\"'*"  # around a name or a value and no part of it; U+FEFF is what a file may begin with
+ROWS = re.compile(r"[^\n\r\t\f\v\x85\u2028\u2029]+")
 
 
 def rule(pattern):
@@ -73,30 +79,31 @@ def belarusian_tax(s):
 DAY, YEAR = r"(?:0?[1-9]|[12]\d|3[01])", r"(?:19|20)\d\d"
 MONTH = r"""(?:январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр
   |jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[^\W\d_]{0,6}\.?"""
-DATE = rf"""(?:{DAY}[./-]{DAY}[./-](?:{YEAR}|\d\d) | {YEAR}[./-]{DAY}[./-]{DAY}
+DATE = rf"""(?:{DAY}[./{HYPHEN}]{DAY}[./{HYPHEN}](?:{YEAR}|\d\d) | {YEAR}[./{HYPHEN}]{DAY}[./{HYPHEN}]{DAY}
   | ["«“]?{DAY}(?:st|nd|rd|th)?["»”]?{GAP}{{1,2}}(?:of{GAP})?{MONTH}{GAP}{{0,2}},?{GAP}{{0,2}}{YEAR}(?:{GAP}?г(?:ода|\.)?)?
   | {MONTH}{GAP}{{1,2}}{DAY}(?:st|nd|rd|th)?,?{GAP}{{1,2}}{YEAR})(?!\d)"""
 
 # A local number only counts beside its word. A price and a date do not: "телефон стоит 12 500 руб."
 MONEY = rf"{GAP}?(?:руб|р\.|₽|byn|usd|eur|rub|\$|€|£|%|шт|тыс|млн|коп)"
-LOCAL = rf"""(?!{DATE})(?!\d{{1,3}}(?:{GAP}\d{{3}})+(?!{GAP}?[\d-]))
+LOCAL = rf"""(?!{DATE})(?!\d{{1,3}}(?:{GAP}\d{{3}})+(?!{GAP}?(?:[\d-]|[{HYPHEN}]\d)))
   [+(]{{0,2}}\d(?:{SEP}\d){{4,14}}(?!\d|{MONEY})"""
 
 PERSONAL = r"\d{7}[ABCHKEMАВСНКЕМ]\d{3}(?:[PР][BВ]|[BВ][AАIІ])\d"
-INSURANCE = r"\d{3}[ \-]?\d{3}[ \-]?\d{3}[ \-]?\d\d"
+INSURANCE = rf"\d{{3}}{JOIN}{{0,2}}\d{{3}}{JOIN}{{0,2}}\d{{3}}{JOIN}{{0,2}}\d\d"
 
 FORMS = {
     "PHONE": rf"""\+7(?:{SEP}\d){{10}} | \+375(?:{SEP}\d){{9}} | \+1(?:{SEP}\d){{10}}
       | \+44(?:{GAP}?\(0\))?(?:{SEP}\d){{9,10}} | \+\d{{1,3}}(?:{SEP}\d){{8,11}}
-      | 8{GAP}?[ (.\-]{{1,2}}\d{{3}}[ ).\-]{{0,2}}\d{{3}}[ .\-]?\d\d[ .\-]?\d\d | [78]9\d{{9}} | 8[348]\d{{9}} | 80(?:17|25|29|33|44)\d{{7}}
-      | 375{GAP}?(?:17|25|29|33|44){GAP}?\d{{3}}[ \-]?\d\d[ \-]?\d\d
-      | 8{GAP}?\(\d{{3,5}}\){GAP}?\d{{1,3}}[ \-]\d\d[ \-]\d\d
-      | [78]?9\d\d[ \-]\d{{3}}[ \-]\d\d[ \-]?\d\d | (?:\(?\d{{2,5}}\)?[ \-]{{1,2}})?\d{{3}}[\-\u2013]\d\d[\-\u2013]\d\d
-      | \(?0\d\d\)?[ \-]{{1,2}}\d{{3}}[ \-]?\d\d[ \-]?\d\d
-      | \(\d{{2,5}}\)[ \-]{{0,2}}\d{{2,3}}[ \-]?\d{{2,3}}[ \-]?\d\d
-      | (?:1[ .\-])?(?:\([2-9]\d\d\)[ .\-]?[2-9]\d\d[ .\-]\d{{4}} | [2-9]\d\d([.\-])\d{{3}}\1\d{{4}}
+      | 8{GAP}?[(.{SPACE}{HYPHEN}]{{1,2}}\d{{3}}[).{SPACE}{HYPHEN}]{{0,2}}\d{{3}}{DOT}?\d\d{DOT}?\d\d
+      | [78]9\d{{9}} | 8[348]\d{{9}} | 80(?:17|25|29|33|44)\d{{7}}
+      | 375{GAP}?(?:17|25|29|33|44){GAP}?\d{{3}}{JOIN}?\d\d{JOIN}?\d\d
+      | 8{GAP}?\(\d{{3,5}}\){GAP}?\d{{1,3}}{JOIN}\d\d{JOIN}\d\d
+      | [78]?9\d\d{JOIN}\d{{3}}{JOIN}\d\d{JOIN}?\d\d | (?:\(?\d{{2,5}}\)?{JOIN}{{1,2}})?\d{{3}}[{HYPHEN}]\d\d[{HYPHEN}]\d\d
+      | \(?0\d\d\)?{JOIN}{{1,2}}\d{{3}}{JOIN}?\d\d{JOIN}?\d\d
+      | \(\d{{2,5}}\){JOIN}{{0,2}}\d{{2,3}}{JOIN}?\d{{2,3}}{JOIN}?\d\d
+      | (?:1{DOT})?(?:\([2-9]\d\d\){DOT}?[2-9]\d\d{DOT}\d{{4}} | [2-9]\d\d(?:\.\d{{3}}\.|[{HYPHEN}]\d{{3}}[{HYPHEN}])\d{{4}}
         | (?<!\d{GAP})[2-9]\d\d{GAP}[2-9]\d\d{GAP}\d{{4}}(?!{GAP}\d))
-      | 07\d{{9}} | 07\d{{3}}[ \-]\d{{3}}[ \-]?\d{{3}} | \(?0[12]\d{{1,3}}\)?[ \-]\d{{3,4}}[ \-]\d{{3,4}} | \(?01\d{{3}}\)?[ \-]\d{{5,6}}""",
+      | 07\d{{9}} | 07\d{{3}}{JOIN}\d{{3}}{JOIN}?\d{{3}} | \(?0[12]\d{{1,3}}\)?{JOIN}\d{{3,4}}{JOIN}\d{{3,4}} | \(?01\d{{3}}\)?{JOIN}\d{{5,6}}""",
     "EMAIL": r"[\w.%+\-]{1,64}@(?:[\w\-]{1,63}\.){1,6}[^\W\d_]{2,24}",
     "PASSPORT": rf"""\d\d{GAP}?\d\d{GAP}?(?:№|N|No\.?){GAP}?\d{{6}}
       | серия{GAP}{{0,2}}:?{GAP}{{0,2}}(?:\d\d{GAP}?\d\d|\d\d|[^\W\d_]{{2}}),?{GAP}{{0,2}}(?:номер|№){GAP}{{0,2}}:?{GAP}{{0,2}}\d{{6,7}}
@@ -112,7 +119,7 @@ CHECKED = [
     ("INSURANCE_NUMBER", rule(rf"{START}{INSURANCE}{END}"), russian_insurance),
     ("TAX_NUMBER", rule(rf"{START}\d{{12}}{END}"), russian_tax),
     ("TAX_NUMBER", rule(rf"{START}[ABCEHKMАВСЕНКМ][ABCEHKMOPTАВСЕНКМОРТ]\d{{7}}{END}"), belarusian_tax),
-    ("CARD", rule(rf"{START}(?:[2-6]\d{{15}}|\d{{4}}(?:[ \-\u00a0]{{1,3}}\d{{4}}){{3}}){END}"), luhn),
+    ("CARD", rule(rf"{START}(?:[2-6]\d{{15}}|\d{{4}}(?:{JOIN}{{1,3}}\d{{4}}){{3}}){END}"), luhn),
 ]
 IBAN = rule(rf"{START}[A-Z]{{2}}\d\d(?:{GAP}?[A-Z0-9]{{4}}){{2,7}}(?:{GAP}?[A-Z0-9]{{1,3}})?{END}")
 
@@ -136,7 +143,8 @@ WORDS = {
         rf"\d\d{GAP}?\d\d{GAP}?(?:№{GAP}?|номер{GAP})?\d{{6}} | \d\d{GAP}?(?:№{GAP}?)?\d{{7}} | [^\W\d_]{{2}}{GAP}?(?:№{GAP}?)?\d{{7}}",
     ),
     "PERSONAL_NUMBER": (
-        r"(?:личн|идентификац)[^\W\d_]{2,6}{G}?(?:номер\w{0,2}|№)|(?:personal|identification|national){G}(?:number|no\.?|id)",
+        # `личный номер`, `идентификационного номера`; of `личным (идентификационным) номером` the second word is enough
+        r"(?:личн|идентификац)[^\W\d_]{2,7}\)?{G}?(?:номер\w{0,3}|№)|(?:personal|identification|national){G}(?:number|no\.?|id)",
         r"[^\d\n]{0,30}?",
         PERSONAL,
     ),
@@ -153,7 +161,7 @@ WORDS = {
     "ACCOUNT": (
         r"сч[её]т\w{0,3}|р/сч?|л/сч?|accounts?|acct|a/c",
         r"[^\d\n]{0,40}?",
-        r"\d{20}|\d{5}[ .]\d{3}[ .]\d[ .]\d{4}[ .]\d{7}",
+        rf"\d{{20}}|\d{{5}}[.{SPACE}]\d{{3}}[.{SPACE}]\d[.{SPACE}]\d{{4}}[.{SPACE}]\d{{7}}",
     ),
 }
 WORDS = {
@@ -169,7 +177,7 @@ ENOUGH = {  # what a value must hold to be what the name says; the rest of a cel
     "PERSON": rule(r"[^\W\d_]{2}"),
     "PHONE": rule(rf"\d(?:{SEP}\d){{4,14}}"),
     "EMAIL": rule(r"@"),
-    "ADDRESS": rule(r"[^\W\d_]{2}.*\d|\d.*[^\W\d_]{2}"),
+    "ADDRESS": rule(r"(?s:[^\W\d_]{2}.*\d|\d.*[^\W\d_]{2})"),
     "BIRTH_DATE": rule(DATE),
     "PASSPORT": rule(r"\d(?:\D{0,3}\d){5}"),
     "CARD": rule(r"\d(?:\D?\d){11}"),
@@ -191,17 +199,17 @@ def field(name):
     """The kind a field's name, a column's heading or a label stands for. Its spelling is decided here and nowhere else."""
     if len(name) > LONGEST:
         return None
-    return FIELDS.get(re.sub(r"[ \-_]+", "_", unicodedata.normalize("NFC", name).strip(" \t\"'*:_").lower()))
+    return FIELDS.get(re.sub(r"[ \-_]+", "_", unicodedata.normalize("NFC", name).strip(EDGE + ":_").lower()))
 
 
 def named(kind, text, a, b):
-    """The value of a field that says what it is: the whole value, without its quotes and spaces."""
-    while a < b and text[a] in " \t\r\"'*":
-        a += 1
-    while a < b and text[b - 1] in " \t\r\"'*":
-        b -= 1
+    """The value of a field that says what it is: the whole value without its quotes and spaces, each row of it by itself."""
     if ENOUGH.get(kind, ENOUGH[None]).search(text, a, b):
-        yield a, b, kind
+        for row in ROWS.finditer(text, a, b):
+            left = row.end() - len(row.group().lstrip(EDGE))
+            right = row.start() + len(row.group().rstrip(EDGE))
+            if any(c.isalnum() for c in text[left:right]):
+                yield left, right, kind
 
 
 def forms(text, kind):
@@ -220,7 +228,7 @@ def checked(text):
             if iban(text[m.start() : end]):
                 yield m.start(), end, "IBAN"
                 break
-            end = max(text.rfind(" ", m.start(), end), text.rfind("\u00a0", m.start(), end), m.start())
+            end = max(m.start(), *(text.rfind(space, m.start(), end) for space in "\t \u00a0"))
 
 
 def words(text, kind):
@@ -268,7 +276,7 @@ def _cells(line, sign, form):
     """The places of a line's cells; an empty cell counts, so that the columns stay in step."""
     if sign == "  ":
         return [m.span() for m in form.finditer(line)]
-    out, at = [], 0
+    out, at = [], int(line.startswith("\ufeff"))  # a quote behind it still opens a cell
     while at <= len(line):
         m = form.match(line, at)
         end = m.end() if m else at

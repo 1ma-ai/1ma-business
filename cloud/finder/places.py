@@ -1,12 +1,16 @@
 """From what was found to what is hidden: final ranges of one text, and the repeats over all texts of a request.
 
-Ranges are places in a view (view.py): (start, end, kind)."""
+Ranges are places in a view (view.py): (start, end, kind). Everything here reads its `rows`: a line break or a tab,
+written as itself or as an escape, ends a name and an address, because behind it stands another person's."""
 
 import re
 
 WORD = re.compile(r"(?:[^\W_]|[\u0300-\u036f])+")
 TAG = re.compile(r"\[\[[A-Z_]{2,30}_\d{1,6}\]\]")
-G = r"[ \t\u00a0]"
+S = r"[ \u00a0]"  # between the parts of one value
+ROW = r"\n\r\t\f\v\x85\u2028\u2029"  # between two rows or two columns
+# The models give a value in pieces; they may stand this far apart.
+PIECES = {"PERSON": re.compile(r"[ .\-–'’]{0,2}"), "ADDRESS": re.compile(r"[ ,.\-–/№#]{0,3}")}
 
 # --- addresses: the models give pieces (street, house, flat), the value is the whole
 
@@ -19,18 +23,17 @@ BETWEEN = re.compile(rf"(?:[ ,.\-–/№#()]|\b(?:{STREET}|{UNIT}|г|город)
 IS_STREET = re.compile(rf"\b(?:{STREET})\b", re.I | re.X)
 IS_UNIT = re.compile(rf"\b(?:{UNIT})\b", re.I | re.X)
 TAIL = re.compile(
-    rf"[ \t\u00a0,;]{{0,4}}\b(?:{UNIT})\b\.?[ \t\u00a0№#]{{0,3}}(?:\d{{1,4}}(?:{G}?[^\W\d_])?|[^\W\d_]\d?)(?![^\W_])", re.I | re.X
+    rf"[ \u00a0,;]{{0,4}}\b(?:{UNIT})\b\.?[ \u00a0№#]{{0,3}}(?:\d{{1,4}}(?:{S}?[^\W\d_])?|[^\W\d_]\d?)(?![^\W_])", re.I | re.X
 )
 # A postcode counts only beside a found address; what stands between them (city, region) goes with it.
-BEFORE = re.compile(r"(?<![^\W_])\d{6}(?:,[ \t\u00a0]{0,2}|[ \t\u00a0]{1,2}(?=[А-ЯЁA-Zг]))[^\d\n;:!?|\"]{0,80}\Z")
+BEFORE = re.compile(rf"(?<![^\W_])\d{{6}}(?:,{S}{{0,2}}|{S}{{1,2}}(?=[А-ЯЁA-Zг]))[^\d{ROW};:!?|\"]{{0,80}}\Z")
 CITY = r"[ ]?(?:г\.?[ ]?|город[ ])?[А-ЯЁA-Z][^\W\d_]*(?:[ \-][^\W\d_]+){0,3}"
 AFTER = re.compile(
-    rf"""(?:[^\d\n;:!?|"]{{0,60}}?\b(?:[A-Z]{{1,2}}\d[A-Z\d]?[ ]?\d[A-Z]{{2}} | [A-Z]{{2}}[ ,]{{1,2}}\d{{5}}(?:-\d{{4}})?)
+    rf"""(?:[^\d{ROW};:!?|"]{{0,60}}?\b(?:[A-Z]{{1,2}}\d[A-Z\d]?[ ]?\d[A-Z]{{2}} | [A-Z]{{2}}[ ,]{{1,2}}\d{{5}}(?:-\d{{4}})?)
       | (?:,{CITY}){{0,4}},?[ ]?(?<=[ ,])\d{{6}})(?![^\W_])""",
     re.X,
 )
 
-S = r"[ \u00a0]"  # no tab and no line break: behind them stands another column, another person
 INITIALS = rf"(?P<i>[А-ЯЁІЎA-Z]\.(?:{S}{{0,2}}[А-ЯЁІЎA-Z]\.)?)"
 BEFORE_NAME = re.compile(rf"(?<![^\W_]){INITIALS}{S}{{0,3}}\Z")
 # In `Иванов, П. Петров` the letter is the next person's.
@@ -42,13 +45,24 @@ def _alnum(c):
     return c.isalnum() or "\u0300" <= c <= "\u036f"
 
 
-def widen(seen, a, b):
+def widen(rows, a, b):
     """To the borders of the words a range touches."""
-    while a > 0 and _alnum(seen[a - 1]) and _alnum(seen[a]):
+    while a > 0 and _alnum(rows[a - 1]) and _alnum(rows[a]):
         a -= 1
-    while b < len(seen) and _alnum(seen[b]) and _alnum(seen[b - 1]):
+    while b < len(rows) and _alnum(rows[b]) and _alnum(rows[b - 1]):
         b += 1
     return a, b
+
+
+def join(rows, tokens):
+    """The tokens in which a model saw people and addresses, as whole values. Tokens of other kinds only stand between."""
+    out = []
+    for a, b, kind in tokens:
+        if out and out[-1][2] == kind and PIECES.get(kind, PIECES["PERSON"]).fullmatch(rows, out[-1][1], a):
+            out[-1][1] = max(b, out[-1][1])
+        else:
+            out.append([a, b, kind])
+    return [(*widen(rows, a, b), kind) for a, b, kind in out if kind in PIECES]
 
 
 def _initials(rows, a, b):
@@ -63,24 +77,24 @@ def _initials(rows, a, b):
     return a, b
 
 
-def _addresses(seen, pieces):
+def _addresses(rows, pieces):
     whole = []
     for a, b in sorted(pieces):
-        if whole and (a <= whole[-1][1] or (a - whole[-1][1] < 40 and BETWEEN.fullmatch(seen, whole[-1][1], a))):
+        if whole and (a <= whole[-1][1] or (a - whole[-1][1] < 40 and BETWEEN.fullmatch(rows, whole[-1][1], a))):
             whole[-1][1] = max(b, whole[-1][1])
         else:
             whole.append([a, b])
     for a, b in whole:
-        value = seen[a:b]
+        value = rows[a:b]
         words = [w for w in re.findall(r"[^\W\d_]+", value) if len(w) > 2 or w.isupper()]
         # A city alone stays; a bare number is no address.
         if not (re.search(r"\d", value) or IS_STREET.search(value)) or not (words or IS_UNIT.search(value)):
             continue
-        while tail := TAIL.match(seen, b):
+        while tail := TAIL.match(rows, b):
             b = tail.end()
-        if before := BEFORE.search(seen[max(0, a - 90) : a]):
+        if before := BEFORE.search(rows[max(0, a - 90) : a]):
             a -= len(before.group())
-        if after := AFTER.match(seen, b):
+        if after := AFTER.match(rows, b):
             b = after.end()
         yield a, b, "ADDRESS"
 
@@ -100,18 +114,18 @@ def merge(places):
 
 def final(view, names, numbers):
     """What the models found (names) and what the rules found (numbers), as it will be hidden."""
-    seen = view.seen
-    out = [(*widen(seen, a, b), kind) for a, b, kind in numbers]
-    out += _addresses(seen, [(a, b) for a, b, kind in names if kind == "ADDRESS"])
+    rows = view.rows
+    out = [(*widen(rows, a, b), kind) for a, b, kind in numbers]
+    out += _addresses(rows, [(a, b) for a, b, kind in names if kind == "ADDRESS"])
     for a, b, kind in names:
         if kind == "PERSON":
-            while a < b and not _alnum(seen[a]):
+            while a < b and not _alnum(rows[a]):
                 a += 1
-            while a < b and not _alnum(seen[b - 1]):
+            while a < b and not _alnum(rows[b - 1]):
                 b -= 1
             if a < b:
-                out.append((*_initials(view.rows, *widen(seen, a, b)), kind))
-    return merge((*widen(seen, a, b), kind) for a, b, kind in out)
+                out.append((*_initials(rows, *widen(rows, a, b)), kind))
+    return merge((*widen(rows, a, b), kind) for a, b, kind in out)
 
 
 class Repeats:
@@ -120,12 +134,12 @@ class Repeats:
     def __init__(self):
         self.kinds, self.lengths = {}, {}  # value -> kind; first word -> lengths of the values that start with it
 
-    def learn(self, seen, places):
+    def learn(self, rows, places):
         for a, b, kind in places:
-            words = [m for m in WORD.finditer(seen, a, b)]
+            words = [m for m in WORD.finditer(rows, a, b)]
             letters = [m.group() for m in words if not m.group().isdigit()]
             if b - a >= 4 and (letters or sum(len(m.group()) for m in words) >= 6):
-                self._add(seen[words[0].start() : b], words[0].group(), kind)
+                self._add(rows[words[0].start() : b], words[0].group(), kind)
             if kind == "PERSON":
                 capital = any(w[0].isupper() for w in letters)
                 for w in letters:
@@ -139,19 +153,19 @@ class Repeats:
 
     def find(self, view, start, stop):
         """The repeats that begin between start and stop. One look at each word, also inside a repeat: another may begin there."""
-        out, seen = [], view.seen
-        tags = [m.span() for m in TAG.finditer(seen, max(0, start - 45), stop + 45)] if "[[" in seen else []
-        for m in WORD.finditer(seen, start):
+        out, rows = [], view.rows
+        tags = [m.span() for m in TAG.finditer(rows, max(0, start - 45), stop + 45)] if "[[" in rows else []
+        for m in WORD.finditer(rows, start):
             at = m.start()
             if at >= stop:
                 break
-            inside = at == start and at and _alnum(seen[at - 1])  # the piece before ended in the middle of a word
+            inside = at == start and at and _alnum(rows[at - 1])  # the piece before ended in the middle of a word
             if inside or any(a < at < b for a, b in tags):
                 continue
             for n in self.lengths.get(m.group(), ()):
-                kind = self.kinds.get(seen[at : at + n]) if at + n <= len(seen) else None
-                if kind and not (at + n < len(seen) and _alnum(seen[at + n - 1]) and _alnum(seen[at + n])):
+                kind = self.kinds.get(rows[at : at + n]) if at + n <= len(rows) else None
+                if kind and not (at + n < len(rows) and _alnum(rows[at + n - 1]) and _alnum(rows[at + n])):
                     place = at, at + n
-                    out.append((*(_initials(view.rows, *place) if kind == "PERSON" else place), kind))
+                    out.append((*(_initials(rows, *place) if kind == "PERSON" else place), kind))
                     break
         return out

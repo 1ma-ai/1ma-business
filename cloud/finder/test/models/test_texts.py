@@ -12,6 +12,12 @@ from real import TEXTS, Real
 import formats
 import score
 
+ROWS = [  # what stands on each row, and how many of these rows hold something to hide
+    ("employees", ("Ковалёв Артём", "Лисицкая Марина", "Дроздов Илья"), 3),
+    ("employees", ("Michael Turner", "Laura Bennett", "Peter Hughes"), 3),
+    ("sites", ("ул. Сурганова, д. 5, кв. 7", "ул. Кирова, д. 12, кв. 3"), 2),
+    ("note", ("Минск, ул. Сурганова, д. 5", "150000 руб. оплачено"), 1),
+]
 LOST = {("ru-b25", "Фому"), ("ru-b08", "Мкртчян Самвел")}  # agreed: both were found only by rules version 1 leaves out
 
 
@@ -62,6 +68,17 @@ class Texts(Real):
                     at = text.rindex(number := number.strip("<>"))
                     hidden = {i for a, b in places(self.finder, text) for i in range(a, b)}
                     self.assertLessEqual({*range(at, at + len(number))}, hidden, text[-160:])
+
+    def test_a_row_is_a_value_of_its_own(self):
+        for field, rows, hidden in ROWS:
+            for sign, escape in (("\n", r"\n"), ("\r\n", r"\r\n"), ("\t", r"\t")):
+                for between in (sign, escape):
+                    text = f'{{"{field}":"{between.join(rows)}"}}'
+                    with self.subTest(text):
+                        found = [text[a:b] for a, b in places(self.finder, text)]
+                        self.assertEqual(len(found), hidden)
+                        for value, row in zip(found, rows):
+                            self.assertIn(value, row)
 
     def test_clean_text_stays(self):
         clean = [*formats.STAY, *(TEXTS / "clean.txt").read_text("utf-8").splitlines()]

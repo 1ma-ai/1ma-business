@@ -1,6 +1,7 @@
 """The one view of a text: what is searched instead of the text, and the way back to it.
 
-In the view the escapes of JSON read as JSON reads them, and a letter written as letter + mark is one letter.
+In the view the escapes of JSON read as JSON reads them, and what Unicode calls equal is written in one way: a letter
+written as letter + mark is one letter.
 The text itself never changes: every place found in the view is a place in the text.
 """
 
@@ -12,7 +13,7 @@ from bisect import bisect_left
 ESCAPE = re.compile(
     r"\\(?:u([dD][89abAB][0-9a-fA-F]{2})\\u([dD][c-fC-F][0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|([\"/\\bfntr]))"
 )
-SPLIT = re.compile(r"[^\W\d_][\u0300-\u036f]+")
+SPLIT = re.compile(r"[^\W\d_][\u0300-\u036f]+|[\u212a\u212b]")  # and the two letters that are signs too: K and Å
 HALF = re.compile("[\ud800-\udfff]")  # half of a character pair: no letter, and no tokenizer takes it
 WIDE = re.compile("[\U00010000-\U0010ffff]")  # two units in JavaScript
 SIGNS = {"b": "\b", "f": "\f"}
@@ -21,6 +22,7 @@ SIGNS = {"b": "\b", "f": "\f"}
 SIGNS |= {"n": "\ud800", "t": "\ud801", "r": "\ud802"}
 AS_SPACE = str.maketrans("\ud800\ud801\ud802", "   ")
 AS_BREAK = str.maketrans("\ud800\ud801\ud802", "\n\t\r")
+AS_END = str.maketrans("\ud800\ud801\ud802", "\r\t\r")
 
 
 def _read(m):
@@ -31,9 +33,7 @@ def _read(m):
 
 
 def _joined(m):
-    """A few marks have a joined form that is longer than what is written: they stay, so every letter has its own place."""
-    joined = unicodedata.normalize("NFC", m.group())
-    return joined if len(joined) <= len(m.group()) else m.group()
+    return unicodedata.normalize("NFC", m.group())
 
 
 def _replace(pattern, new, text, start):
@@ -42,15 +42,17 @@ def _replace(pattern, new, text, start):
     for m in pattern.finditer(text):
         s = new(m)
         parts += text[at : m.start()], s
-        # A joined letter begins where its split form began; what could not be joined keeps its own place.
-        begins += start[at : m.start() + 1] + start[m.end() - len(s) + 1 : m.end()]
+        # A joined letter begins where its split form began; what could not be joined keeps its own place. A few marks
+        # have a joined form that is longer than what is written: what is more has the place of the last mark.
+        begins += start[at : m.start() + 1] + start[max(m.start(), m.end() - len(s)) + 1 : m.end()]
+        begins += start[m.end() - 1 : m.end()] * (len(s) - len(m.group()))
         at = m.end()
     return "".join([*parts, text[at:]]), begins + start[at:]
 
 
 class View:
-    """`seen` is searched. `rows` is the same with escaped line breaks and tabs kept: a table's
-    columns and the lines of a list end there."""
+    """`rows` is searched: escaped line breaks and tabs are real ones there, and what is found ends at them. `seen` is
+    the same for the words beside a number: an escaped line break ends the number there, but the word before it is heard."""
 
     def __init__(self, text):
         self.text, self.start = text, None
@@ -60,7 +62,7 @@ class View:
             seen, self.start = _replace(SPLIT, _joined, seen, start)
         self.seen = self.rows = seen
         if self.start:
-            self.seen, self.rows = seen.translate(AS_SPACE), seen.translate(AS_BREAK)
+            self.seen, self.rows = seen.translate(AS_END), seen.translate(AS_BREAK)
         self.wide = [m.start() for m in WIDE.finditer(text)]
 
     def place(self, a, b, kind):
