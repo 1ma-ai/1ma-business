@@ -64,6 +64,7 @@ A number counts by its form alone, by its check digits, or by the word, the colu
 ## On the server
 
 - The program lies in `/opt/1ma-finder` with `python/` (a virtual environment with `requirements.txt`, installed with `--no-deps --require-hashes`) and `models/`, where it looks for the weights: `ru/` and `en/`, four files each. The socket is `/run/1ma-finder/finder.sock`, for the user and the group `1ma-finder`.
+- onnxruntime reports about the machine and the models to its maker unless `ORT_DISABLE_TELEMETRY` is set before it is imported; `models.py` sets it. In the unit there is no network anyway.
 - `MemoryMax=900M` is 944 million bytes; the test allows 900 million.
 - `Restart=always` does not help after five failures within ten seconds: systemd then gives up, and the health check has to start the unit again.
 

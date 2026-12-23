@@ -134,6 +134,7 @@ def main(directory):
             for file in ("config.json", "tokenizer.json"):
                 shutil.copy(source / file, target)
         for file in ("model.onnx", "model.data"):
+            (target / file).chmod(0o644)  # onnx writes the weights for their owner alone
             built, expected = digest(target / file), model["built"].get(file)
             print(name, file, built, "as pinned" if built == expected else f"expected {expected}")
             right &= built == expected

@@ -3,14 +3,17 @@
 Only this file needs numpy, onnxruntime and tokenizers."""
 
 import json
+import os
 import re
 from pathlib import Path
 
 import numpy as np
-import onnxruntime
 from tokenizers import Tokenizer
 
 from places import widen
+
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"  # read when it is imported; its builds for Linux report to their maker by default
+import onnxruntime  # noqa: E402
 
 SPECS = json.loads((Path(__file__).parent / "models.json").read_text("utf-8"))
 THREADS = 2

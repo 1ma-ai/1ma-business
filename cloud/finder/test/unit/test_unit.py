@@ -85,7 +85,7 @@ class Unit(unittest.TestCase):
         run("systemctl", "stop", UNIT)
         written = journal()
         self.assertIn("finder: ready", written)
-        for part in (*PLANTED.split(), "Лук", "123-45", "\\u041b"):
+        for part in (*PLANTED.split(), "Лук", "123-45", "\\u041b", "telemetry"):
             self.assertNotIn(part, written)
 
 
