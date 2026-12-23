@@ -2,6 +2,7 @@
 import fcntl
 import hashlib
 import io
+import itertools
 import json
 import os
 import shutil
@@ -618,6 +619,45 @@ class Kill(Base):
             store.db.close()
             shutil.rmtree(self.folder / name)
         print(f"publish: killed at each of {step - 1} steps")
+
+    def test_a_tree_is_a_directory_of_its_own(self):
+        """Else the start would clean one tree in another. It refuses, and nothing in either has changed."""
+        real = Path.lstat
+
+        def seen(root):
+            return {
+                str(path): (real(path).st_mode, path.read_bytes() if path.is_file() else os.readlink(path) if path.is_symlink() else None)
+                for path in root.rglob("*") if not path.name.startswith("journal")
+            }
+
+        for tree, other in itertools.permutations(("files", "text", "versions", "incoming"), 2):
+            for how in ("link", "mount"):
+                name = f"{how} {tree} {other}"
+                store = self.make(name)
+                self.save(store, "notes.txt")
+                self.save(store, "a.docx")
+                self.fill(store)
+                store.db.close()
+                place, target = self.folder / name / tree, self.folder / name / other
+                (self.folder / name / "incoming/left").mkdir()
+                for folder in (place, target):
+                    folder.chmod(0o711)
+                if how == "link":
+                    place.rename(place.with_name("away"))
+                    place.symlink_to(target)
+                before = seen(self.folder / name)
+                # A directory that is mounted in a second place is the same one in both.
+                same = lambda path: real(target if how == "mount" and path == place else path)
+                with self.subTest(name):
+                    try:
+                        with patch.object(Path, "lstat", same):
+                            self.make(name)
+                        said = "started"
+                    except OSError as error:
+                        said = str(error)
+                    self.assertEqual(seen(self.folder / name), before, said)
+                    named = (tree,) if how == "link" else (tree, other)
+                    self.assertIn(said, [f"{one} is not a directory of its own" for one in named])
 
     def test_the_start_at_every_step(self):
         """Copies are missing, too many and old, and a folder has to be closed."""

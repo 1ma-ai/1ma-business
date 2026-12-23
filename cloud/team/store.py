@@ -13,10 +13,11 @@ import os
 import secrets
 import shutil
 import sqlite3
+import stat
 import threading
 import unicodedata
 from collections import namedtuple
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -171,8 +172,16 @@ class Store:
         self.coming = [0, 0]
         # Set when a file may wait for its copy.
         self.news = threading.Event()
-        for folder, mode in ((self.files, 0o750), (self.text, 0o750), (self.versions, 0o700), (self.incoming, 0o700)):
-            folder.mkdir(exist_ok=True)
+        trees, seen = ((self.files, 0o750), (self.text, 0o750), (self.versions, 0o700), (self.incoming, 0o700)), set()
+        # Before anything is changed or removed: what is cleaned in one tree is never the contents of another.
+        for folder, _ in trees:
+            with suppress(FileExistsError):
+                folder.mkdir()
+            found = folder.lstat()
+            if not stat.S_ISDIR(found.st_mode) or (found.st_dev, found.st_ino) in seen:
+                raise NotADirectoryError(f"{folder.name} is not a directory of its own")
+            seen.add((found.st_dev, found.st_ino))
+        for folder, mode in trees:
             folder.chmod(mode)
         self.db = sqlite3.connect(root / "journal.sqlite", isolation_level=None, check_same_thread=False)
         self.db.row_factory = sqlite3.Row

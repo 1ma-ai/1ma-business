@@ -7,6 +7,7 @@ parts, and their bytes. If it ends after "+" without an answer, the document is 
 import json
 import os
 import re
+import secrets
 import socket
 import subprocess
 import sys
@@ -127,8 +128,8 @@ def lines(blocks, slides=False):
             yield from lines(inside[1] if kind == "Div" else inside, slides)
 
 
-def with_a_first_line(file):
-    """The Word file with a line of ours above its text.
+def with_a_first_line(file, ours):
+    """The Word file with the line `ours` above its text.
 
     What stands first in the styles Title, Subtitle, Author, Date and Abstract is no text for pandoc:
     it keeps one title of several and forgets their order. Below another line they are lines too.
@@ -139,7 +140,7 @@ def with_a_first_line(file):
         links = parse(book.open("_rels/.rels")).getroot()
         name = next(link.get("Target") for link in links if link.get("Type").endswith("/officeDocument")).lstrip("/")
         member = book.getinfo(name)
-        line = rb"\g<0><\1p><\1r><\1t>x</\1t></\1r></\1p>"
+        line = rb"\g<0><\1p><\1r><\1t>%b</\1t></\1r></\1p>" % ours.encode()
         text, found = re.subn(rb"<(\w+:)?body\b[^>]*>", line, book.read(member), count=1)
         if not found:
             raise ValueError("not a Word file")
@@ -149,9 +150,15 @@ def with_a_first_line(file):
 
 
 def pandoc(file, kind):
-    source = {"input": with_a_first_line(file)} if kind == "docx" else {}
-    blocks = json.loads(run(file, f"{PROGRAMS}/pandoc", "--sandbox", "-f", kind, "-t", "json", **source))["blocks"]
+    # No document can hold this line already.
+    ours = secrets.token_hex(16)
+    source = {"input": with_a_first_line(file, ours)} if kind == "docx" else {}
+    tree = json.loads(run(file, f"{PROGRAMS}/pandoc", "--sandbox", "-f", kind, "-t", "json", **source))
+    blocks = tree["blocks"]
     if kind == "docx":
+        # Only our own line is dropped, and only if nothing stood above it.
+        if tree["meta"] or list(lines(blocks[:1])) != [ours]:
+            raise ValueError("the first line is not ours")
         return [({}, "\n".join(lines(blocks[1:])))]
     slides = []
     for line in lines(blocks, slides=True):

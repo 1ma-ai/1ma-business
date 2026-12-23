@@ -3,6 +3,7 @@
 `company.py <folder>` writes the files and `expected.json`. Nobody and nothing in it is real.
 """
 import json
+import re
 import shutil
 import sys
 import zipfile
@@ -204,6 +205,7 @@ class Company:
         self.saved("Hard/Saved formulas.xlsx")
         self.raised("Сложное/Копейки сверху.docx")
         self.titled("Hard/Title lines.docx")
+        self.unclear()
         self.merged(f"{TRAP}/Merged cells.docx")
         self.path("Hard/Not a document.pdf", **no).write_text("not a PDF")
         self.path("Hard/Not a document.doc", **no).write_text("not a Word file")
@@ -284,6 +286,30 @@ class Company:
             doc.add_paragraph(text, style=style)
             lines += [text] if text else []
         doc.save(self.path(name, head=lines))
+
+    def unclear(self):
+        """Word files in which the place above the first line is not clear: none may lose that line and look whole."""
+        body, member = b"<w:body>", "word/document.xml"
+        files, plain = self.draft("Normal"), self.draft("Normal")[member]
+        # The title is no text of its own here, and an empty body stands below it.
+        other = self.draft("Title")[member].replace(b"w:body>", b"w-x:body>").replace(b"</w:p>", b"</w:p><w:body/>", 1)
+        for name, *texts in (
+            ("Body in a comment", plain.replace(body, b"<!-- <w:body> -->" + body)),
+            ("Body in plain text", plain.replace(body, b"<![CDATA[<w:body>]]>" + body)),
+            ("Body of another name", other.replace(b"xmlns:w=", b"xmlns:w-x=" + re.search(b'xmlns:w=(".+?")', other)[1] + b" xmlns:w=")),
+            ("Two texts", plain, plain),
+        ):
+            with zipfile.ZipFile(self.path(f"Hard/{name}.docx", readable=False), "w") as book:
+                for part, data in (*((part, data) for part, data in files.items() if part != member), *((member, text) for text in texts)):
+                    book.writestr(part, data)
+
+    def draft(self, style):
+        made, doc = BytesIO(), Document()
+        doc.add_paragraph("Draft", style=style)
+        doc.add_paragraph("The price is EUR 74.20")
+        doc.save(made)
+        with zipfile.ZipFile(made) as book:
+            return {part: book.read(part) for part in book.namelist()}
 
     def merged(self, name):
         doc = Document()
