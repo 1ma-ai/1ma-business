@@ -18,7 +18,7 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))  # `python -I` leaves it out
 
 from places import Repeats, final, merge  # noqa: E402
-from rules import STEPS, Row, clean, field, named  # noqa: E402
+from rules import Row, clean, field, named, steps  # noqa: E402
 from view import View  # noqa: E402
 
 KNOWN = json.loads((HERE / "known.json").read_text("utf-8"))
@@ -212,9 +212,11 @@ class Finder:
                 with reading():
                     if item.label and (kind := field(item.label)):
                         item.numbers += named(kind, clean(item.view))
-                for step in STEPS:
+                with reading():
+                    todo = steps(item.view)
+                for step in todo:
                     with reading():
-                        item.numbers += step(item.view)
+                        item.numbers += step()
                     yield
                 if not item.fresh:
                     self.rules.put(name, item.numbers)

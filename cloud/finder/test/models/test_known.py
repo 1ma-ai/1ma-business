@@ -18,7 +18,7 @@ class Known(unittest.TestCase):
     def test_no_rule_finds_a_known_name(self):
         for known in KNOWN:
             view = finder.View(known["text"])
-            self.assertEqual([place for step in rules.STEPS for place in step(view)], [])
+            self.assertEqual([place for step in rules.steps(view) for place in step()], [])
 
     def test_one_model_finds_it_and_without_that_model_nothing_works(self):
         finder.Finder(self.models).prove()

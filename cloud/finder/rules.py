@@ -346,6 +346,7 @@ RULES = [
 
 
 BY_PHONE = RULES[0]
+BY_SIGN = partial(forms, "EMAIL")  # the only one that needs no digit
 
 
 def on_lines(rule, text):
@@ -521,9 +522,9 @@ def _cells(line, sign, form):
     return out
 
 
-STEPS = [
-    *(lambda view, rule=rule: on_lines(rule, clean(view)) for rule in RULES),
-    *(lambda view, rule=rule: over_breaks(rule, clean(view)) for rule in RULES),
-    lambda view: pairs(clean(view)),
-    tables,
-]
+def steps(view):
+    """What there is to do for a text, piece by piece. Most texts of a request are one line, many without a digit."""
+    text = clean(view)
+    found = RULES if DIGIT.search(text) else [BY_SIGN]
+    passes = [on_lines, over_breaks] if "\n" in text else [on_lines]
+    return [*(partial(one, rule, text) for one in passes for rule in found), partial(pairs, text), partial(tables, view)]

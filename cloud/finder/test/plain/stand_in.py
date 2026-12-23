@@ -46,16 +46,20 @@ class StandIn:
 
 def fail_at_planted(where):
     """One of the steps that read only a text raises when it is given a text with the word Planted."""
-    owner, name = {"place": (finder.View, "place"), "find": (finder.Repeats, "find")}.get(where, (finder, where))
+    owner, name = {
+        "place": (finder.View, "place"),
+        "find": (finder.Repeats, "find"),
+        "a step": (finder, "steps"),
+    }.get(where, (finder, where))
     real = getattr(owner, name)
 
     def fails(*given):
         texts = [getattr(one, "seen", one) for one in given]
         if any("Planted" in text for text in texts if isinstance(text, str)):
             raise ValueError(*texts)
-        return () if where == "STEPS" else real(*given)
+        return () if where == "a step" else real(*given)
 
-    setattr(owner, name, [fails] if where == "STEPS" else fails)
+    setattr(owner, name, (lambda view: [lambda: fails(view)]) if where == "a step" else fails)
 
 
 class Running:

@@ -18,7 +18,7 @@ def found(text):
 
 
 def rules_of(view):
-    return sorted({p for step in rules.STEPS for p in step(view)})
+    return sorted({p for step in rules.steps(view) for p in step()})
 
 
 def hidden(text):
