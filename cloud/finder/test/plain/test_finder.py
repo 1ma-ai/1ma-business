@@ -422,6 +422,10 @@ class End(unittest.TestCase):
             self.assertEqual(answers.count("broken"), 6 - answers.count("ok"))
             self.assertGreaterEqual(answers.count("broken"), 3)
 
+    def test_no_memory_is_no_fault_of_a_text(self):
+        with self.assertRaises(MemoryError), finder.reading():
+            raise MemoryError
+
     def test_a_text_that_cannot_be_read_breaks_only_its_own_request(self):
         for where in ("View", "named", "STEPS", "final", "find", "place"):
             with self.subTest(where), Running(names=["Лось"], fails_in=where, seconds=0.05) as f:
