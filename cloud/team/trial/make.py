@@ -55,10 +55,22 @@ def pdf(name, pages, **more):
     c.save()
 pdf("annex.pdf", ["text", "scan", "scan stamp", "scan text", "", "text"])
 pdf("scan.pdf", ["scan", "scan"]); pdf("locked.pdf", ["text"], encrypt="secret")
-with zipfile.ZipFile(f"{out}/bomb.docx", "w", zipfile.ZIP_DEFLATED) as z, zipfile.ZipFile(f"{out}/contract.docx") as real:
-    for name in real.namelist():
-        if name != "word/document.xml": z.writestr(name, real.read(name))
-    with z.open("word/document.xml", "w", force_zip64=True) as f:
-        f.write(real.read("word/document.xml").split(b"<w:body>")[0] + b"<w:body>")
-        piece = b"<w:p><w:r><w:t>aaaaaaaaaaaaaaaa</w:t></w:r></w:p>" * 20000
-        for _ in range(3000): f.write(piece)
+
+def bomb(name, source, member, start, piece, end, gigabytes):
+    with zipfile.ZipFile(f"{out}/{name}", "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z, zipfile.ZipFile(f"{out}/{source}") as real:
+        for other in real.namelist():
+            if other != member: z.writestr(other, real.read(other))
+        with z.open(member, "w") as f:
+            f.write(real.read(member).split(start)[0] + start)
+            for _ in range(int(gigabytes * 1e9 / len(piece))): f.write(piece)
+            f.write(end)
+bomb("bomb.docx", "contract.docx", "word/document.xml", b"<w:body>", b"<w:p><w:r><w:t>aaaaaaaaaaaaaaaa</w:t></w:r></w:p>" * 20000, b"</w:body></w:document>", 2)
+bomb("bomb.xlsx", "price.xlsx", "xl/worksheets/sheet1.xml", b"<sheetData>", b"<row><c t=\"inlineStr\"><is><t>aaaaaaaaaaaaaaaaaaaaaaa</t></is></c></row>" * 20000, b"</sheetData></worksheet>", 2)
+d = Document()
+for i in range(3000): d.add_paragraph("договор поставка товар цена срок оплата " * 14)
+d.save(f"{out}/long.docx")
+b = Workbook(write_only=True); s = b.create_sheet("Прайс")
+for i in range(50000): s.append([f"A-{i}", "молоко сыр масло кофе", "шт", i / 7, i, "поставщик", "=D1*2"])
+b.save(f"{out}/large.xlsx")
+pdf("long.pdf", ["text"] * 1500)
+open(f"{out}/broken.docx", "wb").write(open(f"{out}/contract.docx", "rb").read()[:20000])
