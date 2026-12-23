@@ -131,7 +131,7 @@ jobs:
         with:
           name: company-files-screens
           path: ${{ runner.temp }}/screens
-          retention-days: 7
+          retention-days: 1
           if-no-files-found: ignore
 
   # Same package as Desktop through the pack step. Keep build dependencies
@@ -264,7 +264,7 @@ jobs:
           path: ${{ runner.temp }}/company/
           compression-level: 0
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 1
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -328,7 +328,7 @@ jobs:
           name: first-screen
           path: ${{ runner.temp }}/screens
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 1
 
   company-vm:
     name: Provision the company VM
@@ -439,3 +439,46 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: node core/scripts/lib/test-temp-dir.mjs bash cloud/people/drill.sh
+
+  # Runs only when every other job of the run is green, so a red run keeps what
+  # a rerun of its failed jobs needs. A cleaned run is rerun only whole.
+  company-cleanup:
+    name: Delete the company artifacts
+    needs:
+      - company-files
+      - company-build
+      - company-attest
+      - company-smoke
+      - company-people
+      - company-vm
+      - cloud-worker
+      - people
+    # The token of a pull request from a fork cannot delete.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      actions: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Delete what only this run's jobs needed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # A company server is updated from the bundle of a push to main.
+          KEEP_BUNDLE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: |
+          set -euo pipefail
+          names=" company-unsigned next-unsigned company-upgrade-fixture "
+          [[ $KEEP_BUNDLE == true ]] || names+="company-linux-x64 "
+          found=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.expired | not) | "\(.id) \(.name)"')
+          while read -r id name; do
+            [[ $names == *" $name "* ]] || continue
+            if answer=$(gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" 2>&1); then
+              echo "deleted $name"
+            elif [[ $answer == *"HTTP 404"* ]]; then
+              echo "$name is already gone"
+            else
+              echo "::error::$name was not deleted: $answer"
+              exit 1
+            fi
+          done <<< "$found"
