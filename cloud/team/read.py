@@ -12,6 +12,7 @@ import subprocess
 import sys
 import zipfile
 from collections import defaultdict
+from io import BytesIO
 from xml.etree.ElementTree import iterparse, parse
 
 PROGRAMS = "/opt/company/service/reader"
@@ -22,9 +23,10 @@ RAISED = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 LOWERED = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
 
 
-def run(file, *argv):
+def run(file, *argv, **more):
     os.lseek(file, 0, os.SEEK_SET)
-    return subprocess.run(argv, stdin=file, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True).stdout
+    source = more or {"stdin": file}
+    return subprocess.run(argv, **source, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True).stdout
 
 
 # Word and PowerPoint: pandoc's own tree, so that a table row stays one line and a slide its number.
@@ -125,12 +127,34 @@ def lines(blocks, slides=False):
             yield from lines(inside[1] if kind == "Div" else inside, slides)
 
 
+def with_a_first_line(file):
+    """The Word file with a line of ours above its text.
+
+    What stands first in the styles Title, Subtitle, Author, Date and Abstract is no text for pandoc:
+    it keeps one title of several and forgets their order. Below another line they are lines too.
+    """
+    os.lseek(file, 0, os.SEEK_SET)
+    whole = BytesIO(os.fdopen(os.dup(file), "rb").read())
+    with zipfile.ZipFile(whole, "a") as book:
+        links = parse(book.open("_rels/.rels")).getroot()
+        name = next(link.get("Target") for link in links if link.get("Type").endswith("/officeDocument")).lstrip("/")
+        member = book.getinfo(name)
+        line = rb"\g<0><\1p><\1r><\1t>x</\1t></\1r></\1p>"
+        text, found = re.subn(rb"<(\w+:)?body\b[^>]*>", line, book.read(member), count=1)
+        if not found:
+            raise ValueError("not a Word file")
+        book.infolist().remove(member)
+        book.writestr(name, text)
+    return whole.getvalue()
+
+
 def pandoc(file, kind):
-    tree = json.loads(run(file, f"{PROGRAMS}/pandoc", "--sandbox", "-f", kind, "-t", "json"))
+    source = {"input": with_a_first_line(file)} if kind == "docx" else {}
+    blocks = json.loads(run(file, f"{PROGRAMS}/pandoc", "--sandbox", "-f", kind, "-t", "json", **source))["blocks"]
     if kind == "docx":
-        return [({}, "\n".join(lines(tree["blocks"])))]
+        return [({}, "\n".join(lines(blocks[1:])))]
     slides = []
-    for line in lines(tree["blocks"], slides=True):
+    for line in lines(blocks, slides=True):
         if isinstance(line, int):
             slides.append(({"slide": line}, []))
         else:
@@ -193,11 +217,12 @@ def cells_without_value(file):
             place = target[1:] if target.startswith("/") else f"xl/{target}"
             for _, node in iterparse(book.open(place)):
                 if node.tag.endswith("}c"):
-                    value = node.findtext("{*}v")
-                    if node.get("t") == "e":
-                        found[sheet.get("name")][node.get("r")] = value or "error"
-                    elif not value and node.get("t") != "str" and node.find("{*}f") is not None:
+                    # None without the element; "" is an empty text, if the cell says that it is a text.
+                    value, kind = node.findtext("{*}v"), node.get("t")
+                    if node.find("{*}f") is not None and (value is None or not value and kind != "str"):
                         found[sheet.get("name")][node.get("r")] = "no saved value"
+                    elif kind == "e":
+                        found[sheet.get("name")][node.get("r")] = value or "error"
                 elif node.tag.endswith("}row"):
                     node.clear()
     return found, pictures
@@ -250,11 +275,12 @@ def excel(file):
     return [(about, "\n".join(text)) for about, text in sheets]
 
 
+# With every program that a document of the kind may need.
 READ = {
     "docx": (lambda file: pandoc(file, "docx"), f"{PROGRAMS}/pandoc"),
     "pptx": (lambda file: pandoc(file, "pptx"), f"{PROGRAMS}/pandoc"),
-    "doc": (old_word, "/usr/bin/catdoc"),
-    "pdf": (pdf, "/usr/bin/pdftotext"),
+    "doc": (old_word, "/usr/bin/catdoc", f"{PROGRAMS}/pandoc"),
+    "pdf": (pdf, "/usr/bin/pdftotext", "/usr/bin/pdfimages"),
     "excel": (excel, f"{PROGRAMS}/python_calamine"),
 }
 
@@ -262,8 +288,8 @@ READ = {
 def main():
     line = socket.socket(fileno=0)
     kind, files, _, _ = socket.recv_fds(line, 16, 1)
-    read, program = READ[kind.decode()]
-    if not os.path.exists(program):
+    read, *programs = READ[kind.decode()]
+    if not all(map(os.path.exists, programs)):
         return
     # From here on an end without an answer is the document's doing.
     line.sendall(b"+")

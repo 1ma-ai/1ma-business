@@ -526,13 +526,23 @@ class Store:
 
     def compare(self):
         """Makes the copies what the database says; what is missing or of another version is read again."""
-        wanted, rows, wrong = set(), [], []
-        for item in self.db.execute(COPIED):
+        items = [item for item in self.db.execute(COPIED) if copies.first_state(item["name"])]
+        # First out with all that is not theirs: it may stand where a copy or a folder goes.
+        wanted = {f"{item['path']}/text.txt" for item in items}
+        folders = {str(folder) for copy in wanted for folder in Path(copy).parents}
+        for folder, inside, files in os.walk(self.text):
+            here = Path(folder).relative_to(self.text)
+            for name in list(inside):
+                if str(here / name) not in folders:
+                    shutil.rmtree(Path(folder, name))
+                    inside.remove(name)
+            for name in files:
+                if str(here / name) not in wanted:
+                    os.unlink(Path(folder, name))
+        rows, wrong = [], []
+        for item in items:
             state = copies.first_state(item["name"])
-            if not state:
-                continue
             parts = item["path"].split("/")
-            wanted.update(path_of(parts[:number]) for number in range(1, len(parts) + 1))
             head = copies.headline(item["id"], item["version"], item["sha256"], item["time"])
             try:
                 with open(self.text.joinpath(*parts, "text.txt"), encoding="utf-8", errors="replace") as file:
@@ -546,12 +556,6 @@ class Store:
                 state = item["state"]
             if not ready and start != copies.short(head, state):
                 wrong.append((parts, item["unit"], copies.short(head, state)))
-        for folder, inside, _ in os.walk(self.text):
-            here = Path(folder).relative_to(self.text)
-            for name in list(inside):
-                if str(here / name) not in wanted:
-                    shutil.rmtree(Path(folder, name))
-                    inside.remove(name)
         # The rows first: a file that waits is read, whatever its copy says.
         self.db.execute("BEGIN IMMEDIATE")
         self.db.executemany(QUEUE, rows)

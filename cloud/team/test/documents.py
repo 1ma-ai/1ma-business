@@ -207,16 +207,22 @@ def in_the_readers_place():
 
 def a_program_is_missing():
     """Its files wait and are read once it is there; that is not the document's fault."""
-    path = next(path for path in EXPECTED if path.endswith(".pptx"))
-    program = Path("/opt/company/service/reader/pandoc")
-    program.rename(program.with_name("away"))
-    try:
-        save("later.pptx", (COMPANY / path).read_bytes())
-        time.sleep(1)
-        assert rows()["later.pptx"]["text"] == "waiting"
-    finally:
-        program.with_name("away").rename(program)
-    assert finished(["later.pptx"], 20) == {"later.pptx": None}
+    pandoc, pdfimages = Path("/opt/company/service/reader/pandoc"), Path("/usr/bin/pdfimages")
+    # The last two need a second program, and only once they are looked into.
+    for program, path in (
+        (pandoc, "Offers/Green Hill Dairy 1.pptx"),
+        (pandoc, "Сложное/Новый под старым именем.doc"),
+        (pdfimages, "Сложное/Письмо с логотипом.pdf"),
+    ):
+        later = f"later{Path(path).suffix}"
+        program.rename(program.with_name("away"))
+        try:
+            save(later, (COMPANY / path).read_bytes())
+            time.sleep(1)
+            assert rows()[later]["text"] == "waiting", path
+        finally:
+            program.with_name("away").rename(program)
+        assert finished([later], 20) == {later: None}
 
 
 if __name__ == "__main__":

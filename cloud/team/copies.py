@@ -28,6 +28,8 @@ FIELDS = {"page": ("page", "missing"), "slide": ("slide",), "sheet": ("sheet", "
 FLAGS = {"missing", "hidden", "cells"}
 WAITING, UNREADABLE = "!! not ready yet", "!! Text not readable"
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+# With these, every sign that ends a line for some programs, but for the end of a line itself.
+SEPARATOR = re.compile("[\u2028\u2029]")
 
 
 def ending(path):
@@ -95,7 +97,7 @@ def pieces(stream, left):
         if not piece:
             raise ValueError("cut")
         left -= len(piece)
-        text = CONTROL.sub("", decoder.decode(piece, not left))
+        text = CONTROL.sub("", SEPARATOR.sub(" ", decoder.decode(piece, not left)))
         if starts and text.startswith(("!! ", "== ")):
             text = f" {text}"
         elif starts and len(text) < 3 and len(piece) == PIECE:

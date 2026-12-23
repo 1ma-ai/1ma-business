@@ -60,7 +60,8 @@ gap, so a program can count them:
 What a reader of the copy should know: a picture inside a document is `[picture]`, and in `doc` and
 `xls` it leaves no trace. Headers and footers of Word are left out, and its automatic numbers come as
 a plain list. Raised and lowered digits are `89⁹⁰` and `H₂O`, other raised text is `^(a)`, lowered
-`_(a)`. A percentage is a fraction (`0.2`). A cell with an error is empty in `xls`. A PDF page
+`_(a)`. A percentage is a fraction (`0.2`). A cell with an error is empty in `xls`, and so is a formula
+that was never calculated: there it is the same as one whose result is an empty text. A PDF page
 with fewer than 200 letters under a picture of 10 square inches or more counts as a scan; a small
 photograph on a page with more text than that is not noticed.
 

@@ -64,6 +64,13 @@ class Written(unittest.TestCase):
         ):
             self.assertEqual(self.write("docx", said(({}, text)))[1], copy)
         self.assertEqual(self.write("excel", said(sheet("a\n!! b\x00")))[1], "== Sheet a !! b ==\nA=1\n")
+        # Whatever sign a program takes for the end of a line.
+        ends = [sign for sign in map(chr, range(sys.maxunicode + 1)) if len(f"a{sign}b".splitlines()) > 1]
+        self.assertGreater(len(ends), 9)
+        for sign in ends:
+            _, copy = self.write("docx", said(({}, f"a{sign}!! b{sign}== c\n".encode())))
+            self.assertEqual([line for line in copy.splitlines() if line.startswith(("!! ", "== "))], [], repr(sign))
+        self.assertEqual(self.write("docx", said(({}, "30\u20285\u20297".encode())))[1], "30 5 7\n")
         with self.assertRaises(ValueError):
             self.write("docx", said(({}, bytes(copies.PIECE - 1) + b"!! x\n")))
 

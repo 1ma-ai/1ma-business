@@ -626,13 +626,18 @@ class Kill(Base):
             step += 1
             name = f"start {step}"
             store = self.make(name)
-            for path in ("A/B/C/a.docx", "O/P/o.docx", "b.docx", "old.docx"):
+            for path in ("A/B/C/a.docx", "O/P/o.docx", "b.docx", "old.docx", "was a file.docx/new.pdf", "was a folder.docx"):
                 self.save(store, path)
             self.fill(store)
             shutil.rmtree(store.text / "O")
             (store.text / "b.docx" / "text.txt").unlink()
             (store.text / "old.docx" / "text.txt").write_text("File 1, version 1\nold text\n")
             shutil.copytree(store.text / "A", store.text / "Gone")
+            # From a time when these names stood for something else.
+            shutil.copy(store.text / "A/B/C/a.docx/text.txt", store.text / "was a file.docx")
+            shutil.copy(store.text / "A/B/C/a.docx/text.txt", store.text / "A/B/b.docx")
+            (store.text / "was a folder.docx/text.txt").unlink()
+            shutil.copytree(store.text / "A/B/C/a.docx", store.text / "was a folder.docx/text.txt")
             store.db.execute("DELETE FROM rights WHERE unit = (SELECT id FROM item WHERE name = 'A')")
             store.db.close()
             died = self.dies(step, lambda arm: (arm(), self.make(name)))

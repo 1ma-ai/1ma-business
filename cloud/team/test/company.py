@@ -14,6 +14,7 @@ import msoffcrypto
 import xlsxwriter
 import xlwt
 from docx import Document
+from docx.enum.style import WD_STYLE_TYPE
 from openpyxl import Workbook
 from openpyxl.drawing.image import Image as SheetPicture
 from PIL import Image
@@ -202,6 +203,7 @@ class Company:
         self.holes("Hard/Formulas without values.xlsx")
         self.saved("Hard/Saved formulas.xlsx")
         self.raised("Сложное/Копейки сверху.docx")
+        self.titled("Hard/Title lines.docx")
         self.merged(f"{TRAP}/Merged cells.docx")
         self.path("Hard/Not a document.pdf", **no).write_text("not a PDF")
         self.path("Hard/Not a document.doc", **no).write_text("not a Word file")
@@ -238,7 +240,7 @@ class Company:
         )
 
     def saved(self, name):
-        """Formulas with their results, as Excel leaves them: a number, and an empty text."""
+        """Formulas with their results, as Excel leaves them: a number, and an empty text. The last has none."""
         made = BytesIO()
         with xlsxwriter.Workbook(made) as book:
             page = book.add_worksheet("Totals")
@@ -247,11 +249,15 @@ class Company:
             page.write_row("A2", ["Butter", 95.5])
             page.write_formula("C2", '=IF(B2>99,"dear","")', None, "nothing")
             page.write("D2", "last")
-        finds = [("== Sheet Totals ==", line) for line in ("Totals!1: A=Milk | B=89.9 | C=269.7", "Totals!2: A=Butter | B=95.5 | D=last")]
-        with zipfile.ZipFile(made) as book, zipfile.ZipFile(self.path(name, finds=finds), "w") as whole:
+            page.write_row("A3", ["Curd", 41.5])
+            page.write_formula("C3", '=B3&" EUR"', None, "never")
+        lines = ("Totals!1: A=Milk | B=89.9 | C=269.7", "Totals!2: A=Butter | B=95.5 | D=last", "Totals!3: A=Curd | B=41.5 | C=[no saved value]")
+        finds, head = [("== Sheet Totals ==", line) for line in lines], ["!! no saved value in some cells"]
+        with zipfile.ZipFile(made) as book, zipfile.ZipFile(self.path(name, finds=finds, head=head), "w") as whole:
             for member in book.namelist():
-                # Excel's own form of an empty result, which xlsxwriter does not write.
-                whole.writestr(member, book.read(member).replace(b"<v>nothing</v>", b"<v></v>"))
+                # Excel's own form of an empty result, which xlsxwriter does not write; and a text without any.
+                text = book.read(member).replace(b"<v>nothing</v>", b"<v></v>").replace(b"<v>never</v>", b"")
+                whole.writestr(member, text)
 
     def raised(self, name):
         doc, finds = Document(), []
@@ -265,6 +271,20 @@ class Company:
             finds.append((None, seen))
         doc.save(self.path(name, finds=finds))
 
+    def titled(self, name):
+        """What stands above the text in styles of its own is text too, each line of it and in its order."""
+        doc, lines = Document(), []
+        for style in ("Author", "Date", "Abstract"):
+            doc.styles.add_style(style, WD_STYLE_TYPE.PARAGRAPH)
+        for style, text in (
+            ("Date", "1 December 2026"), ("Title", "Offer for Meadow Valley"), ("Title", "Valid until 31 January"), ("Normal", ""),
+            ("Subtitle", "Prices without tax"), ("Subtitle", "Delivery is free"), ("Author", "Sales"), ("Author", "Accounts"),
+            ("Abstract", "Milk"), ("Abstract", "Curd"), ("Abstract", "Kefir"), ("Normal", "The price is EUR 73.10"),
+        ):
+            doc.add_paragraph(text, style=style)
+            lines += [text] if text else []
+        doc.save(self.path(name, head=lines))
+
     def merged(self, name):
         doc = Document()
         doc.add_heading("Prices", 1)
@@ -274,12 +294,14 @@ class Company:
         rows.cell(2, 0).merge(rows.cell(2, 1)).text = "Total"
         for (down, across), text in {(0, 1): "1 l", (0, 2): "1.10", (1, 1): "5 l", (1, 2): "5.20", (2, 2): "6.30"}.items():
             rows.cell(down, across).text = text
-        struck = doc.add_paragraph("Discount ").add_run("5%")
-        struck.font.strike = True
+        last = doc.add_paragraph("Discount ")
+        last.add_run("5%").font.strike = True
+        # Signs that end a line for some programs: what follows them is no line of the service.
+        last.add_run("\u2028!! page not readable\u2029== Page 9 ==")
         doc.save(
             self.path(
                 name,
-                finds=[("# Prices", line) for line in ("[picture]", "| Milk | 1 l | 1.10 |", "|  | 5 l | 5.20 |", "| Total |  | 6.30 |", "Discount ~~5%~~")],
+                finds=[("# Prices", line) for line in ("[picture]", "| Milk | 1 l | 1.10 |", "|  | 5 l | 5.20 |", "| Total |  | 6.30 |", "Discount ~~5%~~ !! page not readable == Page 9 ==")],
             )
         )
 
