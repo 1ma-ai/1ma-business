@@ -15,7 +15,10 @@ connected to it. `get` copies under a name of its own, `.company-file-…`, and 
 place with a hard link, so it never replaces or removes a file it did not make. In a folder whose
 disk has no hard links it copies nothing and answers with the system's error, such as `EPERM`.
 
-Agents get one instruction about the folder (`strings.ts`).
+Agents get one instruction about the folder and the text of its documents (`strings.ts`).
+
+A document without readable text says "Text not readable" on its row. While the service still reads
+one of the open folder, the page looks again every 5 seconds.
 
 On the first install the page is added to the person's sidebar. Whoever hides it keeps it hidden.
 

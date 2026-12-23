@@ -23,7 +23,16 @@ const app = await loadPluginApp(() => import("./app.js"));
 const panel = app.navPanels[0]!;
 const time = `${new Date().getFullYear()}-12-02T12:00:00`;
 const file = (name: string, more: Partial<Row> = {}) =>
-  ({ name, folder: false, version: "1", size: 296_000, time, who: "Anna", ...more }) as Row;
+  ({
+    name,
+    folder: false,
+    version: "1",
+    size: 296_000,
+    time,
+    who: "Anna",
+    text: null,
+    ...more,
+  }) as Row;
 
 let folders: Record<string, Row[]>;
 let calls: Record<string, (input: never) => unknown>;
@@ -72,6 +81,42 @@ describe("the list", () => {
       "Price list.pdf290 KB·Anna, Dec 2",
     ]);
     screen.getByText(strings.everyone);
+  });
+
+  it("says which document has no readable text, and nothing about the others", async () => {
+    folders[""] = [
+      file("a.txt"),
+      file("b.pdf", { text: "waiting" }),
+      file("c.pdf", { text: "unreadable" }),
+    ];
+    show();
+    await screen.findByText("c.pdf");
+    expect(rows().map((row) => row.textContent)).toEqual([
+      "a.txt290 KB·Anna, Dec 2",
+      "b.pdf290 KB·Anna, Dec 2",
+      "c.pdf290 KB·Anna, Dec 2·Text not readable",
+    ]);
+  });
+
+  it("looks again by itself only while a document is being read", async () => {
+    vi.useFakeTimers();
+    try {
+      folders[""] = [file("b.pdf", { text: "waiting" })];
+      const page = show();
+      const after = async (time: number) => {
+        await act(() => vi.advanceTimersByTimeAsync(time));
+        return page.inspection.rpcCalls.length;
+      };
+      expect(await after(0)).toBe(1);
+      expect(await after(4999)).toBe(1);
+      expect(await after(1)).toBe(2);
+      folders[""] = [file("b.pdf", { text: "unreadable" })];
+      expect(await after(5000)).toBe(3);
+      screen.getByText(strings.notReadable);
+      expect(await after(60_000)).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("follows every page of a long folder", async () => {

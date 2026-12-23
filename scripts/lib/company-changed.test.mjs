@@ -33,7 +33,7 @@ function repository() {
   return { root, git, gitlink, file, merge };
 }
 
-test("a merge starts the company jobs for the bundle and for a new core, not for Superagent", () => {
+test("a merge starts the company jobs for the bundle, the page and a new core, not for Superagent", () => {
   const { root, git, gitlink, file, merge } = repository();
   const pushed = () => companyChanged(root, "push", git("rev-parse", "HEAD^1"));
   merge(() => gitlink("a".repeat(40)));
@@ -43,6 +43,10 @@ test("a merge starts the company jobs for the bundle and for a new core, not for
   assert.deepEqual(pushed(), []);
   merge(() => file("cloud/README.md"));
   assert.deepEqual(pushed(), []);
+  merge(() => file("plugins/1ma-team/README.md"));
+  assert.deepEqual(pushed(), []);
+  merge(() => file("plugins/1ma-team/app.tsx"));
+  assert.deepEqual(pushed(), ["plugins/1ma-team/app.tsx"]);
   merge(() => file("cloud/finder/rules.py"));
   assert.deepEqual(pushed(), []);
   merge(() => file("cloud/bundle/install.sh"));
