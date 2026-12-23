@@ -1,0 +1,87 @@
+name: Company files, development
+on:
+  push:
+    branches: [cloud/team-reading]
+concurrency:
+  group: files-dev-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  output:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends poppler-utils catdoc antiword libreoffice-writer-nogui fonts-dejavu-core >/dev/null
+          dpkg-query -W poppler-utils catdoc antiword libpoppler134
+          python3 -m venv v && v/bin/pip -q install python-calamine==0.11.0 openpyxl python-docx python-pptx reportlab pillow
+          v/bin/pip freeze
+          mkdir p; curl -fsSL https://github.com/jgm/pandoc/releases/download/3.15/pandoc-3.15-linux-amd64.tar.gz -o p/p.tgz
+          echo "b1b952cf00581713d9141f571b1855bc40fc766061ea97e51bba6f48efa0ddac  p/p.tgz" | sha256sum -c -
+          tar -xzf p/p.tgz -C p; du -sh p/pandoc-3.15/bin/pandoc v/lib/python3.12/site-packages/python_calamine
+          mkdir f; v/bin/python cloud/team/trial/make.py f
+          soffice --headless --convert-to doc:"MS Word 97" --outdir f f/contract.docx >/dev/null; ls -l f
+      - run: |
+          P=p/pandoc-3.15/bin/pandoc
+          for to in gfm plain markdown; do echo "=== docx to $to"; $P --sandbox -f docx -t $to --wrap=none < f/contract.docx; echo rc=$?; done
+          for to in gfm; do echo "=== pptx to $to"; $P --sandbox -f pptx -t $to --wrap=none < f/offer.pptx; echo rc=$?; done
+          echo "=== pptx native"; $P --sandbox -f pptx -t native < f/offer.pptx | cut -c1-160 | head -60
+      - run: |
+          v/bin/python - <<'P'
+          import python_calamine as c, inspect
+          print([n for n in dir(c)]); b = c.CalamineWorkbook.from_object(open("f/price.xlsx", "rb"))
+          print(b.sheets_metadata); s = b.get_sheet_by_index(0); print([n for n in dir(s) if n[0] != "_"]); print(s.start, s.end)
+          print(s.to_python(skip_empty_area=False)); s = b.get_sheet_by_index(1); print(s.start, s.end, s.to_python(skip_empty_area=False))
+          P
+          unzip -p f/price.xlsx xl/worksheets/sheet1.xml | head -c 1500
+      - run: |
+          for n in annex scan locked; do echo "=== $n"; pdftotext -layout - - < f/$n.pdf | sed 's/\f/<FF>\n/g' | cut -c1-90; echo "rc=${PIPESTATUS[0]}"; pdfinfo - < f/$n.pdf; echo rc=$?; pdfimages -list - < f/$n.pdf; echo rc=$?; done
+      - run: |
+          echo "=== catdoc"; catdoc -d utf-8 -w f/contract.doc; echo rc=$?
+          echo "=== catdoc stdin"; catdoc -d utf-8 -w < f/contract.doc | head -5
+          echo "=== antiword"; antiword -m UTF-8.txt -w 0 f/contract.doc; echo rc=$?
+          echo "=== not a doc"; catdoc -d utf-8 f/price.xlsx | head -c 200; echo rc=$?
+  cage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: |
+          set -euo pipefail
+          systemctl --version | head -1
+          sudo apt-get update -qq; sudo apt-get install -y -qq --no-install-recommends poppler-utils catdoc fonts-dejavu-core >/dev/null
+          python3 -m venv v && v/bin/pip -q install openpyxl python-docx python-pptx reportlab pillow
+          mkdir p f; curl -fsSL https://github.com/jgm/pandoc/releases/download/3.15/pandoc-3.15-linux-amd64.tar.gz | tar -xz -C p
+          v/bin/python cloud/team/trial/make.py f; ls -l f
+          sudo useradd --system 1ma-team; sudo useradd --system 1ma-read
+          sudo install -d /opt/company/reader /opt/company/service/team /run/1ma-team; sudo install -d -m 750 -o 1ma-team /srv/company
+          sudo cp p/pandoc-3.15/bin/pandoc /opt/company/reader/
+          sudo install -d -m 700 -o 1ma-team /srv/company/versions; sudo install -m 640 -o 1ma-team f/* /srv/company/versions/
+          sudo cp cloud/team/trial/{probe,ask,eat}.py /opt/company/service/team/
+          sudo cp cloud/team/1ma-read.socket cloud/team/1ma-read@.service /etc/systemd/system/
+          sudo cp cloud/team/trial/probe.py /opt/company/service/team/read.py
+          sudo systemctl daemon-reload; sudo systemctl start 1ma-read.socket
+      - run: |
+          ask() { sudo -u 1ma-team python3 -I /opt/company/service/team/ask.py /srv/company/versions/$1 $2 ${3:-200}; }
+          swap() { sudo cp "$1" /opt/company/service/team/read.py; }
+          sudo -u nobody python3 -I /opt/company/service/team/ask.py /etc/passwd x 10 2>&1 | tail -1
+          ask contract.docx probe 6000
+          echo "== twenty in a row"; for i in $(seq 20); do ask contract.docx probe 0 | grep -c "hello b'+'"; done | sort | uniq -c
+          cat > run.py <<'P'
+          import os, socket, subprocess, time
+          line = socket.socket(fileno=0); line.sendall(b"+"); what, fds, _, _ = socket.recv_fds(line, 100, 1)
+          t = time.time(); done = subprocess.run(["/opt/company/reader/pandoc", "--sandbox", "-f", what.decode(), "-t", "gfm"], stdin=fds[0], capture_output=True)
+          line.sendall(f"rc={done.returncode} out={len(done.stdout)} err={done.stderr[-300:]} {time.time()-t:.2f}s".encode())
+          P
+          swap run.py; ask contract.docx docx; ask offer.pptx pptx; ask bomb.docx docx
+          swap cloud/team/trial/eat.py; ask contract.docx memory & sleep 0.3; echo "== second at once"; ask contract.docx x & sleep 1; wait
+          ask contract.docx sleep
+          sudo systemctl status 1ma-read.socket --no-pager | head -8
+          sudo journalctl -b --no-pager -o cat -g "1ma-read|1ma company|Consumed" | sort | uniq -c | sort -rn | head -40
+          systemd-analyze security --no-pager 1ma-read@x.service | tail -1

@@ -1,0 +1,14 @@
+[Unit]
+Description=1ma company files: where a document is handed in to be read
+
+[Socket]
+ListenStream=/run/1ma-read.sock
+SocketUser=1ma-team
+SocketGroup=1ma-team
+SocketMode=0600
+# A program of its own for every document, one at a time.
+Accept=yes
+MaxConnections=1
+
+[Install]
+WantedBy=sockets.target
