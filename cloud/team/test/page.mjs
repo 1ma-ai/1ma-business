@@ -152,6 +152,10 @@ async function visit(browser, { width }) {
       reasons,
     );
   };
+  /** On a phone the "…" menu is a sheet with a name of its own. */
+  const sheet = async (name) => {
+    if (phone) await page.getByRole("dialog", { name: `More: ${name}`, exact: true }).waitFor();
+  };
   const close = async () => {
     await dialog.getByRole("button", { name: "Close" }).last().click();
     await dialog.waitFor({ state: "hidden" });
@@ -211,6 +215,7 @@ async function visit(browser, { width }) {
       .getByRole("navigation")
       .filter({ has: page.getByRole("heading", { name: "Client docs" }) })
       .getByRole("button", { name: "Company files" });
+    assert.equal((await button("More: plan.txt").boundingBox()).height, 28);
     assert.equal((await back.boundingBox()).height, phone ? 36 : 28);
     await back.click();
     await row("notes.txt").waitFor();
@@ -347,12 +352,14 @@ async function visit(browser, { width }) {
 
   await step("delete", async () => {
     await button("More: notes.txt").click();
+    await sheet("notes.txt");
     await shot("menu");
     await page.getByRole("menuitem", { name: "Delete" }).click();
     await text("notes.txt moved to Trash").waitFor();
     await shot("trashed");
     await row("notes.txt").waitFor({ state: "hidden" });
     await button("More: Client docs").click();
+    await sheet("Client docs");
     await page.getByRole("menuitem").first().waitFor();
     assert.deepEqual(await page.getByRole("menuitem").allInnerTexts(), ["Delete"]);
     await page.getByRole("menuitem").click();
