@@ -136,15 +136,16 @@ export function entry({ host, company, pages, helper = ask }) {
       });
     }
     if (req.method !== "POST") return send(405);
-    // Everybody's own 1ma is the same site for the browser, so only the origin tells.
-    if (req.headers.origin !== origin || req.headers["content-type"] !== "application/json")
-      return send(403);
     let body = "";
     try {
       for await (const chunk of req.setEncoding("utf8").iterator({ destroyOnReturn: false })) {
         body += chunk;
         if (body.length > 2048) return send(413);
       }
+      // Everybody's own 1ma is the same site for the browser, so only the origin tells.
+      // Answered when the body is here: Caddy may still be sending it.
+      if (req.headers.origin !== origin || req.headers["content-type"] !== "application/json")
+        return send(403);
       body = JSON.parse(body);
     } catch {
       return send(400);
