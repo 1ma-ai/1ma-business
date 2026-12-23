@@ -13,13 +13,20 @@ import fs, {
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { allocate, allowed, dropTokens, valid } from "../people.mjs";
+import { allocate, allowed, completes, dropTokens, valid } from "../people.mjs";
 
 test("private start, public door and tombstones have separate conditions", () => {
   for (const state of ["adding", "resetting", "active", "removed", "erasing", "erased"]) {
     assert.equal(allowed({ state }, "run"), ["adding", "resetting", "active"].includes(state));
     assert.equal(allowed({ state }, "door"), state === "active");
   }
+});
+
+test("a removal completes only itself, not a later one of the same person", () => {
+  const removal = { state: "removed", removedAt: 1 };
+  assert.ok(completes(removal, { ...removal }));
+  assert.ok(!completes(removal, { state: "active" }));
+  assert.ok(!completes(removal, { state: "removed", removedAt: 2 }));
 });
 
 test("only the unexpired token works, including the exact expiry boundary", () => {

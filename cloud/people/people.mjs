@@ -109,6 +109,10 @@ export function allowed(person, gate) {
     person.state === "active" || (gate === "run" && ["adding", "resetting"].includes(person.state))
   );
 }
+// A person can come back and be removed again while an earlier removal still runs.
+export function completes(removal, person) {
+  return person.state === "removed" && person.removedAt === removal.removedAt;
+}
 export function valid(record, value, now = Date.now()) {
   return Boolean(
     record &&
@@ -426,7 +430,7 @@ async function finishRemoval(slug, person) {
   await shut(slug, person);
   await change((db, auth) => {
     const p = lookup(db, slug);
-    if (p.state === "removed") {
+    if (completes(person, p)) {
       revoke(auth, slug);
       p.stopped = true;
     }

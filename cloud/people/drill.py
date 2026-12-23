@@ -370,8 +370,7 @@ print("admin", flush=True)
 admin = request("admin",name="A")
 a = admin["slug"]
 session = request("redeem", invite=admin["invite"])["session"]
-added = request("add",session=session,name="B")
-b = added["slug"]
+b = request("add",session=session,name="B")["slug"]
 print("two people",flush=True)
 assert http(a,"health") == http(b,"health") == "ok"
 isolation()
@@ -563,17 +562,18 @@ def no_access(slug):
 def life():
     global session
     print("expiry, reuse, reset",flush=True)
+    invite = relink(b)
     request("admin",clear=True,entry=True,refused=True)
     request("remove",session=session,slug=a,refused=True)
     request("link",session=session,refused=True)
     request("list",session="invalid",refused=True)
     journal = run("journalctl","-b","--no-pager","-o","cat","-u","1ma-*")
-    for value in (admin["invite"], added["invite"], session):
+    for value in (admin["invite"], invite, session):
         assert value not in journal
         assert value not in (state/"links.json").read_text()
         assert value not in (state/"registry.json").read_text()
     change("links",lambda db: db["invites"][b].update(until=0))
-    request("redeem",invite=added["invite"],refused=True)
+    request("redeem",invite=invite,refused=True)
     expired = relink(b)
     fresh = relink(b)
     # A valid token *behind* a link would authenticate if the helper followed it.
