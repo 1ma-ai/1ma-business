@@ -317,3 +317,28 @@ test("one line goes to the helper's socket and one comes back", async () => {
   await new Promise((resolve) => people.close(resolve));
   await assert.rejects(ask({ verb: "list" }, signal, socket));
 });
+
+test("a request that is refused is answered when its body is here", async () => {
+  calls = [];
+  const req = http.request({
+    socketPath: path,
+    method: "POST",
+    path: "/team",
+    agent: false,
+    headers: { ...good, origin: "https://someone.team.example", "content-length": 2 },
+  });
+  let sent = false;
+  const answered = new Promise((resolve, reject) =>
+    req.on("error", reject).on("response", (res) => {
+      res.resume();
+      resolve([res.statusCode, sent]);
+    }),
+  );
+  req.flushHeaders();
+  setTimeout(() => {
+    sent = true;
+    req.end("{}");
+  }, 100);
+  assert.deepEqual(await answered, [403, true]);
+  assert.deepEqual(calls, []);
+});
