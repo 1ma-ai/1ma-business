@@ -36,6 +36,8 @@ before calling admin after a handover. Dates are Unix milliseconds.
 The registry and link hashes in `/var/lib/1ma-people` survive in-place recovery.
 The helper takes a shared nonblocking lock on the backup directory, except for
 remove and key. Changes to the registry and links use a separate short directory lock.
+Whoever completes a removal holds a lock of that person in `/run/1ma-removals`, so
+one process at a time stops them, and they cannot come back before it is through.
 Operations other than list, remove and key run one at a time. The next one waits
 for its turn before it takes the backup lock, so it holds up no backup and no
 update. Whatever an operation waits for once it has its turn has a limit
@@ -51,10 +53,14 @@ when the browser's request ends; Caddy notices a connection that was lost
 without a word after a minute.
 
 The boot and daily sweep completes unfinished transitions. Removals are also
-completed every minute (`1ma-people-removals.timer`). That run starts nobody's 1ma
-and reloads no addresses, because a reload closes everybody's WebSockets; with no
-removal to complete it only reads the registry. An interrupted
-operation can leave a person active without a recoverable invite, and an answer
+completed every minute (`1ma-people-removals.timer`). That run waits for no other
+operation, starts nobody's 1ma and reloads no addresses, because a reload closes
+everybody's WebSockets; with no removal to complete it only reads the registry. Each
+step that stops something has 15 seconds (`step` in `people.mjs`): one that takes
+longer is repeated by the next run and holds up neither the other steps nor other
+people.
+
+An interrupted operation can leave a person active without a recoverable invite, and an answer
 that the entry held when it stopped is lost, whether or not its operation was
 finished. Use link (or admin for the administrator) to issue a fresh one.
 

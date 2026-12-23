@@ -24,6 +24,8 @@ import {
   everybody,
   limits,
   margin,
+  patience,
+  removal,
   sound,
   turn,
   unit,
@@ -330,6 +332,14 @@ test("an operation that waited for its turn ends before its unit does", () => {
   assert.equal(unit, minutes * 60);
   // One server ahead that takes all its time refuses nobody.
   assert.ok(turn >= limits.start, "the turn is shorter than one start");
+});
+
+test("a removal that waited for another process ends before its unit does", () => {
+  const file = readFileSync(join(import.meta.dirname, "../1ma-people-removals.service"), "utf8");
+  const run = Number(/^TimeoutStartSec=(\d+)min$/m.exec(file)[1]) * 60;
+  assert.ok(patience > removal, "it gives up while the other one still works");
+  assert.ok(patience + removal + limits.publish + margin <= unit);
+  assert.ok(5 * removal <= run, "a few slow removals end the run of every minute");
 });
 
 test("an account lookup that runs into the limit of its step is no answer", async () => {
