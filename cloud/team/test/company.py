@@ -113,7 +113,7 @@ class Company:
                 rows.cell(down, across).text = text
         third = show.slides.add_slide(show.slide_layouts[1])
         third.shapes.title.text, third.placeholders[1].text = words["pay"], words["term"].format(term)
-        finds = [(f"== Slide 2 == {words['price']}", f"| {good} | {amount} |"), (f"== Slide 3 == {words['pay']}", words["term"].format(term))]
+        finds = [(f"== Slide 2 == {words['price']}", f"| {good} | {amount} |"), (f"== Slide 3 == {words['pay']}", f"- {words['term'].format(term)}")]
         show.save(str(self.path(name, finds=finds, **more)))
 
     def pdf(self, name, sheets, password=None, **more):
