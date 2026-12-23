@@ -13,6 +13,7 @@ sudo install -d -m 750 -g 1ma-worker /opt/company/worker
 sudo install -m 755 "$artifact/opencode" /opt/company/worker/opencode
 echo '{"key":"key-of-the-bots","limit":{"context":32768,"output":8192}}' |
   sudo install -m 600 /dev/stdin /opt/1ma-worker/proxy.json
+echo '{"company":"Acme"}' | sudo install -m 600 /dev/stdin /etc/1ma-proxy.json
 echo 'SETUP_HOST=drill.example' | sudo install -m 600 /dev/stdin /etc/1ma-setup
 sudo apt-get update -qq
 sudo apt-get install -y --no-install-recommends nftables quota dnsmasq-base
@@ -72,7 +73,7 @@ dump() {
     sudo journalctl -b --no-pager -o short-precise -u "$unit"
   done
   echo "== the other units"
-  sudo journalctl -b --no-pager -o short-precise -u '1ma-people*' -u '1ma-person-*' -u 1ma-web
+  sudo journalctl -b --no-pager -o short-precise -u '1ma-people*' -u '1ma-person-*' -u 1ma-web -u 1ma-entry
 }
 if ! REST=60 drill; then
   dump || true

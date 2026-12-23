@@ -244,6 +244,10 @@ async function chat(slug, cookie, text) {
 
 const answers = async (slug, cookie) =>
   (await door(slug, "/api/v1/threads", { cookie })).status === (cookie ? 200 : 401);
+const ended = async (slug) => {
+  const { status, text } = await door(slug, "/");
+  return status === 403 && text.includes("Your access has ended");
+};
 const sweep = () => {
   // systemd counts starts, and the proofs sweep more often than the timer.
   systemctl("reset-failed", "1ma-people-sweep.service");
@@ -283,7 +287,7 @@ async function openBrowser() {
     chromiumSandbox: false,
     // Its pages run without root's rights and cannot use our private folder.
     env: { ...process.env, TMPDIR: "/tmp" },
-    args: ["--host-resolver-rules=MAP *." + host + " 127.0.0.1"],
+    args: [`--host-resolver-rules=MAP *.${host} 127.0.0.1,MAP ${host} 127.0.0.1`],
   });
   return chrome.newContext({ ignoreHTTPSErrors: true });
 }
@@ -909,8 +913,8 @@ async function twoPeople() {
       }),
     );
     assert.ok(await Promise.race([closed, sleep(1000)]), "the open WebSocket lives");
-    await assert.rejects(door(slug, "/"), /alert/, "the address still leads somewhere");
-    await assert.rejects(page.evaluate(() => fetch("/api/v1/threads")));
+    assert.ok(await ended(slug), "the address still leads somewhere");
+    assert.equal(await page.evaluate(async () => (await fetch("/api/v1/threads")).status), 403);
     assert.ok(await answers(boss, bossCookie));
   });
 
@@ -941,13 +945,30 @@ async function twoPeople() {
     try {
       await people({ verb: "link", slug, session }, true);
       assert.ok(await answers(boss, bossCookie));
-      await assert.rejects(door(slug, "/"), /alert/);
+      assert.ok(await ended(slug));
       await assert.rejects(sweep());
     } finally {
       renameSync(socket + ".away", socket);
     }
     await sweep();
     await until("address after the sweep", 30000, () => answers(slug));
+  });
+
+  const { pages } = await import("./pages.mjs");
+  const browser = context.browser();
+  await pages({
+    proof,
+    until,
+    people,
+    access,
+    door,
+    systemctl,
+    root,
+    host,
+    addressOf,
+    browser,
+    boss,
+    slug,
   });
 }
 
