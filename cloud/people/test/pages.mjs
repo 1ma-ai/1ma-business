@@ -3,8 +3,10 @@
 import assert from "node:assert/strict";
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { once } from "node:events";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -20,6 +22,7 @@ const run = promisify(execFile);
 const files = "/var/lib/1ma-people/";
 const registry = files + "registry.json";
 const links = files + "links.json";
+const backup = "/var/lib/1ma-backup";
 const token = () => randomBytes(32).toString("hex");
 const failed = "Couldn’t do that. Try again.";
 const ended = /<h1>Your access has ended<\/h1>/;
@@ -56,6 +59,16 @@ export async function pages({
     change(data);
     writeFileSync(file + ".drill", JSON.stringify(data), { mode: 0o600 });
     renameSync(file + ".drill", file);
+  }
+
+  // As an update holds the backup directory, or an operation its turn.
+  async function hold(path) {
+    const holder = spawn("flock", ["--no-fork", path, "sh", "-c", "echo; exec sleep 300"]);
+    await once(holder.stdout, "data");
+    return async () => {
+      holder.kill();
+      await once(holder, "close");
+    };
   }
 
   // Another browser that has opened a link and pressed the button.
@@ -118,8 +131,19 @@ export async function pages({
     assert.match(link, new RegExp(`^${origin}/join#[a-f0-9]{64}$`));
     return link;
   }
-  const colleague = () =>
-    Object.entries(entries()).findLast(([, person]) => person.name === "Olga")[0];
+  const named = (name) =>
+    Object.entries(entries()).findLast(([, person]) => person.name === name)?.[0];
+  const colleague = () => named("Olga");
+  const guest = () => "Guest " + randomBytes(3).toString("hex");
+  const invite = async (page, name) => {
+    await page.getByLabel("Name", { exact: true }).fill(name);
+    await press(page, "Invite");
+  };
+  const renew = async (page, name) => {
+    await press(row(page, name), "New link");
+    await see(dialogOf(page), `New link for ${name}?`);
+    await see(dialogOf(page), name + " will be signed out on every device.");
+  };
 
   await proof("only the button spends a link, and it leads into the own 1ma", async () => {
     const { invite } = await people({ verb: "link", slug, session: await administrator() });
@@ -175,8 +199,7 @@ export async function pages({
   await proof("an invited colleague joins in another browser", async () => {
     const page = await team();
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin });
-    await page.getByLabel("Name", { exact: true }).fill("Olga");
-    await press(page, "Invite");
+    await invite(page, "Olga");
     const first = await shown(page, "Olga");
     await press(dialogOf(page), "Copy");
     await see(dialogOf(page), "Copied");
@@ -246,6 +269,21 @@ export async function pages({
       page.on("response", (res) =>
         reading.push(res.text().then((text) => seen.push(text, JSON.stringify(res.headers())))),
       );
+      const reload = async () => {
+        await Promise.all(reading);
+        await page.reload();
+      };
+      // On the page a key stands only in its field, and there only until it is saved.
+      const typed = async (value) =>
+        assert.deepEqual(
+          await page.evaluate((secrets) => {
+            const { type, value } = document.getElementById("key");
+            const others = [...document.querySelectorAll("input:not(#key)")].map((n) => n.value);
+            const all = [document.documentElement.outerHTML, location.href, ...others].join("\n");
+            return { type, value, repeated: secrets.some((key) => all.includes(key)) };
+          }, Object.values(vendorKeys)),
+          { type: "password", value, repeated: false },
+        );
       const field = page.getByLabel("Example API key", { exact: true });
       const save = async (key) => {
         await field.fill(key);
@@ -257,16 +295,19 @@ export async function pages({
       assert.deepEqual(await ask(cookieOf(token()), body), { error: "Denied" });
       assert.deepEqual([checks, gateway.key], [0, undefined]);
       await save(vendorKeys.first);
-      await see(saved, "Example");
+      await see(saved, "Connected");
+      await typed("");
       assert.equal(gateway.key, vendorKeys.first);
 
       waits = Promise.withResolvers();
       await press(saved, "Replace");
+      await typed("");
       await save(vendorKeys.slow);
       const places = [];
       try {
         await until("check of the key", 10000, async () => checks === 2);
-        for (const lock of ["/var/lib/1ma-backup", links + ".lock", files])
+        await typed(vendorKeys.slow);
+        for (const lock of [backup, links + ".lock", files])
           await run("flock", ["--nonblock", lock, "true"]).catch(() =>
             assert.fail("the vendor's check holds " + lock),
           );
@@ -275,29 +316,34 @@ export async function pages({
             try {
               const text = readFileSync(`/proc/${pid}/${name}`, "utf8");
               if (text.includes(vendorKeys.slow)) places.push(name);
-            } catch {
-              /* the process has ended */
+            } catch (error) {
+              // The process has ended.
+              if (!["ENOENT", "ESRCH"].includes(error.code)) throw error;
             }
       } finally {
         waits.resolve();
       }
-      await see(saved, "Example");
+      await see(saved, "Connected");
+      await typed("");
       assert.equal(gateway.key, vendorKeys.slow);
 
       await press(saved, "Replace");
       await save(vendorKeys.wrong);
       await see(page.locator("#key-error"), "Key not accepted.");
+      await typed(vendorKeys.wrong);
       await save(vendorKeys.down);
       await see(page.locator("#key-error"), failed);
+      await typed(vendorKeys.down);
       gateway.policy.limit = 1;
       await save(vendorKeys.first);
       await see(page.locator("#key-error"), "Monthly limit reached");
+      await typed(vendorKeys.first);
       assert.equal(gateway.key, vendorKeys.slow);
-      await page.reload();
+      await reload();
       await see(saved, "Monthly limit reached");
       gateway.policy.limit = 1e6;
-      await page.reload();
-      await see(saved, "Example");
+      await reload();
+      await see(saved, "Connected");
       assert.equal(
         await saved.locator(".error").count(),
         0,
@@ -306,23 +352,34 @@ export async function pages({
       gateway.db.exec(
         "INSERT INTO usage(time,model,purpose,cost,outcome) VALUES('2020','example','chat',0,'key-refused')",
       );
-      await page.reload();
+      await reload();
       await see(saved, "Key not accepted.");
+      await typed("");
 
-      await Promise.allSettled(reading);
+      await Promise.all(reading);
       assert.ok(seen.length > 10);
       const secrets = Object.values(vendorKeys);
       if (secrets.some((key) => seen.some((text) => text.includes(key)))) places.push("an answer");
       const journal = execFileSync("journalctl", ["-b", "-o", "cat"], { maxBuffer: 2 ** 28 });
       if (secrets.some((key) => journal.includes(key))) places.push("the journal");
-      const search = spawn("grep", [
-        ..."-rslF -D skip --exclude=homes.img -f -".split(" "),
+      const folders = [
         ..."/etc /run /tmp /var/log /var/tmp".split(" "),
         ...["people", "backup", "staging", "web"].map((name) => "/var/lib/1ma-" + name),
+      ];
+      for (const folder of folders) assert.ok(existsSync(folder), folder);
+      const search = run("grep", [
+        ..."-rlF -D skip --exclude=homes.img -f -".split(" "),
+        ...folders,
       ]);
-      search.stdin.end(secrets.join("\n"));
-      for await (const text of search.stdout) places.push(...String(text).trim().split("\n"));
-      assert.deepEqual(places, []);
+      search.child.stdin.end(secrets.join("\n"));
+      // 0: found, 1: not found, 2: something could not be read.
+      const { code = 0, stdout, stderr } = await search.catch((error) => error);
+      places.push(...stdout.split("\n").filter(Boolean));
+      const unread = stderr.split("\n").filter(Boolean);
+      // A file of a running system can go between the look into a folder and the reading.
+      const gone = unread.filter((line) => line.endsWith(": No such file or directory"));
+      assert.ok([0, 1].includes(code) || (code === 2 && gone.length), "no search: " + code);
+      assert.deepEqual([places, unread], [[], gone]);
     },
   );
 
@@ -331,9 +388,7 @@ export async function pages({
     const { invite } = await people({ verb: "link", slug: olga, session: await administrator() });
     const cookie = await inside(await open(invite), olga);
     const page = await team();
-    await press(row(page, "Olga"), "New link");
-    await see(dialogOf(page), "New link for Olga?");
-    await see(dialogOf(page), "Olga will be signed out on every device.");
+    await renew(page, "Olga");
     assert.ok(await allowed(olga, cookie), "the question alone signs out");
     await press(dialogOf(page), "New link");
     const first = await shown(page, "Olga");
@@ -358,6 +413,81 @@ export async function pages({
     const again = await open(own);
     await again.waitForURL(origin + "/team", { timeout: 60000 });
     [{ value: session }] = await again.context().cookies(origin);
+  });
+
+  await proof("nobody is signed out without the question, however old the list is", async () => {
+    const olga = colleague();
+    const { invite } = await people({ verb: "link", slug: olga, session: await administrator() });
+    const [page, other] = [await team(), await team()];
+    await see(row(page, "Olga"), "Invited");
+    let cookie = await inside(await open(invite), olga);
+    await renew(page, "Olga");
+    assert.ok(await allowed(olga, cookie), "signed out before the question");
+    assert.equal(await row(page, "Olga").getByText("Invited").count(), 0);
+    await press(dialogOf(page), "New link");
+    await shown(page, "Olga");
+    assert.ok(!(await allowed(olga, cookie)), "the old sign-in lives");
+    await press(dialogOf(page), "Done");
+    // Somebody who was removed comes back while another tab still shows the removal.
+    await people({ verb: "remove", slug: olga, session });
+    await Promise.all([page.reload(), other.reload()]);
+    await press(row(other, "Olga"), "New link");
+    cookie = await inside(await open(await shown(other, "Olga")), olga);
+    await see(row(page, "Olga"), "Removed. Erased in 30 days");
+    await renew(page, "Olga");
+    assert.ok(await allowed(olga, cookie), "signed out before the question");
+  });
+
+  await proof("a list that cannot be read again is not shown", async () => {
+    const olga = colleague();
+    await people({ verb: "link", slug: olga, session: await administrator() });
+    const remove = async (page) => {
+      await press(row(page, "Olga"), "Remove");
+      await press(dialogOf(page), "Remove");
+    };
+    const updating = async (page) => {
+      await see(page, "1ma is updating");
+      await see(page, "Try again in a few minutes.");
+      assert.equal(await page.locator("#team, .row").count(), 0);
+    };
+    delete gateway.key;
+    const [removing, saving, failing] = [await team(), await team(), await team()];
+    const release = await hold(backup);
+    try {
+      await remove(removing);
+      await updating(removing);
+      assert.equal(entries()[olga].state, "removed");
+      await saving.getByLabel("Example API key", { exact: true }).fill(vendorKeys.first);
+      await press(saving, "Save");
+      await updating(saving);
+      assert.equal(gateway.key, vendorKeys.first);
+    } finally {
+      await release();
+    }
+    await failing.route("**/team", (route) =>
+      route.request().postDataJSON()?.verb === "list" ? route.abort() : route.continue(),
+    );
+    await remove(failing);
+    await see(failing, failed);
+    assert.equal(await failing.locator("#team, .row").count(), 0);
+  });
+
+  await proof("a link opens while somebody else is being invited", async () => {
+    const olga = colleague();
+    const { invite: link } = await people({
+      verb: "link",
+      slug: olga,
+      session: await administrator(),
+    });
+    const theirs = await open(link, { press: false });
+    const page = await team();
+    const name = guest();
+    await invite(page, name);
+    await until("invitation", 10000, async () => named(name));
+    await press(theirs, "Open");
+    await inside(theirs, olga);
+    await shown(page, name);
+    await people({ verb: "remove", slug: named(name), session });
   });
 
   await proof("another person's page cannot post to Team", async () => {
@@ -441,14 +571,8 @@ export async function pages({
       systemctl("start", unit);
     }
     await until("start", 90000, () => access(olga, "health").then(() => true));
-    const update = spawn("flock", ["--no-fork", "/var/lib/1ma-backup", "sleep", "300"]);
+    const release = await hold(backup);
     try {
-      await until("update", 5000, () =>
-        run("flock", ["--nonblock", "/var/lib/1ma-backup", "true"]).then(
-          () => false,
-          () => true,
-        ),
-      );
       await page.reload();
       await press(page, "Open");
       await see(page, "1ma is updating");
@@ -456,9 +580,7 @@ export async function pages({
       // A link that is no good looks the same as ever.
       await refused(token());
     } finally {
-      const gone = new Promise((resolve) => update.once("close", resolve));
-      update.kill();
-      await gone;
+      await release();
     }
     await page.reload();
     await press(page, "Open");
@@ -473,14 +595,13 @@ export async function pages({
         for (let n = 10; n < 25; n++)
           db.people["exampl" + n] = { n: 9000 + n, name: "Example", createdAt: 1, state: "active" };
       });
-      await page.getByLabel("Name", { exact: true }).fill("Peter");
-      await press(page, "Invite");
+      await invite(page, "Peter");
       await see(page.locator("#invite-error"), "Team is full.");
     } finally {
       writeFileSync(registry, good);
     }
     systemctl("is-enabled", "1ma-entry.socket");
-    const { invite } = await people({ verb: "link", slug, session });
+    const { invite: link } = await people({ verb: "link", slug, session });
     const process = () => systemctl("show", "-p", "MainPID", "--value", "1ma-entry.service");
     const crashed = process();
     systemctl("kill", "-s", "KILL", "1ma-entry.service");
@@ -489,7 +610,72 @@ export async function pages({
     assert.notEqual(process(), crashed);
     await page.reload();
     await row(page, "Olga").waitFor();
-    await inside(await open(invite), slug);
+    await inside(await open(link), slug);
+  });
+
+  await proof("an answer that is lost in a crash: a new link lets the person in", async () => {
+    const olga = colleague();
+    // The helper has the request and waits for its turn, the entry stops, the helper
+    // finishes, the entry is killed. systemd starts it for the next request.
+    async function lose(page, ask, finished) {
+      const release = await hold(links + ".lock");
+      try {
+        await ask();
+        await until("request", 10000, () => run("pgrep", ["-f", "^flock -w "]));
+        systemctl("kill", "-s", "STOP", "1ma-entry.service");
+      } finally {
+        await release();
+      }
+      await until("end of the operation", 150000, async () => finished());
+      await until("end of the helper", 10000, async () => {
+        const units = systemctl("list-units", "--plain", "--no-legend", "1ma-people@*");
+        return !units.includes("running");
+      });
+      systemctl("kill", "-s", "KILL", "1ma-entry.service");
+      await see(page, failed);
+    }
+    const holds = (who) => who in JSON.parse(readFileSync(links, "utf8")).invites;
+
+    const { invite: link } = await people({
+      verb: "link",
+      slug: olga,
+      session: await administrator(),
+    });
+    const joining = async (invite, who) => {
+      const page = await open(invite, { press: false });
+      await lose(
+        page,
+        () => press(page, "Open"),
+        () => !holds(who),
+      );
+      await refused(invite);
+    };
+    await joining(link, olga);
+    const page = await team();
+    const listed = Object.values(entries()).filter(({ name }) => name);
+    assert.equal(await page.locator("#people .row").count(), listed.length);
+    assert.equal(await row(page, "Olga").getByText("Invited").count(), 0);
+    await renew(page, "Olga");
+    await press(dialogOf(page), "New link");
+    await inside(await open(await shown(page, "Olga")), olga);
+    await press(dialogOf(page), "Done");
+
+    const name = guest();
+    await lose(
+      page,
+      () => invite(page, name),
+      () => holds(named(name)),
+    );
+    await see(row(page, name), "Invited");
+    await press(row(page, name), "New link");
+    await inside(await open(await shown(page, name)), named(name));
+    await people({ verb: "remove", slug: named(name), session });
+
+    const own = () => people({ verb: "admin", slug: boss });
+    await joining((await own()).invite, boss);
+    const again = await open((await own()).invite);
+    await again.waitForURL(origin + "/team", { timeout: 60000 });
+    [{ value: session }] = await again.context().cookies(origin);
   });
 
   await proof("a removed person is told so and has nothing left", async () => {

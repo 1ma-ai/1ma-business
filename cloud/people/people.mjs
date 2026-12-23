@@ -28,6 +28,9 @@ const registry = state + "/registry.json";
 const links = state + "/links.json";
 const day = 86400000;
 const updating = "Updating, try again in a few minutes";
+// Seconds an operation waits for the one before it: the longest wait of `start`.
+// The rest of the unit's five minutes stays for the operation itself.
+const turn = 120;
 const token = () => randomBytes(32).toString("hex");
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const account = (slug) => "1ma-p-" + slug;
@@ -479,6 +482,10 @@ async function start(slug, person) {
   }
   system("start", door(slug) + ".socket");
 }
+// Nobody has been let in since the person's last link was made.
+function awaited(auth, slug, person) {
+  return person.state !== "active" || !person.signedInAt || slug in auth.invites;
+}
 async function link(req) {
   const admin = req.verb === "admin";
   const slug = await change((db, auth) => {
@@ -493,6 +500,7 @@ async function link(req) {
     if (admin && db.admin) requireThat(!req.slug || req.slug === db.admin);
     const target = adding ? allocate(db, req.name) : (req.slug ?? db.admin);
     const person = lookup(db, target);
+    if (req.invited) requireThat(awaited(auth, target, person), "Signed in");
     if (!adding) {
       requireThat(
         allowed(person, "run") ||
@@ -586,7 +594,7 @@ async function list(req) {
     const people = everybody(db.people).map(([slug, p]) => ({
       slug,
       ...p,
-      invited: p.state !== "active" || !p.signedInAt || slug in auth.invites,
+      invited: awaited(auth, slug, p),
     }));
     return { admin: db.admin, people };
   });
@@ -678,17 +686,19 @@ async function dispatch(req, root) {
   }
   if (req.verb === "remove") return remove(req);
   if (req.verb === "key") return setKey(req);
-  return locked(backup, ["-s", "-n"], async () => {
-    requireThat(!existsSync(backup + "/blocked"), updating);
-    if (req.verb === "list") return list(req);
-    return locked(links + ".lock", ["-n"], async () => {
+  const operate = () =>
+    locked(backup, ["-s", "-n"], () => {
+      requireThat(!existsSync(backup + "/blocked"), updating);
+      if (req.verb === "list") return list(req);
       if (req.verb === "redeem") return redeem(req);
       if (req.verb === "open") return open(req);
       if (root && req.verb === "sweep") return sweep();
       requireThat(["add", "link"].includes(req.verb) || (root && req.verb === "admin"));
       return link(req);
     });
-  });
+  if (req.verb === "list") return operate();
+  // One operation at a time. Who waits for a turn holds nothing that an update needs.
+  return locked(links + ".lock", ["-w", String(turn)], operate);
 }
 async function main(mode, slug) {
   requireThat(process.getuid() === 0);

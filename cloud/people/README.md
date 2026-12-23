@@ -13,7 +13,7 @@ command arguments and logs.
 | redeem       | invite                                                      | slug, code, session for the administrator only |
 | list         | session                                                     | admin, people, key                             |
 | add          | session, name                                               | slug, invite                                   |
-| link         | session, slug                                               | slug, invite                                   |
+| link         | session, slug, invited                                      | slug, invite                                   |
 | remove       | session, slug                                               | none                                           |
 | open         | session                                                     | slug, code of the administrator                |
 | key          | session, key                                                | none                                           |
@@ -25,7 +25,9 @@ checks it with the vendor for up to minutes; the helper holds no lock meanwhile
 and keeps nothing. Its own failures are `Key refused` and `Limit reached`.
 
 A link or session that is no good is denied before the helper takes a lock.
-`link` also finishes adding a person whose first start failed.
+`link` also finishes adding a person whose first start failed. It ends the
+person's sign-ins; with `invited` set to true it refuses with `Signed in` when
+the person is no longer `invited`, and changes nothing.
 
 Only one administrator can hold the Team session. Calling admin again for that
 person performs the same reset as link. The entrance must finish enrollment
@@ -33,10 +35,16 @@ before calling admin after a handover. Dates are Unix milliseconds.
 
 The registry and link hashes in `/var/lib/1ma-people` survive in-place recovery.
 The helper takes a shared nonblocking lock on the backup directory, except for
-remove. Changes to the registry and links use a separate short directory lock.
+remove and key. Changes to the registry and links use a separate short directory lock.
+Operations other than list, remove and key run one at a time. The next one waits
+up to two minutes for its turn, before it takes the backup lock, so it holds up
+no backup and no update. That is as long as one operation waits for a server
+(below), and leaves three of the unit's five minutes to the operation itself.
+Eight at once, the most the entrance sends, take 5 to 15 seconds each.
 The boot and daily sweep completes unfinished transitions. An interrupted
-operation can leave a person active without a recoverable invite. Use link
-(or admin for the administrator) to issue a fresh one.
+operation can leave a person active without a recoverable invite, and an answer
+that the entry held when it stopped is lost, whether or not its operation was
+finished. Use link (or admin for the administrator) to issue a fresh one.
 
 The helper acts only on registry entries of the form it writes itself, whose
 number no other entry holds. Any other entry is left in the file and unused, and

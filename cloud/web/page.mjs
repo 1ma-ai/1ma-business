@@ -16,44 +16,46 @@ const style = `
 --hover:light-dark(color-mix(in oklab,var(--ink) 5.9%,transparent),color-mix(in oklab,var(--ink) 13.8%,transparent));
 --line-down:light-dark(rgb(0 0 0/4%),transparent);--line-up:light-dark(transparent,rgb(255 255 255/6%));
 --radius-md:8px;--radius-lg:12px;--radius-xl:16px;
---xs:12px/18px;--sm:13px/20px;--base:15px/22px;--field:36px;
+--xs:12px/16px;--sm:13px/1.42857;--base:15px/22px;--field:36px;--pad:16px;
 --sans:"Inter Variable",Inter,system-ui,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
-@media (pointer:coarse){:root{--field:40px}}
-@media (pointer:coarse) and (max-width:767px){:root{--xs:14px/20px;--sm:15px/22px;--base:16px/24px}}
+@media (pointer:coarse) and (max-width:767px){:root{--xs:14px/20px;--sm:15px/22px;--base:16px/24px;--field:40px;--pad:32px}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;font:var(--sm) var(--sans);color:var(--foreground);background:var(--canvas);-webkit-text-size-adjust:100%}
 h1,h2,p{margin:0;overflow-wrap:anywhere}
 .brand{display:flex;align-items:center;gap:8px;min-width:0;font-weight:500;overflow-wrap:anywhere}
 .brand svg{flex:none;width:18px;height:18px}
-button{position:relative;display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 16px;
+button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 16px;
 border:0;border-radius:var(--radius-md);font:500 var(--sm) var(--sans);white-space:nowrap;cursor:pointer;
-color:var(--canvas);background:var(--fill);--fill:var(--foreground);
-box-shadow:0 1px 2px 0 color-mix(in oklab,var(--fill) 24%,transparent),inset 0 1px rgb(255 255 255/16%);
+color:var(--canvas);background:var(--fill);--fill:var(--foreground);--focus:0 0 transparent;
+box-shadow:var(--focus),0 1px 2px 0 color-mix(in oklab,var(--fill) 24%,transparent),inset 0 1px rgb(255 255 255/16%);
 transition:background-color .15s,color .15s}
 button.destructive{--fill:var(--destructive);color:#fff}
-button.outline{color:inherit;background:transparent;border:1px solid var(--input);box-shadow:0 1px 2px 0 rgb(0 0 0/5%)}
+button.outline{color:inherit;background:transparent;border:1px solid var(--input);box-shadow:var(--focus),0 1px 2px 0 rgb(0 0 0/5%)}
 button.outline::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:0 1px var(--line-down),0 -1px var(--line-up)}
 button.small{height:32px;padding:0 12px;font-size:12px}
-button:active{box-shadow:inset 0 1px rgb(0 0 0/8%)}
-button.outline:active,button.outline:active::before{box-shadow:none}
-button:disabled{opacity:.5;pointer-events:none;box-shadow:none}
-button:focus-visible{outline:1px solid var(--ring)}
+button:active{box-shadow:var(--focus),inset 0 1px rgb(0 0 0/8%)}
+button.outline:active{box-shadow:var(--focus)}
+button.outline:active::before{box-shadow:0 -1px light-dark(transparent,rgb(255 255 255/2%))}
+button:disabled{opacity:.5;pointer-events:none}
+button:disabled,button.outline:disabled::before{box-shadow:none}
+button:focus-visible{outline:none;--focus:0 0 0 1px var(--ring)}
+.spin{flex:none;width:16px;height:16px;animation:spin 1s linear infinite}
 @media (hover:hover){button:hover{background:color-mix(in oklab,var(--fill) 90%,transparent);transition-duration:0s}button.outline:hover{background:var(--hover)}}
 @media (pointer:coarse) and (max-width:767px){button.small{font-size:14px}}
 input{flex:1;min-width:0;width:100%;height:var(--field);padding:4px 12px;border:1px solid var(--input);border-radius:var(--radius-md);
-font:var(--sm) var(--sans);color:inherit;background:transparent;
+font:var(--sm) var(--sans);color:inherit;background:transparent;transition:background-color .15s,color .15s;
 box-shadow:0 1px 2px 0 rgb(0 0 0/5%),inset 0 -1px var(--line-down),inset 0 1px var(--line-up)}
-@media (pointer:coarse){input{font-size:16px}}
+@media (pointer:coarse) and (max-width:767px){input{font-size:16px}}
 input::placeholder{color:var(--muted);opacity:1}
 input:focus-visible{outline:none;border-color:var(--ring);box-shadow:inset 0 0 0 1px var(--ring)}
-input:disabled{opacity:.5;box-shadow:none}
-.error{font:var(--xs) var(--sans);color:var(--destructive-text)}
+input:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
+.error{font:var(--xs) var(--sans);line-height:1.375;color:var(--destructive-text)}
 .card{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;
 width:100%;max-width:352px;margin:auto;padding:24px 16px;text-align:center}
 .card h1{margin-top:12px;font:600 var(--base) var(--sans)}
 .card p{margin-top:4px;color:var(--muted)}
-.card button{width:100%;height:40px;margin-top:16px}
+.card button{width:100%;height:40px;margin-top:16px;padding:0 32px}
 .card .error{margin-top:12px;color:var(--destructive-text)}
 .card small{display:block;margin-top:14px;font:var(--xs) var(--sans);color:var(--muted)}
 .team{max-width:672px;margin:auto;padding:24px}
@@ -63,41 +65,46 @@ width:100%;max-width:352px;margin:auto;padding:24px 16px;text-align:center}
 .team>h1{margin:20px 0 12px;font:600 20px/26px var(--sans)}
 .team>h2{margin:32px 0 12px;font:600 var(--sm) var(--sans)}
 .list{padding:14px 16px;border:1px solid var(--border);border-radius:var(--radius-lg)}
-.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:32px;padding:10px 0}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;min-height:32px;padding:10px 0}
 .row:first-child{padding-top:0}.row:last-child{padding-bottom:0}
 .row+.row{border-top:1px solid var(--border)}
 .row>div{flex:1 1 100px;min-width:0;overflow-wrap:anywhere}
 .row b{display:block;font-weight:500}
-.row p{margin-top:2px;font:var(--xs) var(--sans);color:var(--muted)}
+.row p{margin-top:2px;font:var(--xs) var(--sans);line-height:1.375;color:var(--muted)}
 .row p.error{color:var(--destructive-text)}
 .row.removed b{color:var(--muted)}
 .row span{display:flex;gap:8px}
 form,.link{display:flex;gap:8px}
-form button,.link button{height:var(--field)}
+form button,.link button{height:var(--field);padding:0 var(--pad)}
 #invite{margin-top:12px}
 .slot{margin-top:8px}.slot:empty{display:none}
 dialog .slot{margin:0}#open-error{text-align:right}
 dialog{width:calc(100% - 32px);max-width:512px;padding:24px;border:1px solid var(--border);border-radius:var(--radius-xl);
 color:inherit;background:var(--canvas);
-box-shadow:0 24px 64px -24px light-dark(rgb(0 0 0/65%),rgb(0 0 0/90%)),inset 0 1px light-dark(transparent,rgb(255 255 255/4%))}
+box-shadow:0 24px 64px -24px rgb(0 0 0/65%)}
+@media (prefers-color-scheme:dark){dialog{box-shadow:inset 0 1px rgb(255 255 255/4%),0 24px 72px -20px rgb(0 0 0/90%)}}
 dialog::backdrop{background:rgb(0 0 0/40%)}
 dialog[open]{display:grid;gap:16px;animation:zoom .2s}
 dialog[open]::backdrop{animation:fade .2s}
-dialog h2{font:600 var(--base) var(--sans);letter-spacing:-.025em}
+dialog h2{font:600 var(--base) var(--sans);line-height:1;letter-spacing:-.025em}
 dialog h2+p{margin-top:6px;color:var(--muted)}
 .link input{font-family:var(--mono)}
 .end{display:flex;justify-content:flex-end;gap:8px}
+@media (max-width:639px){.end{flex-direction:column-reverse}}
+@keyframes spin{to{transform:rotate(360deg)}}
 @keyframes fade{from{opacity:0}}
 @keyframes zoom{from{opacity:0;transform:scale(.95)}}
 @keyframes rise{from{transform:translateY(100%)}}
 @media (max-width:767px){
-dialog{width:100%;max-width:none;margin:auto 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));border-width:1px 0 0;border-radius:var(--radius-xl) var(--radius-xl) 0 0}
-dialog[open]{animation-name:rise}
-.end{flex-direction:column-reverse}}
-@media (prefers-reduced-motion:reduce){dialog[open],dialog[open]::backdrop{animation:none}}
+dialog{width:100%;max-width:none;margin:auto 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));border-radius:var(--radius-xl) var(--radius-xl) 0 0}
+dialog[open]{animation-name:rise}}
+@media (prefers-reduced-motion:reduce){dialog[open],dialog[open]::backdrop,.spin{animation:none}}
 `;
 const mark =
   '<svg viewBox="80 166 1112 1112" fill="currentColor" aria-hidden="true"><rect x="540" y="190" width="81" height="76"/><rect x="636" y="190" width="81" height="76"/><rect x="540" y="281" width="81" height="76"/><rect x="636" y="281" width="81" height="76"/><rect x="588" y="370" width="77" height="64"/><rect x="458" y="426" width="82" height="77"/><rect x="556" y="447" width="82" height="82"/><rect x="653" y="447" width="87" height="82"/><rect x="756" y="447" width="81" height="78"/><rect x="402" y="517" width="79" height="77"/><rect x="802" y="540" width="80" height="77"/><rect x="556" y="545" width="81" height="84"/><rect x="652" y="545" width="80" height="84"/><rect x="402" y="610" width="79" height="77"/><rect x="813" y="632" width="79" height="76"/><rect x="563" y="645" width="74" height="78"/><rect x="652" y="645" width="73" height="78"/><rect x="380" y="702" width="78" height="78"/><rect x="747" y="719" width="79" height="77"/><rect x="559" y="738" width="78" height="78"/><rect x="652" y="738" width="79" height="78"/><rect x="380" y="795" width="78" height="78"/><rect x="527" y="831" width="109" height="88"/><rect x="652" y="831" width="107" height="88"/><rect x="380" y="888" width="78" height="77"/><rect x="524" y="934" width="95" height="118"/><rect x="676" y="934" width="93" height="106"/><rect x="680" y="1056" width="89" height="91"/><rect x="525" y="1068" width="94" height="118"/><rect x="659" y="1163" width="87" height="90"/><rect x="525" y="1204" width="92" height="50"/></svg>';
+// The app's "Spinner" icon.
+const spinner =
+  '<svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M12 3V6M12 18V21M21 12L18 12M6 12L3 12M18.3635 5.63672L16.2422 7.75804M7.75804 16.2422L5.63672 18.3635M18.3635 18.3635L16.2422 16.2422M7.75804 7.75804L5.63672 5.63672"/></svg>';
 
 // The functions below run in the browser: page() sends their text.
 function tools() {
@@ -122,18 +129,24 @@ function tools() {
       return { error: "Unavailable" };
     }
   }
-  function card(title, note) {
+  function only(...nodes) {
     $("team")?.remove();
     $("card").hidden = false;
-    $("rest").replaceChildren(el("h1", { textContent: title }), el("p", { textContent: note }));
+    $("rest").replaceChildren(...nodes);
+  }
+  function card(title, note) {
+    only(el("h1", {}, title), el("p", {}, note));
   }
   function update() {
     card("1ma is updating", "Try again in a few minutes.");
   }
-  return { $, el, post, card, update, failed, updating };
+  function turn(button) {
+    button.prepend($("spinner").content.cloneNode(true));
+  }
+  return { $, el, post, only, card, update, turn, failed, updating };
 }
 
-function join({ $, post, card, update, failed, updating }) {
+function join({ $, post, card, update, turn, failed, updating }) {
   // The token stays in the address, so the page can be opened again until it is used.
   const invite = location.hash.slice(1);
   // Another link pasted into the same tab changes nothing else.
@@ -144,21 +157,26 @@ function join({ $, post, card, update, failed, updating }) {
   $("open").onclick = async () => {
     $("open").disabled = true;
     $("error").hidden = true;
+    $("card").ariaBusy = true;
+    turn($("open"));
     const reply = await post({ invite });
     if (reply.url) return location.replace(reply.url);
+    $("card").ariaBusy = false;
     if (reply.error === "Denied") return dead();
     if (reply.error === updating) return update();
     if (reply.error === "Try again in a minute")
       return card("Your 1ma is starting", "Try again in a minute.");
     $("open").disabled = false;
+    $("open").firstChild.remove();
     $("error").textContent = failed;
     $("error").hidden = false;
   };
 }
 
-function team({ $, el, post, card, update, failed, updating }) {
+function team({ $, el, post, only, card, update, turn, failed, updating }) {
   let data;
   let busy = false;
+  let pressed;
   let replacing = false;
   // One message at a time, beside what it is about.
   let error = {};
@@ -176,33 +194,38 @@ function team({ $, el, post, card, update, failed, updating }) {
 
   async function load() {
     const reply = await post({ verb: "list" });
-    if (reply.error === "Denied") {
-      dialog.close();
-      card("You’re signed out", "Ask 1ma for a new link.");
-      return false;
+    if (!reply.error) {
+      data = reply;
+      return true;
     }
-    if (!reply.error) data = reply;
-    else if (!data) {
-      if (reply.error === updating) update();
-      else {
-        $("card").hidden = false;
-        $("rest").replaceChildren(el("p", { className: "error", role: "alert" }, failed));
-      }
-      return false;
-    }
-    return true;
+    // What was read earlier may no longer be so.
+    dialog.close();
+    if (reply.error === "Denied") card("You’re signed out", "Ask 1ma for a new link.");
+    else if (reply.error === updating) update();
+    else only(el("p", { className: "error", role: "alert" }, failed));
+    return false;
   }
-  async function act(where, body) {
-    busy = true;
-    error = {};
-    draw();
+  // Nothing is drawn anew here, so the pressed button stays.
+  function wait(now) {
+    busy = now;
+    $("team").ariaBusy = now;
+    for (const node of document.querySelectorAll("button, input")) node.disabled = now;
+  }
+  async function act(where, body, done) {
+    for (const line of document.querySelectorAll("#team [role=alert]")) line.remove();
+    wait(true);
+    turn(pressed);
     const reply = await post(body);
+    if (!reply.error) done?.();
     // The list also shows what a failed operation has already done. After a new
     // link for themselves the administrator is signed out, but sees the link first.
     const there = reply.invite || reply.url || (await load());
-    busy = false;
-    if (reply.error) error = { where, text: say(reply) };
-    if (there) draw();
+    error = reply.error ? { where, text: say(reply) } : {};
+    if (there) {
+      wait(false);
+      document.querySelector(".spin").remove();
+      draw();
+    }
     return reply;
   }
   async function make(where, name, body) {
@@ -228,22 +251,26 @@ function team({ $, el, post, card, update, failed, updating }) {
         ? `Removed. Erased in ${days} ${days === 1 ? "day" : "days"}`
         : invited && "Invited";
     const link = (where) => make(where, name, { verb: "link", slug });
+    const question = () =>
+      ask(
+        `New link for ${name}?`,
+        `${name} will be signed out on every device.`,
+        "New link",
+        "",
+        link,
+      );
     return row(
       name,
       [...(note ? [el("p", {}, note)] : []), ...problem(slug)],
       removed ? "removed" : "",
       button(
         "New link",
-        () =>
-          !admin && (invited || removed)
-            ? link(slug)
-            : ask(
-                `New link for ${name}?`,
-                `${name} will be signed out on every device.`,
-                "New link",
-                "",
-                link,
-              ),
+        async () => {
+          if (admin || !invited) return question();
+          // The helper makes it only while nobody has signed in since the list was read.
+          const reply = await make(slug, name, { verb: "link", slug, invited });
+          if (reply.error === "Signed in" && $("team")) question();
+        },
         "outline small",
       ),
       ...(admin || removed
@@ -278,7 +305,7 @@ function team({ $, el, post, card, update, failed, updating }) {
       $("saved").replaceChildren(
         row(
           key.provider,
-          red ? [el("p", { className: "error" }, red)] : [],
+          [red ? el("p", { className: "error" }, red) : el("p", {}, "Connected")],
           "",
           button(
             "Replace",
@@ -294,7 +321,6 @@ function team({ $, el, post, card, update, failed, updating }) {
       $("key").placeholder = key.provider + " API key";
       $("key").ariaLabel = key.provider + " API key";
     }
-    for (const node of document.querySelectorAll("button, input")) node.disabled = busy;
     $("open-error").replaceChildren(...problem("open"));
     $("invite-error").replaceChildren(...problem("add"));
     $("dialog-error")?.replaceChildren(...problem("dialog"));
@@ -366,6 +392,7 @@ function team({ $, el, post, card, update, failed, updating }) {
     dialog.oncancel = (event) => busy && event.preventDefault();
   });
   dialog.oncancel = (event) => busy && event.preventDefault();
+  $("team").addEventListener("click", ({ target }) => (pressed = target), true);
   $("enter").onclick = async () => {
     const reply = await act("open", { verb: "open" });
     if (reply.url) location.assign(reply.url);
@@ -375,15 +402,14 @@ function team({ $, el, post, card, update, failed, updating }) {
     const name = $("name").value.trim();
     if (name && !busy) make("add", name, { verb: "add", name });
   };
-  $("model").onsubmit = async (event) => {
+  $("model").onsubmit = (event) => {
     event.preventDefault();
     const key = $("key").value.trim();
     if (!key || busy) return;
-    const reply = await act("key", { verb: "key", key });
-    if (reply.error) return;
-    $("key").value = "";
-    replacing = false;
-    draw();
+    act("key", { verb: "key", key }, () => {
+      $("key").value = "";
+      replacing = false;
+    });
   };
   load().then((there) => there && draw());
 }
@@ -415,6 +441,11 @@ export function page(name, company) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>1ma</title>
 <style nonce="${nonce}">${style}</style>
 ${card}${name === "team" ? list : ""}
-${run ? `<script nonce="${nonce}">(${run})((${tools})())</script>` : ""}</html>`,
+${
+  run
+    ? `<template id="spinner">${spinner}</template>
+<script nonce="${nonce}">(${run})((${tools})())</script>`
+    : ""
+}</html>`,
   };
 }

@@ -104,7 +104,7 @@ test("only a small JSON request from the company's own page reaches the helper",
 });
 
 test("a link or a session of another form does not reach the helper", async () => {
-  for (const invite of [undefined, "", token + "a", token.toUpperCase(), { a: 1 }]) {
+  for (const invite of [undefined, "", token + "a", token.toUpperCase(), [token]]) {
     const { reply } = await post("/join", { invite });
     assert.deepEqual([reply, calls], [{ error: "Denied" }, []], JSON.stringify(invite));
   }
@@ -117,6 +117,36 @@ test("a link or a session of another form does not reach the helper", async () =
     assert.deepEqual([reply, calls], [{ error: "Denied" }, []], verb);
   }
 });
+
+const bounded = { timeout: 10000 };
+test(
+  "a field that is no text is a wrong one, and a failing request fails alone",
+  bounded,
+  async () => {
+    const held = Promise.withResolvers();
+    helper = () => held.promise;
+    calls = [];
+    const body = JSON.stringify({ verb: "remove", slug: "person00" });
+    const waiting = send("POST", "/team", body, good);
+    while (!calls.length) await new Promise((resolve) => setTimeout(resolve, 5));
+    for (const value of [null, 1, true, [], ["list"], {}, { toString: 1, valueOf: 1 }]) {
+      const bodies = [{ verb: value }];
+      for (const name of ["slug", "name", "key"]) bodies.push({ verb: "link", [name]: value });
+      for (const [url, body] of [
+        ["/join", { invite: value }],
+        ...bodies.map((b) => ["/team", b]),
+      ]) {
+        const { status, reply } = await post(url, body);
+        const what = url + " " + JSON.stringify(body);
+        assert.deepEqual([status, reply, calls], [400, { error: "Denied" }, []], what);
+      }
+    }
+    helper = () => null;
+    await assert.rejects(post("/team", { verb: "list" }));
+    held.resolve({});
+    assert.equal((await waiting).status, 200);
+  },
+);
 
 test("a link leads a person to their 1ma and the administrator to Team", async () => {
   helper = () => ({ slug: "person00", code: "AB CD" });
@@ -134,7 +164,14 @@ test("a link leads a person to their 1ma and the administrator to Team", async (
 });
 
 test("each button asks the helper for its own operation and nothing else", async () => {
-  const extra = { slug: "person00", name: "Example", key: "vendor-key", root: true, invite: token };
+  const extra = {
+    slug: "person00",
+    name: "Example",
+    key: "vendor-key",
+    invited: true,
+    root: true,
+    invite: token,
+  };
   helper = ({ verb }) =>
     ({ open: { slug: "admin000", code: "ABCD" }, list: { admin: null, people: [], key: null } })[
       verb
@@ -143,13 +180,15 @@ test("each button asks the helper for its own operation and nothing else", async
     ["list", {}, { people: [], key: null }],
     ["open", {}, { url: "https://admin000.team.example/pair#code=ABCD" }],
     ["add", { name: "Example" }, { invite: `${origin}/join#${token}` }],
-    ["link", { slug: "person00" }, { invite: `${origin}/join#${token}` }],
+    ["link", { slug: "person00", invited: true }, { invite: `${origin}/join#${token}` }],
     ["remove", { slug: "person00" }, {}],
     ["key", { key: "vendor-key" }, {}],
   ]) {
     const { reply } = await post("/team", { ...extra, verb });
     assert.deepEqual([calls, reply], [[{ verb, session, ...fields }], answer], verb);
   }
+  await post("/team", { verb: "link", slug: "person00" });
+  assert.deepEqual(calls, [{ verb: "link", session, slug: "person00", invited: false }]);
 });
 
 test("the page gets the people it shows, the administrator first and the removed last", async () => {

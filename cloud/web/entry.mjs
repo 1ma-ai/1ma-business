@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { connect } from "node:net";
 import { page } from "./page.mjs";
 
-const token = /^[a-f0-9]{64}$/;
+const isToken = (value) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 const cookie = "__Host-team";
 // Each request to the helper starts a process of its own.
 const most = 8;
@@ -62,18 +62,21 @@ export function entry({ host, company, helper = ask }) {
     }
   }
   async function join({ invite }) {
-    if (!token.test(invite)) return { error: "Denied" };
+    if (!isToken(invite)) return { error: "Denied" };
     const reply = await call({ verb: "redeem", invite });
     if (reply.error) return reply;
     return reply.session ? { url: "/team", session: reply.session } : { url: inside(reply) };
   }
-  async function team({ verb, slug, name, key }, session) {
-    if (!session) return { error: "Denied" };
+  async function team({ verb, slug, name, key, invited }, session) {
+    const text = [verb, slug, name, key].every(
+      (field) => field === undefined || typeof field === "string",
+    );
+    if (!session || !text) return { error: "Denied" };
     const fields = {
       list: {},
       open: {},
       add: { name },
-      link: { slug },
+      link: { slug, invited: invited === true },
       remove: { slug },
       key: { key },
     };
@@ -85,7 +88,7 @@ export function entry({ host, company, helper = ask }) {
     return reply.invite ? { invite: joined(reply.invite) } : {};
   }
 
-  return createServer({ requestTimeout: 15000, headersTimeout: 10000 }, async (req, res) => {
+  async function answer(req, res) {
     const send = (status, body = "", headers = {}) => {
       res.writeHead(status, {
         "cache-control": "no-store",
@@ -127,14 +130,18 @@ export function entry({ host, company, helper = ask }) {
       ?.slice(cookie.length + 1);
     const { session: fresh, ...reply } = await (path === "/join"
       ? join(body ?? {})
-      : team(body ?? {}, token.test(session) && session));
+      : team(body ?? {}, isToken(session) && session));
     send(reply.error ? 400 : 200, JSON.stringify(reply), {
       "content-type": "application/json",
       ...(fresh && {
         "set-cookie": `${cookie}=${fresh}; Max-Age=2592000; Path=/; Secure; HttpOnly; SameSite=Strict`,
       }),
     });
-  });
+  }
+  return createServer({ requestTimeout: 15000, headersTimeout: 10000 }, (req, res) =>
+    // Whatever fails here is the failure of this one request.
+    answer(req, res).catch(() => res.destroy()),
+  );
 }
 
 if (import.meta.main) {
