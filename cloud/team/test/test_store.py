@@ -620,44 +620,79 @@ class Kill(Base):
             shutil.rmtree(self.folder / name)
         print(f"publish: killed at each of {step - 1} steps")
 
-    def test_a_tree_is_a_directory_of_its_own(self):
-        """Else the start would clean one tree in another. It refuses, and nothing in either has changed."""
-        real = Path.lstat
+    def test_every_tree_is_its_own(self):
+        """No link and no mount at any depth. Else the start refuses, and nothing at all has changed."""
 
         def seen(root):
+            """Every place by itself: its kind and mode, which one it is, and what it holds."""
             return {
-                str(path): (real(path).st_mode, path.read_bytes() if path.is_file() else os.readlink(path) if path.is_symlink() else None)
-                for path in root.rglob("*") if not path.name.startswith("journal")
+                str(path): (
+                    path.lstat().st_mode, path.lstat().st_ino,
+                    os.readlink(path) if path.is_symlink() else path.read_bytes() if path.is_file() else None,
+                )
+                for path in (root, *root.rglob("*"))
             }
 
-        for tree, other in itertools.permutations(("files", "text", "versions", "incoming"), 2):
-            for how in ("link", "mount"):
-                name = f"{how} {tree} {other}"
-                store = self.make(name)
-                self.save(store, "notes.txt")
-                self.save(store, "a.docx")
-                self.fill(store)
-                store.db.close()
-                place, target = self.folder / name / tree, self.folder / name / other
-                (self.folder / name / "incoming/left").mkdir()
-                for folder in (place, target):
-                    folder.chmod(0o711)
-                if how == "link":
-                    place.rename(place.with_name("away"))
-                    place.symlink_to(target)
-                before = seen(self.folder / name)
-                # A directory that is mounted in a second place is the same one in both.
-                same = lambda path: real(target if how == "mount" and path == place else path)
-                with self.subTest(name):
-                    try:
-                        with patch.object(Path, "lstat", same):
-                            self.make(name)
-                        said = "started"
-                    except OSError as error:
-                        said = str(error)
-                    self.assertEqual(seen(self.folder / name), before, said)
-                    named = (tree,) if how == "link" else (tree, other)
-                    self.assertIn(said, [f"{one} is not a directory of its own" for one in named])
+        def link(place, target):
+            return lambda root: ((root / place).rename(root / "away"), (root / place).symlink_to(target))
+
+        trees = ("files", "text", "versions", "incoming")
+        # What is done to the company, where another place is mounted, and the tree that is named.
+        cases = [(link(tree, other), None, tree) for tree, other in itertools.permutations(trees, 2)]
+        cases += [(None, tree, tree) for tree in trees]
+        cases += [
+            (link("text/b.docx", "../files"), None, "text"),
+            (link("text/b.docx", "../files/A"), None, "text"),
+            (link("text/A/B", "../../files/A/B"), None, "text"),
+            (link("text/A/B/C/a.docx", "../../../../files"), None, "text"),
+            (link("text/b.docx/text.txt", "../../files/text.txt"), None, "text"),
+            (link("text/A", "../files/A"), None, "text"),
+            (link("files/A", "../versions"), None, "files"),
+            (link("files/A/B", "../../versions"), None, "files"),
+            (link("files/text.txt", "../journal.sqlite"), None, "files"),
+            (lambda root: (root / "incoming/left").symlink_to("../files"), None, "incoming"),
+            (lambda root: (root / "versions/more").symlink_to("../files"), None, "versions"),
+            (lambda root: os.mkfifo(root / "text/A/pipe"), None, "text"),
+            (None, "text/b.docx", "text"),
+            (None, "text/A/B/C", "text"),
+            (None, "text/b.docx/text.txt", "text"),
+            (None, "files/A/a folder", "files"),
+        ]
+        for number, (change, mounted, tree) in enumerate(cases):
+            store = self.make(f"own {number}")
+            for path in ("text.txt", "b.docx", "A/text.txt", "A/B/text.txt", "A/B/C/a.docx", "A/a folder/notes.txt"):
+                self.save(store, path, b"a note")
+            self.fill(store)
+            store.db.execute("DELETE FROM rights")
+            store.db.close()
+            root = self.folder / f"own {number}"
+            for folder in trees:
+                (root / folder).chmod(0o711)
+            if change:
+                change(root)
+            mounts = self.folder / "mounts"
+            places = [root, root / "files.old", *([root / mounted] if mounted else [])]
+            lines = (str(place.resolve()).replace(" ", "\\040") for place in places)
+            mounts.write_text("".join(f"30 24 8:1 /x {line} rw - xfs /dev/x rw\n" for line in lines))
+            before = seen(root)
+            with self.subTest(f"{number}: {mounted or [str(p.relative_to(root)) for p in root.rglob('*') if p.is_symlink()]}"):
+                try:
+                    with patch.object(module, "MOUNTS", mounts, create=True):
+                        self.make(root.name)
+                    said = "started"
+                except OSError as error:
+                    said = str(error)
+                self.assertEqual(seen(root), before, said)
+                self.assertTrue(said.startswith(f"{tree} is not a tree of its own"), said)
+
+    def test_a_tree_of_its_own_is_accepted(self):
+        """The company itself may be mounted, and so may what lies beside its trees."""
+        store = self.make()
+        self.save(store, "A/a.docx")
+        mounts = self.folder / "mounts"
+        mounts.write_text("".join(f"30 24 8:1 / {self.folder.resolve()}/{place} rw - xfs /dev/x rw\n" for place in ("company", "company/text2", "company/files.old")))
+        with patch.object(module, "MOUNTS", mounts):
+            self.agree(self.make())
 
     def test_the_start_at_every_step(self):
         """Copies are missing, too many and old, and a folder has to be closed."""

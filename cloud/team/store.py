@@ -10,14 +10,15 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import secrets
 import shutil
 import sqlite3
-import stat
+import sys
 import threading
 import unicodedata
 from collections import namedtuple
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -26,6 +27,8 @@ import names
 from names import Refused
 
 ROOT = "root"
+# Every mount the service sees, one in a line. Other systems, where only the tests run, have no such list.
+MOUNTS = "/proc/self/mountinfo" if sys.platform == "linux" else os.devnull
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS item (
   id TEXT PRIMARY KEY, folder INTEGER NOT NULL, parent TEXT NOT NULL, name TEXT NOT NULL,
@@ -153,6 +156,31 @@ def sync(folder):
         os.close(fd)
 
 
+def is_its_own(tree):
+    """Whether it is made of directories and plain files alone, without a link or a mount: no path in it leads out."""
+    real = f"{tree.parent.resolve()}/{tree.name}/"
+    with open(MOUNTS, encoding="utf-8", errors="surrogateescape") as mounts:
+        for line in mounts:
+            # A space and the like stand there as three digits.
+            place = re.sub(r"\\(\d{3})", lambda sign: chr(int(sign[1], 8)), line.split(" ")[4])
+            if f"{place}/".startswith(real):
+                return False
+    if tree.is_symlink():
+        return False
+    folders = [tree]
+    try:
+        while folders:
+            with os.scandir(folders.pop()) as found:
+                for one in found:
+                    if one.is_dir(follow_symlinks=False):
+                        folders.append(one.path)
+                    elif not one.is_file(follow_symlinks=False):
+                        return False
+    except OSError:  # its text would name a file in the log
+        return False
+    return True
+
+
 def is_full(error):
     if isinstance(error, sqlite3.Error):
         return getattr(error, "sqlite_errorcode", 0) & 0xFF == sqlite3.SQLITE_FULL
@@ -172,16 +200,13 @@ class Store:
         self.coming = [0, 0]
         # Set when a file may wait for its copy.
         self.news = threading.Event()
-        trees, seen = ((self.files, 0o750), (self.text, 0o750), (self.versions, 0o700), (self.incoming, 0o700)), set()
-        # Before anything is changed or removed: what is cleaned in one tree is never the contents of another.
+        trees = ((self.files, 0o750), (self.text, 0o750), (self.versions, 0o700), (self.incoming, 0o700))
+        # Before anything is changed: what is read, cleaned, written or closed below lies in its own tree.
         for folder, _ in trees:
-            with suppress(FileExistsError):
-                folder.mkdir()
-            found = folder.lstat()
-            if not stat.S_ISDIR(found.st_mode) or (found.st_dev, found.st_ino) in seen:
-                raise NotADirectoryError(f"{folder.name} is not a directory of its own")
-            seen.add((found.st_dev, found.st_ino))
+            if os.path.lexists(folder) and not is_its_own(folder):
+                raise NotADirectoryError(f"{folder.name} is not a tree of its own: a link, a mount or an unreadable place")
         for folder, mode in trees:
+            folder.mkdir(exist_ok=True)
             folder.chmod(mode)
         self.db = sqlite3.connect(root / "journal.sqlite", isolation_level=None, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
