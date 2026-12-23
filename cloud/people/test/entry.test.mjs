@@ -18,9 +18,9 @@ const path = join(folder, "entry.sock");
 const server = entry({
   host: "team.example",
   company: 'A<b>"&',
-  helper: async (req) => {
+  helper: async (req, sender) => {
     calls.push(req);
-    return helper(req);
+    return helper(req, sender);
   },
 });
 await new Promise((resolve) => server.listen(path, resolve));
@@ -168,7 +168,7 @@ test("each button asks the helper for its own operation and nothing else", async
     slug: "person00",
     name: "Example",
     key: "vendor-key",
-    invited: true,
+    standing: "removed",
     root: true,
     invite: token,
   };
@@ -180,20 +180,30 @@ test("each button asks the helper for its own operation and nothing else", async
     ["list", {}, { people: [], key: null }],
     ["open", {}, { url: "https://admin000.team.example/pair#code=ABCD" }],
     ["add", { name: "Example" }, { invite: `${origin}/join#${token}` }],
-    ["link", { slug: "person00", invited: true }, { invite: `${origin}/join#${token}` }],
+    ["link", { slug: "person00", standing: "removed" }, { invite: `${origin}/join#${token}` }],
     ["remove", { slug: "person00" }, {}],
     ["key", { key: "vendor-key" }, {}],
   ]) {
     const { reply } = await post("/team", { ...extra, verb });
     assert.deepEqual([calls, reply], [[{ verb, session, ...fields }], answer], verb);
   }
-  await post("/team", { verb: "link", slug: "person00" });
-  assert.deepEqual(calls, [{ verb: "link", session, slug: "person00", invited: false }]);
+});
+
+test("a new link says which row it is about", async () => {
+  helper = () => ({ slug: "person00", invite: token });
+  for (const standing of [undefined, null, true, "", "active", ["joined"], { joined: 1 }]) {
+    const { status, reply } = await post("/team", { verb: "link", slug: "person00", standing });
+    assert.deepEqual([status, reply, calls], [400, { error: "Denied" }, []], String(standing));
+  }
+  for (const standing of ["invited", "joined", "removed"]) {
+    await post("/team", { verb: "link", slug: "person00", standing });
+    assert.deepEqual(calls, [{ verb: "link", session, slug: "person00", standing }]);
+  }
 });
 
 test("the page gets the people it shows, the administrator first and the removed last", async () => {
   const now = Date.now();
-  const left = (eraseAt) => ({ state: "removed", removedAt: 1, eraseAt, invited: true });
+  const left = (eraseAt) => ({ state: "removed", removedAt: 1, eraseAt, standing: "removed" });
   const key = { provider: "Example", connected: true, lastRefused: false, limitReached: false };
   helper = () => ({
     admin: "admin000",
@@ -202,20 +212,20 @@ test("the page gets the people it shows, the administrator first and the removed
       { slug: "gone0000", n: 1, name: "Last day", ...left(now + day / 2) },
       { slug: "gone0001", n: 2, name: "Just removed", ...left(now + 30 * day) },
       { slug: "gone0002", n: 3, name: "Due", ...left(now - 1) },
-      { slug: "gone0003", n: 4, state: "erasing", eraseAt: now - 1, invited: true },
-      { slug: "gone0004", n: 5, state: "erased", eraseAt: now - 1, invited: true },
-      { slug: "person00", n: 6, name: "One", state: "active", signedInAt: 5, invited: false },
-      { slug: "admin000", n: 7, name: "Boss", state: "active", signedInAt: 5, invited: false },
+      { slug: "gone0003", n: 4, state: "erasing", eraseAt: now - 1, standing: "invited" },
+      { slug: "gone0004", n: 5, state: "erased", eraseAt: now - 1, standing: "invited" },
+      { slug: "person00", n: 6, name: "One", state: "active", signedInAt: 5, standing: "joined" },
+      { slug: "admin000", n: 7, name: "Boss", state: "active", signedInAt: 5, standing: "joined" },
     ],
   });
   const { reply } = await post("/team", { verb: "list" });
   assert.deepEqual(reply, {
     key,
     people: [
-      { slug: "admin000", name: "Boss", admin: true, invited: false },
-      { slug: "person00", name: "One", admin: false, invited: false },
-      { slug: "gone0000", name: "Last day", admin: false, invited: true, days: 1 },
-      { slug: "gone0001", name: "Just removed", admin: false, invited: true, days: 30 },
+      { slug: "admin000", name: "Boss", admin: true, standing: "joined" },
+      { slug: "person00", name: "One", admin: false, standing: "joined" },
+      { slug: "gone0000", name: "Last day", admin: false, standing: "removed", days: 1 },
+      { slug: "gone0001", name: "Just removed", admin: false, standing: "removed", days: 30 },
     ],
   });
 });
@@ -244,8 +254,48 @@ test("no more than eight requests are with the helper at once", async () => {
   assert.equal((await send("POST", "/team", body, good)).status, 200);
 });
 
+test("a request that is left ends its input, and its place is free when the helper ends", async () => {
+  const socket = join(folder, "left.sock");
+  const clients = [];
+  // As the helper: it ends when its input does, unless the operation has begun.
+  const people = createServer({ allowHalfOpen: true }, (client) => {
+    clients.push(client.on("data", () => {}));
+    client.gone = new Promise((resolve) => client.on("end", resolve));
+  });
+  await new Promise((resolve) => people.listen(socket, resolve));
+  helper = (req, sender) => ask(req, sender, socket);
+  const body = JSON.stringify({ verb: "open" });
+  const waiting = Array.from({ length: 8 }, () => {
+    const options = {
+      socketPath: path,
+      method: "POST",
+      path: "/team",
+      agent: false,
+      headers: good,
+    };
+    const req = http.request(options).on("error", () => {});
+    req.end(body);
+    return req;
+  });
+  while (clients.length < 8) await new Promise((resolve) => setTimeout(resolve, 5));
+  waiting[0].destroy();
+  const left = await Promise.race(clients.map((client) => client.gone.then(() => client)));
+  // Its operation has begun: the process is still there, and so is its place.
+  assert.equal((await send("POST", "/team", body, good)).text, '{"error":"Unavailable"}');
+  left.end();
+  await new Promise((resolve) => left.on("close", () => setTimeout(resolve, 20)));
+  const next = send("POST", "/team", body, good);
+  while (clients.length < 9) await new Promise((resolve) => setTimeout(resolve, 5));
+  clients[8].end('{"slug":"admin000","code":"ABCD"}\n');
+  assert.equal((await next).status, 200);
+  for (const req of waiting) req.destroy();
+  for (const client of clients) client.end();
+  await new Promise((resolve) => people.close(resolve));
+});
+
 test("one line goes to the helper's socket and one comes back", async () => {
   const socket = join(folder, "helper.sock");
+  const { signal } = new AbortController();
   let answer = '{"slug":"person00"}\n';
   let got = "";
   const people = createServer((client) =>
@@ -255,10 +305,10 @@ test("one line goes to the helper's socket and one comes back", async () => {
     }),
   );
   await new Promise((resolve) => people.listen(socket, resolve));
-  assert.deepEqual(await ask({ verb: "list" }, socket), { slug: "person00" });
+  assert.deepEqual(await ask({ verb: "list" }, signal, socket), { slug: "person00" });
   assert.equal(got, '{"verb":"list"}\n');
   answer = "";
-  await assert.rejects(ask({ verb: "list" }, socket));
+  await assert.rejects(ask({ verb: "list" }, signal, socket));
   await new Promise((resolve) => people.close(resolve));
-  await assert.rejects(ask({ verb: "list" }, socket));
+  await assert.rejects(ask({ verb: "list" }, signal, socket));
 });

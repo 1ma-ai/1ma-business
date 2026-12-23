@@ -28,7 +28,7 @@ const failed = "Couldn’t do that. Try again.";
 const ended = /<h1>Your access has ended<\/h1>/;
 
 export async function pages({
-  proof,
+  proof: prove,
   until,
   people,
   access,
@@ -42,7 +42,22 @@ export async function pages({
   slug,
 }) {
   const origin = "https://" + host;
-  const newProfile = () => browser.newContext({ ignoreHTTPSErrors: true });
+  // No proof passes over an error in the pages' own script.
+  let errors = [];
+  const proof = (name, action) =>
+    prove(name, async () => {
+      errors = [];
+      await action();
+      assert.deepEqual(errors, []);
+    });
+  async function newProfile() {
+    const profile = await browser.newContext({ ignoreHTTPSErrors: true });
+    profile.on("weberror", (event) => {
+      const url = event.page()?.url() ?? "";
+      if (url.startsWith(origin + "/")) errors.push(event.error().stack);
+    });
+    return profile;
+  }
   const press = (scope, name) => scope.getByRole("button", { name, exact: true }).click();
   const see = (scope, text) =>
     scope.getByText(text, { exact: true }).first().waitFor({ timeout: 60000 });
@@ -68,6 +83,35 @@ export async function pages({
     return async () => {
       holder.kill();
       await once(holder, "close");
+    };
+  }
+
+  // So many requests are waiting for their turn. Without one, pgrep ends as failed.
+  const waiting = (count, ms = 10000) =>
+    until("line of " + count, ms, async () => {
+      const { stdout } = await run("pgrep", ["-fc", "^flock -w "]).catch((error) => error);
+      return Number(stdout) === count;
+    });
+  const idle = () =>
+    until("end of the helper", 60000, async () => {
+      const units = systemctl("list-units", "--plain", "--no-legend", "1ma-people@*");
+      return !units.includes("running");
+    });
+  const holds = (who) => who in JSON.parse(readFileSync(links, "utf8")).invites;
+  // The page's next request of this kind waits until it is let go or refused.
+  async function gate(page, verb) {
+    const [arrived, opened] = [Promise.withResolvers(), Promise.withResolvers()];
+    async function stop(route) {
+      if (route.request().postDataJSON()?.verb !== verb) return route.fallback();
+      await page.unroute("**/team", stop);
+      arrived.resolve();
+      return (await opened.promise) ? route.continue() : route.abort();
+    }
+    await page.route("**/team", stop);
+    return {
+      arrived: arrived.promise,
+      open: () => opened.resolve(true),
+      refuse: () => opened.resolve(),
     };
   }
 
@@ -367,9 +411,8 @@ export async function pages({
         ...["people", "backup", "staging", "web"].map((name) => "/var/lib/1ma-" + name),
       ];
       for (const folder of folders) assert.ok(existsSync(folder), folder);
-      // netns: handles of network namespaces, which have nothing to read.
       const search = run("grep", [
-        ..."-rlF -D skip --exclude=homes.img --exclude-dir=netns -f -".split(" "),
+        ..."-rlF -D skip --exclude=homes.img -f -".split(" "),
         ...folders,
       ]);
       search.child.stdin.end(secrets.join("\n"));
@@ -378,9 +421,13 @@ export async function pages({
       places.push(...stdout.split("\n").filter(Boolean));
       const unread = stderr.split("\n").filter(Boolean);
       // A file of a running system can go between the look into a folder and the reading.
-      const gone = unread.filter((line) => line.endsWith(": No such file or directory"));
-      assert.deepEqual([places, unread], [[], gone]);
-      assert.ok([0, 1].includes(code) || (code === 2 && gone.length), "no search: " + code);
+      // The handles of network namespaces in /run/netns have nothing to read.
+      const known = unread.filter(
+        (line) =>
+          line.endsWith(": No such file or directory") || line.startsWith("grep: /run/netns/"),
+      );
+      assert.deepEqual([places, unread], [[], known]);
+      assert.ok([0, 1].includes(code) || (code === 2 && known.length), "no search: " + code);
     },
   );
 
@@ -437,6 +484,178 @@ export async function pages({
     await see(row(page, "Olga"), "Removed. Erased in 30 days");
     await renew(page, "Olga");
     assert.ok(await allowed(olga, cookie), "signed out before the question");
+  });
+
+  await proof("a new link that waited is only for the person as listed", async () => {
+    const olga = colleague();
+    const { invite } = await people({ verb: "link", slug: olga, session: await administrator() });
+    const [page, other] = [await team(), await team()];
+    async function overtaken(scope) {
+      const release = await hold(links + ".lock");
+      try {
+        await press(scope, "New link");
+        await waiting(1);
+        await other.reload();
+        await press(row(other, "Olga"), "Remove");
+        await press(dialogOf(other), "Remove");
+        await see(row(other, "Olga"), "Removed. Erased in 30 days");
+      } finally {
+        await release();
+      }
+      await see(row(page, "Olga"), "Removed. Erased in 30 days");
+      await see(row(page, "Olga"), failed);
+      assert.equal(await dialogOf(page).count(), 0);
+      await idle();
+      assert.deepEqual([entries()[olga].state, holds(olga)], ["removed", false]);
+    }
+    await see(row(page, "Olga"), "Invited");
+    await overtaken(row(page, "Olga"));
+    await refused(invite);
+    // Only the removed row brings them back.
+    await press(row(page, "Olga"), "New link");
+    await inside(await open(await shown(page, "Olga")), olga);
+    await press(dialogOf(page), "Done");
+    await page.reload();
+    await renew(page, "Olga");
+    await overtaken(dialogOf(page));
+  });
+
+  await proof("a request whose sender has gone while it waited is not carried out", async () => {
+    const olga = colleague();
+    const { invite: link } = await people({
+      verb: "link",
+      slug: olga,
+      session: await administrator(),
+    });
+    const theirs = await open(link, { press: false });
+    const [inviting, renewing] = [await team(), await team()];
+    await renew(renewing, "Boss");
+    const name = guest();
+    // Each page is closed while its request waits.
+    async function leave(...tabs) {
+      const release = await hold(links + ".lock");
+      try {
+        for (const [n, [, send]] of tabs.entries()) {
+          await send();
+          await waiting(n + 1);
+        }
+        for (const [page] of tabs) await page.context().close();
+        return await waiting(0).then(
+          () => true,
+          () => false,
+        );
+      } finally {
+        await release();
+        await idle();
+      }
+    }
+    const free = [
+      await leave([theirs, () => press(theirs, "Open")], [inviting, () => invite(inviting, name)]),
+      await leave([renewing, () => press(dialogOf(renewing), "New link")]),
+    ];
+    const names = Object.values(entries()).filter((person) => person.name === name);
+    const list = await ask(cookieOf(session), { verb: "list" });
+    assert.deepEqual(
+      { free, link: holds(olga), invited: names.length, session: list.error ?? "good" },
+      { free: [true, true], link: true, invited: 0, session: "good" },
+    );
+    await inside(await open(link), olga);
+    const page = await team();
+    await invite(page, name);
+    await shown(page, name);
+    await press(dialogOf(page), "Done");
+    assert.equal(await row(page, name).count(), 1);
+    await people({ verb: "remove", slug: named(name), session });
+  });
+
+  await proof("a connection that is lost without a word ends the wait too", async () => {
+    const olga = colleague();
+    const { invite } = await people({ verb: "link", slug: olga, session: await administrator() });
+    const page = await open(invite, { press: false });
+    const release = await hold(links + ".lock");
+    try {
+      await press(page, "Open");
+      await waiting(1);
+      const chain = 'chain input { type filter hook input priority 0; iifname "browser" drop; }';
+      execFileSync("nft", [`table inet drill { ${chain} }`]);
+      // After 95 seconds the wait would end by itself.
+      await waiting(0, 80000);
+    } finally {
+      await run("nft", ["delete table inet drill"]).catch(() => {});
+      await release();
+    }
+    assert.ok(holds(olga), "the link is used up");
+    await page.context().close();
+    await inside(await open(invite), olga);
+  });
+
+  await proof("what has been done is shown, whatever the page did meanwhile", async () => {
+    const olga = colleague();
+    await people({ verb: "link", slug: olga, session: await administrator() });
+    const page = await team();
+    const asked = [];
+    page.on("request", (req) => req.method() === "POST" && asked.push(req.postDataJSON().verb));
+    // A press that does not wait for the button, as a finger does not.
+    const now = (target) => target.evaluate((node) => node.click());
+    const linkOf = (name) => row(page, name).getByRole("button", { name: "New link", exact: true });
+    const closed = () =>
+      until("end of the dialog", 5000, async () => !(await dialogOf(page).count()));
+
+    // While the list is read after Done, nothing starts.
+    await press(row(page, "Olga"), "New link");
+    await shown(page, "Olga");
+    let list = await gate(page, "list");
+    await press(dialogOf(page), "Done");
+    await list.arrived;
+    asked.length = 0;
+    await now(linkOf("Olga"));
+    await page.waitForTimeout(500);
+    assert.deepEqual(asked, []);
+    list.open();
+    await press(row(page, "Olga"), "New link");
+    await shown(page, "Olga");
+    await press(dialogOf(page), "Done");
+    await until("list", 10000, async () => !(await linkOf("Olga").isDisabled()));
+    assert.equal(await dialogOf(page).count(), 0, "the link comes twice");
+
+    // Escape closes a dialog the second time, even while its operation runs.
+    await press(row(page, "Olga"), "New link");
+    await inside(await open(await shown(page, "Olga")), olga);
+    await press(dialogOf(page), "Done");
+    await page.reload();
+    for (const [verb, start] of [
+      ["link", () => renew(page, "Olga")],
+      ["remove", () => press(row(page, "Olga"), "Remove")],
+    ]) {
+      const running = await gate(page, verb);
+      await start();
+      await press(dialogOf(page), verb === "link" ? "New link" : "Remove");
+      await running.arrived;
+      for (let n = 0; n < 2; n++) await page.keyboard.press("Escape");
+      await closed();
+      running.open();
+      if (verb === "remove") {
+        await see(row(page, "Olga"), "Removed. Erased in 30 days");
+        continue;
+      }
+      await shown(page, "Olga");
+      await press(dialogOf(page), "Done");
+    }
+    assert.equal(await dialogOf(page).count(), 0);
+
+    // The list after Done is refused: an Invite pressed meanwhile has not begun.
+    await press(row(page, "Olga"), "New link");
+    await shown(page, "Olga");
+    list = await gate(page, "list");
+    await press(dialogOf(page), "Done");
+    await list.arrived;
+    asked.length = 0;
+    await page.locator("#name").evaluate((node) => (node.value = "Example"));
+    await now(page.getByRole("button", { name: "Invite", exact: true }));
+    await page.waitForTimeout(500);
+    list.refuse();
+    await see(page, failed);
+    assert.deepEqual([asked, await page.locator("#team, .row").count()], [[], 0]);
   });
 
   await proof("a list that cannot be read again is not shown", async () => {
@@ -550,7 +769,7 @@ export async function pages({
         { verb: "list" },
         { verb: "open" },
         { verb: "add", name: "Another" },
-        { verb: "link", slug: olga },
+        { verb: "link", slug: olga, standing: "invited" },
         { verb: "remove", slug },
         { verb: "key", key: vendorKeys.first },
       ])
@@ -622,21 +841,16 @@ export async function pages({
       const release = await hold(links + ".lock");
       try {
         await ask();
-        await until("request", 10000, () => run("pgrep", ["-f", "^flock -w "]));
+        await waiting(1);
         systemctl("kill", "-s", "STOP", "1ma-entry.service");
       } finally {
         await release();
       }
       await until("end of the operation", 150000, async () => finished());
-      await until("end of the helper", 10000, async () => {
-        const units = systemctl("list-units", "--plain", "--no-legend", "1ma-people@*");
-        return !units.includes("running");
-      });
+      await idle();
       systemctl("kill", "-s", "KILL", "1ma-entry.service");
       await see(page, failed);
     }
-    const holds = (who) => who in JSON.parse(readFileSync(links, "utf8")).invites;
-
     const { invite: link } = await people({
       verb: "link",
       slug: olga,

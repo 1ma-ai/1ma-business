@@ -383,8 +383,12 @@ def change(name, edit):
     path.write_text(json.dumps(data))
 
 
+def standing(slug):
+    return next(p["standing"] for p in request("list",session=session)["people"] if p["slug"] == slug)
+
+
 def relink(slug):
-    return request("link",session=session,slug=slug)["invite"]
+    return request("link",session=session,slug=slug,standing=standing(slug))["invite"]
 
 
 def digest(key):
@@ -651,7 +655,7 @@ def life():
     request("remove",session=session,slug=b)
     request("redeem",invite=old,refused=True)
     change("registry",lambda db: db["people"][b].update(eraseAt=0))
-    request("link",session=session,slug=b,refused=True)
+    request("link",session=session,slug=b,standing="removed",refused=True)
     (payers / digest("left behind")).write_text(b)
     sweep()
     assert not mapped(b)
@@ -706,6 +710,8 @@ console.log = (...args) => {step(); log(...args);};
             data = dict(verb=verb,session=session,name="Example",slug=a if verb == "admin" else active)
             if verb == "redeem":
                 data.update(invite=relink(active))
+            if verb == "link":
+                data.update(standing=standing(active))
             before = set(json.loads((state/"registry.json").read_text())["people"])
             result = subprocess.run([node[0],"--import",hook,node[1]],input=json.dumps(data)+"\n",text=True,
                                     stdout=subprocess.PIPE,env=dict(os.environ,INTERRUPT=str(n)))

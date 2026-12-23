@@ -13,21 +13,21 @@ command arguments and logs.
 | redeem       | invite                                                      | slug, code, session for the administrator only |
 | list         | session                                                     | admin, people, key                             |
 | add          | session, name                                               | slug, invite                                   |
-| link         | session, slug, invited                                      | slug, invite                                   |
+| link         | session, slug, standing                                     | slug, invite                                   |
 | remove       | session, slug                                               | none                                           |
 | open         | session                                                     | slug, code of the administrator                |
 | key          | session, key                                                | none                                           |
 
-In `list` a person is the registry's entry with `slug` and `invited`: nobody has
-used their last link yet. `key` is the gateway's `/state`, or null while the
+In `list` a person is the registry's entry with `slug` and `standing`: `invited`
+(nobody has used their last link yet), `joined` or `removed`. `key` is the gateway's `/state`, or null while the
 gateway does not answer. The verb `key` hands a new AI key to the gateway, which
 checks it with the vendor for up to minutes; the helper holds no lock meanwhile
 and keeps nothing. Its own failures are `Key refused` and `Limit reached`.
 
 A link or session that is no good is denied before the helper takes a lock.
 `link` also finishes adding a person whose first start failed. It ends the
-person's sign-ins; with `invited` set to true it refuses with `Signed in` when
-the person is no longer `invited`, and changes nothing.
+person's sign-ins. `standing` is what the sender saw in the list: when it is no
+longer so, `link` refuses with `Changed` and changes nothing.
 
 Only one administrator can hold the Team session. Calling admin again for that
 person performs the same reset as link. The entrance must finish enrollment
@@ -37,10 +37,18 @@ The registry and link hashes in `/var/lib/1ma-people` survive in-place recovery.
 The helper takes a shared nonblocking lock on the backup directory, except for
 remove and key. Changes to the registry and links use a separate short directory lock.
 Operations other than list, remove and key run one at a time. The next one waits
-up to two minutes for its turn, before it takes the backup lock, so it holds up
-no backup and no update. That is as long as one operation waits for a server
-(below), and leaves three of the unit's five minutes to the operation itself.
+for its turn before it takes the backup lock, so it holds up no backup and no
+update. Whatever an operation waits for once it has its turn has a limit
+(`limits` in `people.mjs`), 195 seconds together. The wait for the turn is what
+is left of the unit's five minutes with 10 seconds to spare: 95 seconds.
 Eight at once, the most the entrance sends, take 5 to 15 seconds each.
+
+Who asks on the socket keeps their side of it open until the answer comes. Its
+end means that the sender has gone: an operation that still waits for its turn
+is then not carried out, and one that has begun is finished. The entry ends it
+when the browser's request ends; Caddy notices a connection that was lost
+without a word after a minute.
+
 The boot and daily sweep completes unfinished transitions. An interrupted
 operation can leave a person active without a recoverable invite, and an answer
 that the entry held when it stopped is lost, whether or not its operation was
@@ -90,10 +98,10 @@ stays stopped until an operator removes that link. A new link ends sign-ins; it
 does not clean a 1ma that somebody else has programmed, for example with a
 plugin that lets them in again.
 
-Deleting the tokens of a renewed server may take 30 seconds. An operation waits
-up to 90 seconds for a new or renewed server, then up to 30 for its sign-ins to
-end. Backups and updates wait for no more than that. People
-who are already active are never waited for.
+To stop a renewed server and delete its tokens may take 30 seconds. An operation
+waits up to 90 seconds for a new or renewed server, then up to 30 for its
+sign-ins to end. Backups and updates wait for no more than the 195 seconds of
+`limits`. People who are already active are never waited for.
 
 `access.mjs` is what the helper runs in a person's unit, `tokens.mjs` what it
 runs as the person while that unit is stopped, and `agent` starts their
@@ -158,7 +166,9 @@ The token of a link stands after `#`, so it comes only with the button "Open".
 Opening a page asks the helper nothing. A POST needs the exact `Origin` of
 `<host>`, because everybody's 1ma is the same site for the browser. The Team
 session is the cookie `__Host-team`, and it lasts as long as in the helper: 30 days.
-At most eight requests are with the helper at once: each is a process.
+A new link names the `standing` of the row that was pressed; anything but the
+three values is denied. At most eight requests are with the helper at once: each
+is a process, and has its place until that process ends.
 
 That one person's page cannot act in another person's 1ma rests on bb: their
 addresses are one site for the browser, so it sends the cookie, and bb refuses

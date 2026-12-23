@@ -7,6 +7,7 @@ import fs, {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -20,8 +21,13 @@ import {
   completes,
   dropTokens,
   everybody,
+  limits,
+  margin,
   sound,
+  turn,
+  unit,
   valid,
+  within,
 } from "../people.mjs";
 
 test("private start, public door and tombstones have separate conditions", () => {
@@ -312,7 +318,20 @@ test("the root helper itself never looks into a home", () => {
   assert.deepEqual(seen, []);
 });
 
-test("a person without plugins gets a link; a folder that hides a token refuses it", () => {
+test("an operation that waited for its turn ends before its unit does", () => {
+  const file = readFileSync(join(import.meta.dirname, "../1ma-people@.service"), "utf8");
+  const minutes = Number(/^RuntimeMaxSec=(\d+)min$/m.exec(file)[1]);
+  const own = Object.values(limits).reduce((sum, limit) => sum + limit, 0);
+  assert.ok(
+    margin >= 10 && turn + own + margin <= minutes * 60,
+    "an operation can outlive its unit",
+  );
+  assert.equal(unit, minutes * 60);
+  // One server ahead that takes all its time refuses nobody.
+  assert.ok(turn >= limits.start, "the turn is shorter than one start");
+});
+
+test("a person without plugins gets a link; a folder that hides a token refuses it", async () => {
   const data = join(newHome(), "data");
   dropTokens(data, []);
   const plugins = join(data, "plugins");
@@ -342,7 +361,8 @@ test("a person without plugins gets a link; a folder that hides a token refuses 
   }
   dropTokens(data, []);
   assert.deepEqual(left(tokens), []);
-  assert.throws(() => dropTokens(data, ["sh", "-c", "exec sleep 3"], 200), { signal: "SIGKILL" });
+  const slow = () => dropTokens(data, ["sh", "-c", "exec sleep 3"]);
+  await assert.rejects(within(0.2, slow), { signal: "SIGKILL" });
 });
 
 test("only a list without sign-ins passes for a finished new link", () => {

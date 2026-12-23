@@ -44,7 +44,12 @@ const proof = async (name, action) => {
   console.log("proved: " + name);
 };
 
+// A new link is about a person as the list shows them.
 async function people(request, refused = false) {
+  if (request.verb === "link" && !request.standing) {
+    const { people: all } = await people({ verb: "list", session: request.session });
+    request.standing = all.find(({ slug }) => slug === request.slug)?.standing;
+  }
   const running = run(root + "/bin/node", [root + "/cloud/people/people.mjs"]);
   running.child.stdin.end(JSON.stringify(request) + "\n");
   const reply = JSON.parse((await running).stdout);
@@ -922,7 +927,7 @@ async function twoPeople() {
   await proof("a removed person whose entry has no name does not come back", () =>
     untouched(
       (db) => delete db.people[slug].name,
-      () => people({ verb: "link", slug, session }, true),
+      () => people({ verb: "link", slug, session, standing: "removed" }, true),
     ),
   );
 

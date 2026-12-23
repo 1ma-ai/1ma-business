@@ -7,10 +7,10 @@ import { mkdirSync } from "node:fs";
 const link = "a".repeat(64);
 const key = { provider: "Example", connected: true, lastRefused: false, limitReached: false };
 const everybody = [
-  { slug: "a", name: "Anna", admin: true, invited: false },
-  { slug: "b", name: "Max", admin: false, invited: false },
-  { slug: "c", name: "Olga", admin: false, invited: true },
-  { slug: "d", name: "Peter", admin: false, invited: true, days: 29 },
+  { slug: "a", name: "Anna", admin: true, standing: "joined" },
+  { slug: "b", name: "Max", admin: false, standing: "joined" },
+  { slug: "c", name: "Olga", admin: false, standing: "invited" },
+  { slug: "d", name: "Peter", admin: false, standing: "removed", days: 29 },
 ];
 const long = "-Example".repeat(6);
 const full = { people: everybody, key };

@@ -141,7 +141,9 @@ function tools() {
     card("1ma is updating", "Try again in a few minutes.");
   }
   function turn(button) {
-    button.prepend($("spinner").content.cloneNode(true));
+    const mark = $("spinner").content.firstChild.cloneNode(true);
+    button.prepend(mark);
+    return mark;
   }
   return { $, el, post, only, card, update, turn, failed, updating };
 }
@@ -158,7 +160,7 @@ function join({ $, post, card, update, turn, failed, updating }) {
     $("open").disabled = true;
     $("error").hidden = true;
     $("card").ariaBusy = true;
-    turn($("open"));
+    const mark = turn($("open"));
     const reply = await post({ invite });
     if (reply.url) return location.replace(reply.url);
     $("card").ariaBusy = false;
@@ -167,7 +169,7 @@ function join({ $, post, card, update, turn, failed, updating }) {
     if (reply.error === "Try again in a minute")
       return card("Your 1ma is starting", "Try again in a minute.");
     $("open").disabled = false;
-    $("open").firstChild.remove();
+    mark.remove();
     $("error").textContent = failed;
     $("error").hidden = false;
   };
@@ -192,10 +194,13 @@ function team({ $, el, post, only, card, update, turn, failed, updating }) {
   const button = (text, onclick, className) =>
     el("button", { type: "button", textContent: text, disabled: busy, onclick, className });
 
+  // Nothing starts while the list is read: it is drawn anew, or taken off the page.
   async function load() {
+    wait(true);
     const reply = await post({ verb: "list" });
     if (!reply.error) {
       data = reply;
+      wait(false);
       return true;
     }
     // What was read earlier may no longer be so.
@@ -205,7 +210,6 @@ function team({ $, el, post, only, card, update, turn, failed, updating }) {
     else only(el("p", { className: "error", role: "alert" }, failed));
     return false;
   }
-  // Nothing is drawn anew here, so the pressed button stays.
   function wait(now) {
     busy = now;
     $("team").ariaBusy = now;
@@ -214,16 +218,17 @@ function team({ $, el, post, only, card, update, turn, failed, updating }) {
   async function act(where, body, done) {
     for (const line of document.querySelectorAll("#team [role=alert]")) line.remove();
     wait(true);
-    turn(pressed);
+    const mark = turn(pressed);
     const reply = await post(body);
     if (!reply.error) done?.();
     // The list also shows what a failed operation has already done. After a new
     // link for themselves the administrator is signed out, but sees the link first.
     const there = reply.invite || reply.url || (await load());
     error = reply.error ? { where, text: say(reply) } : {};
+    if (reply.error === "Changed") error.where = body.slug;
     if (there) {
       wait(false);
-      document.querySelector(".spin").remove();
+      mark.remove();
       draw();
     }
     return reply;
@@ -243,34 +248,40 @@ function team({ $, el, post, only, card, update, turn, failed, updating }) {
       el("span", {}, ...buttons),
     );
   }
-  function person({ slug, name, admin, invited, days }) {
-    const removed = days !== undefined;
+  // The request says which row it is about. If the person is no longer as listed, the
+  // helper refuses, and the list is new: ask before signing out, else show the row.
+  async function link(where, { slug, name, standing }) {
+    const reply = await make(where, name, { verb: "link", slug, standing });
+    if (reply.error !== "Changed" || !$("team")) return reply;
+    const now = data.people.find((other) => other.slug === slug);
+    if (now?.standing === "joined") question(now);
+    else dialog.close();
+    return reply;
+  }
+  function question(someone) {
+    ask(
+      `New link for ${someone.name}?`,
+      `${someone.name} will be signed out on every device.`,
+      "New link",
+      "",
+      (where) => link(where, someone),
+    );
+  }
+  function person(someone) {
+    const { slug, name, admin, standing, days } = someone;
+    const removed = standing === "removed";
     const note = admin
       ? "Administrator"
       : removed
         ? `Removed. Erased in ${days} ${days === 1 ? "day" : "days"}`
-        : invited && "Invited";
-    const link = (where) => make(where, name, { verb: "link", slug });
-    const question = () =>
-      ask(
-        `New link for ${name}?`,
-        `${name} will be signed out on every device.`,
-        "New link",
-        "",
-        link,
-      );
+        : standing === "invited" && "Invited";
     return row(
       name,
       [...(note ? [el("p", {}, note)] : []), ...problem(slug)],
       removed ? "removed" : "",
       button(
         "New link",
-        async () => {
-          if (admin || !invited) return question();
-          // The helper makes it only while nobody has signed in since the list was read.
-          const reply = await make(slug, name, { verb: "link", slug, invited });
-          if (reply.error === "Signed in" && $("team")) question();
-        },
+        () => (admin || standing === "joined" ? question(someone) : link(slug, someone)),
         "outline small",
       ),
       ...(admin || removed
