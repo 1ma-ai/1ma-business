@@ -14,7 +14,7 @@ config = {
         "options": {"baseURL": "http://127.0.0.1:18443/v1",
                     "apiKey": Path("/run/1ma-model.key").read_text()},
         "models": {model: {
-            "name": model, "limit": json.loads(Path("/etc/1ma-people/limit.json").read_text()),
+            "name": "Company", "limit": json.loads(Path("/etc/1ma-people/limit.json").read_text()),
             "modalities": {"input": ["text"], "output": ["text"]},
         }},
     }},

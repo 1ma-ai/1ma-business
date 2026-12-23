@@ -3,17 +3,11 @@
 import assert from "node:assert/strict";
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import {
-  chownSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import { connect } from "node:net";
+import { DatabaseSync } from "node:sqlite";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 
@@ -21,6 +15,7 @@ assert.equal(process.env.GITHUB_ACTIONS, "true");
 const company = process.argv[2] === "company";
 const root = "/opt/company/service";
 const keys = "/run/1ma-keys/";
+const payers = "/run/1ma-model-people/";
 const host = readFileSync("/etc/1ma-people/host", "utf8").trim();
 const run = promisify(execFile);
 const systemctl = (...args) => execFileSync("systemctl", args, { encoding: "utf8" }).trim();
@@ -97,11 +92,9 @@ function answer(req, res) {
   req.on("data", (chunk) => (text += chunk));
   req.on("end", () => {
     const body = JSON.parse(text);
-    const who = existsSync(keys)
-      ? readdirSync(keys).find(
-          (slug) => req.headers.authorization === "Bearer " + readFileSync(keys + slug, "utf8"),
-        )
-      : undefined;
+    const key = req.headers.authorization.replace("Bearer ", "");
+    const payer = payers + createHash("sha256").update(key).digest("hex");
+    const who = existsSync(payer) ? readFileSync(payer, "utf8") : undefined;
     if (!who && !company) return res.writeHead(401).end();
     asked.push(who);
     const last = body.messages.at(-1);
@@ -289,11 +282,11 @@ async function browser(slug, code) {
     ]) {
       await page.setViewportSize({ width, height });
       await page.reload({ waitUntil: "load" });
+      // The provider and the model, both under the approved name.
       await page
-        .getByText(/company/i)
+        .getByText("Company / Company", { exact: true })
         .first()
-        .waitFor({ timeout: 30000 })
-        .catch(() => console.log("no model name on the screen"));
+        .waitFor({ timeout: 30000 });
       await sleep(1000);
       await page.screenshot({ path: `${process.env.RUNNER_TEMP}/screens/${name}.png` });
     }
@@ -319,24 +312,15 @@ async function companyServer() {
   await proof("one person on a company server", async () => {
     const boss = await people({ verb: "admin", name: "Boss" });
     slug = boss.slug;
-    // What the helper will do itself with package 5: tell the gateway whose key it is.
-    const gateway = Number(execFileSync("id", ["-g", "1ma-proxy"], { encoding: "utf8" }));
-    const known = "/run/1ma-model-people";
-    mkdirSync(known, { recursive: true, mode: 0o750 });
-    chownSync(known, 0, gateway);
-    const file =
-      known +
-      "/" +
-      createHash("sha256")
-        .update(readFileSync(keys + slug))
-        .digest("hex");
-    writeFileSync(file, slug, { mode: 0o640 });
-    chownSync(file, 0, gateway);
     const { code } = await people({ verb: "redeem", invite: boss.invite });
     await access(slug, "health");
     const cookie = await signIn(slug, code);
     const { output } = await chat(slug, cookie, "Hello");
     assert.equal(output, "hello from the model");
+    const usage = new DatabaseSync("/var/lib/1ma-proxy/usage.db", { readOnly: true });
+    const paid = usage.prepare("SELECT slug, outcome FROM usage ORDER BY rowid DESC LIMIT 1").get();
+    assert.deepEqual({ ...paid }, { slug, outcome: "ok" });
+    usage.close();
     console.log("memory of the person's unit, MiB:", memory(slug));
   });
   await proof("bots' OpenCode is closed to the company's service", async () => {

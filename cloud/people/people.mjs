@@ -1,11 +1,14 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomBytes, randomInt, createHash, timingSafeEqual } from "node:crypto";
 import {
+  chmodSync,
+  chownSync,
   closeSync,
   existsSync,
   fsyncSync,
   mkdirSync,
   openSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -29,6 +32,7 @@ const hash = (value) => createHash("sha256").update(value).digest("hex");
 const account = (slug) => "1ma-p-" + slug;
 const home = (slug) => homes + "/" + slug;
 const key = (slug) => "/run/1ma-keys/" + slug;
+const payers = "/run/1ma-model-people";
 const uid = (person) => 20000 + person.n;
 const server = (slug) => "1ma-person@" + slug + ".service";
 const door = (slug) => "1ma-person-door@" + slug;
@@ -257,6 +261,7 @@ async function shut(slug, person) {
   const failures = [];
   for (const step of [
     () => closeDoor(slug),
+    () => forgetKeys(slug),
     () => rmSync(key(slug), { force: true }),
     () =>
       system("stop", server(slug), model(slug) + ".socket", model(slug) + ".service", net(slug)),
@@ -277,10 +282,34 @@ async function shut(slug, person) {
   }
   if (failures.length) throw failures[0];
 }
+function present(action) {
+  try {
+    return action();
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+}
+// Looks for the person and not for their key: after an interruption the mapping
+// can be all that is left.
+function forgetKeys(slug, except) {
+  for (const name of present(() => readdirSync(payers)) ?? []) {
+    const file = join(payers, name);
+    if (name !== except && present(() => readFileSync(file, "utf8")) === slug)
+      rmSync(file, { force: true });
+  }
+}
+// The gateway takes a key when a file named after its hash says whose it is.
 function issueKey(slug, person) {
-  // Package 5 replaces this file-backed stand-in with a gateway call.
+  const gateway = Number(command("id", "-g", "1ma-proxy"));
   mkdirSync("/run/1ma-keys", { recursive: true, mode: 0o700 });
-  if (!existsSync(key(slug))) save(key(slug), token(), uid(person));
+  mkdirSync(payers, { recursive: true });
+  chownSync(payers, 0, gateway);
+  chmodSync(payers, 0o750);
+  const value = present(() => readFileSync(key(slug), "utf8")) ?? token();
+  const name = hash(value);
+  forgetKeys(slug, name);
+  if (!existsSync(key(slug))) save(key(slug), value, uid(person));
+  if (!existsSync(join(payers, name))) save(join(payers, name), slug, gateway);
 }
 async function start(slug, person) {
   requireThat(allowed(person, "run"));
