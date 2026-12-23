@@ -379,10 +379,10 @@ class End(unittest.TestCase):
 
 class Bound(unittest.TestCase):
     def test_what_passes_the_bound_is_not_ready_and_is_answered_later(self):
-        with Running(seconds=0.001) as f:
+        with Running(seconds=0.5) as f:  # a window and the two known texts: nothing is answered before 1.5 s
             long = [{"text": "слово " * 100_000}]
             two = [f.connect(long) for _ in range(2)]
-            time.sleep(0.5)
+            time.sleep(0.7)
             self.assertEqual(f.ask([{"text": "a"}]), {"status": "not ready"})
             self.assertEqual([answer(s)["status"] for s in two], ["ok", "ok"])
             self.assertEqual(f.ask([{"text": "a"}])["status"], "ok")

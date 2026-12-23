@@ -21,7 +21,9 @@ class Finder(Running):
 
 
 class Real(unittest.TestCase):
-    """A finder for the tests of a class. When they are done it has written nothing but that it was ready."""
+    """A finder for the tests of a class. From the first request on it has written nothing: "ready" is its last line.
+
+    Before that line onnxruntime may write what it thinks of the machine."""
 
     @classmethod
     def setUpClass(cls):
@@ -29,4 +31,4 @@ class Real(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        assert cls.finder.written() == "finder: ready\n"
+        assert cls.finder.written().partition("finder: ready\n")[1:] == ("finder: ready\n", "")

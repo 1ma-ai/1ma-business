@@ -43,6 +43,8 @@ class Unit(unittest.TestCase):
         listening = [socket.create_server((host, port), family=family) for host, port, family in [("127.0.0.1", 0, socket.AF_INET)]]
         port = listening[0].getsockname()[1]
         listening.append(socket.create_server(("::1", port), family=socket.AF_INET6))
+        for s in listening:
+            self.addCleanup(s.close)
         user = pwd.getpwnam("1ma-finder")
         outside = json.loads(run(PYTHON, "-I", HOME / "probe.py", str(port), user=user.pw_uid, group=user.pw_gid, extra_groups=[]))
         self.assertEqual([outside[k] for k in ("connect 4", "connect 6", "/tmp", "/var/tmp", "/dev/shm")], ["done"] * 5)
@@ -59,7 +61,8 @@ class Unit(unittest.TestCase):
         names = inside.pop("names")
         self.assertNotIn("done", inside.values(), inside)
         known = {"HOME", "LANG", "LOGNAME", "PATH", "SHELL", "USER", "INVOCATION_ID", "JOURNAL_STREAM", "RUNTIME_DIRECTORY", "SYSTEMD_EXEC_PID", "MEMORY_PRESSURE_WATCH", "MEMORY_PRESSURE_WRITE"}
-        self.assertLessEqual(set(names), known)
+        always = {line.partition("=")[0] for line in run("systemctl", "show-environment").splitlines()}  # every unit here gets them
+        self.assertLessEqual(set(names), known | always)
 
     def test_2_it_answers_its_group_and_writes_nothing_of_a_request(self):
         run("systemctl", "start", UNIT)
@@ -67,6 +70,8 @@ class Unit(unittest.TestCase):
             if "finder: ready" in journal():
                 break
             subprocess.run(["sleep", "0.1"])
+        else:
+            self.fail(journal())  # no request was sent yet
         nobody, group = pwd.getpwnam("nobody"), pwd.getpwnam("1ma-finder").pw_gid
 
         def ask(line, groups):
