@@ -13,7 +13,7 @@ import fs, {
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { allocate, allowed, completes, dropTokens, valid } from "../people.mjs";
+import { allocate, allowed, caddyfile, completes, dropTokens, valid } from "../people.mjs";
 
 test("private start, public door and tombstones have separate conditions", () => {
   for (const state of ["adding", "resetting", "active", "removed", "erasing", "erased"]) {
@@ -49,6 +49,26 @@ test("equal names get distinct addresses and uids, with a hard limit on active p
     assert.equal(Object.keys(db.people).length, n);
   }
   assert.throws(() => allocate(db, "Example"), /Full/);
+});
+
+test("exactly the people who may run have an address, and a broken entry only loses its own", () => {
+  const people = {
+    adding00: { state: "adding" },
+    active00: { state: "active" },
+    renewed0: { state: "resetting" },
+    removed0: { state: "removed" },
+    erasing0: { state: "erasing" },
+    nothing0: null,
+    stateles: {},
+    "x.example {\n}\nhttps://y": { state: "active" },
+  };
+  const sites = caddyfile("team.example", people).match(/^https:.*$/gm);
+  assert.deepEqual(sites, [
+    "https://team.example {",
+    "https://adding00.team.example {",
+    "https://active00.team.example {",
+    "https://renewed0.team.example {",
+  ]);
 });
 
 const newHome = () => mkdtempSync(join(tmpdir(), "people-"));

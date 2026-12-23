@@ -75,9 +75,33 @@ who are already active are never waited for.
 `access.mjs` is what the helper runs in a person's unit, `tokens.mjs` what it
 runs as the person while that unit is stopped, and `agent` starts their
 OpenCode. `test/person.sh` prepares a disposable GitHub machine for
-`test/person.mjs`, which proves this with two people, the real bundle and a
-model stand-in. `drill.sh` tests the space alone, with `test/standin.mjs` in
-place of the server.
+`test/person.mjs`, which proves this and the entrance with two people, the real
+bundle, a certificate authority of its own and a model stand-in. `drill.sh`
+tests the space alone, with `test/standin.mjs` in place of the server.
+
+## The entrance
+
+`cloud/web/install` adds `1ma-web.service`: Caddy on port 443, the only part of
+the people's side that the internet reaches. The company server does not run it
+yet; until `/etc/1ma-web` exists the helper leaves it alone.
+
+The helper writes `/etc/1ma-web/Caddyfile` from the registry on every change of
+people and in the boot and daily sweep. Everybody who may run gets one block:
+`https://<slug>.<host>` leads to their door. `<host>` itself and the internal
+paths of a person's 1ma answer 404, and an `Authorization` header is dropped.
+Caddy gets a certificate for exactly the names in the file, over port 443, and
+keeps it in `/var/lib/1ma-web`. A wildcard block would need a wildcard
+certificate, which only a DNS challenge gives.
+
+Caddy checks a new file before it replaces the old one. When a reload fails,
+Caddy keeps the addresses it has, a new link is refused, a removal still counts
+(its door is already shut), and the next sweep repeats the reload. A reload
+closes the open WebSockets of everybody; bb connects again by itself.
+Caddy writes no log, because its lines could hold addresses.
+
+That one person's page cannot act in another person's 1ma rests on bb: their
+addresses are one site for the browser, so it sends the cookie, and bb refuses
+the foreign origin.
 
 ## The person's model key
 

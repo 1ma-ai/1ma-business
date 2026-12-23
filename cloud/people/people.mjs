@@ -33,6 +33,7 @@ const account = (slug) => "1ma-p-" + slug;
 const home = (slug) => homes + "/" + slug;
 const key = (slug) => "/run/1ma-keys/" + slug;
 const payers = "/run/1ma-model-people";
+const web = "/etc/1ma-web";
 const uid = (person) => 20000 + person.n;
 const server = (slug) => "1ma-person@" + slug + ".service";
 const door = (slug) => "1ma-person-door@" + slug;
@@ -149,6 +150,74 @@ export function allocate(db, name) {
   } while (Object.hasOwn(db.people, slug));
   db.people[slug] = { n: db.next++, name: name.trim(), state: "adding", createdAt: Date.now() };
   return slug;
+}
+
+// One block for each person: Caddy gets a certificate for exactly these names. A
+// wildcard would need one that only a DNS challenge gives.
+export function caddyfile(host, people) {
+  const addresses = Object.entries(people)
+    .filter(([slug, person]) => /^[a-z][a-z0-9]{7}$/.test(slug) && person && allowed(person, "run"))
+    .map(
+      ([slug]) => `https://${slug}.${host} {
+ @private path /internal* /install.sh
+ respond @private 404
+ reverse_proxy unix//run/1ma-door/${slug}.sock {
+  header_up -Authorization
+ }
+}
+`,
+    );
+  return `{
+ admin unix//run/1ma-web/admin.sock
+ persist_config off
+ auto_https disable_redirects
+ cert_issuer acme {
+  disable_http_challenge
+ }
+ servers {
+  protocols h1 h2
+  timeouts {
+   read_header 5s
+  }
+  max_header_size 16KB
+ }
+ log default {
+  output discard
+ }
+}
+https://${host} {
+ respond 404
+}
+${addresses.join("")}`;
+}
+// Caddy keeps its old configuration when it refuses or misses a reload, so this
+// always reloads: the file may be newer than what Caddy runs.
+async function publish() {
+  if (!existsSync(web)) return; // The company server installs the entrance later.
+  await locked(web, [], () => {
+    const host = readFileSync("/etc/1ma-people/host", "utf8").trim();
+    const next = web + "/next";
+    save(next, caddyfile(host, read(registry).people), Number(command("id", "-g", "1ma-web")));
+    command(
+      "env",
+      "HOME=/var/lib/1ma-web",
+      "setpriv",
+      "--no-new-privs",
+      "--clear-groups",
+      "--reuid",
+      "1ma-web",
+      "--regid",
+      "1ma-web",
+      join(import.meta.dirname, "../setup/caddy"),
+      "validate",
+      "--config",
+      next,
+      "--adapter",
+      "caddyfile",
+    );
+    renameSync(next, web + "/Caddyfile");
+    system("reload-or-restart", "1ma-web.service");
+  });
 }
 
 function ensureAccount(slug, person) {
@@ -377,7 +446,11 @@ async function link(req) {
     return target;
   });
   if (!slug) return {};
+  // The address goes first, because its certificate takes seconds. If that fails,
+  // the old access still ends, but nobody gets a link that leads nowhere.
+  const [address] = await Promise.allSettled([publish()]);
   await start(slug, lookup(read(registry), slug));
+  if (address.status === "rejected") throw address.reason;
   return change((db, auth) => {
     requireThat(allowed(lookup(db, slug), "door"));
     const invite = token();
@@ -424,6 +497,8 @@ async function remove(req) {
     return p;
   });
   if (!person.stopped) await finishRemoval(slug, person);
+  // Behind the address nothing answers any more. The sweep repeats a failure.
+  await publish().catch(() => {});
   return {};
 }
 async function finishRemoval(slug, person) {
@@ -465,7 +540,7 @@ async function sweep() {
   let failed = false;
   const people = Object.entries(read(registry).people);
   // Nobody waits for a person whose private start is slow.
-  people.sort(([, a], [, b]) => (b.state === "active") - (a.state === "active"));
+  people.sort(([, a], [, b]) => (b?.state === "active") - (a?.state === "active"));
   for (const [slug, person] of people) {
     try {
       if (allowed(person, "run")) await start(slug, person);
@@ -479,6 +554,7 @@ async function sweep() {
       failed = true;
     }
   }
+  await publish();
   requireThat(!failed);
 }
 async function dispatch(req, root) {
@@ -512,6 +588,7 @@ async function main(mode, slug) {
       writeFileSync(path, JSON.stringify(data), { flag: "wx" });
     writeFileSync(links + ".lock", "", { flag: "wx" });
   } else if (mode === "sweep") await dispatch({ verb: "sweep" }, true);
+  else if (mode === "web") await publish();
   else if (["number", "run", "door"].includes(mode)) {
     const person = lookup(read(registry), slug);
     if (mode !== "number") requireThat(allowed(person, mode === "door" ? "door" : "run"));

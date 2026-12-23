@@ -26,6 +26,8 @@ echo "a563843e11cbce39c557bd429ebb787d56f49d51d9bbb3292cd9b36b37a60cdf  $root/cl
 chmod 755 "$root/cloud/setup/caddy"
 mkdir "$root/cloud/people"
 cp ../people/{agent,install,limits,network,*.nft,*.socket,*.service,*.timer,*.mjs} "$root/cloud/people/"
+mkdir "$root/cloud/web"
+cp ../web/{install,*.service} "$root/cloud/web/"
 cp ../health/{*.mjs,*.json,*.service,*.timer} "$root/cloud/health/"
 cp ../proxy/{*.mjs,*.service,install} "$root/cloud/proxy/"
 cp ../setup/{*.mjs,*.service,*.socket,*.nft,gate,Caddyfile} "$root/cloud/setup/"

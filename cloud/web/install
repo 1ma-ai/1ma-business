@@ -1,0 +1,9 @@
+#!/bin/bash
+# Run as root after cloud/people/install, once port 443 is free.
+set -euo pipefail
+cd "$(dirname "$0")"
+install -m 644 1ma-web.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable 1ma-web.service
+install -d -m 750 -g 1ma-web /etc/1ma-web
+../../bin/node ../people/people.mjs web
