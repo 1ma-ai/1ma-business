@@ -610,8 +610,12 @@ def life():
     print("remove during recovery",flush=True)
     lock = os.open("/var/lib/1ma-backup",os.O_RDONLY)
     fcntl.flock(lock,fcntl.LOCK_EX)
+    # A link that works, put there by hand: asking for one would end the open socket.
+    good = digest("good")
+    until = time.time() * 1000 + 600000
+    change("links",lambda db: db["invites"].update({b: dict(hash=digest(good),until=until)}))
     for verb in ["list","add","link","admin","redeem"]:
-        reply = request(verb,session=session,slug=b,refused=True)
+        reply = request(verb,session=session,slug=b,invite=good,refused=True)
         assert reply["error"] == "Updating, try again in a few minutes"
     request("remove",session=session,slug=b)
     os.close(lock)
