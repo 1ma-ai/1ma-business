@@ -1,0 +1,103 @@
+"""Many people at once: how long each waits, and how much memory it takes."""
+
+import json
+import re
+import threading
+import time
+import unittest
+from pathlib import Path
+
+from real import Real
+from stand_in import FRESH, answer
+
+VNNI = re.search("avx512_vnni|avx_vnni", Path("/proc/cpuinfo").read_text())
+SHORT = 10 if VNNI else 15  # seconds
+AGENT = 45_200  # characters of the pinned agent's own text: instructions and tools (counted in README.md)
+MEMORY = 900_000_000  # bytes
+WORDS = "the agent reads a file, runs the command and shows what has changed; open it again when a line is missing "
+
+
+def body(size, name, cyrillic=False):
+    """Invented text of this size that repeats nothing, with a link in every line and a person at the end."""
+    word = "строка описывает работу склада и сроки поставки, см. https://example.com/part" if cyrillic else WORDS
+    lines, left, own = [], size - len(name) - 1, sum(map(ord, name))
+    while left > 0:
+        lines.append(f"{own}-{len(lines)} {word}\n"[:left])
+        left -= len(lines[-1])
+    return "".join(lines) + " " + name
+
+
+SYSTEM = body(AGENT, "x")
+ITEMS = [{"text": SYSTEM[i : i + 113]} for i in range(0, AGENT, 113)]  # tools come as many small values
+
+
+class Load(Real):
+    def setUp(self):
+        self.asked = {}
+
+    def ask(self, name, request):
+        """Keeps when the answer came, and what it was."""
+        start = time.monotonic()
+        given = answer(self.finder.connect(request))
+        self.asked[name] = given, time.monotonic() - start, time.monotonic()
+
+    def together(self, requests):
+        threads = [threading.Thread(target=self.ask, args=one) for one in requests]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+    def test_1_short_requests_beside_three_files(self):
+        start = time.monotonic()
+        self.ask("agent", [{"text": SYSTEM}])
+        print("the agent's own text, cold:", round(time.monotonic() - start, 1), "s")
+        files, short = {}, {}
+        for name in ("Ярослав Кудряшов", "Лариса Белова", "Игорь Стрельников"):
+            files[name] = [{"text": SYSTEM}, {"text": body(51_200, name, cyrillic=True)}, *FRESH]
+        for n in range(15):
+            short[n] = [{"text": SYSTEM}, {"text": f"Note {n}: please write to Bernard Holloway today."}, *FRESH]
+        self.together([*files.items(), *short.items()])
+        slowest = max(self.asked[name][1] for name in short)
+        print("slowest short:", round(slowest, 1), "s; limit", SHORT, "s")
+        print("files:", [(self.asked[name][0]["status"], round(self.asked[name][1], 1)) for name in files])
+        first_file = min(self.asked[name][2] for name in files)
+        for name in short:
+            given, seconds, at = self.asked[name]
+            self.assertEqual(given["status"], "ok")
+            self.assertEqual(len(given["items"][1]["places"]), 1)
+            self.assertLess(seconds, SHORT)
+            self.assertLess(at, first_file)
+        for name, request in files.items():
+            tries = 1
+            while self.asked[name][0]["status"] != "ok" and tries < 3:
+                self.ask(name, request)
+                tries += 1
+            self.assertEqual(self.asked[name][0]["status"], "ok")
+            self.assertTrue(self.asked[name][0]["items"][1]["places"])
+
+    def test_2_the_known_texts_cost_little(self):
+        for n in range(5):
+            self.ask(n, FRESH)
+        seconds = sorted(seconds for _, seconds, _ in self.asked.values())[2]
+        print("the two known texts:", round(1000 * seconds), "ms")
+        self.assertLess(seconds, 1)
+
+    def test_3_the_bound_reached_by_24_people(self):
+        size = 1_200_000 // 24 - AGENT
+        full = [(n, [*ITEMS, {"text": body(size, f"Bernard {chr(97 + n)}")}]) for n in range(24)]
+        late = threading.Timer(1, self.ask, ("late", [{"text": "a"}]))
+        late.start()
+        self.together(full)
+        late.join()
+        self.assertEqual(self.asked.pop("late")[0], {"status": "not ready"})
+        status = [given["status"] for given, *_ in self.asked.values()]
+        print("24 people at the bound:", {s: status.count(s) for s in status})
+        self.assertLessEqual(set(status), {"ok", "not ready"})
+        peak = int(re.search(r"VmHWM:\s+(\d+) kB", Path(f"/proc/{self.finder.process.pid}/status").read_text())[1]) * 1024
+        print("most memory:", peak // 1_000_000, "MB")
+        self.assertLess(peak, MEMORY)
+
+
+if __name__ == "__main__":
+    unittest.main()

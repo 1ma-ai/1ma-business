@@ -1,0 +1,46 @@
+Итого к оплате 48 750,00 руб., из них доставка 1 250 руб.
+Сумма договора 2 400 000 руб., предоплата 30 %, остаток до 15.03.2026.
+Бюджет на квартал вырос с 1,2 млн до 1,45 млн рублей.
+Остаток на складе 3 480 штук, в пути ещё 1 200.
+Нужно 25 кг краски, 14 рулонов плёнки и 6 коробок скотча.
+Срок поставки 45 дней, гарантия 24 месяца.
+Поставка назначена на 18 февраля 2026 года, приёмка 20 февраля.
+Акт от 05.11.2025 подписан, счёт действует до 05.12.2025.
+Отчёт за период с 01.01.2025 по 31.12.2025 готов.
+Склад переезжает из Минска в Гродно в конце марта.
+Филиалы работают в Казани, Самаре и Перми.
+Командировка в Витебск на три дня, потом в Смоленск.
+Температура ночью до минус 12, днём около нуля, ветер 7 м/с.
+Скорость загрузки 85 Мбит/с, задержка 14 мс, потерь нет.
+Скидка 15 % действует при заказе от 50 000 руб.
+Курс на 12.11.2025: 3,2741 за доллар.
+Отгружено 12 паллет по 48 коробок, всего 576 коробок.
+Встреча 14 января в 11:30, продлится 45 минут.
+Площадь зала 120 кв. м, высота потолка 3,2 м.
+За неделю пришло 1 842 заявки, закрыто 1 790.
+В таблице 14 столбцов и 2 300 строк, файл весит 4,7 МБ.
+Цена за тонну 18 900 руб., минимальная партия 20 тонн.
+Рост продаж в Екатеринбурге составил 8,4 %.
+Поезд до Бреста отходит в 22:40 и идёт 9 часов.
+The total comes to $48,750.00, including $1,250 for delivery.
+The contract is worth 2,400,000 USD with 30% paid in advance.
+The budget grew from $1.2 million to $1.45 million this quarter.
+There are 3,480 units in stock and 1,200 on the way.
+We need 25 kg of paint, 14 rolls of film and 6 boxes of tape.
+Delivery takes 45 days and the warranty lasts 24 months.
+Delivery is planned for February 18, 2026, inspection for February 20.
+The report covers 01/01/2025 to 12/31/2025.
+The warehouse moves from Leeds to Bristol at the end of March.
+We have branches in Chicago, Denver and Boston.
+The trip to Vienna takes three days, then on to Prague.
+Night temperatures fall to 12 below zero, with winds of 7 m/s.
+The download ran at 85 Mbit/s with 14 ms of delay and no loss.
+Orders above $50,000 get a 15% discount.
+We shipped 12 pallets of 48 boxes, 576 boxes in all.
+The meeting is on January 14 at 11:30 and takes 45 minutes.
+The hall measures 120 square metres and is 3.2 metres high.
+1,842 requests came in this week and 1,790 were closed.
+The table has 14 columns and 2,300 rows, the file is 4.7 MB.
+The price per tonne is 18,900 EUR, the smallest order 20 tonnes.
+Sales in Manchester rose by 8.4 percent.
+The train to Edinburgh leaves at 22:40 and takes 5 hours.

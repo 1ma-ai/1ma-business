@@ -1,0 +1,412 @@
+"""The finder with a stand-in for the models: contract, repeats, identifiers, caches, order of work, bound, end."""
+
+import json
+import statistics
+import time
+import unittest
+from unittest import mock
+
+import stand_in
+from stand_in import FRESH, KNOWN, Running, StandIn, answer, cut16, finder
+
+import rules
+
+
+
+class Asks(unittest.TestCase):
+    names = ()
+
+    @classmethod
+    def setUpClass(cls):
+        cls.finder = cls.enterClassContext(Running(names=cls.names))
+
+    def hidden(self, *items):
+        """What is hidden in each item, as it stands in the text."""
+        items = [{"text": item} if isinstance(item, str) else item for item in items]
+        found = self.finder.places(*items)
+        return [[cut16(item["text"], *place[:2]) for place in places] for item, places in zip(items, found)]
+
+
+class Contract(Asks):
+    names = ("Пётр Лось",)
+
+    def test_answer(self):
+        items = [{"text": "🙂 Звонил Пётр Лось"}, {"text": "291234567", "label": "phone"}, *FRESH]
+        given = self.finder.places(*items)
+        self.assertEqual(given[:2], [[(10, 19, "PERSON")], [(0, 9, "PHONE")]])
+        for known, places in zip(KNOWN, given[2:]):
+            start = known["text"].index(known["name"])
+            self.assertEqual(places, [(start, start + len(known["name"]), "PERSON")])
+
+    def test_half_of_a_character_pair_is_answered(self):
+        self.assertEqual(self.finder.places("\ud83d Пётр Лось \ude00"), [[(2, 11, "PERSON")]])
+
+    def test_everything_odd_is_refused_without_a_word_of_it(self):
+        for given, why in [
+            (b"{", "json"),
+            (b'["\xff"]', "json"),
+            (b"[" * 100_000, "json"),
+            (b'[{"text":"' + b"a" * finder.LINE + b'"}]', "json"),
+            ({}, "list"),
+            ([], "list"),
+            (["Лось"], "item"),
+            ([{"text": "a", "Лось": 1}], "item"),
+            ([{}], "text"),
+            ([{"text": 1}], "text"),
+            ([{"text": "a", "label": None}], "label"),
+            ([{"text": "a", "label": ["phone"]}], "label"),
+            ([{"text": "a", "fresh": False}], "mark"),
+            ([{"text": "a", "identifier": 1}], "mark"),
+            ([{"text": "a", "identifier": True, "label": "phone"}], "mark"),
+            ([{"text": "a", "identifier": True, "fresh": True}], "mark"),
+        ]:
+            with self.subTest(why=why, given=str(given)[:60]):
+                self.assertEqual(self.finder.ask(given), {"status": "refused", "why": why})
+
+    def test_a_label_counts_in_every_spelling(self):
+        for label in ("phone", "PHONE", " Телефон: ", '"phone"', "**Телефон**", "домашний-телефон", "домашний  телефон", "Домашнии\u0306_телефон"):
+            self.assertEqual(self.hidden({"text": "29 123 45 67", "label": label}), [["29 123 45 67"]], label)
+
+    def test_an_unlisted_label_changes_only_the_digest(self):
+        for label in ("name", "", "phone\0", "\ud83d", "4", "phone" + " " * rules.LONGEST, "Лось" * 10_000):
+            given = {"text": "291234567 паспорт 4509 123456", "label": label}
+            self.assertEqual(self.hidden(given), [["4509 123456"]], label[:9])
+        one, other = (self.finder.ask([{"label": a, "text": b}])["items"][0] for a, b in (("a", "bc"), ("ab", "c")))
+        self.assertNotEqual(one["sha256"], other["sha256"])
+
+    def test_a_label_reveals_a_value_and_plain_name_is_no_label(self):
+        self.assertEqual(self.hidden({"text": "Лукьян", "label": "fio"}, "ничего"), [["Лукьян"], []])
+        self.assertEqual(self.hidden("291234567"), [[]])
+        self.assertNotIn("name", rules.FIELDS)
+        self.assertEqual(self.hidden('{"name": "Лукьян", "fio": "Демид"} Лукьян Демид'), [["Демид", "Демид"]])
+
+
+class Repeats(Asks):
+    names = ("Пётр Лось", "Лось", "директор Петров", "Лев", "Li", "ЖУК", "витьке савельеву", "Матвеи\u0306", "Матвей", "Whitlock", "ибо", "CARD")
+
+    def test_what_is_found_once_is_hidden_everywhere(self):
+        for texts, expected in [
+            # Where the stand-in finds the name, and where it stands as the finder alone sees it.
+            (["Пришёл директор Петров", "петров директор. Петров_договор.pdf Петрова"], [["директор Петров"], ["Петров"]]),
+            (["директор Петров", "Наш директор ушёл"], [["директор Петров"], []]),
+            (["директор Петров", "И. С. Петров и Петров И.С., P. S. Петров"], [["директор Петров"], ["И. С. Петров", "Петров И.С.", "Петров"]]),
+            (["Лев", "Лев_1 лев Левый"], [["Лев"], ["Лев"]]),
+            (["Li", "x-Li li Lin"], [["Li"], ["Li"]]),
+            (["ЖУК", "ЖУК.txt жук"], [["ЖУК"], ["ЖУК"]]),
+            (["витьке савельеву", "савельеву_витьке"], [["витьке савельеву"], ["савельеву", "витьке"]]),
+            (["ибо", "ибо_1 ибо-2"], [["ибо"], []]),
+            (["CARD", "[[CARD_1]] CARD_1"], [["CARD"], ["CARD"]]),
+            (["Whitlock", "Whitlock, G. and G. Whitlock"], [["Whitlock"], ["Whitlock, G", "G. Whitlock"]]),
+        ]:
+            with self.subTest(texts=texts):
+                found = [[v.rstrip(".") for v in item] for item in self.hidden(*texts)]
+                self.assertEqual(found, [[v.rstrip(".") for v in item] for item in expected])
+
+    def test_numbers_repeat_from_six_digits(self):
+        self.assertEqual(
+            self.hidden("паспорт 4509 123456", "4509 рублей, 4509 123456"), [["4509 123456"], ["4509 123456"]]
+        )
+        self.assertEqual(self.hidden({"text": "12345", "label": "phone"}, "12345"), [["12345"], []])
+        self.assertEqual(self.hidden({"text": "123456", "label": "phone"}, "№123456"), [["123456"], ["123456"]])
+
+    def test_a_heading_in_the_first_row_counts_to_the_last(self):
+        rows = ["| ФИО | Тел | Сумма |", "|---|---|---|"] + [f"| Демид | 29{i:07} | {i}00000 |" for i in range(400)]
+        self.assertEqual(self.hidden("\n".join(rows))[0][-2:], ["Демид", "290000399"])
+
+    def test_escapes_are_read_as_json_reads_them(self):
+        text = r'{\"fio\":\"\u041b\u0435\u0432\",\"path\":\"C:\\\\new\\\\\u041b\u0435\u0432\",\"n\":\"5\/2\"}'
+        given = self.finder.places(text)[0]
+        self.assertEqual([place[3] for place in given], ["Лев", "Лев"])
+        self.assertEqual(self.finder.places(r"\nЛев\n")[0], [(2, 5, "PERSON")])
+        self.assertEqual(self.finder.places(r"\\nЛев")[0], [])  # a backslash and the word nЛев
+
+    def test_a_split_letter_keeps_its_characters(self):
+        self.assertEqual(self.finder.places("Матвеи\u0306", "Матвей.txt"), [[(0, 7, "PERSON")], [(0, 6, "PERSON")]])
+
+    def test_the_known_names_never_repeat(self):
+        text = f"{stand_in.RU.split()[0]} и {stand_in.EN.split()[1]}"
+        self.assertEqual(self.finder.places(text, *FRESH)[0], [])
+
+    def test_a_piece_of_the_repeat_pass_may_end_inside_a_word(self):
+        for shift in range(12):
+            text = "x" * (finder.STRETCH - shift) + " Лось вЛось Лось"
+            self.assertEqual(self.hidden(text), [["Лось", "Лось"]])
+
+    def test_many_names_cost_no_more_than_few(self):
+        def seconds(count):
+            letters = "абвгдежзик"
+            names = ["Ы" + "".join(letters[int(d)] for d in f"{i:04}") for i in range(count)]
+            text = " ".join(names[i % count] for i in range(60_000))
+            repeats = finder.Repeats()
+            for name in names:
+                repeats.learn(name, [(0, len(name), "PERSON")])
+            start = time.perf_counter()
+            found, _ = repeats.find(text, 0, len(text))
+            self.assertEqual(len(found), 60_000)
+            return time.perf_counter() - start
+
+        few, many = (statistics.median(seconds(count) for _ in range(5)) for count in (20, 2000))
+        self.assertLess(many, 2 * few)
+
+
+class Identifiers(Asks):
+    names = ("Petrov", "Anna_Weber")
+
+    def test_only_what_was_found_elsewhere_is_hidden(self):
+        name = {"text": "crm_Petrov_get", "identifier": True}
+        self.assertEqual(self.hidden("Ask Petrov", name), [["Petrov"], ["Petrov"]])
+        for text in ("4111111111111111", "Anna_Weber", "phone_375291234567"):
+            self.assertEqual(self.hidden({"text": text, "identifier": True}), [[]])
+            self.assertNotEqual(self.hidden(text), [[]])
+
+    def test_the_digest_tells_an_identifier_from_a_text(self):
+        plain, marked = (self.finder.ask([{"text": "a", **mark}]) for mark in ({}, {"identifier": True}))
+        self.assertNotEqual(plain["items"][0]["sha256"], marked["items"][0]["sha256"])
+
+
+def item(text, **marks):
+    return finder.Item({"text": text, **marks})
+
+
+class Work(unittest.TestCase):
+    """The work itself, without the socket: what is computed, in which order, what is kept."""
+
+    def setUp(self):
+        self.models = StandIn(names=["Лось"])
+        self.finder = finder.Finder(self.models)
+        self.order = []
+
+    def add(self, name, *texts, **marks):
+        request = finder.Request([item(t, **marks) for t in texts], lambda _: self.order.append(name), lambda: None)
+        self.finder.add(request)
+        return request
+
+    def run_all(self):
+        """Works until nothing waits."""
+
+        class Empty(Exception):
+            pass
+
+        class Condition(type(self.finder.more)):
+            def wait(self, timeout=None):
+                raise Empty
+
+        self.finder.more = Condition()
+        with self.assertRaises(Empty):
+            self.finder.run()
+
+    def new_windows(self):
+        new = [w for w in self.models.windows if w not in [k["text"] for k in KNOWN]]
+        self.models.windows.clear()
+        return new
+
+    def test_windows_cover_the_text_and_share_a_part(self):
+        for text in ("", "a b", "слово " * 1000, "x" * 5000, " " * 5000):
+            pieces = list(finder.windows(text))
+            self.assertEqual((pieces[0][0], pieces[-1][1]), (0, len(text)))
+            for (_, end), (start, _) in zip(pieces, pieces[1:]):
+                self.assertEqual(end - start, finder.SHARED)
+            self.assertLessEqual(max(b - a for a, b in pieces), finder.WINDOW)
+
+    def test_only_what_is_missing_is_computed(self):
+        text = " ".join(f"слово{i}" for i in range(1000))
+        self.add("first", text)
+        self.run_all()
+        whole = len(self.new_windows())
+        self.assertGreater(whole, 5)
+        self.add("again", text)
+        self.add("longer", text + " и ещё немного")
+        self.run_all()
+        self.assertEqual(len(self.new_windows()), 1)
+
+    def test_two_askers_share_a_window(self):
+        self.add("one", "Лось")
+        self.add("two", "Лось")
+        self.run_all()
+        self.assertEqual(self.new_windows(), ["Лось"])
+
+    def test_what_was_found_stays_when_a_request_is_given_up(self):
+        text = " ".join(f"слово{i}" for i in range(3000))
+        whole = len(list(finder.windows(text)))
+        given_up = self.add("given up", text)
+        find = self.models.find
+
+        def until_three(window):
+            if len(self.models.windows) == 3:
+                given_up.given_up = True
+            return find(window)
+
+        self.models.find = until_three
+        self.run_all()
+        self.assertEqual((self.order, len(self.new_windows())), ([], 4))
+        self.models.find = find
+        self.add("again", text)
+        self.run_all()
+        self.assertEqual((self.order, len(self.new_windows())), (["again"], whole - 4))
+
+    def test_fresh_and_identifier_leave_nothing_behind(self):
+        for marks in ({"fresh": True}, {"identifier": True}):
+            self.add("a", "Лось +375291234567", **marks)
+            self.run_all()
+            self.assertFalse(self.finder.windows.found or self.finder.rules.found)
+        self.add("a", "Лось")
+        self.run_all()
+        self.new_windows()
+        for _ in range(2):  # and what is kept is not read for it
+            self.add("a", "Лось", fresh=True)
+            self.run_all()
+            self.assertEqual(self.new_windows(), ["Лось"])
+
+    def test_nothing_comes_between_the_two_known_texts(self):
+        """Or a half that fails there for a moment would leave an empty window in the cache."""
+        find, first, down = self.models.find, KNOWN[0]["text"], False
+
+        def fails_after_the_first(window):
+            nonlocal down
+            places = [] if down and window != KNOWN[1]["text"] else find(window)
+            down = window == first
+            return places
+
+        self.models.find = fails_after_the_first
+        with mock.patch.object(finder, "TURN", 0):
+            for n in range(5):
+                self.add(n, f"Лось {n}", " ".join(f"слово{n}{i}" for i in range(500)))
+            self.run_all()
+        self.assertEqual(len(self.order), 5)
+        names = [self.finder.windows.name(f"Лось {n}") for n in range(5)]
+        self.assertEqual([self.finder.windows.get(name) for name in names], [((0, 4, "PERSON"),)] * 5)
+
+    def test_the_least_used_goes_first(self):
+        cache = finder.Cache(room=5)
+        cache.put("a", [(0, 1, "PERSON")])
+        cache.put("b", [])
+        cache.put("c", [])
+        cache.get("a")
+        cache.put("d", [(0, 1, "PERSON")])
+        self.assertEqual(list(cache.found), ["c", "a", "d"])
+
+    def test_short_requests_do_not_wait_for_files(self):
+        self.models.seconds = 0.002
+        files = [" ".join(f"файл{n}слово{i}" for i in range(4000)) for n in range(3)]
+        for n, text in enumerate(files):
+            self.add(f"file {n}", text)
+        for n in range(15):
+            self.add(f"short {n}", f"короткое {n}")
+        self.run_all()
+        self.assertEqual({name.split()[0] for name in self.order[:15]}, {"short"})
+
+    def test_a_file_takes_a_quarter_of_the_time_not_of_the_turns(self):
+        """A window of a file takes far longer than any piece of a short request."""
+        find, read = self.models.find, 0
+
+        def slow_when_long(window):
+            nonlocal read
+            read += "файл" in window
+            time.sleep(0.06 if "файл" in window else 0.01)
+            return find(window)
+
+        self.models.find = slow_when_long
+        self.add("file", " ".join(f"файл{i}" for i in range(6000)))
+        for n in range(15):
+            self.add(n, f"короткое {n}")
+        self.finder.waiting[-1].answer = lambda _: self.assertLess(read, 10)
+        with mock.patch.object(finder, "TURN", 0):
+            self.run_all()
+        self.assertGreater(read, 40)
+
+    def test_the_oldest_is_not_starved(self):
+        self.models.seconds = 0.03
+        self.add("file", " ".join(f"слово{i}" for i in range(1500)))
+        find, count = self.models.find, 0
+
+        def one_more(window):  # another short request arrives with every window
+            nonlocal count
+            if "file" not in self.order and count < 400:
+                self.add(f"short {count}", f"короткое {count}")
+            count += 1
+            return find(window)
+
+        self.models.find = one_more
+        self.run_all()
+        self.assertLess(self.order.index("file"), 100)
+
+    def test_a_model_that_stops_leaves_nothing_in_the_cache(self):
+        """Both work when the request begins and until its first window is read."""
+        find, known = self.models.find, [k["text"] for k in KNOWN]
+        self.models.find = lambda w: find(w) if set(self.models.windows) <= {*known} else []
+        self.add("a", " ".join(f"слово{i}" for i in range(1000)))
+        with self.assertRaises(finder.Broken):
+            self.finder.run()
+        self.assertEqual((self.order, len(self.finder.windows.found)), ([], 0))
+
+
+class End(unittest.TestCase):
+    def test_no_socket_when_a_model_is_dead_at_the_start(self):
+        for known in KNOWN:
+            with Running(blind=[known["text"]]) as f:
+                self.assertEqual(f.process.wait(10), 1)
+                self.assertEqual(f.written(), "finder: broken at start\n")
+                self.assertRaises(OSError, f.connect, [])
+
+    def test_a_model_that_stops_ends_the_finder_and_the_name_is_found_after(self):
+        text = [{"text": "Пришёл Лось"}]
+        with Running(names=["Лось"], dies_after=2) as f:
+            self.assertEqual(f.ask(text), {"status": "broken"})
+            self.assertEqual(f.process.wait(10), 1)
+        with Running(names=["Лось"]) as f:
+            self.assertEqual(f.places(*text), [[(7, 11, "PERSON")]])
+
+    def test_the_known_texts_are_never_answered_from_a_cache(self):
+        with Running(dies_after=6) as f:  # two at the start, four for the first request
+            self.assertEqual(f.places(*FRESH)[0][0][2], "PERSON")
+            self.assertEqual(f.places(*FRESH)[1][0][2], "PERSON")
+            self.assertEqual(f.ask(FRESH), {"status": "broken"})
+
+    def test_a_model_that_raises_is_broken_and_its_words_are_not_written(self):
+        with Running(names=["Лось"], raises_at="Planted") as f:
+            self.assertEqual(f.ask([{"text": "Лось Planted"}]), {"status": "broken"})
+            self.assertEqual(f.process.wait(10), 1)
+            self.assertRegex(f.written(), r"\Afinder: ready\nfinder: broken ValueError stand_in.py \d+\n\Z")
+
+    def test_everybody_who_waits_hears_it(self):
+        with Running(names=["Лось"], dies_after=5, seconds=0.2) as f:
+            asks = [f.connect([{"text": f"Лось {i}"}]) for i in range(6)]
+            answers = [answer(s)["status"] for s in asks]
+            self.assertEqual(answers.count("broken"), 6 - answers.count("ok"))
+            self.assertGreaterEqual(answers.count("broken"), 3)
+
+
+class Bound(unittest.TestCase):
+    def test_what_passes_the_bound_is_not_ready_and_is_answered_later(self):
+        with Running(seconds=0.001) as f:
+            long = [{"text": "слово " * 100_000}]
+            two = [f.connect(long) for _ in range(2)]
+            time.sleep(0.5)
+            self.assertEqual(f.ask([{"text": "a"}]), {"status": "not ready"})
+            self.assertEqual([answer(s)["status"] for s in two], ["ok", "ok"])
+            self.assertEqual(f.ask([{"text": "a"}])["status"], "ok")
+
+    def test_an_asker_that_leaves_frees_its_place(self):
+        with Running(seconds=0.1) as f:  # it alone would take a minute
+            asker, other = f.connect([{"text": " ".join(f"word{i}" for i in range(60_000))}]), [{"text": "a " * 400_000}]
+            time.sleep(1)
+            self.assertEqual(f.ask(other), {"status": "not ready"})
+            asker.close()
+            until = time.monotonic() + 15
+            while (status := f.ask(other)["status"]) == "not ready" and time.monotonic() < until:
+                time.sleep(0.5)
+            self.assertEqual(status, "ok")
+
+
+class Written(Asks):
+    names = ("Лосьплантед", "Planted")
+
+    def test_nothing_of_a_request_is_written(self):
+        for given in (b'[{"text":"Planted', [{"text": "a", "Planted": 1}], [{"text": "Planted 375291234567"}]):
+            self.finder.ask(given)
+        self.finder.places("Лосьплантед", {"text": "Planted", "label": "fio"})
+        self.assertEqual(self.finder.written(), "finder: ready\n")
+
+
+if __name__ == "__main__":
+    unittest.main()

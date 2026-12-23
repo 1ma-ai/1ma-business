@@ -1,0 +1,25 @@
+[Unit]
+Description=1ma finder of personal data
+[Service]
+User=1ma-finder
+Group=1ma-finder
+RuntimeDirectory=1ma-finder
+RuntimeDirectoryMode=0750
+ExecStart=/opt/1ma-finder/python/bin/python -I -B /opt/1ma-finder/finder.py /opt/1ma-finder/models /run/1ma-finder/finder.sock
+Restart=always
+MemoryMax=900M
+MemorySwapMax=0
+CPUWeight=20
+TasksMax=32
+LimitCORE=0
+LimitFSIZE=0
+NoNewPrivileges=true
+CapabilityBoundingSet=
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+[Install]
+WantedBy=multi-user.target

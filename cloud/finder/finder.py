@@ -1,0 +1,358 @@
+"""The finder: is given texts on a Unix socket and answers where people's data stands in them.
+
+One connection is one request: a line of JSON in, a line of JSON out (README.md has the contract). The texts stay in
+memory. Nothing written anywhere holds a character of them: not a log line, not an error, not a refusal."""
+
+import asyncio
+import hashlib
+import json
+import os
+import sys
+import threading
+import time
+from collections import OrderedDict
+from pathlib import Path
+
+HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE))  # `python -I` leaves it out
+
+from places import Repeats, final, merge  # noqa: E402
+from rules import STEPS, field, named  # noqa: E402
+from view import View  # noqa: E402
+
+KNOWN = json.loads((HERE / "known.json").read_text("utf-8"))
+WINDOW, SHARED = 1200, 120  # characters
+STRETCH = 100_000  # characters of the repeat pass that take about as long as a window
+HELD = 1_200_000  # characters of requests in memory at once; with it reached the finder stays under its 0.9 GB
+LINE = 8 * 1024 * 1024  # bytes of one request
+CACHED = 200_000  # finished windows and items together with their places
+CHUNK = 64 * 1024
+SECONDS = 60
+TURN = 0.05  # seconds of work before the next request is chosen; a window is never cut
+
+
+class Refused(Exception):
+    """The request breaks the contract. Its only argument is a fixed word."""
+
+
+class Item:
+    def __init__(self, given):
+        if not isinstance(given, dict) or given.keys() - {"text", "label", "fresh", "identifier"}:
+            raise Refused("item")
+        self.text, self.label = given.get("text"), given.get("label")
+        self.fresh, self.identifier = "fresh" in given, "identifier" in given
+        if not isinstance(self.text, str):
+            raise Refused("text")
+        if "label" in given and not isinstance(self.label, str):
+            raise Refused("label")
+        if any(given.get(mark, True) is not True for mark in ("fresh", "identifier")):
+            raise Refused("mark")
+        if self.identifier and (self.fresh or "label" in given):
+            raise Refused("mark")
+        mark, label = "identifier" if self.identifier else "", units(self.label or "")
+        # With its length in front a label may hold anything and still ends where it ends.
+        whole = units(f"{mark}\0{len(label) // 2}\0") + label + units(self.text)
+        self.sha256 = hashlib.sha256(whole).hexdigest()
+
+
+def units(text):
+    """The text as JavaScript counts it. It may hold half of a character pair, which UTF-8 has no form for."""
+    return text.encode("utf-16-le", "surrogatepass")
+
+
+def windows(text):
+    """The pieces of a text the models read, as (start, end): each begins inside the one before it, so no name is lost at a cut."""
+    start = 0
+    while True:
+        end = min(start + WINDOW, len(text))
+        if end < len(text):
+            space = text.rfind(" ", end - SHARED, end)
+            end = space if space > start else end
+        yield start, end
+        if end == len(text):
+            return
+        start = end - SHARED
+
+
+class Cache:
+    """What was found, under a keyed digest of where; the least recently used goes first."""
+
+    def __init__(self, room=CACHED):
+        self.found, self.room, self.key = OrderedDict(), room, os.urandom(32)
+
+    def name(self, text):
+        return hashlib.blake2b(units(text), key=self.key, digest_size=16).digest()
+
+    def get(self, name):
+        if name in self.found:
+            self.found.move_to_end(name)
+            return self.found[name]
+        return None
+
+    def put(self, name, places):
+        if name not in self.found:
+            self.found[name] = tuple(places)
+            self.room -= 1 + len(self.found[name])
+            while self.room < 0:
+                self.room += 1 + len(self.found.popitem(last=False)[1])
+
+
+class Broken(Exception):
+    """A known text was not found: a model does not work, whatever it answers."""
+
+
+class Request:
+    def __init__(self, items, answer, forgotten):
+        self.items, self.size = items, sum(len(item.text) for item in items)
+        self.answer, self.forgotten = answer, forgotten  # called with the answer; called when its texts are let go
+        self.left = 0  # windows and stretches still to do; a new request is looked at first, to count them
+        self.given_up = self.done = False
+        self.work = None
+
+
+class Finder:
+    """All work is done in one thread, in pieces; between two turns the next request is chosen."""
+
+    def __init__(self, models):
+        self.models = models
+        self.windows, self.rules = Cache(CACHED // 2), Cache(CACHED // 2)
+        self.unproven = {}  # windows found since both models last proved that they work
+        self.waiting, self.more = [], threading.Condition()
+
+    def add(self, request):
+        request.work = self._work(request)
+        with self.more:
+            self.waiting.append(request)
+            self.more.notify()
+
+    def run(self):
+        """Works until a known text fails; whoever waits then must not be answered."""
+        others = 0.0  # seconds the others may still work before the oldest request has its turn
+        while True:
+            with self.more:
+                while not self.waiting:
+                    self.more.wait()
+                # Whoever needs least is first; a quarter of the time is for the one who has waited longest.
+                oldest = self.waiting[0]
+                first = min(self.waiting, key=lambda r: (not r.given_up, r.left, r.size))
+                request = first if others > 0 else oldest
+            start = time.monotonic()
+            end = start + TURN
+            for _ in request.work:
+                if request.given_up or time.monotonic() > end:
+                    break
+            else:
+                request.done = True
+            if request.given_up and not request.done:
+                self.prove()  # what it has found so far is kept for when it comes again
+            spent = time.monotonic() - start
+            others = 3 * spent if request is oldest else others - spent
+            if request.given_up or request.done:
+                with self.more:
+                    self.waiting.remove(request)
+                request.forgotten()
+
+    def prove(self):
+        """Both models find the name only they can find. What was found before this moment may then be kept."""
+        found = [final(known["text"], self.models.find(known["text"]), []) for known in KNOWN]
+        for known, places in zip(KNOWN, found):
+            start = known["text"].index(known["name"])
+            if not any(a <= start and start + len(known["name"]) <= b and k == "PERSON" for a, b, k in places):
+                raise Broken
+        for name, places in self.unproven.items():
+            self.windows.put(name, places)
+        self.unproven = {}
+        return {known["text"]: places for known, places in zip(KNOWN, found)}
+
+    def _work(self, request):
+        """The whole way of one request; every `yield` ends a piece."""
+        repeats, texts = Repeats(), {known["text"] for known in KNOWN}
+        plain = [item for item in request.items if not item.identifier and not (item.fresh and item.text in texts)]
+        for item in request.items:
+            item.view, item.places = View(item.text), []
+            yield
+        for item in plain:
+            seen = item.view.seen
+            item.windows = [(a, b, self.windows.name(seen[a:b])) for a, b in windows(seen)]
+            yield
+        missing = {name for item in plain for *_, name in item.windows if item.fresh or self._found(name) is None}
+        request.left = len(missing) + request.size // STRETCH
+        for item in plain:
+            item.numbers = None if item.fresh else self.rules.get(name := self.rules.name(item.sha256))
+            if item.numbers is None:
+                item.numbers = []
+                if item.label and (kind := field(item.label)):
+                    item.numbers += named(kind, item.view.seen, 0, len(item.view.seen))
+                for step in STEPS:
+                    item.numbers += step(item.view)
+                    yield
+                if not item.fresh:
+                    self.rules.put(name, item.numbers)
+        for item in plain:
+            item.names = []
+            for start, end, name in item.windows:
+                places = None if item.fresh else self._found(name)
+                if places is None:
+                    places = self.models.find(item.view.seen[start:end])
+                    if not item.fresh:
+                        self.unproven[name] = places
+                    yield
+                if name in missing:
+                    missing.remove(name)
+                    request.left -= 1
+                item.names += [(start + a, start + b, kind) for a, b, kind in places]
+        known = self.prove()
+        yield
+        for item in plain:
+            item.places = final(item.view.seen, item.names, item.numbers)
+            repeats.learn(item.view.seen, item.places)
+            yield
+        for item in request.items:
+            if item.fresh and item.text in known:
+                item.places = known[item.text]
+                continue
+            at, found = 0, []
+            while at < len(item.view.seen):
+                more, at = repeats.find(item.view.seen, at, at + STRETCH)
+                found += more
+                yield
+            item.places = merge(item.places + found)
+        places = [[item.view.place(*place) for place in item.places] for item in request.items]
+        request.answer(
+            {"status": "ok", "items": [{"sha256": i.sha256, "places": p} for i, p in zip(request.items, places)]}
+        )
+
+    def _found(self, name):
+        found = self.windows.get(name)
+        return self.unproven.get(name) if found is None else found
+
+
+class Server:
+    """Reads requests, keeps the bound, answers. A request that is not finished in time is given up."""
+
+    def __init__(self, finder):
+        self.finder, self.held = finder, 0
+        self.one, self.gone = asyncio.Lock(), asyncio.Event()
+
+    async def serve(self, path):
+        loop = asyncio.get_running_loop()
+        # The default handler would print what was being worked on.
+        loop.set_exception_handler(lambda _, context: note("error", type(context.get("exception")).__name__))
+        threading.Thread(target=self._work, args=(loop,), daemon=True).start()
+        Path(path).unlink(missing_ok=True)
+        os.umask(0o117)  # the socket is for this user and its group
+        self.open = set()
+        server = await asyncio.start_unix_server(self._connection, path, limit=CHUNK)
+        note("ready")
+        await self.gone.wait()
+        server.close()
+        await asyncio.wait([*self.open, asyncio.create_task(asyncio.sleep(0))], timeout=1)
+
+    def _work(self, loop):
+        try:
+            self.finder.run()
+        except BaseException as error:
+            at = error.__traceback__
+            while at.tb_next:
+                at = at.tb_next
+            note("broken", type(error).__name__, Path(at.tb_frame.f_code.co_filename).name, at.tb_lineno)
+            loop.call_soon_threadsafe(self.gone.set)
+
+    async def _connection(self, reader, writer):
+        self.open.add(task := asyncio.current_task())
+        try:
+            answer = await self._answer(reader)
+            if answer:
+                writer.write(json.dumps(answer, separators=(",", ":")).encode() + b"\n")
+                await writer.drain()
+        except OSError:
+            pass  # the asker is gone
+        finally:
+            writer.close()
+            self.open.discard(task)
+
+    async def _answer(self, reader):
+        """None when the asker has gone; nobody reads an answer then."""
+        loop = asyncio.get_running_loop()
+        until, request, waits = loop.time() + SECONDS, None, []
+        try:
+            async with asyncio.timeout_at(until), self.one:  # one body at a time, or 24 of them would fill the memory
+                items = await receive(reader)
+                size = sum(len(item.text) for item in items)
+                if self.held + size > HELD:
+                    return {"status": "not ready"}
+                self.held += size
+            answer = loop.create_future()
+            request = Request(
+                items,
+                lambda given: loop.call_soon_threadsafe(self._deliver, answer, given),
+                lambda: loop.call_soon_threadsafe(self._forget, size),
+            )
+            self.finder.add(request)
+            waits = [answer, asyncio.create_task(self.gone.wait()), asyncio.create_task(reader.read(1))]
+            async with asyncio.timeout_at(until):
+                await asyncio.wait(waits, return_when=asyncio.FIRST_COMPLETED)
+            if self.gone.is_set():
+                return {"status": "broken"}
+            return answer.result() if answer.done() else None
+        except Refused as error:
+            return {"status": "refused", "why": error.args[0]}
+        except TimeoutError:
+            return {"status": "not ready"}
+        finally:
+            for wait in waits:
+                wait.cancel()
+            if request:
+                request.given_up = True
+
+    @staticmethod
+    def _deliver(answer, given):
+        if not answer.done():
+            answer.set_result(given)
+
+    def _forget(self, size):
+        self.held -= size
+
+
+async def receive(reader):
+    line = bytearray()
+    while b"\n" not in line[-CHUNK:]:
+        part = await reader.read(CHUNK)
+        if not part:
+            raise ConnectionError
+        line += part
+        if len(line) > LINE:
+            raise Refused("json")
+    return read(line)
+
+
+def read(line):
+    try:
+        given = json.loads(line)
+    except (ValueError, RecursionError):
+        raise Refused("json") from None
+    if not isinstance(given, list) or not given:
+        raise Refused("list")
+    return [Item(one) for one in given]
+
+
+def note(*words):
+    print("finder:", *words, file=sys.stderr, flush=True)
+
+
+def main(models, path):
+    """Serves until a model stops working; systemd then starts it again, with empty caches."""
+    finder = Finder(models)
+    try:
+        finder.prove()
+    except Broken:
+        note("broken", "at start")
+        return 1
+    asyncio.run(Server(finder).serve(path))
+    return 1
+
+
+if __name__ == "__main__":
+    from models import Models
+
+    sys.exit(main(Models(sys.argv[1]), sys.argv[2]))

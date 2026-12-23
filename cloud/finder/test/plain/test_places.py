@@ -1,0 +1,71 @@
+"""Final ranges without a model: what a name and an address take with them, and what they leave."""
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parents[2]))
+from places import final  # noqa: E402
+
+
+def hidden(text, *found, kind="PERSON"):
+    names, at = [], 0
+    for value in found:
+        at = text.index(value, at)
+        names.append((at, at + len(value), kind))
+        at += len(value)
+    return [text[a:b] for a, b, _ in final(text, names, [])]
+
+
+class Names(unittest.TestCase):
+    def test_a_name_is_widened_to_whole_words(self):
+        self.assertEqual(hidden("(Петрова-Лось)", "етрова-Ло"), ["Петрова-Лось"])
+        self.assertEqual(hidden("file_Петров_1.pdf", "file_Петров"[5:]), ["Петров"])
+
+    def test_initials_go_with_their_name(self):
+        for text, name, whole in [
+            ("для И. С. Петрова", "Петрова", "И. С. Петрова"),
+            ("Петров И.С., директор", "Петров", "Петров И.С."),
+            ("Whitlock, G. (sales)", "Whitlock", "Whitlock, G."),
+            ("P. S. Кристине", "Кристине", "Кристине"),
+        ]:
+            self.assertEqual(hidden(text, name), [whole])
+
+    def test_people_in_a_list_stay_apart(self):
+        for people in (
+            ["И. Иванов", "П. Петров", "С. Сидоров"],
+            ["И. И. Иванов", "П. П. Петров"],
+            ["J. Smith", "B. Jones", "K. Brown"],
+            ["Иванов", "П. Петров"],
+            ["Иванов И. И.", "Петров П. П."],
+        ):
+            surnames = [next(w for w in p.split() if len(w) > 2) for p in people]
+            self.assertEqual(hidden(", ".join(people), *surnames), people)
+            whole = [value.rstrip(".") for value in hidden(", ".join(people), *people)]
+            self.assertEqual(whole, [person.rstrip(".") for person in people])
+        self.assertEqual(hidden("Иванов\tП. Петров", "Иванов", "Петров"), ["Иванов", "П. Петров"])
+        self.assertEqual(hidden("И. Иванов П. Петров", "Иванов", "Петров"), ["И. Иванов", "П. Петров"])
+
+
+class Addresses(unittest.TestCase):
+    def test_pieces_become_the_whole_address(self):
+        for text, pieces, whole in [
+            ("Живёт: ул. Лесная, д. 5, кв. 12.", ["Лесная", "5"], "Лесная, д. 5, кв. 12"),
+            ("ул. Лесная, 5/2, корп. 3", ["ул. Лесная", "5/2"], "ул. Лесная, 5/2, корп. 3"),
+            ("220030, г. Минск, ул. Лесная, 5", ["ул. Лесная, 5"], "220030, г. Минск, ул. Лесная, 5"),
+            ("ул. Лесная, 5, Минск, 220030", ["ул. Лесная, 5"], "ул. Лесная, 5, Минск, 220030"),
+            ("at 14 Mill Lane, Leeds LS1 4AP, UK", ["14 Mill Lane"], "14 Mill Lane, Leeds LS1 4AP"),
+            ("at 14 Mill Lane, Dover, DE 19901.", ["14 Mill Lane"], "14 Mill Lane, Dover, DE 19901"),
+        ]:
+            self.assertEqual(hidden(text, *pieces, kind="ADDRESS"), [whole])
+
+    def test_a_city_or_a_number_alone_stays(self):
+        for text in ("Минск", "Leeds", "220030", "Заказ 220030 на 15 000"):
+            self.assertEqual(hidden(text, text.split()[-1], kind="ADDRESS"), [])
+
+    def test_a_number_of_six_digits_far_from_an_address_stays(self):
+        self.assertEqual(hidden("ул. Лесная, 5; заказ 220030", "ул. Лесная, 5", kind="ADDRESS"), ["ул. Лесная, 5"])
+
+
+if __name__ == "__main__":
+    unittest.main()

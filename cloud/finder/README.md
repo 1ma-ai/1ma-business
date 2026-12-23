@@ -1,0 +1,94 @@
+# The finder
+
+A small program that is given texts and answers where people's data stands in them: names, addresses, phones, e-mail, dates of birth, passports, personal, tax and insurance numbers, cards, IBAN and account numbers, in Russian and English. It finds; the gateway replaces. It has no network, no disk and no key, and nothing it writes holds a character of a request.
+
+| File                                     | What it holds                                                                  |
+| ---------------------------------------- | ------------------------------------------------------------------------------ |
+| `finder.py`                              | the socket, the order of work, the caches, the check of the known texts        |
+| `view.py`                                | the view of a text that is searched, and the way back to the text              |
+| `rules.py`, `fields.json`                | the rules for numbers, the names of fields that say what stands in them        |
+| `models.py`, `models.json`               | the two models: revisions, digests of source and built files, thresholds       |
+| `places.py`                              | final ranges, addresses, initials, repeats                                     |
+| `known.json`                             | the two known texts; the gateway reads this file too, and only this one        |
+| `build.py`, `requirements-build.txt`     | how the models are built from their public sources; not for a company's server |
+| `1ma-finder.service`, `requirements.txt` | how it runs                                                                    |
+| `score.py`, `gate.json`                  | the quality gate                                                               |
+
+## Contract
+
+One connection to the Unix socket is one request: one line of JSON in, one line out.
+
+```json
+[{ "text": "Звонил Пётр Лось" }, { "text": "29 123 45 67", "label": "phone" }]
+```
+
+```json
+{
+  "status": "ok",
+  "items": [
+    { "sha256": "…", "places": [[7, 16, "PERSON"]] },
+    { "sha256": "…", "places": [[0, 12, "PHONE"]] }
+  ]
+}
+```
+
+An item has `text` and may have:
+
+- `label`: the key the value stood under, exactly as it was written. The finder alone decides what it means: letter case, `-`, spaces, quotes, `*`, `:` and split letters do not matter, and a label that is in `fields.json` makes the whole value hidden. Any other label, and any label longer than 64 characters, changes nothing. Plain `name` is not in the list: it is the name of a tool or a file far more often than of a person.
+- `fresh: true`: never read from a cache and never written to it. The gateway sends both known texts so.
+- `identifier: true`: a function name or a call id. Only what was found elsewhere in the request is hidden in it. It has no label and is not `fresh`.
+
+The answer holds, for every item and in the same order:
+
+- `sha256` of the UTF-16LE bytes of the mark (`identifier` or nothing), a zero character, the length of the label in UTF-16 units, a zero character, the label and the text;
+- `places`: `[start, end, type]` in UTF-16 units as JavaScript counts them, the end excluded, in order and without overlap. When a range holds an escape of JSON, a fourth value says how it reads (`\u041b\u0435\u0432` is `Лев`).
+
+| Status      | Meaning                                                                                                           |
+| ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| `ok`        | the only one with places                                                                                          |
+| `not ready` | 1,200,000 characters are already being worked on, or 60 seconds have passed. Ask again: finished windows are kept |
+| `broken`    | a model did not find its known text or raised an error. The finder ends, systemd starts it with empty caches      |
+| `refused`   | the request breaks the contract; `why` is one of `json`, `list`, `item`, `text`, `label`, `mark`                  |
+
+## Known texts
+
+Each text of `known.json` holds a name that only one of the two models finds and no rule does. The finder looks for both before it opens its socket and again after the last window of every request, or when a request is given up at 60 seconds. The two are one piece of work that nothing interrupts, and only windows finished before it began may then enter the cache. So a model that finds nothing cannot answer a request and cannot leave an empty answer behind.
+
+## Numbers
+
+A number counts by its form alone, by its check digits, or by the word, the column heading or the field name beside it. Beside its word a Belarusian number counts by its form; without a word its check digit must be right.
+
+- Tax number of a person in Belarus: resolution of the tax ministry of 31 December 2003 No. 127 (national register 8/10603), points 16–20 and appendices 2 and 3, [as printed](<https://pravo.by/pdf/2004-38/2004-38(010-043).pdf>). Its example 1 gives the printed check digit. Its example 2 does not: the printed terms add up to 950, not to the printed 936, so the digit is 4 and not 1. Do not test with it. The regulation mixes Latin letters with Cyrillic ones that look the same; the rule takes both.
+- Insurance number in Belarus: it is the identification number of the passport, by the [rules of individual accounting](https://ssf.gov.by/uploads/folderForLinks/pravila-v-redaktsii-psm-945-ot-30122022.pdf) (resolution of the Council of Ministers No. 837 in the version of 30 December 2022 No. 945) and the page of the fund [for the insured](https://ssf.gov.by/ru/zastrax-litsu-ru/). People without such a number get one from the fund. So one rule serves both numbers. The site of the fund did not answer while this was written: its words are known from search results only.
+
+## On the server
+
+- The program lies in `/opt/1ma-finder` with `python/` (a virtual environment with `requirements.txt`, installed with `--no-deps --require-hashes`) and `models/`, where it looks for the weights: `ru/` and `en/`, four files each. The socket is `/run/1ma-finder/finder.sock`, for the user and the group `1ma-finder`.
+- `MemoryMax=900M` is 944 million bytes; the test allows 900 million.
+- `Restart=always` does not help after five failures within ten seconds: systemd then gives up, and the health check has to start the unit again.
+
+## Tests
+
+- `test/plain`: without models, a stand-in takes their place. They run in the repository's `check` through `scripts/lib/finder.test.mjs`, or one file at a time with `python3 -B`.
+- `test/models`: `FINDER_MODELS=<directory> python -B test/models/test_texts.py`. Without the directory they fail.
+- `test/unit`: as root on a machine that is thrown away. A drop-in starts `probe.py` in the finder's place, so its attempts to reach the network and to write a file are made inside the unit; the same program outside the unit succeeds in both.
+- The load test uses 45,200 characters for the agent's own text. These are upper bounds worked out from the source of the pinned agent (OpenCode 2.6.4), not a count of a real request: at most 23,000 for the tools with their schemas, 4,200 for `execute`, about 8,000 for the instructions, and 10,000 allowed for ours and the list of skills.
+
+All people in the tests are invented.
+
+## The gate
+
+```sh
+python -B score.py <directory of a set> <directory of the models> <file for the misses>
+```
+
+A set is `ru.txt`, `en.txt` and `kinds.json`. A text begins with a line `=== id | kind`; a value is written `{{TYPE:value}}` when it must be hidden and `{{TYPE?:value}}` when it may be. `kinds.json` has four lists of rows with `id`, `lang`, `start`, `end` (characters of the text without marks) and `value`:
+
+| List        | One row for              | More fields                                                            |
+| ----------- | ------------------------ | ---------------------------------------------------------------------- |
+| `labels`    | every name               | `kind`; `counts`: `N` (all names), `O` (ordinary full names); `o_form` |
+| `addresses` | every address            | `postcode`; `may_stay`: ranges of the value that count as neither      |
+| `numbers`   | every number             | `format`, `place`, `may_stay`                                          |
+| `stay`      | what must not be changed | `kind`                                                                 |
+
+A value is judged by its runs of letters and digits: every run must be hidden whole. The scorer first compares the set with the composition in `gate.json` and refuses another one before anything is asked. Then every text is one request to a finder of its own. It prints `PASSED` or `REFUSED`, the reasons and the counts, without a word of the texts; the misses go into the file.

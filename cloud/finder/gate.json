@@ -1,0 +1,108 @@
+{
+  "ru": {
+    "set": {
+      "names": {
+        "plain": 110,
+        "inflected": 100,
+        "initials": 70,
+        "lowercase": 55,
+        "table": 50,
+        "word-like": 45,
+        "mixed-line": 45,
+        "rare": 40,
+        "code": 35,
+        "in-filename": 35,
+        "unicode": 25
+      },
+      "ordinary": {
+        "list": 200,
+        "endings": 200
+      },
+      "addresses": 150,
+      "postcodes": 75,
+      "formats": 30,
+      "formats_in_every_place_once": 30,
+      "stay": {
+        "sum": 60,
+        "date": 50,
+        "quantity": 40,
+        "city": 50
+      },
+      "characters": 70000,
+      "clean": {
+        "chat": 2000,
+        "json": 2000,
+        "log": 2000,
+        "manual": 2000,
+        "minutes": 2000,
+        "nature": 2000,
+        "news": 2000,
+        "product": 2000,
+        "table": 2000,
+        "mixed": 2000
+      },
+      "texts_from_3000": 5,
+      "texts_from_4000_to_5000": 5,
+      "long_tables": 2
+    },
+    "names_hidden_at_least": 501,
+    "ordinary_missed_at_most": 8,
+    "addresses_missed_at_most": 5,
+    "numbers_missed_at_most": 4,
+    "one_format_missed_at_most": 2,
+    "stay_changed_at_most": 5,
+    "wrong_at_most": 50
+  },
+  "en": {
+    "set": {
+      "names": {
+        "plain": 205,
+        "initials": 70,
+        "lowercase": 60,
+        "word-like": 60,
+        "code": 45,
+        "rare": 40,
+        "table": 35,
+        "mixed-line": 35,
+        "in-filename": 35,
+        "unicode": 25
+      },
+      "ordinary": {
+        "list": 400
+      },
+      "addresses": 150,
+      "postcodes": 75,
+      "formats": 30,
+      "formats_in_every_place_once": 30,
+      "stay": {
+        "sum": 60,
+        "date": 50,
+        "quantity": 40,
+        "city": 50
+      },
+      "characters": 70000,
+      "clean": {
+        "chat": 2000,
+        "json": 2000,
+        "log": 2000,
+        "manual": 2000,
+        "minutes": 2000,
+        "nature": 2000,
+        "news": 2000,
+        "product": 2000,
+        "table": 2000,
+        "mixed": 2000
+      },
+      "texts_from_3000": 5,
+      "texts_from_4000_to_5000": 5,
+      "long_tables": 2
+    },
+    "names_hidden_at_least": 543,
+    "ordinary_missed_at_most": 8,
+    "addresses_missed_at_most": 5,
+    "numbers_missed_at_most": 4,
+    "one_format_missed_at_most": 2,
+    "stay_changed_at_most": 5,
+    "wrong_at_most": 150
+  }
+}
