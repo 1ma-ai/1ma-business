@@ -43,6 +43,11 @@ export const limits = {
   invite: 5, // the registry
 };
 export const turn = Object.values(limits).reduce((rest, limit) => rest - limit, unit - margin);
+// Each step that ends a person's access has its own limit, so that one that hangs
+// leaves the others their time. Three of them start programs.
+export const step = 15;
+export const removal = 3 * step + limits.finish;
+export const patience = removal + margin; // for a removal by another process
 let deadline;
 const left = () => deadline && Math.max(1, deadline - Date.now());
 export async function within(limit, action) {
@@ -67,6 +72,7 @@ const door = (slug) => "1ma-person-door@" + slug;
 const model = (slug) => "1ma-person-model@" + slug;
 const net = (slug) => "1ma-person-net@" + slug + ".service";
 class Refused extends Error {}
+class Held extends Refused {}
 function requireThat(ok, message = "Denied") {
   if (!ok) throw new Refused(message);
 }
@@ -121,6 +127,7 @@ async function locked(path, options, action, sender) {
     });
     const [status] = await once(flock, "close");
     sender?.throwIfAborted();
+    if (status === 1) throw new Held(updating);
     requireThat(status === 0, updating);
     return await action();
   } finally {
@@ -434,7 +441,7 @@ function closeDoor(slug) {
 async function shut(slug, person) {
   const id = String(uid(person));
   const failures = [];
-  for (const step of [
+  for (const action of [
     () => closeDoor(slug),
     () => forgetKeys(slug),
     () => rmSync(key(slug), { force: true }),
@@ -450,7 +457,7 @@ async function shut(slug, person) {
     },
   ]) {
     try {
-      await step();
+      await within(step, action);
     } catch (error) {
       failures.push(error);
     }
@@ -671,20 +678,44 @@ async function remove(req) {
     }
     return p;
   });
-  if (!person.stopped) await finishRemoval(slug, person);
+  if (!person.stopped) await finishRemoval(slug);
   // Behind the address nothing answers any more. The sweep repeats a failure.
   await publish().catch(() => {});
   return {};
 }
-async function finishRemoval(slug, person) {
-  await shut(slug, person);
-  await change((db, auth) => {
-    const p = lookup(db, slug);
-    if (completes(person, p)) {
-      revoke(auth, slug);
-      p.stopped = true;
-    }
+// One process at a time ends a person's access. Only it writes `stopped`, as its last
+// act, and nobody comes back without that. So who was removed is looked up under the
+// lock, and nothing is left to stop them once they are back.
+async function finishRemoval(slug, wait = ["-w", String(patience)]) {
+  const lock = "/run/1ma-removals/" + slug;
+  mkdirSync(lock, { recursive: true, mode: 0o700 });
+  await locked(lock, wait, async () => {
+    const person = lookup(read(registry), slug);
+    if (person.state !== "removed" || person.stopped) return;
+    await shut(slug, person);
+    const finish = (db, auth) => {
+      const p = lookup(db, slug);
+      if (completes(person, p)) {
+        revoke(auth, slug);
+        p.stopped = true;
+      }
+    };
+    await within(limits.finish, () => change(finish));
   });
+}
+// Runs every minute, so it touches nobody else, and waits neither for the turn nor
+// for a removal that another process is completing.
+async function removals() {
+  let failed = false;
+  for (const [slug, person] of everybody(read(registry).people)) {
+    if (person.state !== "removed" || person.stopped) continue;
+    try {
+      await finishRemoval(slug, ["-n"]);
+    } catch (error) {
+      failed ||= !(error instanceof Held);
+    }
+  }
+  requireThat(!failed);
 }
 function eraseBackups() {
   return false; // Package 7: only forget followed by successful prune counts.
@@ -725,7 +756,7 @@ async function sweep() {
         (person.state === "removed" && Date.now() >= person.eraseAt)
       )
         await erase(slug, person);
-      else if (person.state === "removed" && !person.stopped) await finishRemoval(slug, person);
+      else if (person.state === "removed" && !person.stopped) await finishRemoval(slug);
     } catch {
       failed = true;
     }
@@ -768,6 +799,7 @@ async function main(mode, slug) {
       writeFileSync(path, JSON.stringify(data), { flag: "wx" });
     writeFileSync(links + ".lock", "", { flag: "wx" });
   } else if (mode === "sweep") await dispatch({ verb: "sweep" }, true);
+  else if (mode === "removals") await removals();
   else if (mode === "web") await publish();
   else if (["number", "run", "door"].includes(mode)) {
     const person = lookup(read(registry), slug);

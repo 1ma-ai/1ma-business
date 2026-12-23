@@ -683,7 +683,7 @@ import child from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 let remaining = Number(process.env.INTERRUPT);
 function step() {
-  if (--remaining === 0) process.kill(process.pid, "SIGKILL");
+  if (--remaining === 0) process.kill(process.pid, process.env.SIGNAL ?? "SIGKILL");
 }
 function after(object, method, programs) {
   const original = object[method];
@@ -745,3 +745,105 @@ console.log = (...args) => {step(); log(...args);};
 
 
 interruptions()
+
+
+def removals():
+    people = lambda: json.loads((state/"registry.json").read_text())["people"]
+    completed = lambda slug: "stopped" in people()[slug]
+    body = lambda verb, slug, **more: json.dumps(dict(verb=verb,session=session,slug=slug,**more)) + "\n"
+
+    def helper(*mode, text="", **env):
+        process = subprocess.Popen([node[0],"--import",root/"interrupt.mjs",node[1],*mode],text=True,
+            stdin=subprocess.PIPE,stdout=subprocess.PIPE,env=dict(os.environ,**env))
+        process.stdin.write(text)
+        process.stdin.flush()
+        return process
+
+    print("removals are completed every minute",flush=True)
+    before = pid(a)
+    busy, *slugs = [request("add",session=session,name="Example")["slug"] for _ in range(10)]
+    # The first one's door takes for ever to stop.
+    slow = "1ma-person-door@" + slugs[0] + ".socket"
+    drop_in = Path("/run/systemd/system", slow + ".d")
+    drop_in.mkdir()
+    (drop_in/"slow.conf").write_text("[Socket]\nExecStopPost=/bin/sleep infinity\nTimeoutSec=infinity\n")
+    run("systemctl","daemon-reload")
+    # Just after a full minute, so all of them are there before the next one.
+    time.sleep(61 - time.time() % 60)
+    began = time.time()
+    # A folder in place of a key's file fails one step and nothing else.
+    obstacle = payers / "obstacle"
+    obstacle.mkdir()
+    request("remove",session=session,slug=slugs[8],refused=True)
+    obstacle.rmdir()
+    for slug, n in zip(slugs,[1,1,2,3,4,5,6,7]):
+        assert helper(text=body("remove",slug),INTERRUPT=str(n)).wait() == -signal.SIGKILL
+    assert [people()[slug]["state"] for slug in slugs] == ["removed"] * 9
+    assert not any(map(completed,slugs))
+    assert pid(slugs[0]) and pid(slugs[1]) and not pid(slugs[7])
+    assert time.time() - began < 40
+    # A new link for somebody else waits for a server that does not answer yet.
+    time.sleep(max(0, began + 45 - time.time()))
+    token = home(busy)/"data/local-access-token"
+    waiting = body("link",busy,standing=standing(busy))
+    user(busy,"rm",token)
+    user(busy,"mkdir",token)
+    link = helper(text=waiting)
+    # The door of the first one and the network behind it have 15 seconds each.
+    while not all(map(completed,slugs[1:])):
+        assert time.time() - began < 105, [slug for slug in slugs if not completed(slug)]
+        time.sleep(1)
+    print("seconds:",round(time.time() - began),flush=True)
+    assert link.poll() is None
+    turn = os.open(state/"links.json.lock",os.O_RDONLY)
+    denied(fcntl.flock,turn,fcntl.LOCK_EX | fcntl.LOCK_NB)
+    os.close(turn)
+    for slug in slugs[1:]:
+        no_access(slug)
+    assert not completed(slugs[0]) and not pid(slugs[0])
+    assert subprocess.run(["pgrep","-u","1ma-p-"+slugs[0]]).returncode == 1
+    assert not (keys/slugs[0]).exists() and not mapped(slugs[0])
+    user(busy,"rmdir",token)
+    assert "invite" in json.loads(link.communicate()[0])
+    assert http(busy,"health") == "ok"
+    (drop_in/"slow.conf").unlink()
+    run("systemctl","daemon-reload")
+    run("systemctl","kill","--signal=KILL",slow)
+    # The run of this minute may be at it already.
+    for _ in range(20):
+        run(*node,"removals")
+        if completed(slugs[0]):
+            break
+        time.sleep(1)
+    assert completed(slugs[0])
+    no_access(slugs[0])
+    settled()
+    assert pid(a) == before
+
+    slug = slugs[1]
+    for first in ["remove","removals"]:
+        print("one at a time, first",first,flush=True)
+        relink(slug)
+        # Between two full minutes.
+        if time.time() % 60 > 40:
+            time.sleep(61 - time.time() % 60)
+        if first == "remove":
+            paused = helper(text=body("remove",slug),INTERRUPT="4",SIGNAL="SIGSTOP")
+        else:
+            helper(text=body("remove",slug),INTERRUPT="1").wait()
+            paused = helper("removals",INTERRUPT="3",SIGNAL="SIGSTOP")
+        assert os.WIFSTOPPED(os.waitpid(paused.pid,os.WUNTRACED)[1])
+        second = helper("removals") if first == "remove" else helper(text=body("remove",slug))
+        time.sleep(2)
+        assert not completed(slug) and pid(slug)
+        request("link",session=session,slug=slug,standing="removed",refused=True)
+        paused.send_signal(signal.SIGCONT)
+        assert paused.wait() == second.wait() == 0
+        assert "error" not in (paused if first == "remove" else second).stdout.read()
+        no_access(slug)
+        relink(slug)
+        assert http(slug,"health") == "ok"
+        paired(slug)
+
+
+removals()

@@ -50,4 +50,4 @@ sysctl -p /etc/sysctl.d/80-1ma-people.conf
 ./limits
 install -m 644 *.socket *.service *.timer /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now 1ma-people.socket 1ma-people-sweep.timer
+systemctl enable --now 1ma-people.socket 1ma-people-sweep.timer 1ma-people-removals.timer
