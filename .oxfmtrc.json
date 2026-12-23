@@ -8,6 +8,9 @@
     "pnpm-lock.yaml",
     "design/plugins.json",
     "plugins/1ma-superagent/components/ui/**",
-    "plugins/1ma-superagent/lib/**"
+    "plugins/1ma-superagent/lib/**",
+    "plugins/1ma-team/components/ui/**",
+    "plugins/1ma-team/hooks/**",
+    "plugins/1ma-team/lib/**"
   ]
 }

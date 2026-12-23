@@ -1,0 +1,8 @@
+{
+  "extends": "../../core/tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["*.ts", "*.tsx", "src", "components", "lib", "hooks"],
+  "exclude": ["dist", "node_modules"]
+}
