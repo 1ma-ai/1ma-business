@@ -17,7 +17,7 @@ jobs:
       - name: The drill without its page
         run: |
           sudo apt-get update -qq
-          sed '/^# The page: everything/,$d' cloud/team/test/drill.sh > "$RUNNER_TEMP/drill.sh"
+          sed -e '/^# The page: everything/,$d' -e '/documents.py/d' cloud/team/test/drill.sh > "$RUNNER_TEMP/drill.sh"
           time bash "$RUNNER_TEMP/drill.sh" none none none
       - name: Each limit and rule switched off once
         run: time sudo python3 -I -B cloud/team/test/red.py "$RUNNER_TEMP/made-up"

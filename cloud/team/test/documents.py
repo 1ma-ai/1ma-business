@@ -200,6 +200,7 @@ def in_the_readers_place():
         assert ends(since)["timeout"] == 1, ends(since)
     finally:
         unit.unlink()
+        unit.parent.rmdir()
         probe.unlink()
         subprocess.run(["systemctl", "daemon-reload"], check=True)
 
