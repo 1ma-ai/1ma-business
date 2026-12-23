@@ -22,7 +22,9 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
 HERE = Path(__file__).resolve().parent
-A4 = (595, 842)
+A4, RECEIPT, LOGO = (595, 842), (216, 288), (144, 144)
+# A shell would run these if the name stood in double quotes or in none.
+TRAP = "It's $(touch trap) `touch trap`"
 WORDS = {
     "ru": {
         "folders": {"docx": "Договоры", "xlsx": "Прайсы", "pptx": "Предложения", "pdf": "Счета"},
@@ -53,7 +55,7 @@ class Company:
         pdfmetrics.registerFont(TTFont("Sans", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"))
 
     def path(self, name, **expected):
-        """`finds` are pairs of a place and a text that must stand there; `head` the first lines' warnings."""
+        """`finds` are pairs of a place and a text that must stand there, `head` what follows the first line."""
         assert name not in self.expected
         self.expected[name] = {"finds": [], "head": [], "pages": 0, "readable": True} | expected
         path = self.root / name
@@ -113,18 +115,19 @@ class Company:
                 rows.cell(down, across).text = text
         third = show.slides.add_slide(show.slide_layouts[1])
         third.shapes.title.text, third.placeholders[1].text = words["pay"], words["term"].format(term)
-        finds = [(f"== Slide 2 == {words['price']}", f"| {good} | {amount} |"), (f"== Slide 3 == {words['pay']}", f"- {words['term'].format(term)}")]
+        finds = [("== Slide 2 ==", words["price"]), ("== Slide 2 ==", f"| {good} | {amount} |"), ("== Slide 3 ==", f"- {words['term'].format(term)}")]
         show.save(str(self.path(name, finds=finds, **more)))
 
     def pdf(self, name, sheets, password=None, **more):
-        """A sheet is a list of lines; `None` in it is a scan over the whole page."""
+        """A sheet is a list of lines, and of sizes: a picture that large."""
         paper = canvas.Canvas(str(self.path(name, **more)), pagesize=A4, encrypt=password)
         picture = self.scanned()
         for page in sheets:
             paper.setFont("Sans", 11)
-            if None in page:
-                paper.drawImage(picture, 0, 0, *A4)
-            for number, line in enumerate(line for line in page if line):
+            for size in page:
+                if isinstance(size, tuple):
+                    paper.drawImage(picture, 0, 0, *size)
+            for number, line in enumerate(line for line in page if isinstance(line, str)):
                 paper.drawString(50, 780 - 18 * number, line)
             paper.showPage()
         paper.save()
@@ -167,10 +170,13 @@ class Company:
     def hard(self):
         ru, en = WORDS["ru"], WORDS["en"]
         deal = lambda: ("Ферма Заречье", "Молоко 3,2 %", *self.deal())
-        no = {"readable": False}
-        self.invoice(ru, "Сложное/Обложка и скан.pdf", *deal(), extra=[[None]] * 5, head=["pages 3-7 not readable"], pages=5)
-        self.invoice(ru, "Сложное/Скан с подписью.pdf", *deal(), extra=[[None, "Подписано электронной подписью"], [ru["about"]] * 9, [None]], head=["pages 3, 5 not readable"], pages=2)
-        self.pdf("Сложное/Скан.pdf", [[None], [None]], **no)
+        no, stamp = {"readable": False}, "Подписано электронной подписью"
+        self.invoice(ru, "Сложное/Обложка и скан.pdf", *deal(), extra=[[A4]] * 5, head=["pages 3-7 not readable"], pages=5)
+        self.invoice(ru, "Сложное/Скан с подписью.pdf", *deal(), extra=[[A4, stamp], [ru["about"]] * 9, [A4]], head=["pages 3, 5 not readable"], pages=2)
+        self.pdf(f"{TRAP}/Скан.pdf", [[A4], [A4]], **no)
+        self.pdf("Сложное/Одна страница с подписью.pdf", [[A4, stamp]], **no)
+        self.pdf("Сложное/Чек.pdf", [[RECEIPT, "Чек к отчёту"]], **no)
+        self.pdf("Сложное/Письмо с логотипом.pdf", [[LOGO, "Скидка 7 %"]], finds=[("== Page 1 ==", "Скидка 7 %")])
         self.path("Сложное/Фото счёта.jpg", **no).write_bytes(self.scan.getvalue())
         self.pdf("Сложное/Пароль.pdf", [["закрыто"]], password="invented", **no)
         for make, name in ((self.word, "Пароль.docx"), (self.excel, "Пароль.xlsx")):
@@ -187,7 +193,7 @@ class Company:
         self.expected[renamed] = self.expected.pop("Сложное/Новый под старым именем.docx")
         (self.root / renamed).with_suffix(".docx").rename(self.root / renamed)
         self.holes("Hard/Formulas without values.xlsx")
-        self.merged("Hard/Merged cells.docx")
+        self.merged(f"{TRAP}/Merged cells.docx")
         self.path("Hard/Not a document.pdf", **no).write_text("not a PDF")
         with open(self.path("Hard/Drawing.dwg", **no), "wb") as file:
             file.write(b"AC1032" + bytes(100))
@@ -205,12 +211,12 @@ class Company:
         book.save(
             self.path(
                 name,
-                head=["no saved value in some cells"],
+                head=["!! no saved value in some cells"],
                 finds=[
                     ("== Sheet Totals ==", "Totals!2: A=Milk | B=89.9 | C=[no saved value] | D=[#DIV/0!]"),
                     ("== Sheet Totals ==", "Totals!3: D=two lines"),
                     ("== Sheet Totals ==", "Totals!5: A=2026-12-01 | B=0.2"),
-                    ("== Sheet Old == (hidden)", "Old!3: B=old price 77.7"),
+                    ("== Sheet Old (hidden) ==", "Old!3: B=old price 77.7"),
                 ],
             )
         )

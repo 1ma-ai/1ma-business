@@ -1,7 +1,7 @@
 """The text of a document beside it: one at a time through the reader, then published by the store.
 
 A copy is text/<path of the file>/text.txt. A line that starts with "!! " says what is missing in
-it. Only this file writes such lines, so counting them counts what could not be read.
+it. Only this file writes such lines and those that name a place, so they can be counted and trusted.
 """
 import codecs
 import json
@@ -14,13 +14,18 @@ import traceback
 from names import Refused
 
 READER = "/run/1ma-read.sock"
-LIMIT = 20_000_000
+# Bytes of one answer, and of a line that is looked at in one go.
+LIMIT, PIECE = 20_000_000, 1 << 16
 KINDS = {
     "docx": "docx", "docm": "docx", "doc": "doc", "pptx": "pptx", "pptm": "pptx", "pdf": "pdf",
     "xlsx": "excel", "xlsm": "excel", "xls": "excel",
 }
 # These are text already.
 PLAIN = {"txt", "md", "csv", "tsv", "json", "xml", "html", "svg", "eml", "log", "yaml"}
+# What a part of a document is called, and what the reader says about it besides its size.
+PLACE = {"pdf": "page", "pptx": "slide", "excel": "sheet"}
+FIELDS = {"page": ("page", "missing"), "slide": ("slide",), "sheet": ("sheet", "hidden", "cells")}
+FLAGS = {"missing", "hidden", "cells"}
 WAITING, UNREADABLE = "!! not ready yet", "!! Text not readable"
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
@@ -36,8 +41,8 @@ def first_state(name):
     return "waiting" if ending(name) in KINDS else "unreadable"
 
 
-def headline(key, number, time):
-    return f"File {key}, version {number}-{key[:8]}, saved {time[:10]}"
+def headline(key, number, sha256, time):
+    return f"File {key}, version {number}-{key[:8]}, sha256 {sha256[:8]}, saved {time[:10]}"
 
 
 def short(head, state):
@@ -55,51 +60,76 @@ def ranges(numbers):
     return ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in found)
 
 
-class Text:
-    """The reader's answer, which is as little to be trusted as the document."""
+def listed(line, kind):
+    """The reader's list of parts, which is as little to be trusted as the document."""
+    parts, place = json.loads(line), PLACE.get(kind)
+    last, names = 0, set()
+    for part in parts:
+        if set(part) != {"size", *FIELDS.get(place, ())} or type(part["size"]) is not int or part["size"] < 0:
+            raise ValueError("part")
+        if any(type(part[flag]) is not bool for flag in FLAGS & set(part)):
+            raise ValueError("flag")
+        if place == "sheet":
+            name = part[place] = " ".join(CONTROL.sub("", part[place]).split())
+            if name in names:
+                raise ValueError("sheet")
+            names.add(name)
+        elif place:
+            if type(part[place]) is not int or part[place] <= last:
+                raise ValueError("number")
+            last = part[place]
+    if not place and len(parts) != 1:
+        raise ValueError("parts")
+    if len(line) + sum(part["size"] for part in parts) > LIMIT:
+        raise ValueError("too long")
+    return parts, place
 
-    def __init__(self, stream):
-        said = json.loads(stream.readline(1 << 20))
-        self.stream, self.left = stream, int(said["size"])
-        if self.left > LIMIT:
-            raise ValueError("too long")
-        self.pages = sorted({int(page) for page in said.get("pages", [])})
-        self.cells = bool(said.get("cells"))
-        self.words = False
 
-    def pieces(self):
-        """Lines, the longest ones in parts: whether a line starts here, and the text."""
-        decoder, starts = codecs.getincrementaldecoder("utf-8")("replace"), True
-        while self.left:
-            piece = self.stream.readline(min(self.left, 1 << 16))
-            if not piece:
-                raise ValueError("cut")
-            self.left -= len(piece)
-            yield starts, decoder.decode(piece, not self.left)
-            starts = piece.endswith(b"\n")
+def pieces(stream, left):
+    """The lines of one part, the longest ones in several pieces."""
+    decoder, starts = codecs.getincrementaldecoder("utf-8")("replace"), True
+    while left:
+        piece = stream.readline(min(left, PIECE))
+        if not piece:
+            raise ValueError("cut")
+        left -= len(piece)
+        text = CONTROL.sub("", decoder.decode(piece, not left))
+        if starts and text.startswith(("!! ", "== ")):
+            text = f" {text}"
+        elif starts and len(text) < 3 and len(piece) == PIECE:
+            raise ValueError("not text")  # what this line starts with would show only in the next piece
+        yield text
+        starts = piece.endswith(b"\n")
 
-    def write(self, file, head):
-        file.write(f"{head}\n")
-        if self.pages:
-            file.write(f"page{'s' if len(self.pages) > 1 else ''} {ranges(self.pages)} not readable\n")
-        if self.cells:
-            file.write("!! no saved value in some cells\n")
-        missing = set(self.pages)
-        for starts, text in self.pieces():
-            # The reader's own lines, which name a place, start with a form feed.
-            place = starts and text.startswith("\f")
-            text = CONTROL.sub("", text)
-            if starts and not place and text.startswith(("!! ", "== ")):
-                text = f" {text}"
+
+def write(stream, kind, file, head):
+    """Writes the copy; True when it holds a word that was not under a missing page."""
+    parts, place = listed(stream.readline(1 << 20), kind)
+    missing = [part[place] for part in parts if part.get("missing")]
+    file.write(f"{head}\n")
+    if missing:
+        file.write(f"page{'s' if len(missing) > 1 else ''} {ranges(missing)} not readable\n")
+    if any(part.get("cells") for part in parts):
+        file.write("!! no saved value in some cells\n")
+    words = False
+    for part in parts:
+        if place:
+            file.write(f"== {place.title()} {part[place]}{' (hidden)' if part.get('hidden') else ''} ==\n")
+        if part.get("missing"):
+            file.write("!! page not readable\n")
+        text = "\n"
+        for text in pieces(stream, part["size"]):
             file.write(text)
-            page = place and re.fullmatch(r"== Page (\d{1,9}) ==\n?", text)
-            if page and int(page[1]) in missing:
-                file.write("!! page not readable\n")
-            self.words = self.words or not place and bool(re.search(r"\w", text.replace("[picture]", "")))
+            words = words or not part.get("missing") and bool(re.search(r"\w", text.replace("[picture]", "")))
+        if not text.endswith("\n"):
+            file.write("\n")
+    if stream.read(1):
+        raise ValueError("more than was listed")
+    return words
 
 
-def read(reader, kind, document, target, head):
-    """Writes the copy and says what it became, or None when no reader started."""
+def read(reader, kind, document, target, head, began):
+    """Writes the copy and says what it became, or None when no reader could begin."""
     with socket.socket(socket.AF_UNIX) as line:
         # The reader is ended after 60 seconds, by systemd.
         line.settimeout(90)
@@ -110,13 +140,12 @@ def read(reader, kind, document, target, head):
                 return None
         except OSError:
             return None
+        began()
         state = "ended"
         try:
             with line.makefile("rb") as stream, open(target, "w", encoding="utf-8", newline="") as file:
-                text = Text(stream)
-                text.write(file, head)
-                state = "ready" if text.words else "unreadable"
-        except (ValueError, KeyError, TypeError, AttributeError, ConnectionError, TimeoutError):
+                state = "ready" if write(stream, kind, file, head) else "unreadable"
+        except (ValueError, TypeError, RecursionError, ConnectionError, TimeoutError):
             pass  # the document ended its reader, or went over a limit
     if state != "ready":
         target.write_text(short(head, state), encoding="utf-8")
@@ -128,13 +157,13 @@ def one(store, reader=READER):
     job = store.waiting()
     if not job:
         return None
-    row, document = job
+    row, path, document = job
     with document, store.staging() as (stage, _), store.room(LIMIT, 1):
         target = stage / "text.txt"
-        head = headline(row["item"], row["version"], row["time"])
-        state = read(reader, KINDS[ending(row["name"])], document, target, head)
+        head = headline(row["item"], row["version"], row["sha256"], row["time"])
+        state = read(reader, KINDS[ending(path)], document, target, head, lambda: store.begun(row))
         if state:
-            store.publish(row, state, target)
+            store.publish(row, path, state, stage)
     return bool(state)
 
 
@@ -150,8 +179,8 @@ def run(store, reader=READER):
         except Exception as error:
             print(type(error).__name__, *traceback.format_tb(error.__traceback__), file=sys.stderr, flush=True)
             done, pause = False, 60
-        if done is None:
-            store.news.wait()
+        if done is None and not store.news.wait(3600):
+            store.again()
         if done is not False:
             pause = 0
             continue

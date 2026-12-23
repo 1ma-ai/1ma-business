@@ -14,6 +14,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import copies
 import store as module
 from names import Refused
 from store import Caller, People, Store
@@ -74,6 +75,15 @@ class Base(unittest.TestCase):
     def save(self, store, path, data=b"one", start=None, caller=ANNA):
         return store.save(caller, path, io.BytesIO(data), len(data), start)
 
+    def fill(self, store):
+        """Reads every file that waits, as copies.one does. The text is the file's own bytes."""
+        while job := store.waiting():
+            row, path, document = job
+            head = copies.headline(row["item"], row["version"], row["sha256"], row["time"])
+            with document, store.staging() as (stage, _):
+                (stage / "text.txt").write_text(f"{head}\n{document.read().decode()}\n")
+                store.publish(row, path, "ready", stage)
+
     def refused(self, code, call, *args, **more):
         with self.assertRaises(Refused) as caught:
             call(*args, **more)
@@ -92,6 +102,18 @@ class Base(unittest.TestCase):
         self.assertEqual([p.name for p in store.versions.iterdir() if not any(p.iterdir())], [])
         self.assertEqual(list(store.incoming.iterdir()), [])
         self.assertIsNone(store.db.execute("SELECT 1 FROM pending").fetchone())
+        # Every document has a row and a copy that says what the row says; nothing else has.
+        want = [item for item in store.db.execute(module.COPIED) if copies.first_state(item["name"])]
+        self.assertEqual({r["item"] for r in store.db.execute("SELECT item FROM text")}, {i["id"] for i in want})
+        places = {store.text}
+        for item in want:
+            head = copies.headline(item["id"], item["version"], item["sha256"], item["time"])
+            data = (store.versions / item["id"] / str(item["version"])).read_bytes().decode()
+            text = f"{head}\n{data}\n" if item["state"] == "ready" else copies.short(head, item["state"])
+            copy = store.text / item["path"] / "text.txt"
+            self.assertEqual((copy.read_text(), item["copied"]), (text, item["version"]), item["path"])
+            places |= {copy, *copy.parents[: len(item["path"].split("/"))]}
+        self.assertEqual({store.text, *store.text.rglob("*")}, places)
 
 
 class Saves(Base):
@@ -224,8 +246,11 @@ class Saves(Base):
     def test_modes(self):
         store = self.make()
         self.save(store, "A/B/c.txt")
-        modes = {p: oct(p.stat().st_mode & 0o777) for p in [store.files, *store.files.rglob("*")]}
-        self.assertEqual(sorted(modes.values()), ["0o640", "0o750", "0o750", "0o750"])
+        self.save(store, "A/B/c.docx")
+        self.fill(store)
+        for top, dirs in ((store.files, 3), (store.text, 4)):
+            modes = [oct(p.stat().st_mode & 0o777) for p in [top, *top.rglob("*")]]
+            self.assertEqual(sorted(modes), ["0o640"] * (len(modes) - dirs) + ["0o750"] * dirs)
         self.assertEqual(oct(store.versions.stat().st_mode & 0o777), "0o700")
 
     def test_full(self):
@@ -266,11 +291,23 @@ class Saves(Base):
     def test_the_disk_fills_up_on_the_way(self):
         for step in ("link", "rename", "fsync"):
             store = self.make(step)
-            first = self.save(store, "a.txt")
+            first = self.save(store, "a.docx")
+            self.fill(store)
             with patch.object(module.os, step, side_effect=OSError(28, "full")):
-                self.refused("full", self.save, store, "a.txt", b"two", first)
-            self.assertEqual(on_disk(store), {"a.txt": b"one"})
+                self.refused("full", self.save, store, "a.docx", b"two", first)
+            self.assertEqual(on_disk(store), {"a.docx": b"one"})
             self.agree(store)
+
+    def test_an_undo_that_fails_is_done_again(self):
+        store = self.make()
+        first = self.save(store, "a.docx")
+        self.fill(store)
+        full = OSError(28, "full")
+        with patch.object(module.os, "link", side_effect=full), patch.object(store, "compare", side_effect=full):
+            self.refused("full", self.save, store, "a.docx", b"two", first)
+        store.make_folder(MAX, "New")
+        self.assertEqual(on_disk(store), {"a.docx": b"one", "New": None})
+        self.agree(store)
 
 
 class Journal(Base):
@@ -320,8 +357,8 @@ class Rights(Base):
         store = self.make()
         self.save(store, "Open/a.txt")
         self.save(store, "Closed/b.txt")
-        self.save(store, "Closed/Deep/er/c.txt")
-        self.save(store, "Open/Deep/d.txt")
+        self.save(store, "Closed/Deep/er/c.docx")
+        self.save(store, "Open/Deep/d.docx")
         self.save(store, "root.txt")
         rows = dict(store.db.execute("SELECT unit, who FROM rights").fetchall())
         ids = {r["name"]: r["id"] for r in store.db.execute("SELECT * FROM item WHERE parent = 'root'")}
@@ -334,10 +371,11 @@ class Rights(Base):
         self.refused("missing", store.list, "Closed")
         store.db.close()
         again = self.make()
-        modes = {name: oct((again.files / name).stat().st_mode & 0o777) for name in
-                 ("Closed", "Closed/Deep", "Closed/Deep/er", "Open", "Open/Deep")}
-        self.assertEqual(modes, {"Closed": "0o700", "Closed/Deep": "0o700", "Closed/Deep/er": "0o700",
-                                 "Open": "0o750", "Open/Deep": "0o750"})
+        for top in (again.files, again.text):
+            modes = {name: oct((top / name).stat().st_mode & 0o777) for name in
+                     ("Closed", "Closed/Deep", "Closed/Deep/er", "Open", "Open/Deep")}
+            self.assertEqual(modes, {"Closed": "0o700", "Closed/Deep": "0o700", "Closed/Deep/er": "0o700",
+                                     "Open": "0o750", "Open/Deep": "0o750"})
 
 
 class Removal(Base):
@@ -431,11 +469,11 @@ class Kill(Base):
     """A child process dies before its 1st, 2nd … nth call to the disk or the database."""
 
     ACTIONS = {
-        "new file": lambda t, s: t.save(s, "b.txt", b"two"),
-        "new file in new folders": lambda t, s: t.save(s, "X/Y/b.txt", b"two"),
-        "replace": lambda t, s: t.save(s, "A/a.txt", b"two", s.list("A")["items"][1]["version"], MAX),
+        "new file": lambda t, s: t.save(s, "b.docx", b"two"),
+        "new file in new folders": lambda t, s: t.save(s, "X/Y/b.docx", b"two"),
+        "replace": lambda t, s: t.save(s, "A/a.docx", b"two", s.list("A")["items"][1]["version"], MAX),
         "new folder": lambda t, s: s.make_folder(ANNA, "N"),
-        "delete a file": lambda t, s: s.delete(ANNA, "A/a.txt"),
+        "delete a file": lambda t, s: s.delete(ANNA, "A/a.docx"),
         "delete a folder": lambda t, s: s.delete(ANNA, "A"),
         "delete an empty folder": lambda t, s: s.delete(ANNA, "Empty"),
     }
@@ -480,9 +518,10 @@ class Kill(Base):
 
     def start(self, name):
         store = self.make(name)
-        self.save(store, "A/a.txt")
-        self.save(store, "A/B/c.txt")
+        self.save(store, "A/a.docx")
+        self.save(store, "A/B/c.docx")
         store.make_folder(ANNA, "Empty")
+        self.fill(store)
         store.db.close()
 
     def seen(self, name):
@@ -496,9 +535,29 @@ class Kill(Base):
         db = sqlite3.connect(self.folder / name / "journal.sqlite")
         rows = db.execute("SELECT name FROM item JOIN rights USING (unit) WHERE parent = 'root'").fetchall()
         db.close()
-        for top in (self.folder / name / "files").iterdir():
-            if top.is_dir() and top.stat().st_mode & 0o050:
-                self.assertIn((top.name,), rows)
+        for tree in ("files", "text"):
+            for top in (self.folder / name / tree).iterdir():
+                # A copy at the top belongs to a file there, not to a folder.
+                if top.is_dir() and not (top / "text.txt").is_file() and top.stat().st_mode & 0o050:
+                    self.assertIn((top.name,), rows, tree)
+
+    def copies_fit(self, name, visible, held, deleting):
+        """What an agent finds beside the files at this moment, also one that stands in a copy's folder."""
+        root, found = self.folder / name / "text", {}
+        for copy in root.rglob("text.txt"):
+            found[str(copy.parent.relative_to(root))] = copy.read_text()
+        try:
+            with open(os.open("text.txt", os.O_RDONLY, dir_fd=held)) as file:
+                found["A/a.docx", "held"] = file.read()
+        except FileNotFoundError:
+            pass
+        for path, text in found.items():
+            said = text.split("\n")[1]
+            if said != copies.WAITING:
+                path = path if isinstance(path, str) else path[0]
+                self.assertEqual(said.encode(), visible.get(path, b"no such file"), path)
+        if not deleting:
+            self.assertLessEqual({path for path, data in visible.items() if data is not None}, set(found))
 
     def test_at_every_step(self):
         for action, act in self.ACTIONS.items():
@@ -518,6 +577,7 @@ class Kill(Base):
                     step += 1
                     name = f"{action} {step}"
                     self.start(name)
+                    held = os.open(self.folder / name / "text/A/a.docx", os.O_RDONLY)
                     died = self.dies(step, lambda arm: work(arm, name))
                     visible = {
                         str(p.relative_to(self.folder / name / "files")): None if p.is_dir() else p.read_bytes()
@@ -525,6 +585,8 @@ class Kill(Base):
                     }
                     self.assertIn(visible, (before[0], after[0]), f"seen after dying at {step}")
                     self.none_open_without_a_row(name)
+                    self.copies_fit(name, visible, held, action.startswith("delete"))
+                    os.close(held)
                     again = 0
                     if died and step % 3 == 0:
                         # The start after it dies too, one step later every time, until one gets through.
@@ -536,6 +598,58 @@ class Kill(Base):
                     shutil.rmtree(self.folder / name)
                 self.assertEqual(ends, {before[1], after[1]})
                 print(f"{action}: killed at each of {step - 1} steps")
+
+    def test_publishing_at_every_step(self):
+        step, died = 0, True
+        while died:
+            step += 1
+            name = f"publish {step}"
+            store = self.make(name)
+            self.save(store, "A/a.docx")
+            self.save(store, "b.docx")
+            shutil.rmtree(store.text / "A")
+            store.db.close()
+            died = self.dies(step, lambda arm: (arm(), self.fill(self.make(name))))
+            store = self.make(name)
+            self.agree(store)
+            self.fill(store)
+            self.agree(store)
+            self.assertEqual([r["state"] for r in store.db.execute("SELECT state FROM text")], ["ready"] * 2)
+            store.db.close()
+            shutil.rmtree(self.folder / name)
+        print(f"publish: killed at each of {step - 1} steps")
+
+    def test_the_start_at_every_step(self):
+        """Copies are missing, too many and old, and a folder has to be closed."""
+        step, died = 0, True
+        while died:
+            step += 1
+            name = f"start {step}"
+            store = self.make(name)
+            for path in ("A/B/C/a.docx", "O/P/o.docx", "b.docx", "old.docx"):
+                self.save(store, path)
+            self.fill(store)
+            shutil.rmtree(store.text / "O")
+            (store.text / "b.docx" / "text.txt").unlink()
+            (store.text / "old.docx" / "text.txt").write_text("File 1, version 1\nold text\n")
+            shutil.copytree(store.text / "A", store.text / "Gone")
+            store.db.execute("DELETE FROM rights WHERE unit = (SELECT id FROM item WHERE name = 'A')")
+            store.db.close()
+            died = self.dies(step, lambda arm: (arm(), self.make(name)))
+            tops = [self.folder / name / tree / "A" for tree in ("files", "text")]
+            closed = [not folder.stat().st_mode & 0o070 for top in tops for folder in (top, top / "B", top / "B/C")]
+            if any(closed[1:3] + closed[4:]):
+                self.assertTrue(closed[0] and closed[3], f"further down before the top, at {step}")
+            store = self.make(name)
+            self.agree(store)
+            for top in tops:
+                for folder in (top, top / "B", top / "B/C"):
+                    self.assertEqual(folder.stat().st_mode & 0o777, 0o700)
+            self.fill(store)
+            self.agree(store)
+            store.db.close()
+            shutil.rmtree(self.folder / name)
+        print(f"start: killed at each of {step - 1} steps")
 
 
 if __name__ == "__main__":

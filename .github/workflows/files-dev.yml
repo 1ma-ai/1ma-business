@@ -14,24 +14,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - run: |
-          set -euo pipefail
+      - name: The drill without its page
+        run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends poppler-utils catdoc libreoffice-writer-nogui fonts-dejavu-core >/dev/null
-          python3 -m venv v; v/bin/pip -q install --report report.json openpyxl python-docx python-pptx reportlab pillow msoffcrypto-tool xlwt python-calamine==0.11.0
-          python3 -c 'import json; [print("PIN", i["metadata"]["name"] + "==" + i["metadata"]["version"], i["download_info"]["archive_info"]["hashes"]["sha256"]) for i in json.load(open("report.json"))["install"]]' | sort
-          mkdir p f old; curl -fsSL https://github.com/jgm/pandoc/releases/download/3.15/pandoc-3.15-linux-amd64.tar.gz | tar -xz -C p
-          v/bin/python cloud/team/test/company.py old --old
-          for l in ru en; do soffice --headless --convert-to doc:"MS Word 97" --outdir cloud/team/test old/old-$l.docx >/dev/null 2>&1; done; ls -l cloud/team/test/*.doc
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: old-word, path: cloud/team/test/*.doc, retention-days: 1 }
-      - run: |
-          set -euo pipefail
-          time v/bin/python cloud/team/test/company.py f; find f -type f | wc -l; du -sh f
-          sudo useradd --system 1ma-team; sudo useradd --system 1ma-read
-          sudo install -d /opt/company/service/reader /opt/company/service/team
-          sudo cp p/pandoc-3.15/bin/pandoc /opt/company/service/reader/; sudo cp -r v/lib/python3.12/site-packages/python_calamine /opt/company/service/reader/
-          sudo cp cloud/team/read.py /opt/company/service/team/
-          sudo cp cloud/team/1ma-read.socket cloud/team/1ma-read@.service /etc/systemd/system/
-          sudo systemctl daemon-reload; sudo systemctl start 1ma-read.socket
-          time sudo python3 -I cloud/team/trial/check.py f
+          sed '/^# The page: everything/,$d' cloud/team/test/drill.sh > "$RUNNER_TEMP/drill.sh"
+          time bash "$RUNNER_TEMP/drill.sh" none none none

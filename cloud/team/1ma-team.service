@@ -1,6 +1,8 @@
 [Unit]
 Description=1ma company files
 RequiresMountsFor=/srv/company
+Wants=1ma-read.socket
+After=1ma-read.socket
 
 [Service]
 User=1ma-team

@@ -9,6 +9,7 @@ disk=/mnt/drill
 
 sudo groupadd --system 1ma-people
 sudo useradd --system -g 1ma-people 1ma-team
+sudo useradd --system 1ma-read
 sudo useradd -u 20001 -m -G 1ma-people anna
 sudo useradd -u 20002 -m -G 1ma-people boris
 sudo useradd -u 20003 -m -G 1ma-people unknown
@@ -17,6 +18,20 @@ sudo useradd -u 20004 -m nogroup1
 sudo install -d /var/lib/1ma-names /opt/company/service/team "$disk" /srv/company
 sudo touch /var/lib/1ma-names/lock
 sudo cp cloud/team/*.py cloud/team/refused.json /opt/company/service/team/
+
+# What reads documents. On a server pandoc and calamine come with the bundle.
+sudo apt-get install -y -qq --no-install-recommends catdoc poppler-utils fonts-dejavu-core >/dev/null
+dpkg-query -W catdoc poppler-utils
+python3 -m venv "$RUNNER_TEMP/papers"
+"$RUNNER_TEMP/papers/bin/pip" install -q --require-hashes --only-binary :all: -r cloud/team/test/requirements.txt
+curl -fsSL -o "$RUNNER_TEMP/pandoc.tar.gz" \
+  https://github.com/jgm/pandoc/releases/download/3.15/pandoc-3.15-linux-amd64.tar.gz
+echo "b1b952cf00581713d9141f571b1855bc40fc766061ea97e51bba6f48efa0ddac  $RUNNER_TEMP/pandoc.tar.gz" | sha256sum -c -
+sudo install -d /opt/company/service/reader
+sudo tar -xzf "$RUNNER_TEMP/pandoc.tar.gz" -C /opt/company/service/reader --strip-components=2 --no-same-owner pandoc-3.15/bin/pandoc
+sudo cp -r "$RUNNER_TEMP"/papers/lib/python3*/site-packages/python_calamine /opt/company/service/reader/
+du -sh /opt/company/service/reader/*
+"$RUNNER_TEMP/papers/bin/python" cloud/team/test/company.py "$RUNNER_TEMP/made-up"
 
 truncate -s 2G "$RUNNER_TEMP/drill.img"
 mkfs.xfs -q "$RUNNER_TEMP/drill.img"
@@ -28,7 +43,7 @@ sudo mount -o remount,bind,noexec,nosuid,nodev /srv/company
 sudo xfs_quota -x -c "project -s -p $disk/company 1" -c "limit -p bhard=600m ihard=300 1" \
   -c "limit -u bhard=5m anna" "$disk" >/dev/null
 
-sudo cp cloud/team/1ma-team.service /etc/systemd/system/
+sudo cp cloud/team/1ma-{team.service,read.socket,read@.service} /etc/systemd/system/
 sudo mkdir /etc/systemd/system/1ma-team.service.d
 # The one difference: a small reserve for a small disk.
 sudo tee /etc/systemd/system/1ma-team.service.d/drill.conf >/dev/null <<'UNIT'
@@ -39,6 +54,7 @@ UNIT
 sudo systemctl daemon-reload
 trap 'sudo journalctl -b --no-pager -o cat -u 1ma-team | tail -60' ERR
 sudo python3 -I -B cloud/team/test/drill.py
+sudo python3 -I -B cloud/team/test/documents.py "$RUNNER_TEMP/made-up"
 
 # The page: everything of the first employee in one place they can read and build in.
 target=/opt/page

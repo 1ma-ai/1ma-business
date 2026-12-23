@@ -1,7 +1,8 @@
-"""Reads one document and sends its text back, each part under the name of its place.
+"""Reads one document and sends its text back in parts: pages, slides, sheets, or a whole Word file.
 
 systemd starts one for every document (1ma-read@.service). It has no network, no files but the one
-handed in, and no place to write. If it ends without an answer, the document is not readable.
+handed in, and no place to write. The answer is "+" once it can begin, a line of JSON that lists the
+parts, and their bytes. If it ends after "+" without an answer, the document is not readable.
 """
 import json
 import os
@@ -15,7 +16,7 @@ from xml.etree.ElementTree import iterparse, parse
 
 PROGRAMS = "/opt/company/service/reader"
 # A page with less text than this under a picture of this many square inches is a scan with a stamp.
-FEW_LETTERS, LARGE_PICTURE = 200, 40
+FEW_LETTERS, LARGE_PICTURE = 200, 10
 
 
 def run(file, *argv):
@@ -72,6 +73,7 @@ def table(rows):
 
 
 def lines(blocks, slides=False):
+    """Lines of text; with `slides`, the number of a slide before its lines."""
     for block in blocks:
         kind, inside = block["t"], block.get("c")
         if kind in ("Plain", "Para"):
@@ -79,8 +81,10 @@ def lines(blocks, slides=False):
         elif kind == "Header":
             level, (name, _, _), parts = inside
             if slides and re.fullmatch(r"slide-\d+", name):
-                title = inline(parts)  # pandoc's own title for a slide without one is its number
-                yield from ("", f"== Slide {name[6:]} ==" + ("" if title == f"Slide {name[6:]}" else f" {title}"))
+                yield int(name[6:])
+                title = inline(parts)
+                if title != f"Slide {name[6:]}":  # pandoc's own title for a slide without one
+                    yield title
             else:
                 yield from ("", f"{'#' * level} {inline(parts)}")
         elif kind in ("OrderedList", "BulletList"):
@@ -110,7 +114,15 @@ def lines(blocks, slides=False):
 
 def pandoc(file, kind):
     tree = json.loads(run(file, f"{PROGRAMS}/pandoc", "--sandbox", "-f", kind, "-t", "json"))
-    return {}, "\n".join(lines(tree["blocks"], slides=kind == "pptx"))
+    if kind == "docx":
+        return [({}, "\n".join(lines(tree["blocks"])))]
+    slides = []
+    for line in lines(tree["blocks"], slides=True):
+        if isinstance(line, int):
+            slides.append(({"slide": line}, []))
+        else:
+            slides[-1][1].append(line)
+    return [(slide, "\n".join(text)) for slide, text in slides]
 
 
 def old_word(file):
@@ -119,7 +131,7 @@ def old_word(file):
         return pandoc(file, "docx")
     if start != bytes.fromhex("d0cf11e0a1b11ae1"):
         raise ValueError("not a Word file")
-    return {}, run(file, "/usr/bin/catdoc", "-w", "-d", "utf-8").decode()
+    return [({}, run(file, "/usr/bin/catdoc", "-w", "-d", "utf-8").decode())]
 
 
 # PDF
@@ -135,13 +147,13 @@ def pdf(file):
             across, down = more[-4:-2]
             if int(across) and int(down):
                 covered[int(page)] += int(width) / int(across) * int(height) / int(down)
-    missing = [
-        number
-        for number, count in enumerate(letters, 1)
-        if not count or count < FEW_LETTERS and covered[number] >= LARGE_PICTURE
+    return [
+        (
+            {"page": number, "missing": not count or count < FEW_LETTERS and covered[number] >= LARGE_PICTURE},
+            text,
+        )
+        for number, (count, text) in enumerate(zip(letters, pages), 1)
     ]
-    text = "\n".join(f"== Page {number} ==\n{page}" for number, page in enumerate(pages, 1))
-    return {"pages": missing, "of": len(pages)}, text
 
 
 # Excel
@@ -192,11 +204,9 @@ def excel(file):
     special, pictures = cells_without_value(file) if zipped else ({}, 0)
     os.lseek(file, 0, os.SEEK_SET)
     book = CalamineWorkbook.from_object(os.fdopen(os.dup(file), "rb"))
-    text, empty = [], 0
+    sheets = []
     for sheet in book.sheets_metadata:
         own = special.get(sheet.name, {})
-        empty += sum(value == "no saved value" for value in own.values())
-        text.append(f"\n== Sheet {sheet.name} ==" + ("" if sheet.visible == SheetVisibleEnum.Visible else " (hidden)"))
         rows = defaultdict(dict)
         try:
             for number, row in enumerate(book.get_sheet_by_name(sheet.name).to_python(skip_empty_area=False), 1):
@@ -211,32 +221,43 @@ def excel(file):
             for letter in name:
                 place = place * 26 + ord(letter) - 64
             rows[int(number)][place] = f"[{value}]"
+        text = []
         for number in sorted(rows):
             if rows[number]:
                 cells = " | ".join(f"{column(place)}={rows[number][place]}" for place in sorted(rows[number]))
                 text.append(f"{sheet.name}!{number}: {cells}")
-    text += ["[picture]"] * pictures
-    return {"cells": empty}, "\n".join(text)
+        about = {
+            "sheet": sheet.name,
+            "hidden": sheet.visible != SheetVisibleEnum.Visible,
+            "cells": "no saved value" in own.values(),
+        }
+        sheets.append((about, text))
+    if sheets:  # which sheet a picture lies on is not known here
+        sheets[-1][1].extend(["[picture]"] * pictures)
+    return [(about, "\n".join(text)) for about, text in sheets]
 
 
 READ = {
-    "docx": lambda file: pandoc(file, "docx"),
-    "pptx": lambda file: pandoc(file, "pptx"),
-    "doc": old_word,
-    "pdf": pdf,
-    "excel": excel,
+    "docx": (lambda file: pandoc(file, "docx"), f"{PROGRAMS}/pandoc"),
+    "pptx": (lambda file: pandoc(file, "pptx"), f"{PROGRAMS}/pandoc"),
+    "doc": (old_word, "/usr/bin/catdoc"),
+    "pdf": (pdf, "/usr/bin/pdftotext"),
+    "excel": (excel, f"{PROGRAMS}/python_calamine"),
 }
 
 
 def main():
     line = socket.socket(fileno=0)
+    kind, files, _, _ = socket.recv_fds(line, 16, 1)
+    read, program = READ[kind.decode()]
+    if not os.path.exists(program):
+        return
     # From here on an end without an answer is the document's doing.
     line.sendall(b"+")
-    kind, files, _, _ = socket.recv_fds(line, 16, 1)
-    said, text = READ[kind.decode()](files[0])
-    text = text.encode(errors="replace")
-    line.sendall(json.dumps({**said, "size": len(text)}).encode() + b"\n")
-    line.sendall(text)
+    parts = [(about, text.encode(errors="replace")) for about, text in read(files[0])]
+    line.sendall(json.dumps([about | {"size": len(text)} for about, text in parts]).encode() + b"\n")
+    for _, text in parts:
+        line.sendall(text)
 
 
 if __name__ == "__main__":

@@ -40,7 +40,8 @@ CREATE TABLE IF NOT EXISTS journal (
   unit TEXT NOT NULL, old_path TEXT, new_path TEXT, old_version INTEGER, new_version INTEGER);
 CREATE INDEX IF NOT EXISTS journal_op ON journal (op);
 CREATE TABLE IF NOT EXISTS text (
-  item TEXT PRIMARY KEY, version INTEGER NOT NULL, unit TEXT NOT NULL, state TEXT NOT NULL);
+  item TEXT PRIMARY KEY, version INTEGER NOT NULL, unit TEXT NOT NULL, state TEXT NOT NULL,
+  tries INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS text_waiting ON text (state) WHERE state = 'waiting';
 CREATE TABLE IF NOT EXISTS pending (one INTEGER PRIMARY KEY CHECK (one = 1), plan TEXT NOT NULL);
 INSERT OR IGNORE INTO rights VALUES ('root', 'everyone');
@@ -57,7 +58,7 @@ WITH RECURSIVE live (id, folder, name, unit, version, path) AS (
   UNION ALL
   SELECT item.id, item.folder, item.name, item.unit, item.version, live.path || '/' || item.name
   FROM live JOIN item ON item.parent = live.id AND item.trashed IS NULL)
-SELECT live.*, version.time, text.state, text.version AS copied FROM live
+SELECT live.*, version.sha256, version.time, text.state, text.version AS copied FROM live
 JOIN version ON version.item = live.id AND version.number = live.version
 LEFT JOIN text ON text.item = live.id WHERE NOT live.folder
 """
@@ -68,6 +69,10 @@ WITH RECURSIVE gone (id) AS (
 DELETE FROM text WHERE item IN gone
 """
 PAGE = 1000
+# Replaced, not updated: the newest row is read first.
+QUEUE = "REPLACE INTO text (item, version, unit, state) VALUES (?, ?, ?, ?)"
+# How often one version may end its reader.
+TRIES = 2
 # What a list says about a copy.
 SHOWN = {"waiting": "waiting", "unreadable": "unreadable", "ended": "unreadable"}
 FULL = (errno.ENOSPC, errno.EDQUOT)
@@ -116,7 +121,8 @@ class Change:
         self.actor = f"person:{caller.number}"
         self.time = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
         self.rows = []
-        self.copy = None
+        # A saved file's rights unit, and what its copy says until it is read.
+        self.marker = None
 
     def add(self, sql, *values):
         self.rows.append([sql, values])
@@ -176,15 +182,18 @@ class Store:
         self.settle()
         for left in self.incoming.iterdir():
             shutil.rmtree(left)
-        self.compare()
+        # A document that was being read when the service ended, twice, is not tried a third time.
+        self.db.execute("UPDATE text SET state = 'ended' WHERE state = 'waiting' AND tries >= ?", (TRIES,))
         for row in self.db.execute("SELECT * FROM item WHERE parent = 'root' AND folder AND trashed IS NULL"):
-            for top in (self.files / row["name"], self.text / row["name"]):
-                if self.is_open(row["unit"]):
-                    if top.exists():
-                        top.chmod(0o750)
-                else:  # every directory: a program may already stand in one further down
+            tops = [top for top in (self.files / row["name"], self.text / row["name"]) if top.exists()]
+            is_open = self.is_open(row["unit"])
+            for top in tops:
+                top.chmod(0o750 if is_open else 0o700)
+            if not is_open:  # every directory: a program may already stand in one further down
+                for top in tops:
                     for folder, _, _ in os.walk(top):
                         os.chmod(folder, 0o700)
+        self.compare()
 
     @contextmanager
     def held(self, caller):
@@ -330,10 +339,9 @@ class Store:
                 change.journal("save", item["id"], unit, old, (path_of(parts), item["version"]))
                 state = copies.first_state(parts[-1])
                 if state:
-                    # Replaced, not updated: the newest row is read first.
-                    change.add("REPLACE INTO text VALUES (?, ?, ?, ?)", item["id"], item["version"], unit, state)
-                    head = copies.headline(item["id"], item["version"], change.time)
-                    change.copy = self.aside(stage, parts, unit, copies.short(head, state))
+                    change.add(QUEUE, item["id"], item["version"], unit, state)
+                    head = copies.headline(item["id"], item["version"], sha256, change.time)
+                    change.marker = unit, copies.short(head, state)
                 inside = new or parts[-1:]
                 os.rename(stage / "file", tree.joinpath(*inside))
                 self.carry_out(change, parts, inside, stage, f"{item['id']}/{item['version']}")
@@ -420,21 +428,21 @@ class Store:
     def carry_out(self, change, parts, inside, stage, version=None):
         """`inside` is the new part of the path, waiting in the stage's tree; None deletes the path.
 
-        The old copy goes before the file changes, the new one comes after: for a moment there is none.
+        The copy changes before the file does, so it is never the copy of another version.
         """
         target, tree, copy = self.files.joinpath(*parts), stage / "tree", self.text.joinpath(*parts)
         plan = {
             "path": path_of(parts), "deleted": not inside, "version": version, "rows": change.rows,
-            "copy": change.copy, "old_copy": f"{stage.name}/old",
             "opens": parts[0] if inside and (tree / parts[0]).is_dir() and len(inside) == len(parts) else None,
         }
         try:
             for folder, _, _ in os.walk(tree, topdown=False):
                 sync(folder)
             self.db.execute("INSERT INTO pending VALUES (1, ?)", (json.dumps(plan),))
-            if copy.exists():
-                os.rename(copy, stage / "old")
-                sync(copy.parent)
+            if change.marker:
+                self.put(stage, parts, *change.marker)
+            elif not inside and copy.exists():
+                shutil.rmtree(copy)
             if version:
                 kept = self.versions / version
                 kept.parent.mkdir(exist_ok=True)
@@ -468,17 +476,11 @@ class Store:
             kept.unlink(missing_ok=True)
             if kept.name == "1" and kept.parent.exists():
                 kept.parent.rmdir()
-        old = self.incoming / plan["old_copy"]
-        if old.exists():
-            os.rename(old, self.text / plan["path"])
+        self.compare()
         self.db.execute("DELETE FROM pending")
         return False
 
     def finish(self, plan):
-        if plan["copy"]:
-            source, target = plan["copy"]
-            if (self.incoming / source).exists():
-                os.rename(self.incoming / source, self.text / target)
         self.db.execute("BEGIN IMMEDIATE")
         try:
             for sql, values in plan["rows"]:
@@ -497,11 +499,21 @@ class Store:
 
     # Copies
 
-    def aside(self, stage, parts, unit, text):
-        """A copy in its own folder, with the folders missing above it: from where to where it goes."""
+    def put(self, stage, parts, unit, text=None):
+        """Puts a copy in its place, by one rename; without `text` the one that lies in the stage.
+
+        A folder that is there stays: a program that holds it open sees the new copy too.
+        """
+        new = stage / "text.txt"
+        if text:
+            new.write_text(text, encoding="utf-8")
+        new.chmod(0o640)
         have = 0
-        while have < len(parts) - 1 and self.text.joinpath(*parts[: have + 1]).is_dir():
+        while have < len(parts) and self.text.joinpath(*parts[: have + 1]).is_dir():
             have += 1
+        if have == len(parts):
+            os.rename(new, self.text.joinpath(*parts, "text.txt"))
+            return
         folder = stage / "copy"
         folder.mkdir()
         for number, name in enumerate(parts[have:], have):
@@ -509,25 +521,11 @@ class Store:
             folder.mkdir()
             # As in files/: a new top folder opens once its rights row is written.
             folder.chmod(0o750 if number or self.is_open(unit) else 0o700)
-        self.write(folder / "text.txt", text)
-        return f"{stage.name}/copy/{parts[have]}", path_of(parts[: have + 1])
-
-    def write(self, target, text):
-        target.write_text(text, encoding="utf-8")
-        target.chmod(0o640)
-
-    def put(self, stage, parts, unit, text):
-        """Puts a copy in its place, over the one that is there."""
-        folder = self.text.joinpath(*parts)
-        if folder.is_dir():
-            self.write(stage / "short", text)
-            os.rename(stage / "short", folder / "text.txt")
-        else:
-            source, target = self.aside(stage, parts, unit, text)
-            os.rename(self.incoming / source, self.text / target)
+        os.rename(new, folder / "text.txt")
+        os.rename(stage / "copy" / parts[have], self.text.joinpath(*parts[: have + 1]))
 
     def compare(self):
-        """At the start: the copies are what the database says; what is missing or old is read again."""
+        """Makes the copies what the database says; what is missing or of another version is read again."""
         wanted, rows, wrong = set(), [], []
         for item in self.db.execute(COPIED):
             state = copies.first_state(item["name"])
@@ -535,21 +533,20 @@ class Store:
                 continue
             parts = item["path"].split("/")
             wanted.update(path_of(parts[:number]) for number in range(1, len(parts) + 1))
-            head = copies.headline(item["id"], item["version"], item["time"])
+            head = copies.headline(item["id"], item["version"], item["sha256"], item["time"])
             try:
                 with open(self.text.joinpath(*parts, "text.txt"), encoding="utf-8", errors="replace") as file:
-                    fits = file.readline(200) == f"{head}\n"
-            except (FileNotFoundError, NotADirectoryError):
-                fits = False
-            # A document that ended its reader gets one more try: the machine may have been in trouble.
-            if item["copied"] != item["version"] or item["state"] == "ended" or item["state"] == "ready" and not fits:
+                    start = file.read(500)
+            except FileNotFoundError:
+                start = ""
+            ready = item["state"] == "ready" and start.startswith(f"{head}\n")
+            if item["copied"] != item["version"] or item["state"] == "ready" and not ready:
                 rows.append((item["id"], item["version"], item["unit"], state))
-            elif fits:
-                continue
             else:
                 state = item["state"]
-            wrong.append((parts, item["unit"], copies.short(head, state)))
-        for folder, inside, files in os.walk(self.text):
+            if not ready and start != copies.short(head, state):
+                wrong.append((parts, item["unit"], copies.short(head, state)))
+        for folder, inside, _ in os.walk(self.text):
             here = Path(folder).relative_to(self.text)
             for name in list(inside):
                 if str(here / name) not in wanted:
@@ -557,38 +554,57 @@ class Store:
                     inside.remove(name)
         # The rows first: a file that waits is read, whatever its copy says.
         self.db.execute("BEGIN IMMEDIATE")
-        self.db.executemany("REPLACE INTO text VALUES (?, ?, ?, ?)", rows)
+        self.db.executemany(QUEUE, rows)
         self.db.execute("COMMIT")
         for parts, unit, text in wrong:
             with self.staging() as (stage, _):
                 self.put(stage, parts, unit, text)
+        if rows:
+            self.news.set()
+
+    def place_of(self, key):
+        """Where a live item is now."""
+        parts = []
+        while key != ROOT:
+            key, name = self.db.execute("SELECT parent, name FROM item WHERE id = ?", (key,)).fetchone()
+            parts.insert(0, name)
+        return path_of(parts)
 
     def waiting(self):
-        """The newest file that waits for its copy, open, or None."""
+        """The newest file that waits for its copy: its row, its path and the open file; or None."""
         with self.turn:
             row = self.db.execute(
-                "SELECT text.*, name, time FROM text JOIN item ON id = text.item"
-                " JOIN version ON version.item = id AND number = text.version"
+                "SELECT text.*, sha256, time FROM text"
+                " JOIN version ON version.item = text.item AND number = text.version"
                 " WHERE state = 'waiting' ORDER BY text.rowid DESC LIMIT 1"
             ).fetchone()
-            return row and (row, open(self.versions / row["item"] / str(row["version"]), "rb"))
+            return row and (
+                row, self.place_of(row["item"]), open(self.versions / row["item"] / str(row["version"]), "rb")
+            )
 
-    def publish(self, row, state, text):
-        """A finished copy goes to where its file is now, if the file still has the version that was read."""
-        text.chmod(0o640)
-        with open(text) as file:
+    def begun(self, row):
+        """Counted before the answer is read: a document that ends the service with it counts too."""
+        with self.turn:
+            self.db.execute(
+                "UPDATE text SET tries = tries + 1 WHERE item = ? AND version = ?", (row["item"], row["version"])
+            )
+
+    def again(self):
+        """What ended its reader gets another try: the machine may have been in trouble."""
+        with self.turn:
+            self.db.execute("UPDATE text SET state = 'waiting' WHERE state = 'ended' AND tries < ?", (TRIES,))
+
+    def publish(self, row, path, state, stage):
+        """The copy in the stage goes to its place, if its file is still the one that was read, and there."""
+        with open(stage / "text.txt") as file:
             os.fsync(file.fileno())
         with self.turn:
             self.settle()
             if not self.db.execute(
                 "SELECT 1 FROM text WHERE item = ? AND version = ? AND state = 'waiting'", (row["item"], row["version"])
-            ).fetchone():
+            ).fetchone() or self.place_of(row["item"]) != path:
                 return
-            parts, key = [], row["item"]
-            while key != ROOT:
-                key, name = self.db.execute("SELECT parent, name FROM item WHERE id = ?", (key,)).fetchone()
-                parts.insert(0, name)
-            folder = self.text.joinpath(*parts)
-            os.rename(text, folder / "text.txt")
-            sync(folder)
+            parts = path.split("/")
+            self.put(stage, parts, row["unit"])
+            sync(self.text.joinpath(*parts))
             self.db.execute("UPDATE text SET state = ? WHERE item = ?", (state, row["item"]))

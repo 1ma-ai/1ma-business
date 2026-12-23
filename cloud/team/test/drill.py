@@ -108,15 +108,22 @@ def only_employees():
 
 def rights():
     ask(ANNA, "PUT", "/file", b"in a folder", path="Offers/2026/May/offer.txt")
+    ask(ANNA, "PUT", "/file", b"no document", path="Offers/2026/May/offer.docx")
     ask(ANNA, "PUT", "/file", b"at the top", path="top.txt")
-    # A program of the second person stands three levels down and stays there.
-    script = "import os\nos.chdir('/srv/company/files/Offers/2026/May')\nprint(open('offer.txt').read(), flush=True)\ninput()\ntry: print(open('offer.txt').read())\nexcept PermissionError: print('closed')"
-    people_group = grp.getgrnam("1ma-people").gr_gid
-    inside = subprocess.Popen(
-        ["/usr/bin/python3", "-I", "-c", script], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-        text=True, user=BORIS, group=BORIS, extra_groups=[people_group],
+    # Programs of the second person stand further down in both trees and stay there.
+    script = (
+        "import os, sys\nos.chdir(sys.argv[1])\nprint(len(open(sys.argv[2]).read()) > 9, flush=True)\ninput()\n"
+        "try: print(open(sys.argv[2]).read())\nexcept PermissionError: print('closed')"
     )
-    assert inside.stdout.readline() == "in a folder\n"
+    people_group = grp.getgrnam("1ma-people").gr_gid
+    inside = [
+        subprocess.Popen(
+            ["/usr/bin/python3", "-I", "-c", script, ROOT / place, name], stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE, text=True, user=BORIS, group=BORIS, extra_groups=[people_group],
+        )
+        for place, name in (("files/Offers/2026/May", "offer.txt"), ("text/Offers/2026/May/offer.docx", "text.txt"))
+    ]
+    assert [one.stdout.readline() for one in inside] == ["True\n"] * 2
     service("stop")
     with sqlite3.connect(ROOT / "journal.sqlite") as db:
         gone = db.execute("DELETE FROM rights WHERE unit = (SELECT unit FROM item WHERE name = 'Offers')")
@@ -124,8 +131,10 @@ def rights():
     db.close()
     subprocess.run(["chown", "-R", "1ma-team:1ma-people", ROOT / "journal.sqlite"], check=True)
     service("start")
-    assert inside.communicate("\n", timeout=20)[0] == "closed\n"
-    assert run(BORIS, "ls", ROOT / "files/Offers").returncode != 0
+    assert [one.communicate("\n", timeout=20)[0] for one in inside] == ["closed\n"] * 2
+    for tree in ("files", "text"):
+        assert run(BORIS, "ls", ROOT / tree / "Offers").returncode != 0, tree
+        assert run(NO_GROUP, "ls", ROOT / tree).returncode != 0, tree
     assert "Offers" not in rows(BORIS)
     assert ask(BORIS, "GET", "/file", path="Offers/2026/May/offer.txt") == {"code": "missing"}
     assert ask(BORIS, "DELETE", "/item", path="Offers") == {"code": "missing"}
