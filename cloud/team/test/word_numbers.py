@@ -43,8 +43,8 @@ def p(text, use=None, at=0, more=""):
     return f"<w:p><w:pPr>{about}{more}</w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>"
 
 
-def word(body, numbering, styles=STYLES, start="", document=f"<w:document {W}><w:body>%s</w:body></w:document>"):
-    """A Word file; `start` stands before the root of the numbering."""
+def word(body, numbering, styles=STYLES, start="", document=f"<w:document {W}><w:body>%s</w:body></w:document>", large=None):
+    """A Word file; `start` stands before the root of the numbering, and the part `large` ends with 3,000 spaces."""
     texts = {
         "_rels/.rels": f'<Relationships xmlns="{LINKS}"><Relationship Id="a" Type="{OFFICE}/officeDocument" Target="word/document.xml"/></Relationships>',
         "word/_rels/document.xml.rels": f'<Relationships xmlns="{LINKS}">'
@@ -57,7 +57,7 @@ def word(body, numbering, styles=STYLES, start="", document=f"<w:document {W}><w
     file = tempfile.TemporaryFile()
     with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED) as book:
         for name, text in texts.items():
-            book.writestr(name, text)
+            book.writestr(name, text + " " * 3000 if name == large else text)
     return file
 
 
@@ -113,6 +113,28 @@ class Numbers(unittest.TestCase):
     def test_two_uses_of_a_list_go_on_counting(self):
         numbering = rules(level(0), more='<w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>')
         self.lines(word(p("x", 1) + p("y", 2) + p("z", 1), numbering), "1. x", "2. y", "3. z")
+
+    def test_a_use_with_a_level_of_its_own(self):
+        """Word takes neither the start nor the restart from it (2.1.292 and 2.1.282 of MS-OI29500), only its look."""
+        own = '<w:num w:numId="2"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="1">%s</w:lvlOverride></w:num>'
+        for why, override, wanted in (
+            ("a start", level(1, "%1-%2", start=8), "1. 1-1 2. 2-1 2-2"),
+            ("a restart", level(1, "%1-%2", more='<w:lvlRestart w:val="0"/>'), "1. 1-1 2. 2-1 2-2"),
+            ("a new start beside it", '<w:startOverride w:val="5"/>' + level(1, "%1-%2", start=8), "1. 1-5 2. 2-5 2-6"),
+        ):
+            with self.subTest(why):
+                body = "".join(p("x", 2, at) for at in (0, 1, 0, 1, 1))
+                self.lines(word(body, rules(level(0) + level(1), more=own % override)), *(f"{one} x" for one in wanted.split()))
+
+        style = STYLES + '<w:style w:type="numbering" w:styleId="L"><w:pPr><w:numPr><w:numId w:val="2"/></w:numPr></w:pPr></w:style>'
+        named = '<w:abstractNum w:abstractNumId="9"><w:numStyleLink w:val="L"/></w:abstractNum><w:num w:numId="3"><w:abstractNumId w:val="9"/></w:num>'
+        numbering = rules(level(0) + level(1), more=own % level(1, "%1-%2") + named)
+        self.lines(word(p("x", 3) + p("x", 3, 1), numbering, style), "1. x", "1-1 x")
+
+    def test_versions_of_one_paragraph_count_once(self):
+        """The reader gives neither, and the next number is Word's."""
+        versions = f'<mc:AlternateContent xmlns:mc="urn:x"><mc:Choice Requires="w14">{p("new", 1)}</mc:Choice><mc:Fallback>{p("old", 1)}</mc:Fallback></mc:AlternateContent>'
+        self.lines(word(p("one", 1) + versions + p("three", 1), rules(level(0))), "1. one", "3. three")
 
     def test_the_forms_of_numbers(self):
         for form, start, *wanted in (
@@ -229,12 +251,21 @@ class Numbers(unittest.TestCase):
             ("a tag without an end", word(body, good + "<w:num>")),
             ("a level without a place", word(body, good.replace(' w:ilvl="0"', ""))),
             ("too deep", word(body, good + "<w:x>" * read.DEPTH + "</w:x>" * read.DEPTH)),
-            ("too large", word(body, good + " " * read.PART)),
             ("styles with a declaration", word(body, good, styles=f"{STYLES}<!ENTITY>")),
         ):
             with self.subTest(why):
                 self.assertEqual(text(file), before(file))
                 self.assertNotIn("№", text(file))
+
+
+    def test_large_parts(self):
+        """Each of the four parts that become a tree has the limit, and the text stays."""
+        body, numbering = p("x", 1) * 2, rules(level(0, "№ %1"))
+        with patch.object(read, "PART", 3000):
+            self.lines(word(body, numbering), "№ 1 x", "№ 2 x")
+            for name in ("document.xml", "_rels/document.xml.rels", "numbering.xml", "styles.xml"):
+                with self.subTest(name):
+                    self.lines(word(body, numbering, large=f"word/{name}"), "1. x", "2. x")
 
 
 if __name__ == "__main__":

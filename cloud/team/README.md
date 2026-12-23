@@ -68,8 +68,8 @@ The numbers that Word puts in front of paragraphs by itself, headings included, 
 `docx` or `docm` as Word shows them: `2.1.3`, `(а)`, `Article IV.`. The reader counts them by the rules
 in the file: numbers, Latin letters, Russian ones up to `щ`, Roman numerals. Where it is not certain, the
 paragraph stays as pandoc gives it, a line of a plain list or no sign at all: other kinds of numbers
-(`First`, `1st`, Chinese ones), a list whose rules are missing or broken, and footnotes, endnotes and
-bullets. After `щ` a paragraph has no number at all. A paragraph whose deletion is tracked has no number
+(`First`, `1st`, Chinese ones), a list whose rules are missing or broken, a document whose text or rules
+take more than 16 MB unpacked, and footnotes, endnotes and bullets. After `щ` a paragraph has no number at all. A paragraph whose deletion is tracked has no number
 and is not counted, as if the change were accepted. A hidden paragraph is in the copy and is counted.
 Every text box counts for itself. A `doc` still has only the numbers typed by hand.
 

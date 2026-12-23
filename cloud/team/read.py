@@ -166,7 +166,7 @@ FORMATS = {
     "lowerRoman": (1, 3999, roman),
     "upperRoman": (1, 3999, lambda number: roman(number).upper()),
 }
-# Bytes of a part with the rules, elements in one another, and styles that stand on one another.
+# Bytes of a part that becomes a tree, elements in one another, and styles that stand on one another.
 PART, DEPTH, STYLES = 16 << 20, 200, 50
 
 
@@ -249,18 +249,19 @@ class Numbers:
         return None, 0, []
 
     def rules(self, use):
-        """The levels of a list, and the numbers at which this use of it starts anew."""
+        """The levels of a list, those that say how it counts, and the numbers at which this use of it starts anew."""
         if use not in self.levels:
-            node, levels, starts = self.uses[use], {}, {}
+            node, levels, counts, starts = self.uses[use], {}, {}, {}
             link = value(self.lists[value(node, "abstractNumId")], "numStyleLink")
             # A list may only name a style that has the levels.
             for one in ([self.uses[value(self.styles[link], "pPr/numPr/numId")]] if link else []) + [node]:
-                levels |= {int(level.get("ilvl")): level for level in self.lists[value(one, "abstractNumId")].findall("lvl")}
-                for other in one.findall("lvlOverride"):
+                own = {int(level.get("ilvl")): level for level in self.lists[value(one, "abstractNumId")].findall("lvl")}
+                levels, counts = levels | own, counts | own
+                for other in one.findall("lvlOverride"):  # Word takes no start and no restart from a level in it
                     levels |= {int(other.get("ilvl")): level for level in other.findall("lvl")}
                     if start := value(other, "startOverride"):
                         starts[int(other.get("ilvl"))] = int(start)
-            self.levels[use] = levels, starts
+            self.levels[use] = levels, counts, starts
         return self.levels[use]
 
     def of(self, paragraphs):
@@ -274,8 +275,8 @@ class Numbers:
             if use not in self.uses:
                 yield paragraph, None
                 continue
-            levels, starts = self.rules(use)
-            if level > 8 or any(step not in levels for step in range(level + 1)):
+            levels, counts, starts = self.rules(use)
+            if level > 8 or any(step not in counts for step in range(level + 1)):
                 yield paragraph, None
                 continue
             name, owner = value(self.uses[use], "abstractNumId"), value(levels[level], "pStyle")
@@ -286,12 +287,12 @@ class Numbers:
             numbers = counted[name]
             for step in range(level + 1):
                 if step not in numbers or step == level and step in starts and (use, step) not in begun:
-                    numbers[step] = starts.get(step, int(value(levels[step], "start") or 0))
+                    numbers[step] = starts.get(step, int(value(counts[step], "start") or 0))
                     begun.add((use, step))
                 elif step == level:
                     numbers[step] += 1
             for step in [step for step in numbers if step > level]:
-                again = value(levels[step], "lvlRestart")
+                again = value(counts[step], "lvlRestart")
                 if again is None or level < int(again):
                     del numbers[step]
             number = self.text(levels, level, numbers)
@@ -338,6 +339,9 @@ def with_numbers(text, rules, styles):
     # Every text box counts for itself.
     for story in [*reversed([*root.iter("txbxContent")]), root]:
         joined, whole = [], {}
+        for versions in story.iter("AlternateContent"):  # Word shows one of them, as a rule the first
+            for other in versions[1:]:
+                other.clear()
         for paragraph in story.iter("p"):
             own = paragraph.find("pPr")
             joined.append(paragraph)
@@ -365,16 +369,20 @@ def with_numbers(text, rules, styles):
 
 def numbered(book, name):
     """The part `name` of a Word file with its numbers, or as it is if the rules for them are not clear."""
-    text, folder = book.read(name), posixpath.dirname(name)
+
+    def small(name):
+        if book.getinfo(name).file_size > PART:
+            raise ValueError("too large")
+        return book.read(name)
+
+    folder = posixpath.dirname(name)
     try:
-        links = tree(book.read(posixpath.join(folder, "_rels", f"{posixpath.basename(name)}.rels")))
+        links = tree(small(posixpath.join(folder, "_rels", f"{posixpath.basename(name)}.rels")))
         parts = {link.get("Type").rpartition("/")[2]: posixpath.join("/", folder, link.get("Target")) for link in links}
-        members = [book.getinfo(posixpath.normpath(parts[kind]).lstrip("/")) for kind in ("numbering", "styles")]
-        if all(member.file_size <= PART for member in members):
-            return with_numbers(text, *map(book.read, members))
+        rules, styles = (small(posixpath.normpath(parts[kind]).lstrip("/")) for kind in ("numbering", "styles"))
+        return with_numbers(small(name), rules, styles)
     except Exception:  # whatever is broken here, pandoc decides whether the document is readable
-        pass
-    return text
+        return book.read(name)
 
 
 def with_a_first_line(file, ours):
