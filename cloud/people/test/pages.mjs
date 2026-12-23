@@ -375,6 +375,22 @@ export async function pages({
       await save(vendorKeys.wrong);
       await see(page.locator("#key-error"), "Key not accepted.");
       await typed(vendorKeys.wrong);
+
+      // Cancel: the row is as it was before Replace, and nothing is sent.
+      const sent = [];
+      const send = (req) => sent.push(req.method());
+      page.on("request", send);
+      await field.fill(vendorKeys.down);
+      await press(page, "Cancel");
+      await see(saved, "Connected");
+      await typed("");
+      assert.equal(await page.locator("#key-error").textContent(), "");
+      assert.equal(await page.evaluate(() => document.activeElement.textContent), "Replace");
+      await press(saved, "Replace");
+      await typed("");
+      page.off("request", send);
+      assert.deepEqual([sent, gateway.key], [[], vendorKeys.slow]);
+
       await save(vendorKeys.down);
       await see(page.locator("#key-error"), failed);
       await typed(vendorKeys.down);
@@ -792,9 +808,9 @@ export async function pages({
       systemctl("start", unit);
     }
     await until("start", 90000, () => access(olga, "health").then(() => true));
-    const release = await hold(backup);
+    // The same page tries again, from either card.
+    let release = await hold(backup);
     try {
-      await page.reload();
       await press(page, "Open");
       await see(page, "1ma is updating");
       await see(page, "Try again in a few minutes.");
@@ -803,8 +819,17 @@ export async function pages({
     } finally {
       await release();
     }
-    await page.reload();
+    await page.route("**/join", (route) => route.abort(), { times: 1 });
     await press(page, "Open");
+    await see(page.locator("#error"), failed);
+    release = await hold(links + ".lock");
+    try {
+      await press(page, "Open");
+      await page.locator("#card[aria-busy=true] #open:disabled .spin").waitFor();
+      assert.ok(await page.locator("#error").isHidden());
+    } finally {
+      await release();
+    }
     await inside(page, olga);
   });
 

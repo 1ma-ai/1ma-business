@@ -47,19 +47,21 @@ export async function screens(browser, host, removed, folder) {
       .getByRole("button", { name, exact: true, disabled: true })
       .locator(".spin");
   const field = (page) => page.getByLabel("Example API key", { exact: true });
+  const ready = (part, name) => (page) =>
+    page.locator(part).getByRole("button", { name, exact: true, disabled: false });
   // What the page must show, and how it gets there.
   const states = {
     "join-ready": ["Your 1ma is ready", join],
     "join-busy": [working("#card", "Open"), join, {}, open],
     "join-dead": ["This link doesn’t work", join, { reply: { error: "Denied" } }, open],
     "join-starting": [
-      "Your 1ma is starting",
+      ready("#card:has-text('Your 1ma is starting')", "Open"),
       join,
       { reply: { error: "Try again in a minute" } },
       open,
     ],
     "join-updating": [
-      "1ma is updating",
+      ready("#card:has-text('1ma is updating')", "Open"),
       join,
       { reply: { error: "Updating, try again in a few minutes" } },
       open,
@@ -97,7 +99,7 @@ export async function screens(browser, host, removed, folder) {
       ...team(full, inRow("Peter", "New link"), { error: "Full" }),
     ],
     "team-open-failed": [failed, ...team(full, (page) => press(page, "Open 1ma"), failure)],
-    "team-replace": [field, ...team(full, (page) => press(page, "Replace"))],
+    "team-replace": [ready("#model", "Cancel"), ...team(full, (page) => press(page, "Replace"))],
     "team-key-not-accepted": [
       "Key not accepted.",
       ...team(full, replaceKey, { error: "Key refused" }),

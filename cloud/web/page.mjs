@@ -76,6 +76,7 @@ width:100%;max-width:352px;margin:auto;padding:24px 16px;text-align:center}
 .row span{display:flex;gap:8px}
 form,.link{display:flex;gap:8px}
 form button,.link button{height:var(--field);padding:0 var(--pad)}
+form button.outline{padding:0 16px}
 #invite{margin-top:12px}
 .slot{margin-top:8px}.slot:empty{display:none}
 dialog .slot{margin:0}#open-error{text-align:right}
@@ -134,11 +135,11 @@ function tools() {
     $("card").hidden = false;
     $("rest").replaceChildren(...nodes);
   }
-  function card(title, note) {
-    only(el("h1", {}, title), el("p", {}, note));
+  function card(title, note, ...rest) {
+    only(el("h1", {}, title), el("p", {}, note), ...rest);
   }
-  function update() {
-    card("1ma is updating", "Try again in a few minutes.");
+  function update(...rest) {
+    card("1ma is updating", "Try again in a few minutes.", ...rest);
   }
   function turn(button) {
     const mark = $("spinner").content.firstChild.cloneNode(true);
@@ -165,11 +166,12 @@ function join({ $, post, card, update, turn, failed, updating }) {
     if (reply.url) return location.replace(reply.url);
     $("card").ariaBusy = false;
     if (reply.error === "Denied") return dead();
-    if (reply.error === updating) return update();
-    if (reply.error === "Try again in a minute")
-      return card("Your 1ma is starting", "Try again in a minute.");
     $("open").disabled = false;
     mark.remove();
+    // The button stays, so another try needs no reload.
+    if (reply.error === updating) return update($("open"), $("error"));
+    if (reply.error === "Try again in a minute")
+      return card("Your 1ma is starting", "Try again in a minute.", $("open"), $("error"));
     $("error").textContent = failed;
     $("error").hidden = false;
   };
@@ -307,6 +309,7 @@ function team({ $, el, post, only, card, update, turn, failed, updating }) {
     const { key } = data;
     $("model").hidden = !key || (key.connected && !replacing);
     $("saved").hidden = !key?.connected || replacing;
+    $("cancel").hidden = !key?.connected;
     if (key) {
       const red = key.lastRefused
         ? "Key not accepted."
@@ -413,14 +416,21 @@ function team({ $, el, post, only, card, update, turn, failed, updating }) {
     const name = $("name").value.trim();
     if (name && !busy) make("add", name, { verb: "add", name });
   };
+  const close = () => {
+    $("key").value = "";
+    replacing = false;
+  };
+  $("cancel").onclick = () => {
+    close();
+    error = {};
+    draw();
+    $("saved").querySelector("button").focus();
+  };
   $("model").onsubmit = (event) => {
     event.preventDefault();
     const key = $("key").value.trim();
     if (!key || busy) return;
-    act("key", { verb: "key", key }, () => {
-      $("key").value = "";
-      replacing = false;
-    });
+    act("key", { verb: "key", key }, close);
   };
   load().then((there) => there && draw());
 }
@@ -443,7 +453,7 @@ export function page(name, company) {
 <h1>Team</h1><div class="list" id="people"></div>
 <form id="invite"><input id="name" placeholder="Name" aria-label="Name" maxlength="60" autocomplete="off"><button>Invite</button></form><div class="slot" id="invite-error"></div>
 <h2>AI key</h2><div class="list" id="saved" hidden></div>
-<form id="model" hidden><input id="key" type="password" maxlength="512" autocomplete="off" autocapitalize="off" spellcheck="false"><button>Save</button></form><div class="slot" id="key-error"></div>
+<form id="model" hidden><input id="key" type="password" maxlength="512" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="outline" id="cancel" type="button">Cancel</button><button>Save</button></form><div class="slot" id="key-error"></div>
 <dialog id="dialog" aria-labelledby="title"></dialog></main>`;
   const run = { join, team }[name];
   return {
