@@ -47,9 +47,23 @@ sudo systemd-run --quiet --unit drill-authority --setenv=HOME=/var/lib/drill-aut
 certificate=/var/lib/drill-authority/.local/share/caddy/pki/authorities/local/root.crt
 timeout 30 bash -c "until sudo test -s $certificate; do sleep 0.5; done"
 sudo install -m 644 "$certificate" /etc/drill-root.crt
+# A browser is on another machine than the server. Next to it, Chromium would drop
+# its requests each time the network of a new person appears.
+sudo ip netns add browser
+sudo ip link add browser type veth peer name eth0 netns browser
+sudo ip address add 192.0.2.1/30 dev browser
+sudo ip link set browser up
+sudo ip -n browser address add 192.0.2.2/30 dev eth0
+sudo ip -n browser link set lo up
+sudo ip -n browser link set eth0 up
+cat >"$TMPDIR/browser" <<END
+#!/bin/sh
+exec ip netns exec browser "$(echo "$HOME"/.cache/ms-playwright/chromium_headless_shell-*/*/headless_shell)" "\$@"
+END
+chmod 755 "$TMPDIR/browser"
 # The runner's own proxy can hold port 443 of another loopback address.
 sudo sed -i 's|^  disable_http_challenge$|&\n  dir https://127.0.0.1:9443/acme/local/directory\n  trusted_roots /etc/drill-root.crt|
-  s|^ persist_config off$|&\n default_bind 127.0.0.1|' "$root/cloud/people/people.mjs"
+  s|^ persist_config off$|&\n default_bind 127.0.0.1 192.0.2.1|' "$root/cloud/people/people.mjs"
 sudo "$root/cloud/web/install"
 mkdir -p "$RUNNER_TEMP/screens"
 drill() {

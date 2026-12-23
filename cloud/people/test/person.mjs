@@ -284,10 +284,11 @@ function certificates() {
 async function openBrowser() {
   const { chromium } = await import(process.env.TMPDIR + "/node_modules/playwright/index.mjs");
   const chrome = await chromium.launch({
+    executablePath: process.env.TMPDIR + "/browser",
     chromiumSandbox: false,
     // Its pages run without root's rights and cannot use our private folder.
     env: { ...process.env, TMPDIR: "/tmp" },
-    args: [`--host-resolver-rules=MAP *.${host} 127.0.0.1,MAP ${host} 127.0.0.1`],
+    args: [`--host-resolver-rules=MAP *.${host} 192.0.2.1,MAP ${host} 192.0.2.1`],
   });
   return chrome.newContext({ ignoreHTTPSErrors: true });
 }
