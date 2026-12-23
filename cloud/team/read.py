@@ -169,8 +169,12 @@ FORMATS = {
 PART, DEPTH, STYLES = 16 << 20, 200, 50
 
 
+def plain_name(name):
+    return sys.intern(name.rpartition(" ")[2])
+
+
 def tree(data):
-    """The elements by their names without a namespace, each with its place in `data`; no text."""
+    """The elements by their names without a namespace, a paragraph with its place in `data`; no text."""
     made, reader, depth = TreeBuilder(), ParserCreate(namespace_separator=" "), 0
 
     def refuse(*_):
@@ -181,18 +185,21 @@ def tree(data):
         depth += 1
         if depth > DEPTH:
             raise ValueError("too deep")
-        plain = {key.rpartition(" ")[2]: value for key, value in about.items()}
-        made.start(name.rpartition(" ")[2], plain | {"at": reader.CurrentByteIndex})
+        name, plain = plain_name(name), {plain_name(key): value for key, value in about.items()}
+        if name in ("p", "pPr"):
+            plain["at"] = reader.CurrentByteIndex
+        made.start(name, plain)
 
     def end(name):
         nonlocal depth
         depth -= 1
-        made.end(name.rpartition(" ")[2])
+        made.end(plain_name(name))
 
     reader.StartDoctypeDeclHandler = refuse
     reader.StartElementHandler = start
     reader.EndElementHandler = end
     reader.Parse(data, True)
+    reader.StartElementHandler = None  # it holds the reader, and both would hold the tree
     return made.close()
 
 

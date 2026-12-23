@@ -30,6 +30,13 @@ def names():
             yield frame.f_code.co_name
         frame = frame.f_back
 ours.text = keep
+import zipfile
+def whole(path):
+    """LibreOffice wants the list of parts."""
+    with zipfile.ZipFile(path, "a") as book:
+        if "[Content_Types].xml" not in book.namelist():
+            kind = "application/vnd.openxmlformats-officedocument.wordprocessingml."
+            book.writestr("[Content_Types].xml", '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' + "".join(f'<Override PartName="/word/{part}.xml" ContentType="{kind}{name}+xml"/>' for part, name in (("document", "document.main"), ("numbering", "numbering"), ("styles", "styles"))) + "</Types>")
 unittest.main(ours, argv=["x"], exit=False)
 ours.text = real
 def plainly(path):
@@ -44,6 +51,7 @@ for kind, legal in (("legal over 01", "<w:isLgl/>"), ("no legal over 01", "")):
     given[kind] = plainly(made / f"{kind}.docx")
 def office(form, source, target):
     subprocess.run(["soffice", "--headless", "--convert-to", form, "--outdir", target, *source], check=True, stdout=subprocess.DEVNULL)
+for path in made.glob("*.docx"): whole(path)
 office("txt:Text (encoded):UTF8", sorted(made.glob("*.docx")), out / "made-txt")
 office("txt:Text (encoded):UTF8", sorted((out / "contracts").glob("*.docx")), out / "contracts-txt")
 office("pdf", sorted((out / "contracts").glob("*.docx")), out / "contracts-pdf")

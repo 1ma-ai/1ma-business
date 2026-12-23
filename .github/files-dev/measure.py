@@ -6,7 +6,7 @@ sys.argv[1:] = [str(folder), "/tmp/out"]
 sys.path[:0] = ["cloud/team/trial", "cloud/team/test"]
 import run
 for path in sorted(folder.glob("*.docx")):
-    for turn in range(3):
+    for turn in range(2):
         for name, program in (("before", before), ("after", "cloud/team/read.py")):
             shutil.copyfile(program, run.PROGRAM)
             data, about = run.ask("docx", path)
