@@ -21,7 +21,7 @@ IOWeight=20
 LimitCORE=0
 LimitFSIZE=0
 # Nothing of the machine is there but its programs.
-TemporaryFileSystem=/:ro
+TemporaryFileSystem=/:ro /run:ro
 BindReadOnlyPaths=/usr /bin /lib /lib64 /etc/ld.so.cache /opt/company/reader /opt/company/service/team/read.py
 UMask=0077
 PrivateDevices=yes
@@ -30,7 +30,7 @@ PrivateIPC=yes
 PrivateUsers=yes
 ProtectProc=invisible
 ProcSubset=pid
-InaccessiblePaths=/run -/dev/shm -/dev/mqueue
+InaccessiblePaths=-/dev/shm -/dev/mqueue
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 RestrictSUIDSGID=yes
