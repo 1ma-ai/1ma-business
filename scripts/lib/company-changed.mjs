@@ -3,10 +3,11 @@ import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { changedFiles } from "../../core/scripts/lib/changed-paths.mjs";
 
-// What the company bundle and its virtual machine are made of.
+// What the company bundle, its virtual machine and the page of company files are made of.
 export const PATHS = [
   "cloud/**",
   "plugins/1ma-cloud/**",
+  "plugins/1ma-team/**",
   "core",
   ".gitmodules",
   ".nvmrc",
@@ -18,6 +19,7 @@ export const PATHS = [
   "!cloud/finder/**",
   "!cloud/**/*.md",
   "!plugins/1ma-cloud/**/*.md",
+  "!plugins/1ma-team/**/*.md",
 ];
 
 // A pull request's checkout is a merge into main, and so is a push that brings

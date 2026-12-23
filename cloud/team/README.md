@@ -4,8 +4,9 @@
 `/company`; every change goes through the socket `/run/1ma-team/sock`. The page and the agents'
 command are the plugin [`1ma-team`](../../plugins/1ma-team/README.md).
 
-Nothing on a company server uses this yet: the unit's place in the installation, the names file
-and `/company` in a person's space come with the next change.
+Nothing on a company server uses this yet: the units' place in the installation, the programs that
+read documents, the names file, and `/company` and `/company-text` in a person's space come with the
+next change.
 
 ## On disk
 
@@ -14,6 +15,7 @@ and `/company` in a person's space come with the next change.
 | Place            | What it holds                                                           |
 | ---------------- | ----------------------------------------------------------------------- |
 | `files/`         | what people see                                                         |
+| `text/`          | the text of documents, seen by people's agents as `/company-text`       |
 | `versions/`      | `<file id>/<number>`, a hard link to every version, the present one too |
 | `incoming/`      | changes being made; emptied at every start                              |
 | `journal.sqlite` | files, versions, rights and one journal row for every change            |
@@ -24,10 +26,60 @@ rename. After a crash that rename decides: visible is completed, anything else i
 
 The rights unit is a top folder. It stands on every file, folder and journal row in it. A top
 folder without a row in `rights` is closed: its directories become `0700` at the next start.
-Files directly in the company folder belong to the unit `root`, which is always open.
+Files directly in the company folder belong to the unit `root`, which is always open. All of this
+holds for `text/` too.
 
 Deleting frees nothing: the trash and old versions stay. A save is refused while less than 1 GB
 or 1,000 files would be left, so deleting always works.
+
+## The text of documents
+
+The text of `<path>` is `text/<path>/text.txt`. Its first line names the file, its version, the first
+eight signs of the version's SHA-256 and the day it was saved. Then follow the pages, slides or
+sheets, each under a line such as `== Page 3 ==`; in Excel every row carries its sheet, row and
+columns. Word has no page numbers of its own, so there the headings name the place.
+
+A line that starts with `!! ` says what is missing. Only the service writes such lines, one for each
+gap, so a program can count them:
+
+| Line                              | Meaning                                                             |
+| --------------------------------- | ------------------------------------------------------------------- |
+| `!! not ready yet`                | the file is saved and waits to be read                              |
+| `!! Text not readable`            | no text: a scan, a password, a broken file, a limit, another format |
+| `!! page not readable`            | this page is a scan; its number is also in the second line          |
+| `!! no saved value in some cells` | formulas without a result, `[no saved value]` at each cell          |
+
+| Read by       | Formats                                                       |
+| ------------- | ------------------------------------------------------------- |
+| pandoc        | `docx`, `docm`, `pptx`, `pptm`                                |
+| calamine      | `xlsx`, `xlsm`, `xls`                                         |
+| poppler       | `pdf`                                                         |
+| catdoc        | `doc`                                                         |
+| agents, as is | `txt md csv tsv json xml html svg eml log yaml`: no copy here |
+
+What a reader of the copy should know: a picture inside a document is `[picture]`, and in `doc` and
+`xls` it leaves no trace. Headers and footers of Word are left out, and its automatic numbers come as
+a plain list. Raised and lowered digits are `89⁹⁰` and `H₂O`, other raised text is `^(a)`, lowered
+`_(a)`. A percentage is a fraction (`0.2`). A cell with an error is empty in `xls`, and so is a formula
+that was never calculated: there it is the same as one whose result is an empty text. A PDF page
+with fewer than 200 letters under a picture of 10 square inches or more counts as a scan; a small
+photograph on a page with more text than that is not noticed.
+
+`1ma-read.socket` starts one `1ma-read@.service` for each document, one at a time, the newest file
+first. It runs as the user `1ma-read` and gets the open file and nothing else: no network, no other
+files, no place to write, 1 GB of memory and 60 seconds. The service takes at most 20 MB from it and
+checks what it says. A document that ends its reader is tried once more after an hour of quiet. If the
+socket or a program is missing, files wait and the log says so once a minute.
+
+pandoc and calamine come with the bundle, calamine is loaded inside the reader. poppler and catdoc are
+Ubuntu's packages; the tests ran with `poppler-utils` 24.02.0-1ubuntu9.11 and `catdoc` 1:0.95-5build1.
+The socket has no start limit (`TriggerLimitIntervalSec=0`): with one, systemd would shut it for good
+when many short documents follow each other.
+
+The table `text` is the queue. A save puts `!! not ready yet` in place before the file changes, so a
+copy never shows the text of another version. Everything in `text/` can be deleted at any time: the
+next start reads the documents again. One that was not readable stays so until it is saved again.
+Leave the directory itself in place, people's spaces hold it.
 
 ## Who asks
 
@@ -69,11 +121,14 @@ nothing. A refusal is `409` with a `code`: `who`, `missing`, `exists` (with the 
 size, time and author), `taken`, `name`, `type`, `archive`, `skipped`, `size`, `full`, `cut`, `op`,
 `call`. A fault is `503` with `unavailable`; the log names the place in the code, never a file.
 
+A row of `/list` has `text`: `waiting`, `unreadable`, or nothing for a file that has its text or
+needs none.
+
 Names and types are closed by `names.py` and `refused.json`. Files that agents load by themselves
 are among them; check that list again whenever the version of an agent changes.
 
 ## Tests
 
-`pnpm run test:scripts` runs the tests in `test/`. `test/drill.sh` needs a disposable VM: the unit,
-a disk with quotas, employees as OS users, and the page in a real 1ma. The job `company-files` of
-`ci.yml` runs it.
+`pnpm run test:scripts` runs the tests in `test/`. `test/drill.sh` needs a disposable VM: the units,
+a disk with quotas, employees as OS users, an invented company of a hundred documents
+(`test/company.py`), and the page in a real 1ma. The job `company-files` of `ci.yml` runs it.
