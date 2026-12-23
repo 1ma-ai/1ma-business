@@ -4,6 +4,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -14,7 +15,6 @@ from documents import COMPANY, EXPECTED, TEXT, UNREADABLE, compare, finished, sa
 from drill import ANNA, BORIS, ask, rows, run
 
 UNIT, READ = Path("/etc/systemd/system/1ma-read@.service"), Path("/opt/company/service/team/read.py")
-PEAKS = Path("/root/peaks")
 drill.CALLER = Path(drill.__file__).read_text()
 missed = []
 
@@ -73,18 +73,6 @@ def again():
     return wrong
 
 
-# How much memory a reader takes, by the kernel's own count.
-script = Path("/usr/local/bin/peak")
-script.write_text('#!/bin/sh\nulimit -f unlimited\ncat "/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/memory.peak" >> /root/peaks\n')
-script.chmod(0o755)
-UNIT.write_text(good_unit.replace("RuntimeMaxSec=60\n", "RuntimeMaxSec=60\nExecStopPost=+/usr/local/bin/peak\n"))
-reload()
-assert again() == []
-peaks = sorted(int(line) for line in PEAKS.read_text().split())
-print(f"peak of {len(peaks)} readers: median {peaks[len(peaks) // 2] / 1e6:.0f} MB, highest {[round(x / 1e6) for x in peaks[-6:]]} MB", flush=True)
-UNIT.write_text(good_unit)
-reload()
-
 for name, old, new in (
     ("a scan with a stamp", " or count < FEW_LETTERS and covered[number] >= LARGE_PICTURE", ""),
     ("a page without text", "not count or ", ""),
@@ -123,5 +111,31 @@ path = next(path for path in ordinary if path.endswith(".docx"))
 save("socket.docx", (COMPANY / path).read_bytes())
 said("the service starts the reader's socket", failing(lambda: finished(["socket.docx"], 5)))
 team.write_text(good_team)
-print("not red:", missed)
+print("not red:", missed, flush=True)
+reload()
+
+# How much memory a reader takes, by the kernel's own count, read from outside while it lives.
+peaks, over = {}, threading.Event()
+
+
+def watch():
+    while not over.is_set():
+        for file in Path("/sys/fs/cgroup/system.slice").glob("system-1ma*read.slice/1ma-read@*/memory.peak"):
+            try:
+                peaks[file.parent.name] = int(file.read_text())
+            except OSError:
+                pass  # just ended
+        time.sleep(0.003)
+
+
+empty()
+for path in ordinary:
+    save(path, (COMPANY / path).read_bytes())
+threading.Thread(target=watch).start()
+try:
+    assert again() == []
+finally:
+    over.set()
+found = sorted(peaks.values())
+print(f"peak of {len(found)} readers: median {found[len(found) // 2] / 1e6:.0f} MB, highest {[round(x / 1e6) for x in found[-6:]]} MB", flush=True)
 sys.exit(bool(missed))
