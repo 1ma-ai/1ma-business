@@ -6,6 +6,7 @@ parts, and their bytes. If it ends after "+" without an answer, the document is 
 """
 import json
 import os
+import posixpath
 import re
 import secrets
 import socket
@@ -14,7 +15,9 @@ import sys
 import zipfile
 from collections import defaultdict
 from io import BytesIO
-from xml.etree.ElementTree import iterparse, parse
+from xml.etree.ElementTree import TreeBuilder, iterparse, parse
+from xml.parsers.expat import ParserCreate
+from xml.sax.saxutils import escape
 
 PROGRAMS = "/opt/company/service/reader"
 # A page with less text than this under a picture of this many square inches is a scan with a stamp.
@@ -128,8 +131,242 @@ def lines(blocks, slides=False):
             yield from lines(inside[1] if kind == "Div" else inside, slides)
 
 
+# Word: the numbers it puts in front of paragraphs by itself. The file holds only the rules for them, and
+# pandoc gives a plain list or nothing. How to count follows ListItemRetriever of Open-Xml-PowerTools
+# (MIT License, Copyright (c) Microsoft Corporation).
+
+
+def repeated(alphabet):
+    """a, b … z, aa, bb …"""
+    return lambda number: alphabet[(number - 1) % len(alphabet)] * ((number - 1) // len(alphabet) + 1)
+
+
+def roman(number):
+    text = ""
+    for value, sign in zip(
+        (1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1),
+        ("m", "cm", "d", "cd", "c", "xc", "l", "xl", "x", "ix", "v", "iv", "i"),
+    ):
+        text += sign * (number // value)
+        number %= value
+    return text
+
+
+LATIN, RUSSIAN = "abcdefghijklmnopqrstuvwxyz", "абвгдежзиклмнопрстуфхцчшщэюя"
+# The least and the largest number that a format is known for, and its text. No other format is guessed.
+FORMATS = {
+    "none": (0, 32767, lambda number: ""),
+    "decimal": (0, 32767, str),
+    "decimalZero": (0, 32767, "{:02}".format),
+    "lowerLetter": (1, 780, repeated(LATIN)),
+    "upperLetter": (1, 780, repeated(LATIN.upper())),
+    "russianLower": (1, 780, repeated(RUSSIAN)),
+    "russianUpper": (1, 780, repeated(RUSSIAN.upper())),
+    "lowerRoman": (1, 3999, roman),
+    "upperRoman": (1, 3999, lambda number: roman(number).upper()),
+}
+# Bytes of a part with the rules, elements in one another, and styles that stand on one another.
+PART, DEPTH, STYLES = 16 << 20, 200, 50
+
+
+def tree(data):
+    """The elements by their names without a namespace, each with its place in `data`; no text."""
+    made, reader, depth = TreeBuilder(), ParserCreate(namespace_separator=" "), 0
+
+    def refuse(*_):
+        raise ValueError("declarations")
+
+    def start(name, about):
+        nonlocal depth
+        depth += 1
+        if depth > DEPTH:
+            raise ValueError("too deep")
+        plain = {key.rpartition(" ")[2]: value for key, value in about.items()}
+        made.start(name.rpartition(" ")[2], plain | {"at": reader.CurrentByteIndex})
+
+    def end(name):
+        nonlocal depth
+        depth -= 1
+        made.end(name.rpartition(" ")[2])
+
+    reader.StartDoctypeDeclHandler = refuse
+    reader.StartElementHandler = start
+    reader.EndElementHandler = end
+    reader.Parse(data, True)
+    return made.close()
+
+
+def value(node, path):
+    found = node.find(path)
+    return None if found is None else found.get("val")
+
+
+def is_on(node, path):
+    return node.find(path) is not None and value(node, path) not in ("0", "false", "off")
+
+
+class Numbers:
+    """What Word shows in front of the paragraphs of one document."""
+
+    def __init__(self, rules, styles):
+        self.lists = {one.get("abstractNumId"): one for one in rules.iter("abstractNum")}
+        self.uses = {one.get("numId"): one for one in rules.iter("num")}
+        self.styles = {one.get("styleId"): one for one in styles.iter("style")}
+        self.usual, self.owners, self.levels = None, {}, {}
+        for style in styles.iter("style"):
+            if style.get("type") == "paragraph":
+                if style.get("default") in ("1", "true", "on"):
+                    self.usual = style
+                use, level = (value(style, f"pPr/numPr/{name}") for name in ("numId", "ilvl"))
+                if use in self.uses:
+                    self.owners.setdefault((value(self.uses[use], "abstractNumId"), int(level or 0)), style.get("styleId"))
+
+    def place(self, paragraph):
+        """The list and the level, each from the paragraph or else from the nearest style that names it.
+
+        Third, if both come from a style: the names of the paragraph's style and of those below it.
+        """
+        nodes, style = [paragraph], self.styles.get(value(paragraph, "pPr/pStyle"), self.usual)
+        while style is not None:
+            nodes.append(style)
+            if len(nodes) > STYLES:
+                raise ValueError("styles without an end")
+            style = self.styles.get(value(style, "basedOn"))
+        own = level = value(paragraph, "pPr/numPr/ilvl")
+        for node in nodes:
+            level = level or value(node, "pPr/numPr/ilvl")
+            if use := value(node, "pPr/numPr/numId"):
+                direct = own or node is paragraph
+                return use, int(level or 0), [] if direct else [style.get("styleId") for style in nodes[1:]]
+        return None, 0, []
+
+    def rules(self, use):
+        """The levels of a list, and the numbers at which this use of it starts anew."""
+        if use not in self.levels:
+            node, levels, starts = self.uses[use], {}, {}
+            link = value(self.lists[value(node, "abstractNumId")], "numStyleLink")
+            # A list may only name a style that has the levels.
+            for one in ([self.uses[value(self.styles[link], "pPr/numPr/numId")]] if link else []) + [node]:
+                levels |= {int(level.get("ilvl")): level for level in self.lists[value(one, "abstractNumId")].findall("lvl")}
+                for other in one.findall("lvlOverride"):
+                    levels |= {int(other.get("ilvl")): level for level in other.findall("lvl")}
+                    if start := value(other, "startOverride"):
+                        starts[int(other.get("ilvl"))] = int(start)
+            self.levels[use] = levels, starts
+        return self.levels[use]
+
+    def of(self, paragraphs):
+        """Each paragraph with its number: "" where Word shows none in a list, None where there is no list or no certainty."""
+        counted, begun = defaultdict(dict), set()
+        for paragraph in paragraphs:
+            if paragraph.find("pPr/sectPr") is not None and paragraph.find(".//t") is None:
+                yield paragraph, ""  # only the end of a section
+                continue
+            use, level, styles = self.place(paragraph)
+            if use not in self.uses:
+                yield paragraph, None
+                continue
+            levels, starts = self.rules(use)
+            if level > 8 or any(step not in levels for step in range(level + 1)):
+                yield paragraph, None
+                continue
+            name, owner = value(self.uses[use], "abstractNumId"), value(levels[level], "pStyle")
+            # A level numbers one style and those based on it: the one it names, or else the first that names the level.
+            if styles and (owner if owner in self.styles else self.owners.get((name, level))) not in styles:
+                yield paragraph, ""
+                continue
+            numbers = counted[name]
+            for step in range(level + 1):
+                if step not in numbers or step == level and step in starts and (use, step) not in begun:
+                    numbers[step] = starts.get(step, int(value(levels[step], "start") or 0))
+                    begun.add((use, step))
+                elif step == level:
+                    numbers[step] += 1
+            for step in [step for step in numbers if step > level]:
+                again = value(levels[step], "lvlRestart")
+                if again is None or level < int(again):
+                    del numbers[step]
+            number = self.text(levels, level, numbers)
+            # An empty paragraph would hand its sign in pandoc's list to the text below it.
+            yield paragraph, "" if number is None and paragraph.find(".//r") is None else number
+
+    def text(self, levels, level, numbers):
+        pattern, legal = value(levels[level], "lvlText") or "", is_on(levels[level], "isLgl")
+
+        def one(sign):
+            step = int(sign[1]) - 1
+            form = value(levels[step], "numFmt")
+            if legal and step < level:
+                if form in ("none", "decimalZero"):  # programs that know Word disagree here
+                    raise LookupError(form)
+                form = "decimal"
+            least, largest, text = FORMATS[form]
+            if step > level or not least <= numbers[step] <= largest:
+                raise LookupError(step)
+            return text(numbers[step])
+
+        try:
+            if value(levels[level], "numFmt") in FORMATS and len(pattern) <= 100:
+                return re.sub("%([1-9])", one, pattern)
+        except LookupError:
+            pass
+        return None
+
+
+def with_numbers(text, rules, styles):
+    """The Word text with every number as text of its paragraph, which is in no list for pandoc then."""
+    root, numbers, added = tree(text), Numbers(tree(rules), tree(styles)), []
+    tag = re.compile(rb"""<(?:[^>"']|"[^"]*"|'[^']*')*>""")
+
+    def add(node, piece):
+        start = tag.match(text, node.get("at"))
+        if not start[0].endswith(b"/>"):
+            added.append((start.end(), piece))
+
+    # Every text box counts for itself.
+    for story in [*reversed([*root.iter("txbxContent")]), root]:
+        joined, whole = [], {}
+        for paragraph in story.iter("p"):
+            own = paragraph.find("pPr")
+            joined.append(paragraph)
+            # A paragraph whose end is deleted goes on in the next one.
+            if own is None or own.find("rPr/del") is None and own.find("rPr/moveFrom") is None:
+                whole[paragraph] = joined
+                joined = []
+        for paragraph, number in numbers.of(whole):
+            if number is None:
+                continue
+            if number:
+                sign = escape(number).encode("ascii", "xmlcharrefreplace")
+                has_text = (one for one in whole[paragraph] if any(part.tag != "moveFrom" and part.find(".//t") is not None for part in one))
+                add(next(has_text, paragraph), b'<w:r><w:t xml:space="preserve">%b </w:t></w:r>' % sign)
+            for one in whole[paragraph]:
+                if one.find("pPr") is not None:
+                    add(one.find("pPr"), b'<w:numPr><w:numId w:val="0"/></w:numPr>')
+        story.clear()
+    pieces, last = [], 0
+    for place, piece in sorted(added):
+        pieces += text[last:place], piece
+        last = place
+    return b"".join([*pieces, text[last:]])
+
+
+def numbered(book, name):
+    """The part `name` of a Word file with its numbers, or as it is if the rules for them are not clear."""
+    text, folder = book.read(name), posixpath.dirname(name)
+    try:
+        links = tree(book.read(posixpath.join(folder, "_rels", f"{posixpath.basename(name)}.rels")))
+        parts = {link.get("Type").rpartition("/")[2]: posixpath.join("/", folder, link.get("Target")) for link in links}
+        members = [book.getinfo(posixpath.normpath(parts[kind]).lstrip("/")) for kind in ("numbering", "styles")]
+        if all(member.file_size <= PART for member in members):
+            return with_numbers(text, *map(book.read, members))
+    except Exception:  # whatever is broken here, pandoc decides whether the document is readable
+        pass
+    return text
+
+
 def with_a_first_line(file, ours):
-    """The Word file with the line `ours` above its text.
+    """The Word file with the line `ours` above its text, and with the numbers Word shows.
 
     What stands first in the styles Title, Subtitle, Author, Date and Abstract is no text for pandoc:
     it keeps one title of several and forgets their order. Below another line they are lines too.
@@ -141,7 +378,7 @@ def with_a_first_line(file, ours):
         name = next(link.get("Target") for link in links if link.get("Type").endswith("/officeDocument")).lstrip("/")
         member = book.getinfo(name)
         line = rb"\g<0><\1p><\1r><\1t>%b</\1t></\1r></\1p>" % ours.encode()
-        text, found = re.subn(rb"<(\w+:)?body\b[^>]*>", line, book.read(member), count=1)
+        text, found = re.subn(rb"<(\w+:)?body\b[^>]*>", line, numbered(book, name), count=1)
         if not found:
             raise ValueError("not a Word file")
         book.infolist().remove(member)

@@ -32,6 +32,7 @@ sudo tar -xzf "$RUNNER_TEMP/pandoc.tar.gz" -C /opt/company/service/reader --stri
 sudo cp -r "$RUNNER_TEMP"/papers/lib/python3*/site-packages/python_calamine /opt/company/service/reader/
 du -sh /opt/company/service/reader/*
 "$RUNNER_TEMP/papers/bin/python" cloud/team/test/company.py "$RUNNER_TEMP/made-up"
+"$RUNNER_TEMP/papers/bin/python" cloud/team/test/numbers.py /opt/company/service/reader
 
 truncate -s 2G "$RUNNER_TEMP/drill.img"
 mkfs.xfs -q "$RUNNER_TEMP/drill.img"

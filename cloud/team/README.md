@@ -58,12 +58,20 @@ gap, so a program can count them:
 | agents, as is | `txt md csv tsv json xml html svg eml log yaml`: no copy here |
 
 What a reader of the copy should know: a picture inside a document is `[picture]`, and in `doc` and
-`xls` it leaves no trace. Headers and footers of Word are left out, and its automatic numbers come as
-a plain list. Raised and lowered digits are `89⁹⁰` and `H₂O`, other raised text is `^(a)`, lowered
+`xls` it leaves no trace. Headers and footers of Word are left out. Raised and lowered digits are `89⁹⁰` and `H₂O`, other raised text is `^(a)`, lowered
 `_(a)`. A percentage is a fraction (`0.2`). A cell with an error is empty in `xls`, and so is a formula
 that was never calculated: there it is the same as one whose result is an empty text. A PDF page
 with fewer than 200 letters under a picture of 10 square inches or more counts as a scan; a small
 photograph on a page with more text than that is not noticed.
+
+The numbers that Word puts in front of paragraphs by itself, headings included, stand in the copy of a
+`docx` or `docm` as Word shows them: `2.1.3`, `(а)`, `Article IV.`. The reader counts them by the rules
+in the file: numbers, Latin and Russian letters, Roman numerals. Where it is not certain, the paragraph
+stays as pandoc gives it, a line of a plain list or no sign at all: other kinds of numbers (`First`, `1st`,
+Chinese ones), a list whose rules are missing or broken, and footnotes, endnotes and bullets. A
+paragraph whose deletion is tracked has no number and is not counted, as if the change were accepted. A
+hidden paragraph is in the copy and is counted. Every text box counts for itself. A `doc` still has only
+the numbers typed by hand.
 
 `1ma-read.socket` starts one `1ma-read@.service` for each document, one at a time, the newest file
 first. It runs as the user `1ma-read` and gets the open file and nothing else: no network, no other
@@ -131,4 +139,5 @@ are among them; check that list again whenever the version of an agent changes.
 
 `pnpm run test:scripts` runs the tests in `test/`. `test/drill.sh` needs a disposable VM: the units,
 a disk with quotas, employees as OS users, an invented company of a hundred documents
-(`test/company.py`), and the page in a real 1ma. The job `company-files` of `ci.yml` runs it.
+(`test/company.py`), Word's numbers (`test/numbers.py`: made-up contracts, and files of Word itself in
+`test/word-numbers/`), and the page in a real 1ma. The job `company-files` of `ci.yml` runs it.
