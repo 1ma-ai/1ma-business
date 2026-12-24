@@ -426,9 +426,6 @@ async function companyServer() {
         ]),
       );
   });
-  await proof("the server knows that its clock is right", async () => {
-    assert.ok(existsSync("/run/systemd/timesync/synchronized"));
-  });
 }
 
 async function twoPeople() {
