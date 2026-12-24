@@ -39,19 +39,27 @@ export class FakeHosting {
     throw Error("Unexpected storage request");
   }
   calls = [];
+  // The address of a name, or a list of them.
   dns = new Map();
+  // The actions of the zone that have not finished.
+  running = [];
   servers = [];
   cents = 899;
   visible = true;
   loseResponse = false;
   async call(path, body, method = body ? "POST" : "GET") {
     this.calls.push({ path, body, method });
+    if (/^\/zones\/[\w.-]+\/actions\?status=running$/.test(path)) return { actions: this.running };
     const zone = /^\/zones\/([\w.-]+)\/rrsets(?:\/((?:\*\.)?[a-f0-9]{32})\/A)?$/.exec(path);
     const action = { status: "success" };
     if (zone) {
       const host = (zone[2] ?? body.name) + "." + zone[1];
       if (method === "GET")
-        return { rrset: this.dns.has(host) ? { records: [{ value: this.dns.get(host) }] } : null };
+        return {
+          rrset: this.dns.has(host)
+            ? { records: [this.dns.get(host)].flat().map((value) => ({ value })) }
+            : null,
+        };
       if (method === "DELETE") this.dns.delete(host);
       else if (body.type === "A") this.dns.set(host, body.records[0].value);
       else throw Error();

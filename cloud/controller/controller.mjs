@@ -124,7 +124,7 @@ export class Controller {
       this.fleet().map(async (order) => {
         const misses = await this.watcher.read(order);
         // Whether a server that does not answer is still there.
-        if (order.state === "failed" || (misses >= 3 && !this.busy.has(order.company)))
+        if (order.state === "failed" || (misses >= 3 && !this.owned(order.company)))
           await this.reconcile(order);
       }),
     );
@@ -193,6 +193,10 @@ export class Controller {
   }
   sessions = new Map();
   busy = new Map();
+  // Whether an owner's operation runs. The enrolment that runs by itself is none.
+  owned(company) {
+    return this.busy.has(company) && this.busy.get(company) !== "enrollment";
+  }
   async request(input) {
     let args;
     try {
@@ -250,18 +254,25 @@ export class Controller {
     }
     return reason;
   }
+  // The server can be found gone while its enrolment is under way.
+  unchanged(order) {
+    if (this.get(order.company).state !== order.state) throw Error();
+  }
   async poll(order) {
+    this.unchanged(order);
     order.pollAt = this.now() + 60000;
     this.save(order);
     if (order.pairCode) {
       const check = forced({ op: "enrollment" });
       const result = receipt(check, await this.execute(order, check));
+      this.unchanged(order);
       if (result.enrolled) delete order.pairCode;
       else order.pairCode = result.pairCode;
       this.save(order);
     }
     if (order.pairCode) return;
     const reason = await this.issue(order);
+    this.unchanged(order);
     if (reason === "not_sent") order.linkFailures = (order.linkFailures ?? 0) + 1;
     if (["busy", "paused"].includes(reason) || (reason === "not_sent" && order.linkFailures < 3))
       order.pollAt = this.now() + 60000;
@@ -524,12 +535,13 @@ export class Controller {
     this.save(order);
   }
   // The names go before the address does: others may keep them for their whole time.
+  // `namesGoneAt` says that they were deleted and that nothing made them since.
   async removeNames(order) {
-    if (order.namesUntil !== undefined) return;
+    if (order.namesGoneAt !== undefined) return;
     if (order.zone) await this.hosting.dns(order, false);
-    order.namesUntil = this.now() + ttl * 1000;
+    order.namesGoneAt = this.now() + ttl * 1000;
     // A restore can have been asked for meanwhile.
-    this.save({ ...this.get(order.company), namesUntil: order.namesUntil });
+    this.save({ ...this.get(order.company), namesGoneAt: order.namesGoneAt });
   }
   async removeBackup(order) {
     if (!order.backup) return;
@@ -540,20 +552,20 @@ export class Controller {
   startRemoval(order) {
     if (order.state === "removing") return;
     order.state = "removing";
-    delete order.namesUntil;
+    delete order.namesGoneAt;
     this.notify(order, "server.removing");
   }
   // No server has the label of this order. It is gone only if none has its number either.
-  async missing({ company, state, vm, removeAt, namesUntil }) {
+  async missing({ company, state, vm, removeAt, namesGoneAt }) {
     const ending = ["off", "removing"].includes(state);
-    if (state === "off" && namesUntil !== undefined && this.now() < removeAt) return;
+    if (state === "off" && namesGoneAt !== undefined && this.now() < removeAt) return;
     if (await this.hosting.exists({ vm })) throw Error();
     await this.removeNames(this.get(company));
     const order = this.get(company);
-    if (order.state !== state || this.busy.has(company)) return;
+    if (order.state !== state || this.owned(company)) return;
     if (!ending) {
       order.state = "gone";
-      delete order.namesUntil;
+      delete order.sending;
       delete order.restoreRequested;
       delete order.phone;
       this.notify(order, "server.missing");
@@ -604,6 +616,8 @@ export class Controller {
           }
           const hostKey = await this.register(order);
           if (!hostKey) return;
+          delete order.namesGoneAt;
+          this.save(order);
           await this.hosting.dns(order, true);
           order.hostKey = hostKey;
           order.state = "provisioning";
@@ -666,7 +680,7 @@ export class Controller {
           if (vm.status !== "off") throw Error();
           this.startRemoval(order);
           await this.removeNames(order);
-          if (this.now() < order.namesUntil) return;
+          if (this.now() < order.namesGoneAt) return;
           await this.hosting.remove(order);
           return;
         default:

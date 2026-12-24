@@ -9,6 +9,7 @@ import { projectHealth } from "../provision/operations.mjs";
 import { run } from "../health/agent.mjs";
 import defaults from "../health/config.json" with { type: "json" };
 import { DatabaseSync } from "node:sqlite";
+import { setImmediate } from "node:timers/promises";
 
 function fixture(t) {
   const file = join(mkdtempSync(join(tmpdir(), "watch-")), "test.db");
@@ -203,9 +204,12 @@ test("background enrollment cannot starve the minute watch on an unreachable VM"
     throw Error();
   };
   const polling = f.c.remote(f.order, { op: "enrollment" });
-  for (let i = 0; i < 3; i++) await f.c.watch();
+  for (let i = 0; i < 2; i++) await f.c.watch();
+  const third = f.c.watch();
+  await setImmediate();
+  assert.equal((await f.alerts()).length, 1);
   gate.resolve(null);
-  await polling;
+  await Promise.all([polling, third]);
   assert.equal((await f.alerts()).length, 1);
 });
 
