@@ -271,8 +271,8 @@ describe("the agents' way back", () => {
       "Not taken back: 6",
       "To take this undo back: 1ma files undo --run 7",
       "To undo what was changed after this undo ended: 1ma files undo --since T2",
-      "/company/changed.md: somebody else or another chat has changed it, or something in it, since",
-      "/company/gone.md: its folder was deleted by somebody else or later",
+      "/company/changed.md: it, or something in it, was changed later",
+      "/company/gone.md: its folder was deleted",
       "/company/taken.md: another file or folder has its name now",
       "/company/filled.md: there is still something in it",
       "/company/missing.md: not open to this person, or gone",
@@ -376,7 +376,6 @@ describe("the agents' way back", () => {
       "The undo is not finished: 300 files and folders are left.",
       "Files and folders that are as they were: 200",
       "Not taken back: 0",
-      "To take this undo back: 1ma files undo --run 7",
     ]);
     answer = refused("run");
     expect(said(await run("undo", "--skipped", "8"))).toContain("no undo with this number");

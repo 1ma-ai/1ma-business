@@ -45,8 +45,8 @@ export const refusal = (code: string) =>
 
 /** Why an undo left something as it is. */
 const SKIPPED: Record<string, string> = {
-  changed: "somebody else or another chat has changed it, or something in it, since",
-  gone: "its folder was deleted by somebody else or later",
+  changed: "it, or something in it, was changed later",
+  gone: "its folder was deleted",
   taken: "another file or folder has its name now",
   filled: "there is still something in it",
   missing: "not open to this person, or gone",
@@ -116,7 +116,7 @@ export const agent = {
       ...(left ? [agent.left(left)] : []),
       `Files and folders that are as they were: ${undone}`,
       `Not taken back: ${skipped.length}`,
-      `To take this undo back: ${command("undo", "--run", run)}`,
+      ...(finished ? [`To take this undo back: ${command("undo", "--run", run)}`] : []),
       ...(page ? [] : [later]),
       ...skipped
         .slice(end - CLI_ROWS_MAX, end)

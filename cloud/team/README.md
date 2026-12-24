@@ -185,14 +185,13 @@ It is an undo with a number of its own.
 Each file is brought to its state by the ordinary changes that are missing: its place, then its content,
 compared by SHA-256. What was in the trash lies there again with its old content and its old place, or,
 if its old folder is in the trash too, where it stood last; what lay in a deleted folder is then an entry
-of its own. Of two that had one name one gets it, a folder before a file, else the one whose first
-change is the later; the other is named. An undo ends only when everything is at its state or named in
-`skipped`, with the path the person knew:
+of its own. Of two that had one name one gets it, a folder before a file; the other is named. An undo
+ends only when everything is at its state or named in `skipped`, with the path the person knew:
 
 | Code      | Why it was left                                                                       |
 | --------- | ------------------------------------------------------------------------------------- |
 | `changed` | somebody else changed it since, or something in the folder; or anybody after the call |
-| `gone`    | its folder was deleted by somebody else, or later                                     |
+| `gone`    | its folder was deleted and did not come back                                          |
 | `taken`   | something else has its name                                                           |
 | `filled`  | a new folder that still has something in it                                           |
 | `missing` | not open to this person, or gone                                                      |
