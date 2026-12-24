@@ -14,7 +14,7 @@ S = r"[ \u00a0]"  # between the parts of one value
 ROW = r"\n\r\t\f\v\x85\u2028\u2029"  # between two rows or two columns
 BREAK = r"\n\r\f\v\x85\u2028\u2029"  # between two rows
 BLANKS = re.compile(rf"[{BREAK}][ {BREAK}]*| (?=[ {BREAK}])[ {BREAK}]+")  # more than one space
-LONG = 100  # characters; a longer value is compared in its place, not copied from it at each word
+LONG = 100  # characters; a longer value is looked for by its beginning, not at each place of its first word
 LINE = re.compile(rf"[^{ROW} \u00a0](?:[^{ROW}]*[^{ROW} \u00a0])?")
 # The models give a value in pieces; they may stand this far apart.
 PIECES = {"PERSON": re.compile(r"[ .\-–'’]{0,2}"), "ADDRESS": re.compile(r"[ ,.\-–/№#]{0,3}")}
@@ -139,8 +139,7 @@ class Repeats:
     """What was found once is hidden everywhere it is written the same way, whatever blanks stand between its words."""
 
     def __init__(self):
-        self.kinds, self.lengths = {}, {}  # value -> kind; first word -> lengths of the short values that start with it
-        self.long = {}  # beginning -> the values longer than it, the longest first
+        self.kinds, self.lengths = {}, {}  # value -> kind; its first word, or its beginning if it is long -> lengths of such values
         self.last, self.stop, self.reach = None, None, {}  # the view looked at last, how far, up to where each kind is given
 
     def learn(self, view, places, words=True):
@@ -170,16 +169,12 @@ class Repeats:
         if value in self.kinds:
             return
         self.kinds[value] = kind
-        if len(value) > LONG:
-            self.long[value[:LONG]] = sorted([*self.long.get(value[:LONG], ()), value], key=len, reverse=True)
-        else:
-            self.lengths[first] = sorted({*self.lengths.get(first, ()), len(value)}, reverse=True)
+        begin = value[:LONG] if len(value) > LONG else first
+        self.lengths[begin] = sorted({*self.lengths.get(begin, ()), len(value)}, reverse=True)
 
     def _beginning(self, rows, at, word):
         """The values that stand at this word, the longest first."""
-        if self.long:
-            yield from (value for value in self.long.get(rows[at : at + LONG], ()) if rows.startswith(value, at))
-        for n in self.lengths.get(word, ()):
+        for n in (*self.lengths.get(rows[at : at + LONG], ()), *self.lengths.get(word, ())):
             if len(value := rows[at : at + n]) == n and value in self.kinds:
                 yield value
 
