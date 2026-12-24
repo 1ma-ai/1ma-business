@@ -1006,6 +1006,8 @@ team.main()
         until(lambda: Path(f"/proc/{service}/stat").read_text().rpartition(")")[2].split()[0] == "T")
         between_minutes()
         removal = helper(text=body("remove",slug))
+        # The removal kills this process, which stays listed as the person's until it is waited for.
+        saving.wait(20)
         until(lambda: not pid(slug))
         if point == "appears":
             time.sleep(3)
@@ -1019,7 +1021,6 @@ team.main()
         assert file.exists() == (point == "appears")
         assert standing(slug) == "removed"
         no_access(slug)
-        saving.wait()
     drop_in.unlink()
     run("systemctl","daemon-reload")
     run("systemctl","restart","1ma-team")
