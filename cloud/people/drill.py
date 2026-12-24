@@ -968,12 +968,13 @@ def files():
 
     # The real service, which halts once: when a file is to appear, or when all its bytes are there.
     (root/"team/halt.py").write_text("""
-import os, signal, sys
+import os, signal, sys, threading
 sys.path.insert(0, "/opt/company/service/team")
 import store, team
 point, rename, receive = sys.argv.pop(1), os.rename, store.Store.receive
 def halt():
-    os.kill(os.getpid(), signal.SIGSTOP)
+    # Sent to this thread: one for the process would let it run on for a moment.
+    signal.pthread_kill(threading.get_ident(), signal.SIGSTOP)
 def renamed(start, end):
     if str(end).startswith("/srv/company/files/"):
         halt()
