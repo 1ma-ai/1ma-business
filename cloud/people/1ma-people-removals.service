@@ -2,4 +2,4 @@
 Type=oneshot
 ExecStart=/opt/company/service/bin/node /opt/company/service/cloud/people/people.mjs removals
 UMask=0077
-TimeoutStartSec=5min
+TimeoutStartSec=6min

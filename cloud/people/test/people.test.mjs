@@ -26,9 +26,11 @@ import {
   everybody,
   limits,
   margin,
+  named,
   patience,
   removal,
   sound,
+  standing,
   turn,
   unit,
   valid,
@@ -190,6 +192,53 @@ test("a number that two entries hold belongs to neither", () => {
     everybody(people).map(([slug]) => slug),
     ["active00"],
   );
+});
+
+test("the names say who is here, and mark each time a person becomes active", () => {
+  let file = {};
+  const now = (...people) => {
+    file = JSON.parse(named(Object.fromEntries(people.map((p, i) => ["person0" + i, p])), file));
+    return file;
+  };
+  const other = made("active", 2);
+  assert.deepEqual(now(made("adding", 1)), { 1: { name: "Example", state: "adding" } });
+  const { since } = now(made("active", 1), other)[1];
+  assert.match(since, /^[0-9a-f]{64}$/);
+  const first = file;
+  assert.deepEqual(now(made("active", 1), other), first, "nothing changed");
+  assert.notEqual(first[1].since, first[2].since);
+  // A new link, a removal, the way back.
+  assert.deepEqual(now(made("resetting", 1), other)[1], { name: "Example", state: "resetting" });
+  assert.notEqual(now(made("active", 1), other)[1].since, since);
+  assert.deepEqual(now(made("removed", 1), other)[1], { name: "Example", state: "removed" });
+  const back = now(made("active", 1), other)[1].since;
+  assert.ok(back && back !== since);
+  assert.deepEqual(file[2], first[2], "somebody else's removal changes nothing for the others");
+  for (const state of ["erasing", "erased"])
+    assert.deepEqual(Object.keys(now(made(state, 1), other)), ["2"]);
+});
+
+test("the names have nobody whose number another entry holds, also a broken one", () => {
+  for (const others of [[made("removed", 1)], [{ n: 1 }], [made("active", 1)]])
+    for (const people of [
+      [made("active", 1), ...others],
+      [...others, made("active", 1)],
+    ])
+      assert.equal(named(Object.fromEntries(people.map((p, i) => ["person0" + i, p])), {}), "{}");
+});
+
+test("the list says that somebody is removed when their access has ended", () => {
+  const auth = { invites: { invited0: {} } };
+  for (const [slug, signedInAt, before] of [
+    ["person00", 1, "joined"],
+    ["person00", undefined, "invited"],
+    ["invited0", 1, "invited"],
+  ]) {
+    const removed = { ...made("removed"), signedInAt };
+    assert.equal(standing(auth, slug, { ...made("active"), signedInAt }), before);
+    assert.equal(standing(auth, slug, removed), before);
+    assert.equal(standing(auth, slug, { ...removed, stopped: true }), "removed");
+  }
 });
 
 test("a broken entry stops nobody from being added and takes no place", () => {

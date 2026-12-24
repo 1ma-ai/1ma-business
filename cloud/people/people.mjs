@@ -17,6 +17,7 @@ import {
   fchownSync,
   fchmodSync,
   rmdirSync,
+  statSync,
 } from "node:fs";
 import { request } from "node:http";
 import { join } from "node:path";
@@ -27,6 +28,8 @@ const backup = "/var/lib/1ma-backup";
 const homes = "/var/lib/1ma-homes";
 const registry = state + "/registry.json";
 const links = state + "/links.json";
+// Who is here, for the service of the company files. Remove also takes the lock beside it.
+const names = "/var/lib/1ma-names";
 const day = 86400000;
 const updating = "Updating, try again in a few minutes";
 // Seconds. The unit ends a helper after `unit`. So whatever an operation waits for
@@ -44,9 +47,9 @@ export const limits = {
 };
 export const turn = Object.values(limits).reduce((rest, limit) => rest - limit, unit - margin);
 // Each step that ends a person's access has its own limit, so that one that hangs
-// leaves the others their time. Three of them start programs.
+// leaves the others their time. Four of them start programs.
 export const step = 15;
-export const removal = 3 * step + limits.finish;
+export const removal = 4 * step + limits.finish;
 export const patience = removal + margin; // for a removal by another process
 let deadline;
 const left = () => deadline && Math.max(1, deadline - Date.now());
@@ -134,6 +137,17 @@ async function locked(path, options, action, sender) {
     closeSync(fd);
   }
 }
+// `since` is another one each time a person becomes active.
+export function named(people, before) {
+  const entries = everybody(people)
+    .filter(([, { name }]) => name)
+    .map(([, { n, name, state }]) => {
+      const known = before[n]?.state === "active" ? before[n].since : token();
+      return [n, { name, state, since: state === "active" ? known : undefined }];
+    });
+  return JSON.stringify(Object.fromEntries(entries));
+}
+const publicly = (file, data) => save(join(names, file), data, statSync(names).gid);
 function change(action) {
   return locked(state, [], () => {
     const db = read(registry);
@@ -146,6 +160,10 @@ function change(action) {
     requireThat(unused(db.people) <= others);
     // Invalidation goes first. A crash between renames can lose a credential,
     // never bring one back. New credentials are issued only after activation.
+    // The names say what the registry will: the next change repairs them after a crash.
+    const known = readFileSync(names + "/names.json", "utf8");
+    const now = named(db.people, JSON.parse(known));
+    if (now !== known) publicly("names.json", now);
     if (JSON.stringify(auth) !== old) save(links, JSON.stringify(auth));
     if (JSON.stringify(db) !== before) save(registry, JSON.stringify(db));
     return result;
@@ -536,9 +554,11 @@ async function start(slug, person) {
 }
 // What the list says of a person, and what a new link acts on. Who is invited has
 // not been let in since their last link was made.
-function standing(auth, slug, person) {
-  if (person.state === "removed") return "removed";
-  const joined = person.state === "active" && person.signedInAt && !(slug in auth.invites);
+// Until the access of a removed person has ended, they are what they were.
+export function standing(auth, slug, person) {
+  if (person.stopped) return "removed";
+  const joined =
+    ["active", "removed"].includes(person.state) && person.signedInAt && !(slug in auth.invites);
   return joined ? "joined" : "invited";
 }
 // Ends the administrator's place, and settles in the same change whose it can become:
@@ -720,6 +740,8 @@ async function finishRemoval(slug, wait = ["-w", String(patience)]) {
     const person = lookup(read(registry), slug);
     if (person.state !== "removed" || person.stopped) return;
     await shut(slug, person);
+    // What the service of the company files had begun for them is done.
+    await within(step, () => locked(names + "/lock", [], () => {}));
     const finish = (db, auth) => {
       const p = lookup(db, slug);
       if (completes(person, p)) {
@@ -778,12 +800,15 @@ async function sweep() {
   for (const [slug, person] of people) {
     try {
       if (allowed(person, "run")) await start(slug, person);
-      else if (
-        person.state === "erasing" ||
-        (person.state === "removed" && Date.now() >= person.eraseAt)
-      )
-        await erase(slug, person);
-      else if (person.state === "removed" && !person.stopped) await finishRemoval(slug);
+      else {
+        // Nobody is erased, and so leaves the list, before their access has ended.
+        if (person.state === "removed" && !person.stopped) await finishRemoval(slug);
+        if (
+          person.state === "erasing" ||
+          (person.state === "removed" && Date.now() >= person.eraseAt)
+        )
+          await erase(slug, person);
+      }
     } catch {
       failed = true;
     }
@@ -825,6 +850,8 @@ async function main(mode, slug) {
     ])
       writeFileSync(path, JSON.stringify(data), { flag: "wx" });
     writeFileSync(links + ".lock", "", { flag: "wx" });
+    publicly("names.json", "{}");
+    publicly("lock", "");
   } else if (mode === "sweep") await dispatch({ verb: "sweep" }, true);
   else if (mode === "removals") await removals();
   else if (mode === "web") await publish();

@@ -343,6 +343,7 @@ test("the page gets the people it shows, the administrator first and the removed
       { slug: "gone0001", n: 2, name: "Just removed", ...left(now + 30 * day) },
       { slug: "gone0002", n: 3, name: "Due", ...left(now - 1) },
       { slug: "gone0003", n: 4, state: "erasing", eraseAt: now - 1, standing: "invited" },
+      { slug: "going000", n: 8, name: "Not ended", ...left(now - 1), standing: "joined" },
       { slug: "gone0004", n: 5, state: "erased", eraseAt: now - 1, standing: "invited" },
       { slug: "person00", n: 6, name: "One", state: "active", signedInAt: 5, standing: "joined" },
       { slug: "admin000", n: 7, name: "Boss", state: "active", signedInAt: 5, standing: "joined" },
@@ -351,8 +352,10 @@ test("the page gets the people it shows, the administrator first and the removed
   const { reply } = await post("/team", { verb: "list" });
   assert.deepEqual(reply, {
     key,
+    // Whose access has not ended stays, whatever the date, without days.
     people: [
       { slug: "admin000", name: "Boss", admin: true, standing: "joined" },
+      { slug: "going000", name: "Not ended", admin: false, standing: "joined" },
       { slug: "person00", name: "One", admin: false, standing: "joined" },
       { slug: "gone0000", name: "Last day", admin: false, standing: "removed", days: 1 },
       { slug: "gone0001", name: "Just removed", admin: false, standing: "removed", days: 30 },

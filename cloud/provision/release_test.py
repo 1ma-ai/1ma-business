@@ -61,8 +61,15 @@ def command(*args, **options):
     global running
     if args[0] == "systemctl":
         units.append(args[1:])
+        if scenario == "files" and "1ma-team.service" in args and current.resolve() == location(old):
+            raise subprocess.CalledProcessError(1, args)
         if "company.service" in args:
             running = args[1] == "start"
+        return
+    if args[0] == "curl" and "/run/1ma-team/sock" in args:
+        checks.append((current.resolve().name[0], "files", options.get("timeout")))
+        if scenario == "files":
+            raise subprocess.CalledProcessError(7, args)
         return
     if args[0] == "curl":
         assert args[-1] == "http://localhost/join"
@@ -80,7 +87,7 @@ def command(*args, **options):
             raise ValueError()
         status = "paused"
     else:
-        status = "polling" if scenario in ("retention", "rollback", "failed-rollback", "pages") else "network"
+        status = "polling" if scenario in ("retention", "rollback", "failed-rollback", "pages", "files") else "network"
     later = "polling" if scenario == "retry" else status
     return subprocess.run([node, base / "release-check.mjs", action, status, later],
                           check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
