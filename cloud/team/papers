@@ -1,0 +1,24 @@
+#!/bin/bash
+# What read.py opens Word, PowerPoint and Excel files with, and the licences.
+#   papers <folder>
+set -euo pipefail
+target=$1
+here=$(dirname "$(realpath "$0")")
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+fetch() {
+  curl -fsSL -o "$work/$1" "$2"
+  echo "$3  $work/$1" | sha256sum -c -
+}
+fetch pandoc https://github.com/jgm/pandoc/releases/download/3.15/pandoc-3.15-linux-amd64.tar.gz \
+  b1b952cf00581713d9141f571b1855bc40fc766061ea97e51bba6f48efa0ddac
+# pandoc is under the GPL, so its source goes with it.
+fetch source https://hackage.haskell.org/package/pandoc-3.15/pandoc-3.15.tar.gz \
+  9709d3fc08d927eabbd158c605490f74bf803fab83287b8e269051c46d9a53b4
+install -d "$target"
+tar -xzf "$work/pandoc" -C "$target" --strip-components=2 --no-same-owner pandoc-3.15/bin/pandoc
+tar -xzf "$work/source" -C "$target" --strip-components=1 --no-same-owner pandoc-3.15/{COPYING.md,COPYRIGHT}
+install -m 644 "$work/source" "$target/pandoc-3.15-source.tar.gz"
+# For the Python of a company server, whatever this machine has.
+python3 -m pip install -q --target "$target" --no-deps --no-compile --python-version 3.12 \
+  --only-binary :all: --require-hashes -r "$here/requirements.txt"

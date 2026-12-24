@@ -19,7 +19,8 @@ command arguments and logs.
 | key          | session, key                                | none                                           |
 
 In `list` a person is the registry's entry with `slug` and `standing`: `invited`
-(nobody has used their last link yet), `joined` or `removed`. `key` is the gateway's `/state`, or null while the
+(nobody has used their last link yet), `joined` or `removed`. Whoever is being removed
+stays what they were until all their access has ended. `key` is the gateway's `/state`, or null while the
 gateway does not answer. The verb `key` hands a new AI key to the gateway, which
 checks it with the vendor for up to minutes; the helper holds no lock meanwhile
 and keeps nothing. Then it locks the registry, reads the session again and only
@@ -46,6 +47,10 @@ the account, and answers `Another person` when slug and account do not fit. Afte
 another slug too.
 
 The registry and link hashes in `/var/lib/1ma-people` survive in-place recovery.
+`/var/lib/1ma-names/names.json` says who is here for
+[the company files](../team/README.md#who-asks). Every change of the registry writes it
+first, from what the registry will say. If the change is cut off in between, the next one
+puts it right.
 The helper takes a shared nonblocking lock on the backup directory, except for
 remove and key. Changes to the registry and links use a separate short directory lock.
 Whoever completes a removal holds a lock of that person in `/run/1ma-removals`, so
@@ -69,9 +74,11 @@ completed every minute (`1ma-people-removals.timer`). That run needs no turn, st
 nobody's 1ma and reloads no addresses, because a reload closes everybody's
 WebSockets; with no removal to complete it only reads the registry. Each step that
 stops something has 15 seconds (`step` in `people.mjs`): one that takes longer is
-repeated by the next run and holds up neither the other steps nor other people. The
-last write of a removal waits up to 10 seconds (`limits.finish`) for the registry; a
-removal that misses it is completed by the next run.
+repeated by the next run and holds up neither the other steps nor other people. After
+them the removal waits as long for the lock beside the names, so that what the company
+files had begun for this person is done. The last write of a removal waits up to 10 seconds (`limits.finish`) for the registry; a
+removal that misses it is completed by the next run. Only then is a person `removed` in
+`list`, and nobody is erased before that.
 
 An interrupted operation can leave a person active without a recoverable invite, and an answer
 that the entry held when it stopped is lost, whether or not its operation was
@@ -89,8 +96,8 @@ does. After the unit is stopped this does not matter.
 Homes are mounted at `/var/lib/1ma-homes`, an XFS image: its quotas need no
 module outside Ubuntu's base kernel package. Stage a copy outside that mount
 under `/var/lib/1ma-staging` as the person's uid, preserving symbolic links.
-Each uid gets at most one sixteenth of the initially available blocks and
-inodes. The initial limits are in `limits`. The drill uses a 1 GiB image and
+Each uid gets at most one twenty-fourth of the initially available blocks and
+inodes. The company files are on the same image and get up to a quarter of it. The initial limits are in `limits`. The drill uses a 1 GiB image and
 a 512 MiB memory maximum so the unit reaches its own cap before the slice.
 
 ## The person's 1ma

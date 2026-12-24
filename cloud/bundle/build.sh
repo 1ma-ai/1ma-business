@@ -33,6 +33,9 @@ cp -r ../web/pages/dist "$root/cloud/web/pages/"
 node --input-type=module -e '
   const { load } = await import(process.argv[1] + "page.mjs");
   load(new URL(process.argv[1] + "pages/dist/"));' "file://$root/cloud/web/"
+mkdir "$root/team"
+cp ../team/{install,refused.json,*.py,*.socket,*.service} "$root/team/"
+../team/papers "$root/reader"
 cp ../health/{*.mjs,*.json,*.service,*.timer} "$root/cloud/health/"
 cp ../proxy/{*.mjs,*.service,install} "$root/cloud/proxy/"
 if [[ -f ../worker/provider.json ]]; then
