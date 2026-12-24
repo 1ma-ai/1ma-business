@@ -462,6 +462,29 @@ export async function pages({
     },
   );
 
+  await proof("a key checked for one administrator is not saved after the next one's", async () => {
+    const olga = colleague();
+    const old = cookieOf(await administrator());
+    waits = Promise.withResolvers();
+    checks = 0;
+    const late = ask(old, { verb: "key", key: vendorKeys.slow });
+    try {
+      await until("check of the key", 10000, async () => checks === 1);
+      await people({ verb: "admin", clear: true, slug: olga });
+      const { invite } = await people({ verb: "admin", user: 2 });
+      const next = await people({ verb: "redeem", invite });
+      assert.equal(next.slug, olga);
+      const saved = await ask(cookieOf(next.session), { verb: "key", key: vendorKeys.first });
+      assert.deepEqual(saved, {});
+    } finally {
+      waits.resolve();
+    }
+    assert.deepEqual(await late, { error: "Denied" });
+    assert.equal(gateway.key, vendorKeys.first);
+    await people({ verb: "admin", clear: true, slug: boss });
+    assert.ok(await administrator());
+  });
+
   await proof("a new link ends the earlier one, and for the administrator Team too", async () => {
     const olga = colleague();
     const { invite } = await people({ verb: "link", slug: olga, session: await administrator() });

@@ -117,7 +117,10 @@ export async function exerciseUpdates(controller, request, telegram, first, next
     assert.equal(selected(), old);
     pages();
     assert.equal(record(), "before");
+    // The administrator is the same as in the copy, which `resume` finds out by itself.
+    sudo("test", "-f", "/var/lib/1ma-backup/unproven");
     assert.equal((await request("resume")).ok, true);
+    sudo("test", "!", "-e", "/var/lib/1ma-backup/unproven");
     console.log(
       "Rejected missing promotion and tampering, restored previous release and data on hold",
     );
@@ -155,6 +158,7 @@ export async function exerciseUpdates(controller, request, telegram, first, next
     assert.equal(selected(), old);
     pages();
     assert.equal(record(), "last");
+    sudo("test", "!", "-e", "/var/lib/1ma-backup/unproven");
     sudo("bash", "cloud/provision/update-fixture", "verify");
     const replies = () =>
       telegram

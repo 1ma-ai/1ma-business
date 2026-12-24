@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFile, execFileSync, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawn, spawnSync } from "node:child_process";
 import { channel } from "node:diagnostics_channel";
 import { createServer } from "node:https";
 import { readFileSync } from "node:fs";
@@ -9,6 +9,7 @@ import { promisify } from "node:util";
 import { BOT_USER } from "../../core/e2e/bots/telegram.mjs";
 import { assistantVersion } from "./operations.mjs";
 
+const run = promisify(execFile);
 const sudo = (...args) => execFileSync("sudo", args, { encoding: "utf8" }).trim();
 const system = (...args) => sudo("systemctl", ...args);
 const table = (messageId) =>
@@ -39,8 +40,48 @@ async function until(check) {
   throw Error("Telegram did not process the update");
 }
 
-export async function exerciseBackup(controller, fake, request, telegram) {
+export async function exerciseBackup(controller, fake, request, { telegram, enroll, openTeam }) {
   assert.equal(process.env.GITHUB_ACTIONS, "true");
+  const host = controller.get("lipa").generation + ".setup.example";
+  const successor = { id: 5008, is_bot: false, first_name: "Successor", language_code: "en" };
+  const number = "+10000000002";
+  const change = () =>
+    controller.request({ op: "change_responsible", company: "lipa", phone: number });
+  const unproven = () =>
+    spawnSync("sudo", ["test", "-e", "/var/lib/1ma-backup/unproven"]).status === 0;
+  const refused = async () => {
+    for (const op of ["resume", "admin_link"])
+      assert.equal((await request(op)).reason, "confirm_responsible");
+    assert.ok(unproven());
+  };
+  // The successor pairs, gets the link a minute later, and is one of the three people.
+  const takeOver = async (pairCode) => {
+    assert.match(pairCode, /^pair \d{6}$/);
+    await enroll(successor, pairCode, number);
+    await sleep(61000);
+    await controller.tick();
+    const { people } = await (await openTeam(host, successor))({ verb: "list" });
+    assert.deepEqual(people.map(({ name, admin }) => [name, admin]).toSorted(), [
+      ["Employee", false],
+      ["Owner", false],
+      ["Successor", true],
+    ]);
+    return people.find(({ admin }) => admin).slug;
+  };
+  // The bot's server stops when the administrator's place is empty and nobody is enrolled yet.
+  const interrupted = async () => {
+    const turn = spawn("sudo", [
+      ..."flock /var/lib/1ma-people/links.json.lock sh -c".split(" "),
+      "echo held; read -r go",
+    ]);
+    await once(turn.stdout, "data");
+    const answer = change();
+    await until(unproven);
+    await run("sudo", ["systemctl", "stop", "company.service"]);
+    turn.stdin.end("\n");
+    assert.equal((await answer).reason, "unavailable");
+    await run("sudo", ["systemctl", "start", "company.service"]);
+  };
   assert.equal(system("is-enabled", "1ma-backup.timer"), "enabled");
   assert.equal(system("is-active", "1ma-backup.timer"), "active");
   assert.equal(sudo("stat", "-c", "%U:%a", "/etc/1ma-backup.env"), "root:600");
@@ -189,15 +230,15 @@ export async function exerciseBackup(controller, fake, request, telegram) {
     await poll("ok");
 
     console.log("Confirmed one delivery to the local webhook");
+    await interrupted();
+    await refused();
+    const place = await takeOver((await change()).pairCode);
+    assert.ok(!unproven());
+    console.log("The same command finished an interrupted handover");
     system("start", "1ma-health.service");
     // This process also serves Telegram. Drain the old poll during shutdown
     // so it can't arrive in the restored company's observation window.
-    await promisify(execFile)("sudo", [
-      "systemctl",
-      "stop",
-      "company.service",
-      "1ma-proxy.service",
-    ]);
+    await run("sudo", ["systemctl", "stop", "company.service", "1ma-proxy.service"]);
     await until(() => active === 0);
     for (const unit of ["company.service", "1ma-proxy.service"]) {
       const state = system("show", "-p", "ActiveState", "--value", unit);
@@ -247,8 +288,13 @@ export async function exerciseBackup(controller, fake, request, telegram) {
     assert.equal(polls(), before);
     assert.equal(answers(), initial);
     assert.equal(callbacks(), clicks);
+    await refused();
+    assert.equal(polls(), before);
+    const { pairCode } = await change();
+    assert.ok(!unproven());
     assert.equal((await request("resume")).ok, true);
     await until(() => polls() > before && callbacks() > clicks);
+    assert.equal(await takeOver(pairCode), place);
     message();
     await until(() => answers() > initial);
     assert.equal(table(messageId).thread, card.thread);
@@ -257,7 +303,7 @@ export async function exerciseBackup(controller, fake, request, telegram) {
     assert.equal(peak, 1);
     await poll("ok");
     console.log(
-      "Restored conversation and worker state, paused poller and expired approval verified",
+      "Restored conversation and worker state, paused poller, expired approval and the administrator's own place verified",
     );
   } finally {
     requests.unsubscribe(observe);

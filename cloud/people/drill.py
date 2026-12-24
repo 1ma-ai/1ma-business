@@ -671,7 +671,7 @@ def life():
     assert request("add",session=session,name="B")["slug"] != b
     request("admin",clear=True)
     request("list",session=session,refused=True)
-    session = request("redeem",invite=request("admin",slug=a,user=1)["invite"])["session"]
+    session = request("redeem",invite=request("admin",user=1)["invite"])["session"]
     assert request("list",session=session)["admin"] == a
 
 
@@ -711,7 +711,7 @@ console.log = (...args) => {step(); log(...args);};
     for verb in ["list","redeem","link","remove","admin","add"]:
         for n in range(1,30):
             print("interrupt",verb,n,flush=True)
-            data = dict(verb=verb,session=session,name="Example",user=1,slug=a if verb == "admin" else active)
+            data = dict(verb=verb,session=session,name="Example",user=1,slug=active)
             if verb == "redeem":
                 data.update(invite=relink(active))
             if verb == "link":
@@ -731,7 +731,7 @@ console.log = (...args) => {step(); log(...args);};
                 no_access(active)
                 relink(active)
             if verb == "admin":
-                session = request("redeem",invite=request("admin",slug=a,user=1)["invite"])["session"]
+                session = request("redeem",invite=request("admin",user=1)["invite"])["session"]
             if verb == "add":
                 new = set(json.loads((state/"registry.json").read_text())["people"]) - before
                 assert len(new) == 1
@@ -851,3 +851,68 @@ def removals():
 
 
 removals()
+
+
+def handover():
+    global session
+    files = [state/"registry.json", state/"links.json"]
+    people = lambda: json.loads(files[0].read_text())["people"]
+
+    def refuse(message, **args):
+        before = [file.read_text() for file in files]
+        assert request("admin",refused=True,**args)["error"] == message
+        assert [file.read_text() for file in files] == before
+        assert request("list",session=session)["admin"] == a
+
+    print("who can come next",flush=True)
+    anna, namesake, gone = [request("add",session=session,name=name)["slug"] for name in ["Anna","Anna","Gone"]]
+    request("remove",session=session,slug=gone)
+    refuse("Unknown person",clear=True,slug=gone)
+    refuse("Unknown person",clear=True,slug="nobody00")
+    refuse("Another person",name="Anna",user=2)
+    # Entries alone take the other places. Nothing starts these people meanwhile.
+    count = sum(p["state"] in ["adding","resetting","active"] for p in people().values())
+    extra = {f"extra{n:03}": dict(n=9000+n,name="Example",state="active",createdAt=1) for n in range(15-count)}
+    change("registry",lambda db: db["people"].update(extra))
+    refuse("Full",clear=True)
+
+    print("back to the same person",flush=True)
+    unspent = relink(namesake)
+    request("admin",clear=True,slug=a)
+    assert request("admin",user=2,refused=True)["error"] == "Another person"
+    session = request("redeem",invite=request("admin",user=1)["invite"])["session"]
+    reply = request("list",session=session)
+    assert reply["admin"] == a and set(reply) == {"admin","people","key"}
+    assert all(set(p) <= {"slug","n","name","state","createdAt","signedInAt","removedAt","eraseAt","stopped","standing"}
+               for p in reply["people"])
+    change("registry",lambda db: [db["people"].pop(slug) for slug in extra])
+
+    print("to one of two people of one name",flush=True)
+    # The link was not opened, and the session is of the one before.
+    invite = request("admin",user=1)["invite"]
+    change("links",lambda db: db.update(team=dict(slug=a,hash=digest(session),until=time.time()*1000+600000)))
+    assert request("list",session=session)["admin"] == a
+    server = pid(a)
+    request("admin",clear=True,slug=anna)
+    assert "team" not in json.loads(files[1].read_text())
+    request("list",session=session,refused=True)
+    request("redeem",invite=invite,refused=True)
+    session = request("redeem",invite=request("admin",name="Anna",user=2)["invite"])["session"]
+    reply = request("list",session=session)
+    assert reply["admin"] == anna
+    assert request("redeem",invite=unspent)["slug"] == namesake
+    # Who had the place is an employee, and nobody has restarted their 1ma.
+    assert people()[a]["state"] == "active" and pid(a) == server
+
+    print("to somebody new, and back after half of a handover",flush=True)
+    before = set(people())
+    request("admin",clear=True)
+    session = request("redeem",invite=request("admin",name="Anna",user=3)["invite"])["session"]
+    third, = set(people()) - before
+    assert request("list",session=session)["admin"] == third
+    request("admin",clear=True,slug=namesake)
+    request("admin",clear=True)
+    assert request("admin",user=3)["slug"] == third
+
+
+handover()

@@ -158,7 +158,7 @@ try {
   assert.equal((await request("resume")).ok, true);
   assert.equal((await request("diagnostics")).units[0].state, "active");
   await exerciseUpdates(controller, request, test.telegram, artifact, next, second);
-  await exerciseBackup(controller, fake, request, test.telegram);
+  await exerciseBackup(controller, fake, request, test);
 } finally {
   controller.close();
   await test.stop();

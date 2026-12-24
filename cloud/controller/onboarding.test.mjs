@@ -463,9 +463,11 @@ async function enrolled(t, ...answers) {
     tries: () => s.calls.filter((c) => c.op === "admin_link").length,
   });
 }
-const [busy, notSent, unknown] = ["busy", "not_sent", "unknown"].map((reason) => ({ reason }));
+const [busy, paused, notSent, unknown] = ["busy", "paused", "not_sent", "unknown"].map(
+  (reason) => ({ reason }),
+);
 test("a link that was not sent is tried three times a minute apart, then an alert asks for a person", async (t) => {
-  const s = await enrolled(t, notSent, busy, busy, busy, notSent, notSent);
+  const s = await enrolled(t, notSent, busy, paused, busy, notSent, notSent);
   await s.minutes(5);
   assert.deepEqual([s.tries(), s.codes()], [5, []]);
   await s.minutes(5);
@@ -473,7 +475,13 @@ test("a link that was not sent is tried three times a minute apart, then an aler
   assert.equal((await s.request("admin_link")).ok, true);
   assert.equal(s.tries(), 7);
 });
-for (const reason of ["name_missing", "other_person", "full"])
+for (const reason of [
+  "name_missing",
+  "other_person",
+  "unknown_person",
+  "full",
+  "confirm_responsible",
+])
   test("a try that waiting cannot help is not repeated: " + reason, async (t) => {
     const s = await enrolled(t, notSent, { reason });
     await s.minutes(5);

@@ -363,18 +363,18 @@ for (const [code, status, text, retry] of [
     assert.ok(!JSON.stringify([Object.fromEntries(response.headers), rows()]).includes(vendor));
     if (code === "offline") assert.equal(rows()[0].cost, 0);
   });
-test("admin only saves verified streaming keys and reports refusal or limit without secrets", async (t) => {
+test("admin checks a streaming key without saving it and reports refusal or limit without secrets", async (t) => {
   let reply = () => new Response(event({ content: "no usage" }, "stop") + done);
   const { gateway, open, ask } = setup(t, async () => reply(), { limit: 650 });
   const send = await serve(t, servers.admin(gateway));
   const state = async () => await (await send(worker, null, "/state")).json();
   const replacement = "fixture-replacement-key";
-  const save = async (key = replacement) => (await send(worker, { key }, "/key")).status;
+  const check = async (key = replacement) => (await send(worker, { key }, "/check")).status;
   const fine = { provider: "Fixture", connected: true, lastRefused: false, limitReached: false };
   const refuse = () => new Response(vendor, { status: 401 });
   assert.deepEqual(await state(), fine);
-  assert.equal(await save(), 503);
-  assert.equal(await save("not a key"), 422);
+  assert.equal(await check(), 503);
+  assert.equal(await check("not a key"), 422);
   for (const [answer, status] of [
     [refuse, 422],
     [() => new Response(vendor, { status: 403 }), 422],
@@ -383,7 +383,7 @@ test("admin only saves verified streaming keys and reports refusal or limit with
     [() => Promise.reject(Error(vendor, { cause: { code: "ECONNREFUSED" } })), 503],
   ]) {
     reply = answer;
-    assert.equal(await save(), status);
+    assert.equal(await check(), status);
     // The saved key is still the one that works.
     assert.deepEqual(await state(), fine);
     assert.equal(open().key, vendor);
@@ -391,14 +391,16 @@ test("admin only saves verified streaming keys and reports refusal or limit with
   reply = refuse;
   await ask();
   assert.deepEqual(await state(), { ...fine, lastRefused: true });
-  assert.equal(await save(), 422);
+  assert.equal(await check(), 422);
   assert.deepEqual(await state(), { ...fine, lastRefused: true });
   reply = () => new Response(ok);
-  assert.equal(await save(), 204);
+  assert.equal(await check(), 204);
+  assert.equal(open().key, vendor);
+  assert.equal((await send(worker, { key: replacement }, "/key")).status, 204);
   assert.deepEqual(await state(), fine);
   assert.equal(open().key, replacement);
   gateway.policy.limit = 1;
-  assert.equal(await save(vendor), 429);
+  assert.equal(await check(vendor), 429);
   assert.deepEqual(await state(), { ...fine, limitReached: true });
   assert.equal(open().key, replacement);
 });

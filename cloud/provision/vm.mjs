@@ -1,19 +1,23 @@
 import { request } from "node:http";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   mkdirSync,
   rmSync,
   closeSync,
   constants,
+  existsSync,
+  fsyncSync,
   openSync,
   readSync,
   readFileSync,
   writeFileSync,
+  writeSync,
 } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import {
   assistantVersion,
   forced,
+  numbered,
   priorities,
   projectHealth,
   receipt,
@@ -137,13 +141,23 @@ export async function manage(input, sdk, agents, token, connector = connectorCli
     if (result.paused !== paused) throw Error();
     return { ok: true };
   }
-  if (["enrollment", "admin_link"].includes(input.op)) {
+  if (["enrollment", "responsible"].includes(input.op)) {
     const { bots } = await rpc("list", {});
     if (bots.length !== 1) throw Error();
     const target = { botId: bots[0].id };
     const owner = await rpc("telegramOwner", target);
-    if (input.op === "admin_link") return owner;
-    return owner ? { enrolled: true } : { enrolled: false, ...(await rpc("telegramCode", target)) };
+    const code = () => rpc("telegramCode", target);
+    if (input.op === "enrollment")
+      return owner ? { enrolled: true } : { enrolled: false, ...(await code()) };
+    // A bot that waits for its pairing has a code. One that has stopped has neither.
+    const reachable =
+      !!owner ||
+      (await code().then(
+        () => true,
+        () => false,
+      ));
+    const [{ state }] = await rpc("telegramHealth", {});
+    return { owner, reachable, paused: state === "paused" };
   }
   const installAssistant = async (connect) => {
     let timezone = input.timezone;
@@ -262,7 +276,6 @@ function restoreUnits() {
   return changed;
 }
 
-const gateway = "/run/1ma-proxy/admin.sock";
 function post(socketPath, path, body, seconds) {
   return new Promise((resolve, reject) => {
     const signal = AbortSignal.timeout(seconds * 1000);
@@ -274,33 +287,139 @@ function post(socketPath, path, body, seconds) {
     req.end(JSON.stringify(body));
   });
 }
-export async function saveAiKey(key, socketPath = gateway) {
-  const status = await post(socketPath, "/key", { key }, 290);
+async function saveAiKey(key, socketPath) {
+  const status = await post(socketPath, "/check", { key }, parts.check);
   if (status === 422) return { reason: "key_refused" };
   if (status === 429) return { reason: "limit_reached" };
-  if (status !== 204) throw Error();
+  if (status !== 204 || (await post(socketPath, "/key", { key }, parts.save)) !== 204)
+    throw Error();
   return { ok: true };
 }
 
-// The seconds of each part of an administrator's link: the bot's own server, the
-// helper with its wait for a turn, the names and the message.
-export const parts = { service: 45, helper: 300, send: 45 };
-const people = (line) =>
-  JSON.parse(
-    execFileSync(root + "service/bin/node", [root + "service/cloud/people/people.mjs"], {
-      ...options,
-      env: { PATH: "/usr/sbin:/usr/bin:/sbin:/bin" },
-      timeout: parts.helper * 1000,
-      input: JSON.stringify(line) + "\n",
-    }),
+// The seconds of each part: a question to the bot's own server, the people helper with
+// its wait for a turn, the names and the message, the vendor's look at a key, its save.
+export const parts = { service: 45, helper: 300, send: 45, check: 280, save: 5 };
+function service(input, token) {
+  return JSON.parse(
+    execFileSync(
+      "setpriv",
+      [
+        "--reuid=cloud-service",
+        "--regid=cloud-service",
+        "--clear-groups",
+        process.execPath,
+        import.meta.filename,
+        "service",
+      ],
+      {
+        ...options,
+        env: { ...options.env, HOME: home, BB_SERVER_URL: url, BB_DATA_DIR: home + "/data" },
+        timeout: parts.service * 1000,
+        input: JSON.stringify({ input, token }),
+      },
+    ),
   );
-// What the helper says when it refuses. After anything else, too, nothing was sent.
+}
+// This server's own places. A test has others.
+const here = {
+  state: "/var/lib/1ma-backup",
+  registry: "/var/lib/1ma-people/registry.json",
+  profile: "/etc/1ma-proxy.json",
+  gateway: "/run/1ma-proxy/admin.sock",
+  helper: [root + "service/bin/node", root + "service/cloud/people/people.mjs"],
+  service,
+};
+const json = (path) => JSON.parse(readFileSync(path, "utf8"));
+// What the people helper says when it refuses. It has changed nothing then.
 const refusals = {
   "Updating, try again in a few minutes": "busy",
   "Another person": "other_person",
+  "Unknown person": "unknown_person",
   Full: "full",
 };
-export async function adminLink(owner, helper = people, socketPath = gateway) {
+
+// These commands run one at a time, and never one that is older than the last: its
+// answer was lost, and something else has been asked for since. The people helper has
+// the same files open, so they stay locked until it has ended too.
+export async function alone(input, request, on = here) {
+  const files = [];
+  const lock = (path, flags, ...how) => {
+    const fd = openSync(path, flags | constants.O_NOFOLLOW, 0o600);
+    files.push(fd);
+    const stdio = ["ignore", "ignore", "ignore", fd];
+    const { status } = spawnSync("flock", [...how, "-n", "3"], { ...options, stdio });
+    if (![0, 1].includes(status)) throw Error();
+    return status === 0;
+  };
+  try {
+    if (!lock(on.state + "/request", constants.O_RDWR | constants.O_CREAT))
+      return { reason: "busy" };
+    const [turn] = files;
+    if (!(request > Number(readFileSync(turn, "utf8")))) return { reason: "busy" };
+    writeSync(turn, String(request).padStart(16, "0"), 0);
+    fsyncSync(turn);
+    if (input.op === "ai_key") return await saveAiKey(input.key, on.gateway);
+    // No copy, restore or update begins before the end.
+    if (!lock(on.state, constants.O_DIRECTORY, "-s")) return { reason: "busy" };
+    const [node, ...args] = on.helper;
+    const people = (line) =>
+      JSON.parse(
+        execFileSync(node, args, {
+          ...options,
+          stdio: [...options.stdio, ...files],
+          env: { PATH: "/usr/sbin:/usr/bin:/sbin:/bin" },
+          timeout: parts.helper * 1000,
+          input: JSON.stringify(line) + "\n",
+        }),
+      );
+    return await (input.op === "change_responsible" ? handOver : proceed)(input, people, on);
+  } finally {
+    for (const fd of files) closeSync(fd);
+  }
+}
+
+// While this file is there, nobody has proved that the bot's enrolment and the
+// administrator belong together: data came back from a copy, or a handover is half done.
+const doubt = (on) => on.state + "/unproven";
+async function proceed(input, people, on) {
+  const { owner, paused } = on.service({ op: "responsible" });
+  if (existsSync(doubt(on))) {
+    const { admin, account } = json(on.registry);
+    if (!admin || !owner || owner.user !== account) return { reason: "confirm_responsible" };
+  }
+  const answer =
+    input.op === "resume"
+      ? on.service(input)
+      : paused
+        ? { reason: "paused" }
+        : await adminLink(owner, people, on.gateway);
+  rmSync(doubt(on), { force: true });
+  return answer;
+}
+function handOver({ op, phone, address }, people, on) {
+  const [slug, ...host] = address ? new URL(address).hostname.split(".") : [];
+  if (slug && host.join(".") !== json(on.profile).host) return { reason: "unknown_person" };
+  if (!on.service({ op: "responsible" }).reachable) return { reason: "bot_stopped" };
+  const begun = existsSync(doubt(on));
+  if (!begun) {
+    writeFileSync(doubt(on), "", { flag: "wx", mode: 0o600 });
+    const folder = openSync(on.state, constants.O_DIRECTORY);
+    fsyncSync(folder);
+    closeSync(folder);
+  }
+  // The old administrator's place, session and links end before anybody new can enrol.
+  const { error } = people({ verb: "admin", clear: true, slug });
+  if (error) {
+    const reason = refusals[error];
+    if (!reason) throw Error();
+    if (!begun) rmSync(doubt(on));
+    return { reason };
+  }
+  const pairing = on.service({ op, phone });
+  rmSync(doubt(on));
+  return pairing;
+}
+export async function adminLink(owner, helper, socketPath) {
   if (!owner) return { reason: "not_enrolled" };
   const { user, language } = owner;
   const name = owner.name.trim().slice(0, 100);
@@ -323,10 +442,9 @@ export async function adminLink(owner, helper = people, socketPath = gateway) {
   return { reason: status === 409 ? "not_sent" : "unknown" };
 }
 
-async function operate(input) {
+async function operate(input, request) {
+  if (numbered.includes(input.op)) return alone(input, request);
   switch (input.op) {
-    case "ai_key":
-      return saveAiKey(input.key);
     case "status":
       return {
         release: JSON.parse(readFileSync(root + "service/manifest.json", "utf8")).source,
@@ -369,35 +487,9 @@ async function operate(input) {
       execFileSync("systemctl", ["is-active", "--quiet", "company.service"], options);
       return { ok: true };
     default: {
-      if (input.op === "change_responsible") {
-        // Closing the lease socket invalidates any link issued to the previous owner.
-        execFileSync("systemctl", ["stop", "1ma-gate@*.service"], options);
-      }
       const changed = input.op === "restore_settings" ? restoreUnits() : [];
-      const token =
-        input.op === "connect"
-          ? JSON.parse(readFileSync("/etc/1ma-proxy.json", "utf8")).bot
-          : undefined;
-      const result = JSON.parse(
-        execFileSync(
-          "setpriv",
-          [
-            "--reuid=cloud-service",
-            "--regid=cloud-service",
-            "--clear-groups",
-            process.execPath,
-            import.meta.filename,
-            "service",
-          ],
-          {
-            ...options,
-            env: { ...options.env, HOME: home, BB_SERVER_URL: url, BB_DATA_DIR: home + "/data" },
-            timeout: parts.service * 1000,
-            input: JSON.stringify({ input, token }),
-          },
-        ),
-      );
-      if (input.op === "admin_link") return adminLink(result);
+      const token = input.op === "connect" ? json(here.profile).bot : undefined;
+      const result = service(input, token);
       if (changed.length) result.changed.push(...changed);
       return result;
     }
@@ -414,21 +506,20 @@ if (import.meta.main) {
       chunks.push(part);
     }
     const data = JSON.parse(Buffer.concat(chunks).toString());
-    const service = process.argv[2] === "service" && process.getuid() !== 0;
-    const input = forced(service ? data.input : data);
-    if (size > 1024 && !["connector_add", "ai_key"].includes(input.op)) throw Error();
-    let result;
-    if (service) {
+    let answer;
+    if (process.argv[2] === "service" && process.getuid() !== 0) {
       const { BBSdk } = await import("bb-app");
-      const agents = JSON.parse(readFileSync(root + "service/cloud/worker/provider.json", "utf8"));
-      result = await manage(input, new BBSdk({ baseUrl: url }), agents, data.token);
+      const agents = json(root + "service/cloud/worker/provider.json");
+      // Root reads this answer. Only root's own one leaves the server.
+      answer = await manage(data.input, new BBSdk({ baseUrl: url }), agents, data.token);
     } else if (process.getuid() === 0) {
-      result = await operate(input);
+      const { request, ...rest } = data;
+      const input = forced(rest);
+      if (numbered.includes(input.op) !== Number.isSafeInteger(request)) throw Error();
+      if (size > 1024 && !["connector_add", "ai_key"].includes(input.op)) throw Error();
+      answer = receipt(input, await operate(input, request));
     } else throw Error();
-    // The root part needs the account itself. Its own answer never has it.
-    process.stdout.write(
-      JSON.stringify(service && input.op === "admin_link" ? result : receipt(input, result)),
-    );
+    process.stdout.write(JSON.stringify(answer));
   } catch {
     process.exitCode = 64;
   }

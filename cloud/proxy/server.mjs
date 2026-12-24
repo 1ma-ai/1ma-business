@@ -82,11 +82,11 @@ export function admin(gateway, send) {
       return { status: 200, type: "application/json", body: JSON.stringify(gateway.state()) };
     if (req.method === "POST" && req.url === "/invite")
       return { status: await send(await bounded(req, 1024)) };
-    if (req.method !== "POST" || req.url !== "/key") return { status: 404 };
+    if (req.method !== "POST" || !["/check", "/key"].includes(req.url)) return { status: 404 };
     const { key } = await bounded(req, 2048);
-    const status = await gateway.probe(key);
-    if (status === 204) gateway.save(key);
-    return { status };
+    if (req.url === "/check") return { status: await gateway.probe(key) };
+    gateway.save(key);
+    return { status: 204 };
   });
 }
 

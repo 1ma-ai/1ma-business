@@ -158,7 +158,10 @@ it("routes the fleet commands and tools with typed arguments, stripping unexpect
     ]) {
       const extra =
         op === "change_responsible"
-          ? { phone: "+10000000000" }
+          ? {
+              phone: "+10000000000",
+              address: "https://abcdefgh." + "a".repeat(32) + ".example.com",
+            }
           : op === "diagnostics"
             ? { lines: 4 }
             : {};

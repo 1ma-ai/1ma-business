@@ -11,6 +11,7 @@ export const slow = [
   "backup_now",
   "recover_data",
   "admin_link",
+  "change_responsible",
 ];
 
 export function api(token, controller) {

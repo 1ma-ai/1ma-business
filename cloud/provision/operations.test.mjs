@@ -58,6 +58,7 @@ test("typed fleet operations reject unknown fields on both sides, including mana
     { op: "restart", unit: "other" },
     { op: "change_responsible", phone: "bad" },
     { op: "change_responsible", phone: "+10000000000", timezone: "UTC" },
+    { op: "change_responsible", phone: "+10000000000", request: 5 },
     { op: "access", port: 80 },
     { op: "diagnostics", lines: 51 },
     { op: "pause", paused: false },
@@ -320,6 +321,31 @@ test("phone handoff uses only the plugin's protected ticket and fresh form forma
   });
   assert.equal(existsSync(file), false);
 });
+for (const [name, owner, code, state, expected] of [
+  ["is connected", { name: "Anna" }, false, "polling", { reachable: true, paused: false }],
+  ["is connected and paused", { name: "Anna" }, false, "paused", { reachable: true, paused: true }],
+  ["waits for its pairing", null, true, "polling", { reachable: true, paused: false }],
+  ["has stopped", null, false, "error", { reachable: false, paused: false }],
+  ["has stopped while paused", null, false, "paused", { reachable: false, paused: true }],
+])
+  test("the server says whom its bot answers and whether it can: the bot " + name, async () => {
+    const { manage } = await import("./vm.mjs");
+    const answers = {
+      list: () => ({ bots: [{ id: "fixture" }] }),
+      telegramOwner: () => owner,
+      telegramCode: () => {
+        if (!code) throw Error("No code");
+        return { pairCode: "pair 123456" };
+      },
+      telegramHealth: () => [{ state }],
+    };
+    const sdk = {
+      plugins: {
+        callRpc: async ({ method }) => answers[method.replace("bots.v2.", "")](),
+      },
+    };
+    assert.deepEqual(await manage({ op: "responsible" }, sdk), { owner, ...expected });
+  });
 test("access is closed on replacement and shutdown, and calls share one audit trail", async (t) => {
   let closed = 0;
   const { controller, create, request } = setup(t, () => ({ ok: true }));
@@ -563,16 +589,17 @@ for (const [status, reason] of [
   test(
     "ai_key projects the private socket result " + status + " and never records the credential",
     async (t) => {
-      const { saveAiKey } = await import("./vm.mjs");
+      const { alone } = await import("./vm.mjs");
       const { mkdtempSync } = await import("node:fs");
-      const path = join(mkdtempSync(join(tmpdir(), "admin-")), "key.sock");
+      const state = mkdtempSync(join(tmpdir(), "admin-"));
+      const path = join(state, "key.sock");
       const key = "fixture-vendor-never-disclose";
-      let received;
+      const received = [];
       if (status) {
         const server = createServer(async (req, res) => {
           let body = "";
           for await (const part of req) body += part;
-          received = [req.url, req.method, JSON.parse(body)];
+          received.push([req.url, req.method, JSON.parse(body)]);
           res.writeHead(status);
           res.end(key);
         });
@@ -580,10 +607,13 @@ for (const [status, reason] of [
         await once(server, "listening");
         t.after(() => server.close());
       }
-      const { request, controller, create } = setup(t, (_, body) => saveAiKey(body.key, path));
+      const { request, controller, create } = setup(t, (_, { request, ...body }) =>
+        alone(body, request, { state, gateway: path }),
+      );
       await create();
       const result = await request("ai_key", { key });
-      if (status) assert.deepEqual(received, ["/key", "POST", { key }]);
+      const saved = status === 204 ? [["/key", "POST", { key }]] : [];
+      if (status) assert.deepEqual(received, [["/check", "POST", { key }], ...saved]);
       assert.equal(result.reason, reason);
       if (!reason) assert.equal(result.ok, true);
       for (const item of [
@@ -727,8 +757,10 @@ test("each limit is above the sum of what runs inside it, and a slow answer is k
   const { slow } = await import("../controller/http.mjs");
   const plugin = readFileSync("plugins/1ma-cloud/server.ts", "utf8");
   const wait = (op) => Number(new RegExp(op + ": ([\\d_]+),").exec(plugin)[1].replaceAll("_", ""));
-  const { service, helper, send } = parts;
+  const { service, helper, send, check, save } = parts;
   assert.ok(service + helper + send < deadlines.admin_link);
+  assert.ok(service + helper + service < deadlines.change_responsible);
+  assert.ok(check + save < 300);
   for (const [op, seconds] of Object.entries(deadlines).filter(([, s]) => s > 300)) {
     assert.ok(seconds * 1000 < wait(op), op);
     assert.ok(slow.includes(op), op);

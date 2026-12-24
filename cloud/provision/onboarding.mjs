@@ -164,8 +164,50 @@ export async function fixtures() {
   );
   model.listen(18444, "127.0.0.1");
   await once(model, "listening");
+  const messages = (from, check) =>
+    telegram
+      .sent()
+      .map((c) => c.params)
+      .filter((p) => p.chat_id === from.id && check(p));
+  const contact = (from, user, number) =>
+    telegram.sendFiles(
+      from,
+      { contact: { first_name: from.first_name, phone_number: number, user_id: user.id } },
+      {},
+    );
+  const prompts = (from) =>
+    messages(from, (p) => p.reply_markup?.keyboard?.[0][0].request_contact).length;
+  async function enroll(person, pairCode, number) {
+    const welcomes = () => messages(person, (p) => p.reply_markup?.remove_keyboard).length;
+    const asked = prompts(person);
+    const welcomed = welcomes();
+    telegram.send(person, pairCode);
+    await until("contact request", () => prompts(person) > asked);
+    contact(person, person, number);
+    await until("enrollment", () => welcomes() > welcomed);
+  }
+  const inviteOf = (host, url) => {
+    const [address, token] = url.split("#");
+    assert.equal(address, "https://" + host + "/join");
+    assert.match(token, /^[a-f0-9]{64}$/);
+    keep(token);
+    return token;
+  };
+  // Opens the link of the newest message to this person: their Team page.
+  async function openTeam(host, person) {
+    const { reply_markup } = messages(person, (p) => JSON.stringify(p).includes("/join#")).at(-1);
+    const [[button]] = reply_markup.inline_keyboard;
+    assert.equal(button.text, "Open");
+    const joined = await visit(host, "/join", { invite: inviteOf(host, button.url) });
+    assert.equal(joined.answer.url, "/team");
+    keep(joined.cookie.split("=")[1]);
+    assert.match((await visit(host, "/team")).answer, /html/i);
+    return async (body) => (await visit(host, "/team", body, joined.cookie)).answer;
+  }
   return {
     telegram,
+    enroll,
+    openTeam,
     async stop() {
       model.close();
       await telegram.stop();
@@ -197,19 +239,6 @@ export async function fixtures() {
           .map((c) => c.params)
           .find(check);
       const stranger = { id: 6006, is_bot: false, first_name: "Stranger", language_code: "en" };
-      const contact = (from, user, number) =>
-        telegram.sendFiles(
-          from,
-          { contact: { first_name: from.first_name, phone_number: number, user_id: user.id } },
-          {},
-        );
-      const prompts = (from) =>
-        telegram
-          .sent()
-          .filter(
-            ({ params: p }) =>
-              p.chat_id === from.id && p.reply_markup?.keyboard?.[0][0].request_contact,
-          ).length;
       // The code alone, somebody else's contact and another number enroll nobody.
       telegram.send(stranger, "Hello");
       telegram.send(stranger, pairCode);
@@ -217,10 +246,7 @@ export async function fixtures() {
       contact(stranger, owner, phone);
       contact(stranger, stranger, "+10000000001");
       await until("both refusals", () => prompts(stranger) === 3);
-      telegram.send(owner, pairCode);
-      await until("contact request", () => prompts(owner) === 1);
-      contact(owner, owner, phone);
-      await until("enrollment", () => sent((p) => p.reply_markup?.remove_keyboard));
+      await enroll(owner, pairCode, phone);
       telegram.send(stranger, "Hello again");
       await until("answer to the stranger", () =>
         sent((p) => p.chat_id === stranger.id && p.reply_markup?.inline_keyboard),
@@ -258,29 +284,16 @@ export async function fixtures() {
         links[0].text,
         "1ma for lipa is ready. Add your AI key and invite your team. This link is only for you.",
       );
-      const [[button]] = links[0].reply_markup.inline_keyboard;
       const host = controller.get("lipa").generation + ".setup.example";
-      const inviteOf = (url) => {
-        const [address, token] = url.split("#");
-        assert.equal(address, "https://" + host + "/join");
-        assert.match(token, /^[a-f0-9]{64}$/);
-        keep(token);
-        return token;
-      };
-      assert.equal(button.text, "Open");
       assert.ok(fake.dns.has(host) && fake.dns.has("*." + host));
       assert.match((await visit(host, "/join")).answer, /html/i);
-      const joined = await visit(host, "/join", { invite: inviteOf(button.url) });
-      assert.equal(joined.answer.url, "/team");
-      keep(joined.cookie.split("=")[1]);
-      assert.match((await visit(host, "/team")).answer, /html/i);
-      const team = async (body) => (await visit(host, "/team", body, joined.cookie)).answer;
+      const team = await openTeam(host, owner);
       const [first, ...others] = (await team({ verb: "list" })).people;
       assert.deepEqual([first.name, first.admin, others], [owner.first_name, true, []]);
       await team({ verb: "key", key });
       // person.mjs opens this one, as the employee.
       const { invite } = await team({ verb: "add", name: "Employee" });
-      writeFileSync(process.env.RUNNER_TEMP + "/employee", inviteOf(invite), { mode: 0o600 });
+      writeFileSync(process.env.RUNNER_TEMP + "/employee", inviteOf(host, invite), { mode: 0o600 });
       const saved = await controller.request({ op: "ai_key", company: "lipa", key });
       assert.equal(clean(saved).ok, true);
       const group = { id: -555, type: "group", title: "Team" };

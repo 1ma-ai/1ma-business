@@ -22,11 +22,11 @@ export const usage = {
   pause: " <company>",
   resume: " <company>",
   restore_settings: " <company>",
-  change_responsible: " <company> <phone>",
+  change_responsible: " <company> <phone> [address]",
   access: " <company>",
 };
 const afterRecovery =
-  "If the responsible person changed since the copy, run cloud_change_responsible while paused. Get the owner's approval and run cloud_resume. Then have the current responsible person check /people and group membership.";
+  "Get the owner's approval and run cloud_resume. If it answers that the responsible person has to be confirmed, ask the company who that is, run cloud_change_responsible with their number and then cloud_resume again. Then have the current responsible person check /people and group membership.";
 const retryPurchase =
   "CX33 may be sold out. Tell the owner once and retry every few minutes with a fresh request ID at the approved price. Ask again if the price changes.";
 
@@ -64,11 +64,12 @@ export const strings = {
       "Apply the owner-promoted release to active companies. Start with the configured test company and stop at the first failure.",
     restart: "Stop the company service and start it again.",
     pause: "Pause new Telegram work and routines. Active turns finish.",
-    resume: "Resume Telegram intake and routines.",
+    resume:
+      "Resume Telegram intake and routines. After a recovery or an interrupted change of the responsible person it can refuse until cloud_change_responsible has run.",
     restore_settings:
       "Restore the managed template, plugin settings and service files. Return changed components.",
     change_responsible:
-      "Use only if the owner explicitly requested the change in this conversation and specified both the company and the new phone number. This revokes the current responsible person's approvals and issues a new pairing code for the specified number (international format starting with +). Give the pairing code only to the owner.",
+      "Use only if the owner explicitly requested the change in this conversation and specified both the company and the new phone number. This revokes the current responsible person's approvals, signs them out of the Team page and issues a new pairing code for the specified number (international format starting with +). They stay an ordinary employee. If the new responsible person already has their own 1ma in this company, pass its address: only the address of this same person's own 1ma. If the outcome is uncertain, run it again. Give the pairing code only to the owner.",
     access: "Access cannot be used yet. No operation issues the required company sign-in.",
     list: "List company servers and the number of free bot tokens.",
     token_prepare:
@@ -100,7 +101,13 @@ export const strings = {
       "The bot does not know the responsible person's name yet. Ask them to write to the bot once, then run admin-link again.",
     other_person:
       "The administrator is another person than the one enrolled with the bot. Run change-responsible.",
-    full: "All 15 places are taken. The administrator removes somebody first.",
+    unknown_person:
+      "Nobody in this company has a 1ma at that address. Run change-responsible with the address of the person's own 1ma, or without one.",
+    full: "All 15 places are taken. The administrator removes somebody first, or change-responsible gets the address of a person who already works there.",
+    paused: "Messages are paused. Run resume, then admin-link again.",
+    confirm_responsible:
+      "It is not certain who is responsible. Ask the company and run change-responsible with that person's number.",
+    bot_stopped: "The company bot is not connected. Nothing has changed.",
     busy: "busy",
     inactive: "inactive",
     cap: "The controller's server limit has been reached. No server was purchased.",

@@ -57,7 +57,13 @@ const operations = {
   restore_settings: target,
   pause: target,
   resume: target,
-  change_responsible: target.extend({ phone }),
+  change_responsible: target.extend({
+    phone,
+    address: z
+      .string()
+      .regex(/^https:\/\/[a-z][a-z0-9]{7}\.[a-f0-9]{32}\.[a-z0-9.-]{1,200}\/?$/)
+      .optional(),
+  }),
   access: target,
 };
 type Operation = keyof typeof operations;
@@ -187,7 +193,11 @@ const row = z.object({
       "unknown",
       "name_missing",
       "other_person",
+      "unknown_person",
       "full",
+      "paused",
+      "confirm_responsible",
+      "bot_stopped",
       "request_conflict",
       "cap",
       "expired",
@@ -219,7 +229,9 @@ function cliArgs(op: Operation, args: string[]) {
         ? { company, requestId: extra, cents: Number(third), phone, timezone }
         : null;
     case "change_responsible":
-      return args.length === 2 ? { company, phone: extra } : null;
+      return args.length === 2 || args.length === 3
+        ? { company, phone: extra, address: third }
+        : null;
     case "recover_data":
       if (args.length === 2) return { company, snapshot: extra };
       break;
@@ -240,6 +252,7 @@ const deadlines: Partial<Record<Operation, number>> = {
   restart: 330_000,
   ai_key: 330_000,
   admin_link: 480_000,
+  change_responsible: 480_000,
 };
 
 export default function plugin(bb: BbPluginApi) {

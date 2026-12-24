@@ -22,6 +22,8 @@ Access binds an ephemeral port to controller loopback for five minutes. Each con
 
 The forced connect operation takes a phone, creates the local team project and imports the team assistant with the installed OpenCode provider. The privileged helper reads the bot token from the installed proxy configuration and supplies it to the service on stdin. The service uses the Bots operator form and returns only a username and pairing code. Enrollment reads refresh pending codes after service restarts. Only the local trusted provisioner reads the connected Telegram user and language to issue a private link via the proxy socket. Neither field crosses SSH.
 
+A change of the responsible person first ends the administrator's place in the [people registry](../people/README.md) and then enrolls the new number. From before the first step until after the last the file `/var/lib/1ma-backup/unproven` stands, so an interrupted change is finished by the same command, and nothing else gives the place away meanwhile. The commands about the administrator, the key and `resume` run one at a time and in the order of their numbers, which `/var/lib/1ma-backup/request` keeps. All but the key also hold the backup lock shared: no copy, restore or update begins before they end.
+
 The Actions simulation uses a local certificate, fake Telegram and model, and a recording Hetzner adapter. It checks the full path to a staff reply in under fifteen minutes. Public DNS delegation, certificate issuance and real provider latency require gate B.
 
 ## Backup and recovery

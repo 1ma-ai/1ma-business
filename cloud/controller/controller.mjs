@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { addToken, tokenFormat, validateProfile } from "./pool.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes } from "node:crypto";
-import { forced, receipt } from "../provision/operations.mjs";
+import { forced, numbered, receipt } from "../provision/operations.mjs";
 import { PurchaseRefused, ttl } from "../provision/hetzner.mjs";
 import { firstBoot } from "../provision/init.mjs";
 
@@ -217,17 +217,24 @@ export class Controller {
       this.db.prepare("UPDATE audit SET result=? WHERE rowid=?").run(code, row);
     }
   }
+  // The server takes these commands in the order of their numbers. The clock keeps the
+  // order for a controller that came back from a copy of its own.
+  number(order) {
+    order.request = Math.max(this.now(), (order.request ?? 0) + 1);
+    this.save(order);
+    return order.request;
+  }
   // A new link signs out whoever joined with the last one. So the order says that a
   // try has left, and one whose answer was lost is never repeated by itself. The
   // caller saves what follows from the answer: a reason, or none when it was sent.
   async issue(order) {
     delete order.pollAt;
     order.sending = true;
-    this.save(order);
+    const input = forced({ op: "admin_link" });
+    const request = this.number(order);
     let reason = "unknown";
     try {
-      const input = forced({ op: "admin_link" });
-      ({ reason } = receipt(input, await this.execute(order, input)));
+      ({ reason } = receipt(input, await this.execute(order, { ...input, request })));
     } catch {}
     delete order.sending;
     if (!reason) delete order.linkFailures;
@@ -246,7 +253,7 @@ export class Controller {
     if (order.pairCode) return;
     const reason = await this.issue(order);
     if (reason === "not_sent") order.linkFailures = (order.linkFailures ?? 0) + 1;
-    if (reason === "busy" || (reason === "not_sent" && order.linkFailures < 3))
+    if (["busy", "paused"].includes(reason) || (reason === "not_sent" && order.linkFailures < 3))
       order.pollAt = this.now() + 60000;
     else if (reason) {
       delete order.linkFailures;
@@ -277,6 +284,12 @@ export class Controller {
       this.rolling = false;
     }
   }
+  // The data is older now. The code of a pairing that was asked for since is none any more.
+  restored(order) {
+    order.paused = true;
+    delete order.pairCode;
+    delete order.pollAt;
+  }
   async changeRelease(order, op) {
     const target = op === "rollback" ? order.previous : this.desired;
     if (!target) return { reason: op === "rollback" ? "no_previous" : "no_release" };
@@ -295,7 +308,7 @@ export class Controller {
     if (op === "update") order.previous = pins(order);
     else {
       delete order.previous;
-      order.paused = true;
+      this.restored(order);
     }
     Object.assign(order, pins(target));
     this.save(order);
@@ -338,17 +351,15 @@ export class Controller {
           ? { ...input, settings: order.settings, template: order.template }
           : input,
       );
-      const response = receipt(body, await this.execute(order, body));
-      if (body.op === "recover_data" && response.ok) {
-        delete order.pairCode;
-        delete order.pollAt;
+      const line = numbered.includes(body.op) ? { ...body, request: this.number(order) } : body;
+      const response = receipt(body, await this.execute(order, line));
+      if (response.reason) return status(order, response.reason);
+      if (["pause", "resume"].includes(body.op)) {
+        order.paused = body.op === "pause";
+        this.save(order);
       }
-      if (
-        body.op === "pause" ||
-        body.op === "resume" ||
-        (body.op === "recover_data" && response.ok)
-      ) {
-        order.paused = body.op !== "resume";
+      if (body.op === "recover_data") {
+        this.restored(order);
         this.save(order);
       }
       if (body.op === "change_responsible") {

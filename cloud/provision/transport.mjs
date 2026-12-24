@@ -34,6 +34,7 @@ export async function pinned(ssh, { ip, generation, hostKey }, run) {
 export const deadlines = {
   status: 20,
   admin_link: 420,
+  change_responsible: 420,
   backup_now: 12000,
   recover_data: 12000,
 };
