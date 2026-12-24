@@ -262,7 +262,7 @@ case "$1" in
    dest="\${!#}"
    mkdir "$dest"
    printf worker > "$dest/opencode"
-   echo "{\\"opencodeSha256\\":\\"$(sha256sum "$dest/opencode" | cut -d' ' -f1)\\"}" > "$FIXTURE/manifest.json"
+   echo "{\\"opencodeSha256\\":\\"$(sha256sum "$dest/opencode" | cut -d' ' -f1)\\"$(cat "$FIXTURE/more")}" > "$FIXTURE/manifest.json"
    cp "$FIXTURE/manifest.json" "$dest/"
    tar --mtime=@0 -czf "$dest/company.tgz" -C "$FIXTURE" manifest.json bin ;;
  attestation)
@@ -305,6 +305,14 @@ esac`,
     assert.equal(c.desired.release, desired.release);
   }
   writeFileSync(join(dir, "run"), JSON.stringify(run));
+  // A build that does not say which first boot it belongs to.
+  for (const more of ["", ',"firstBoot":"f"']) {
+    writeFileSync(join(dir, "more"), more);
+    assert.deepEqual(await request(), { reason: "release_invalid" });
+    assert.equal(c.desired.release, desired.release);
+  }
+  rmSync(join(dir, "verified"));
+  writeFileSync(join(dir, "more"), ',"firstBoot":"' + "f".repeat(64) + '"');
   assert.deepEqual(await request(), { release });
   t.after(() => chmodSync(join(store, release), 0o700));
   assert.equal(readFileSync(join(dir, "verified"), "utf8").trim().split("\n").length, 2);
