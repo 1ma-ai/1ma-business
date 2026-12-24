@@ -167,9 +167,10 @@ are among them; check that list again whenever the version of an agent changes.
 `POST /undo` takes back what one person and their agents changed since a moment (with its time zone, at
 most 30 days ago), and nothing that anybody else did. The first call writes down what that is: every file
 and folder with a journal row of this person since then, and its state before the first of them. What
-happens after that call is not part of it. A call makes up to 200 changes and says how many files and
-folders are `left`; the same call goes on until there is a time in `finished`, and from then on answers
-the same. The answer's `time` as `since` takes the undo itself back; `finished` as `since` leaves it.
+happens after that call is not part of it. A call ends after 200 changes, never in the middle of a file,
+and says how many files and folders are `left`; the same call goes on until there is a time in
+`finished`, and from then on answers the same. The answer's `time` as `since` takes the undo itself
+back; `finished` as `since` leaves it.
 
 Each file is brought to its state by the ordinary changes that are missing: its place, then its content,
 compared by SHA-256. An undo ends only when everything is at its state or named in `skipped`, with the

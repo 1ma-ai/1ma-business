@@ -100,7 +100,7 @@ RESULT = "UPDATE undo_item SET result = ? WHERE run = ? AND item = ?"
 PAGE = 1000
 # How long the trash is kept, and how far back an undo goes.
 DAYS = 30
-# The most changes one call of an undo makes: a request has one minute.
+# An undo ends its call after so many changes, once the file it is at is back: a request has one minute.
 STRETCH = 200
 # What undoing must leave of the reserve that saving leaves whole. Deleting may use the rest.
 HALF = 0.5

@@ -577,7 +577,9 @@ class Undo(Base):
         self.save(store, "In/6.txt", b"another", caller=MAX)
         rows = len(journal(store))
         first = store.undo(ANNA, since)
-        self.assertEqual((first["finished"], len(journal(store)) - rows), (None, module.STRETCH))
+        # One more when the last file takes two; the order of files in one folder is that of their random ids.
+        self.assertIsNone(first["finished"])
+        self.assertIn(len(journal(store)) - rows, (module.STRETCH, module.STRETCH + 1))
         self.assertGreater(first["left"], 0)
         result = self.undo(store, since)
         self.assertEqual(self.skipped(result), {
@@ -593,6 +595,23 @@ class Undo(Base):
         rows = len(journal(store))
         self.assertEqual((self.undo(store, since), len(journal(store))), (result, rows))
         self.assertEqual({r["action"] for r in journal(store)[-300:]} & {"save", "folder"}, set())
+
+    def test_a_call_ends_behind_a_whole_file(self):
+        """Each of these takes two changes to go back. None is left half way when a call ends."""
+        store = self.make()
+        for name in "abcd":
+            self.save(store, f"{name}.txt", b"old")
+        before, since = on_disk(store), self.now()
+        for name in "abcd":
+            store.move(ANNA, f"{name}.txt", f"{name}-2.txt")
+            self.replace(store, f"{name}-2.txt", b"new")
+        after, rows = on_disk(store), len(journal(store))
+        with patch.object(module, "STRETCH", 3):
+            self.assertEqual(store.undo(ANNA, since)["left"], 2)
+        self.assertEqual(len(journal(store)) - rows, 4)
+        self.assertEqual([len(on_disk(store).items() & then.items()) for then in (before, after)], [2, 2])
+        self.assertEqual(self.undo(store, since)["undone"], 4)
+        self.assertEqual(on_disk(store), before)
 
     def test_back_and_back_again(self):
         """Every way a file or folder can have changed; then the undo itself is taken back."""
