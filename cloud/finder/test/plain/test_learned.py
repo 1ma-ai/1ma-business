@@ -165,6 +165,9 @@ class Learned(unittest.TestCase):
         for source in self.fields("Phone", "33 272 53 88⏎Ada Lynx"):
             for sources in ([source, {"text": "Lynx 5", "label": "address"}], [{"text": "Lynx", "label": "email"}, source]):
                 self.shows(sources, ["‹Ada Lynx›"], joins=["Ada"])
+        for source in self.fields("Phone", "33 272 53 88⏎Nina lee"):  # `lee` alone is no repeat, but it was found as a name
+            for sources in ([source, "id lee today"], ["id lee today", source]):
+                self.shows(sources, ["‹Nina lee›"], names=["lee"])
 
     def test_what_a_model_finds_in_a_row_is_learned_from_there(self):
         """The others are texts in which the stand-in finds nothing by itself."""

@@ -534,6 +534,12 @@ class Cases(unittest.TestCase):
             Phones: ‹505 809 683›⏎‹4510 231329›
         """)
 
+    def test_a_row_of_digits_and_words_below_a_whole_value(self):
+        self.check("""
+            {"birth_date":"‹27.04.1990›⏎‹4 Lime Street, Leeds›"}
+            {"birth_date":"‹27.04.1990›⏎‹12.03.1985›"}
+        """)
+
     def test_a_number_over_a_line_end(self):
         self.check(r"""
             тел. ‹234 56›⏎‹78›
