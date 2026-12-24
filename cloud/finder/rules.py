@@ -396,8 +396,10 @@ def _is_year(digits, i, joint):
 
 
 def _price(form, digits, spaced):
-    """Whether these groups may be written as a sum: `12500`, `12 500`."""
-    return digits[0] != "0" and (len(form) == 1 and len(digits) < 10 or spaced and form[0] < 4 and set(form[1:]) == {3})
+    """Whether these groups may be written as a sum: `12500`, `12 500`. Hours are none."""
+    if digits[0] == "0" or not digits.isdigit():
+        return False
+    return len(form) == 1 and len(digits) < 10 or spaced and form[0] < 4 and set(form[1:]) == {3}
 
 
 def _range(low, high, money, beside):
@@ -561,7 +563,7 @@ def _part(text, at, beside, only=False):
             joints = [joint for *_, joint in groups[i:j]]
             cost = None if j == size and cut else _phone(value, form, joints, plus, near)
             if cost is not None:
-                begin = a - plus
+                begin = a - len(joint) + joint.index("+") if plus else a
                 begin -= "(" in joint and text[begin - 1] == "(" and ")" in "".join(joints[1:])
                 if j == size and word and form[-1] < 3 and joints[-1] not in (" ", "-", ".") and form[:-1] in WHOLE:
                     cost += 0.8  # `- 24 часа`
