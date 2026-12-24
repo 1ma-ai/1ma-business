@@ -319,10 +319,10 @@ test("only a vendor stream with usage can activate the first key", async (t) => 
     calls.push(JSON.parse(init.body));
     return new Response(reply);
   });
-  assert.equal(await gateway.verify(vendor), false);
+  assert.equal(await gateway.probe(vendor), 503);
   assert.equal(gateway.key, undefined);
   reply = ok;
-  assert.equal(await gateway.verify(vendor), true);
+  assert.equal(await gateway.probe(vendor), 204);
   assert.equal(calls.length, 2);
   for (const body of calls) {
     assert.equal(body.stream, true);
@@ -365,7 +365,7 @@ for (const [code, status, text, retry] of [
   });
 test("admin checks a streaming key without saving it and reports refusal or limit without secrets", async (t) => {
   let reply = () => new Response(event({ content: "no usage" }, "stop") + done);
-  const { gateway, open, ask } = setup(t, async () => reply(), { limit: 650 });
+  const { gateway, open, ask, rows } = setup(t, async () => reply(), { limit: 650 });
   const send = await serve(t, servers.admin(gateway));
   const state = async () => await (await send(worker, null, "/state")).json();
   const replacement = "fixture-replacement-key";
@@ -403,6 +403,7 @@ test("admin checks a streaming key without saving it and reports refusal or limi
   assert.equal(await check(vendor), 429);
   assert.deepEqual(await state(), { ...fine, limitReached: true });
   assert.equal(open().key, replacement);
+  assert.ok(![vendor, replacement].some((key) => JSON.stringify(rows()).includes(key)));
 });
 test("the state reports the limit exactly when an ordinary chat gets 402", async (t) => {
   const { gateway, ask } = setup(t);

@@ -80,9 +80,6 @@ const names = Object.keys(operations) as Operation[];
 const unit = z.enum([
   "company.service",
   "1ma-proxy.service",
-  "1ma-gate.socket",
-  "1ma-gate@.service",
-  "1ma-setup.service",
   "1ma-health.timer",
   "1ma-health.service",
   "1ma-backup.timer",

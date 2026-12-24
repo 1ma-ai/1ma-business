@@ -3,9 +3,6 @@ import assert from "node:assert/strict";
 export const units = [
   "company.service",
   "1ma-proxy.service",
-  "1ma-gate.socket",
-  "1ma-setup.service",
-  "1ma-gate@.service",
   "1ma-health.service",
   "1ma-health.timer",
   "1ma-backup.timer",

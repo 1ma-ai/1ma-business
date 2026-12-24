@@ -3,7 +3,7 @@ set -euo pipefail
 test "$GITHUB_ACTIONS" = true
 root=/opt/company/service
 sudo install -d "$root/bin" "$root/cloud" /var/lib/1ma-backup
-sudo cp -r cloud/{people,proxy,setup} "$root/cloud/"
+sudo cp -r cloud/{people,proxy} "$root/cloud/"
 sudo install -m755 "$(command -v node)" "$root/bin/"
 sudo install -m4755 /usr/bin/id "$root/test-id"
 sudo apt-get update -qq

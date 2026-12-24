@@ -236,9 +236,8 @@ def require_stopped():
                 sys.exit("services-not-stopped")
 
 
-def stop_writers(*extra):
+def stop_writers():
     system("stop", *SERVICES)
-    system("stop", "1ma-gate@*.service", *extra)
     # A stop job on a failed unit leaves its recorded failure in place.
     # Only clear it after stop, then require both writers to be inactive.
     for unit in SERVICES:

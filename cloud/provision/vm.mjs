@@ -52,8 +52,7 @@ export function readHealth(path) {
 }
 
 export function diagnostics(lines, run = execFileSync) {
-  const components = units.filter((unit) => unit !== "1ma-gate@.service");
-  const states = components.map((unit) => {
+  const states = units.map((unit) => {
     const text = run("systemctl", ["show", unit, "-p", "ActiveState", "-p", "NRestarts"], options);
     return {
       unit,
@@ -72,7 +71,7 @@ export function diagnostics(lines, run = execFileSync) {
       "err",
       "-n",
       String(lines),
-      ...components.flatMap((unit) => ["-u", unit]),
+      ...units.flatMap((unit) => ["-u", unit]),
     ],
     options,
   );
@@ -80,7 +79,7 @@ export function diagnostics(lines, run = execFileSync) {
   for (const line of journal.trim().split("\n")) {
     if (!line) continue;
     const { _SYSTEMD_UNIT: unit, PRIORITY: priority } = JSON.parse(line);
-    if (components.includes(unit) && /^[0-3]$/.test(priority))
+    if (units.includes(unit) && /^[0-3]$/.test(priority))
       errors.push({ unit, code: priorities[Number(priority)] });
   }
   return receipt({ op: "diagnostics", lines }, { units: states, errors });
@@ -246,9 +245,7 @@ function restoreUnits() {
             ? "proxy/"
             : unit.startsWith("1ma-health.")
               ? "health/"
-              : unit.startsWith("1ma-backup.")
-                ? "backup/"
-                : "setup/") +
+              : "backup/") +
           unit);
     const dest = "/etc/systemd/system/" + unit;
     const desired = readFileSync(source);

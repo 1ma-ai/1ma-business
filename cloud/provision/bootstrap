@@ -58,10 +58,8 @@ chmod 755 worker/opencode
 # The worker and proxy installers create accounts and private configuration
 # once. Only release files follow the atomic current link.
 ln -sfnT /opt/company/service/bin/node /opt/1ma-model/node
-for kind in proxy setup; do
-  for path in /opt/1ma-model/"$kind"/*; do
-    ln -sfnT "/opt/company/service/cloud/$kind/${path##*/}" "$path"
-  done
+for path in /opt/1ma-model/proxy/*; do
+  ln -sfnT "/opt/company/service/cloud/proxy/${path##*/}" "$path"
 done
 for name in sandbox.py adapter.py inside.py provider.json; do
   ln -sfnT "/opt/company/service/cloud/worker/$name" "/opt/1ma-worker/$name"
