@@ -99,6 +99,14 @@ async function collectClaims(deps: PrPassDeps, threads: readonly ChatToRead[], p
 export interface CurrentLink {
   readonly chat: string;
   readonly observed: boolean;
+  // Every chat of the open conflict, the linked one included.
+  readonly contested: readonly string[];
+}
+
+export interface StartedHelper {
+  readonly chat: string;
+  // The chats it stands in for, each with the time a task was last started in its place.
+  readonly replaced: ReadonlyMap<string, number>;
 }
 
 export interface ClaimChoice {
@@ -123,6 +131,7 @@ export function decideLink(
   current: CurrentLink | null,
   unread: readonly string[] = [],
   choice: ClaimChoice | null = null,
+  helper: StartedHelper | null = null,
 ): LinkDecision {
   const verdicts = candidates.map((candidate) => ({
     candidate,
@@ -139,6 +148,23 @@ export function decideLink(
   ) {
     if (chats.has(choice.chosen)) return { kind: "claim", ...chatOf(choice.chosen) };
     if (current?.chat === choice.chosen && !current.observed)
+      return { kind: "kept", conflict: null };
+  }
+  // The task the service started takes the PR over from the silent authors it stands in for. Such an
+  // author's claim counts again once it is newer than the start of the task that stood in for it;
+  // while it cannot be read, an open conflict with it stays open.
+  if (helper !== null) {
+    const claimedAt = (chat: string) =>
+      valid.find(({ candidate }) => chatKey(candidate) === chat)?.candidate.claim.claimedAt;
+    const undisputed = [...claimants].every((chat) => {
+      if (chat === helper.chat) return true;
+      const startedAt = helper.replaced.get(chat);
+      if (startedAt === undefined) return false;
+      const at = claimedAt(chat);
+      return at === undefined ? !current?.contested.includes(chat) : at < startedAt;
+    });
+    if (undisputed && chats.has(helper.chat)) return { kind: "claim", ...chatOf(helper.chat) };
+    if (undisputed && current?.chat === helper.chat && !current.observed)
       return { kind: "kept", conflict: null };
   }
   if (current !== null && (!current.observed || chats.has(current.chat))) {
@@ -255,6 +281,7 @@ function recordLink(
       ? `${current.deliveryServerId}:${current.deliveryThreadId}`
       : null;
   const choice = deps.prStore.choice(pull.repo, pull.number);
+  const helper = deps.prStore.helper(pull.repo, pull.number);
   const valid = new Set(
     candidates
       .filter((candidate) => checkClaim(deps.policy, candidate.chat, candidate.claim, pull).ok)
@@ -267,9 +294,18 @@ function recordLink(
     deps.policy,
     pull,
     candidates,
-    linked === null ? null : { chat: linked, observed: read.has(linked) },
+    linked === null
+      ? null
+      : {
+          chat: linked,
+          observed: read.has(linked),
+          contested: current?.conflictChat ? [linked, ...current.conflictChat.split(",")] : [],
+        },
     unread,
     choice,
+    helper === null
+      ? null
+      : { chat: `${deps.localServer}:${helper.threadId}`, replaced: helper.replaced },
   );
   deps.prStore.record(pull, decision, branchHint(threads, pull), deps.now);
   deps.prStore.observeClaimants(

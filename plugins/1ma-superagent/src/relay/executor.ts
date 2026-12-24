@@ -9,6 +9,7 @@ import {
   type ReportedThread,
   type ServerId,
   type ServerSnapshot,
+  activityOf,
 } from "../observation.js";
 import { relaySnapshotSchema } from "./contract.js";
 import { appendMessage, appendTicket } from "./control.js";
@@ -160,6 +161,19 @@ export function createRelayedExecutor(
       const waits = fresh()?.waits[threadId];
       if (waits === undefined) throw new Unavailable(`queue of ${threadId}`);
       return waits;
+    },
+    async taskActivity(threadId) {
+      const last = fresh();
+      if (last === null) throw new Unavailable(`activity of ${threadId}`);
+      const thread = last.snapshot.items.threads.find((t) => t.threadId === threadId);
+      if (thread === undefined) {
+        if (last.snapshot.completeness === "complete") return null;
+        throw new Unavailable(`activity of ${threadId}`);
+      }
+      const waits = last.waits[threadId];
+      if (waits === undefined && thread.queuedWork !== "none")
+        throw new Unavailable(`queue of ${threadId}`);
+      return activityOf(thread, waits ?? []);
     },
     async spawn() {
       throw refused();
