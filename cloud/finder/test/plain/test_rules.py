@@ -48,7 +48,9 @@ SPACED = [
     " (415)~555~2671 1~415~555~2671 415~555~2671 07700~900123 07700~900~123 020~7946~0958 (01632)~960123 01632~960123"),
     ("PHONE", "", "8_(029)_123~45~67 +375_(29)_123~45~67 8_029_123~45~67 80_29_123~45~67 375_29_123~45~67 (0212)_12~34~56 8_(0212)_12~34~56"
     " 8_0154_29~38~25 8_02139_30~955 8_02139_3~09~55 (415)_555~2671 415_555~2671 07700_900~123"),
-    ("PHONE", "тел.", "29_123_45_67 29~123~45~67 29_123~45~67 1234_56_78 12_345~67 25~12~40 2~25~12~40 29~12~34~567 29_~_123_~_45_~_67"),
+    ("PHONE", "тел.", "29_123_45_67 29~123~45~67 29_123~45~67 1234_56_78 12_345~67 25~12~40 2~25~12~40 29~12~34~567 29_~_123_~_45_~_67"
+    " 234_~_56_~_78 8_029_123_~_45_~_67 29_123_~_45_~_67 495_123_~_4567 8_029_123_~_45_67 +48_22_123_~_45_~_67 (415)_555_~_2671"
+    " 020_7946_~_0958 8_029_~_992_39_12 601_234_567 601_~_234_~_567"),
     ("CARD", "", "4111_1111_1111_1111 4111~1111~1111~1111 4111_~_1111_~_1111_~_1111"),
     ("IBAN", "", "BY13_NBRB_3600_9000_0000_2Z00_AB00 BY13~NBRB~3600~9000~0000~2Z00~AB00"),
     ("INSURANCE_NUMBER", "", "112_233_445_95 112~233~445~95 112~233~445_95 112~233~445__95"),
@@ -135,6 +137,7 @@ class Rules(unittest.TestCase):
                             self.assertEqual(plain.setdefault(name, places), places)
                             self.assertIn(kind, [k for *_, k in places])
                             self.assertEqual((min(places)[0], max(b for _, b, _ in places)), (at, at + len(number)), places)
+                            self.assertTrue(all(any(a <= i < b for a, b, _ in places) for i in range(at, at + len(number))), places)
 
     def test_a_form_that_wants_hyphens_takes_no_spaces(self):
         """Without a word these are any numbers: only a hyphen says that the groups belong together."""
@@ -146,16 +149,18 @@ class Rules(unittest.TestCase):
 
     def test_a_long_dash_and_a_tab_are_no_part_of_a_number(self):
         """One is a sign of the sentence, the other the border of a cell."""
+        series = "серия 45 09_номер 123456", "серия_45 09_номер_123456", "45 09_№ 123456", "45 09_123456"
         for sign in "\u2014\u2015\ufe58\t":
-            for number in ("+375 29_123 45 67", "8 029_123 45 67", "112-233-_445 95", "4111 1111_1111 1111", "МР_1234567", "27_04_1990"):
+            for number in ("+375 29_123 45 67", "8 029_123 45 67", "112-233-_445 95", "4111 1111_1111 1111", "МР_1234567", "27_04_1990", *series):
                 for word in ("", "тел. ", "паспорт ", "СНИЛС ", "родился "):
                     text = word + number.replace("_", sign)
                     self.assertFalse([part for part in cut(text) if sign in part], ascii(text))
 
     def test_a_space_and_a_hyphen_are_the_same_in_a_table(self):
         heads = {"PHONE": "Телефон", "CARD": "Карта", "INSURANCE_NUMBER": "СНИЛС", "PASSPORT": "Паспорт", "BIRTH_DATE": "Дата_рождения"}
+        heads |= {"ACCOUNT": "Номер_счёта", "IBAN": "IBAN"}
         for kind, _, forms in SPACED:
-            for form in forms.split(" ") if kind in heads else ():
+            for form in forms.split(" "):
                 for space, hyphen in SIGNS:
                     number, head = (s.replace("_", space).replace("~", hyphen) for s in (form, heads[kind]))
                     for sign in (";", "\t", "|", "   ", 3 * space):
@@ -237,6 +242,19 @@ class Rules(unittest.TestCase):
         for text in ("Сумма 8 0154 рублей", "заказ 8 0154 29 от 12.03", "артикул 8 0154", "итого 8 015 429 руб."):
             self.assertEqual(cut(text), [], text)
 
+    def test_every_code_of_the_plan_behind_every_prefix(self):
+        """The codes of libphonenumber's data for Belarus: Minsk and the mobile operators, the regions, the districts."""
+        for code in ("17", "24", "25", "29", "33", "44"):
+            for begin in (f"80 {code}", f"80-{code}", f"80 ({code})", f"80{code}", f"8 0{code}", f"8-0{code}", f"8 (0{code})", f"+375 {code}", f"+375 ({code})"):
+                for groups in ("912 34 56", "912-34-56", "9123456"):
+                    number = f"{begin}{'-' if '-' in begin else ' '}{groups}"
+                    self.assertEqual(cut(f"Перезвоните: {number}, завтра"), [number])
+            self.assertEqual(cut(f"Перезвоните: 80{code}9123456, завтра"), [f"80{code}9123456"])
+        for code in ("152", "163", "174", "212", "222", "232", "1511", "1631", "2139", "2230", "2330"):
+            for begin in (f"80 {code}", f"80-{code}", f"80 ({code})", f"8 0{code}", f"8 (0{code})"):
+                number = f"{begin} {'91234' if len(code) == 4 else '91-23-45'}"
+                self.assertEqual(cut(f"Перезвоните: {number}, завтра"), [number])
+
     def test_a_number_with_check_digits_is_tried_at_every_place(self):
         for number in ("4111 1111 1111 1111", "112-233-445 95", "BY13 NBRB 3600 9000 0000 2Z00 AB00"):
             for before in ("5521 ", "5521 - ", "Чек № 1024 ", "Оплата 12.05.2026 ", "Заказ 5521 \u2013 ", "BY13 "):
@@ -279,7 +297,7 @@ class Rules(unittest.TestCase):
             # Outside a string a quote is that of a cell.
             self.assertEqual(cut(f'Имя;phone{end}"Лось; Анна";295551122{end}Рысь;337654321'), ["Лось; Анна", "295551122", "Рысь", "337654321"])
             text = f'Имя;phone{end}"Лось{end}Анна";295551122{end}Рысь;337654321'  # and one that holds a line end
-            self.assertEqual(cut(text), ["Анна", "295551122", "Рысь", "337654321"])
+            self.assertEqual(cut(text), ["Лось", "Анна", "295551122", "Рысь", "337654321"])
 
     def test_a_line_end_reads_as_a_space(self):
         """What a space between two words or two groups finds, a line end finds too, each row's part by itself."""

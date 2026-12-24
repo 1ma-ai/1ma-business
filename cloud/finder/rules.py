@@ -4,8 +4,8 @@ the word before it, the heading of its column or the name of its field. No model
 import json
 import re
 import unicodedata
-from bisect import bisect_right
-from functools import partial
+from bisect import bisect_left, bisect_right
+from functools import partial, wraps
 from pathlib import Path
 from weakref import WeakKeyDictionary
 
@@ -27,10 +27,8 @@ SPACES = re.compile(rf"[{''.join(_signs('Zs'))}]|\r(?=\r?\n)")
 HYPHENS = re.compile(
     rf"[\u2212{''.join(c for c in _signs('Pd') if c not in '-\u2015' and 'EM DASH' not in unicodedata.name(c))}]"
 )
-GAP = r"[\t ]"  # around a word; a tab is the border of a cell, so no number holds one
+GAP = r"[\t ]"  # around a word, and between the series and the number of a passport, which `_by_cell` parts at a tab
 JOIN, DOT = "[ -]", "[ .-]"  # what stands between two groups of a number
-SEP = r"(?:[ ).-]{0,3}|[ .-]{0,2}\((?=\d{1,5}\)))"  # between two digits of a phone
-NEAR = r"\)?(?:[ -]{0,2}|\.)"  # the same where the phone may be over: behind ` - ` or a bracket stands another number
 EDGE = " \t\r\n\ufeff\"'*"  # around a name or a value and no part of it; U+FEFF is what a file may begin with
 CLEAN = WeakKeyDictionary()  # every rule asks for it; it goes with its view
 ROWS = re.compile(r"[^\n\r\t\f\v\x85\u2028\u2029]+")
@@ -71,6 +69,23 @@ def iban(s):
     return int((s[4:] + s[:4]).translate(LETTERS)) % 97 == 1
 
 
+IBAN_LENGTH = {  # characters; the registry of SWIFT, ISO 13616
+    **dict.fromkeys(("NO",), 15), **dict.fromkeys(("BE",), 16), **dict.fromkeys(("DK", "FI", "FO", "GL", "NL"), 18),
+    **dict.fromkeys(("MK", "SI"), 19), **dict.fromkeys(("AT", "BA", "EE", "KZ", "LT", "LU", "XK"), 20),
+    **dict.fromkeys(("CH", "HR", "LI", "LV"), 21), **dict.fromkeys(("BG", "BH", "CR", "DE", "GB", "GE", "IE", "ME", "RS", "VA"), 22),
+    **dict.fromkeys(("AE", "GI", "IL", "IQ", "TL"), 23), **dict.fromkeys(("AD", "CZ", "ES", "MD", "PK", "RO", "SA", "SE", "SK", "TN", "VG"), 24),
+    **dict.fromkeys(("PT", "ST", "LY"), 25), **dict.fromkeys(("IS", "TR"), 26), **dict.fromkeys(("FR", "GR", "IT", "MC", "MR", "SM"), 27),
+    **dict.fromkeys(("AL", "AZ", "BY", "CY", "DO", "GT", "HU", "LB", "PL", "SV"), 28), **dict.fromkeys(("BR", "EG", "PS", "QA", "UA"), 29),
+    **dict.fromkeys(("JO", "KW", "MU"), 30), **dict.fromkeys(("MT", "SC"), 31), "LC": 32,
+}  # fmt: skip
+
+
+def _is_full(s):
+    """Whether an IBAN is as long as those of its country are."""
+    s = latin(s).replace(" ", "").replace("-", "")
+    return IBAN_LENGTH.get(s[:2]) == len(s)
+
+
 def russian_tax(s):
     d, w = digits(s), (3, 7, 2, 4, 10, 3, 5, 9, 4, 6, 8)
     return [sum(a * b for a, b in zip(ws, d)) % 11 % 10 for ws in (w[1:], w)] == d[10:]
@@ -104,23 +119,21 @@ DAY, YEAR = r"(?:0?[1-9]|[12]\d|3[01])", r"(?:19|20)\d\d"
 MONTH = r"""(?:январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр
   |jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[^\W\d_]{0,6}\.?"""
 DATE = rf"""(?:{DAY}[./-]{DAY}[./-](?:{YEAR}|\d\d) | {YEAR}[./-]{DAY}[./-]{DAY}
-  | ["«“]?{DAY}(?:st|nd|rd|th)?["»”]?[ ]{{1,2}}(?:of[ ])?{MONTH}[ ]{{0,2}},?[ ]{{0,2}}{YEAR}(?:[ ]?г(?:ода|\.)?)?
-  | {MONTH}[ ]{{1,2}}{DAY}(?:st|nd|rd|th)?,?[ ]{{1,2}}{YEAR})(?!\d)"""
+  | ["«“]?{DAY}(?:st|nd|rd|th)?["»”]?(?:[ ]{{1,2}}(?:of[ ])?|[.-]){MONTH}(?:[ ]{{0,2}},?[ ]{{0,2}}|-){YEAR}(?:[ ]?г(?:ода|\.)?)?
+  | {MONTH}(?:[ ]{{1,2}}|(?<=\.)|-){DAY}(?:(?:st|nd|rd|th)?,?[ ]{{1,2}}|[.-]){YEAR})(?!\d)"""
 
 PERSONAL = r"\d{7}[ABCHKEMАВСНКЕМ]\d{3}(?:[PР][BВ]|[BВ][AАIІ])\d"
 INSURANCE = rf"\d{{3}}{JOIN}{{0,2}}\d{{3}}{JOIN}{{0,2}}\d{{3}}{JOIN}{{0,2}}\d\d"
 
 # Inside Belarus, by its numbering plan (the public data of libphonenumber, region BY): 8, 0, a code and a number, nine
 # digits together. The code has two digits for Minsk and the mobile operators, three for a region, four for a district.
-MOBILE, REGION = "(?:17|25|29|33|44)", r"(?:1[5-7]|2[1-3])\d"
+MOBILE, REGION = "(?:17|2[459]|33|44)", r"(?:1[5-7]|2[1-3])\d"
 BELARUS = rf"""(?:8{JOIN}{{0,2}}\(0|8{JOIN}{{1,2}}0|80{JOIN}{{0,2}}\(?)
   (?:{MOBILE}\)?{JOIN}{{0,2}}\d{{3}}{JOIN}?\d\d{JOIN}?\d\d | {REGION}\)?{JOIN}{{0,2}}\d\d{JOIN}?\d\d{JOIN}?\d\d
     | {REGION}\d\)?{JOIN}{{0,2}}(?:\d\d{JOIN}?\d{{3}}|\d{JOIN}?\d\d{JOIN}?\d\d))"""
 
 FORMS = {
-    "PHONE": rf"""\+7(?:{SEP}\d){{10}} | \+375(?:{SEP}\d){{9}} | \+1(?:{SEP}\d){{10}}
-      | \+44(?:{JOIN}?\(0\))?(?:{SEP}\d){{8}}(?:{NEAR}\d){{1,2}}(?<!\d\d[ ]\d) | \+\d{{1,3}}(?:{SEP}\d){{7}}(?:{NEAR}\d){{1,4}}(?<!\d\d[ ]\d)
-      | 8[ ]?[(. -]{{1,2}}\d{{3}}[). -]{{0,2}}\d{{3}}{DOT}?\d\d{DOT}?\d\d | {BELARUS}
+    "PHONE": rf"""8[ ]?[(. -]{{1,2}}\d{{3}}[). -]{{0,2}}\d{{3}}{DOT}?\d\d{DOT}?\d\d | {BELARUS}
       | [78]9\d{{9}} | 8[348]\d{{9}} | 375{JOIN}?{MOBILE}{JOIN}?\d{{3}}{JOIN}?\d\d{JOIN}?\d\d
       | 8{JOIN}?\(\d{{3,5}}\){JOIN}?\d{{1,3}}{JOIN}\d\d{JOIN}\d\d
       | (?:[78]{JOIN}?)?(?:9\d\d{JOIN}|\(9\d\d\){JOIN}?)\d{{3}}{JOIN}\d\d{JOIN}?\d\d | (?:\(?\d{{2,5}}\)?{JOIN}{{1,2}})?\d{{3}}-\d\d-\d\d
@@ -136,31 +149,9 @@ FORMS = {
     "ACCOUNT": r"(?:40817|40820|423\d\d|426\d\d)(?:810|643|840|978|933|156)\d{12}",
 }
 
-# A phone beside its word may have any groups: first the known ones, then two pairs with hyphens at the end, then whatever
-# digits stand near each other. A price and a date do not count: "телефон стоит 12 500 руб."
-MONEY = rf"{GAP}?(?:руб|р\.|₽|byn|usd|eur|rub|\$|€|£|%|шт|тыс|млн|коп)"
-SUM = r"\d{1,3}(?:[ ]\d{3})+"
-
-
-def _sum(length):
-    """A sum of so many digits, with spaces or without."""
-    return rf"\d{{{(length - 1) % 3 + 1}}}(?:[ ]?\d{{3}}){{{(length - 1) // 3}}}"
-
-
-# `12500-13000 руб.` is a range, and `291234567 - 500 руб.` a phone and a price: a range ends as long as it begins.
-RANGE = "|".join(rf"{_sum(n)}[ ]?-[ ]?(?:{_sum(n)}|{_sum(n + 1)})" for n in range(4, 8))
-NO_SUM = rf"""(?!(?:{SUM}[ ]?-[ ]?)?{SUM}(?![ ]?-?\d) | \d{{1,3}}[ ]?-[ ]?\d{{1,3}}(?:[ ]000)+(?![ ]?-?\d)
-  | (?:{RANGE}){MONEY})"""
-# Five or six digits written like a date are a phone only right behind the word: "телефон куплен 25-12-24" is a date.
-NO_DATE = rf"(?:(?(beside)(?=\d\d?-\d\d-\d\d(?![.-]?\d))|(?!))|(?=\d\d?-\d\d-\d\d-\d)|(?!{DATE}))"
-GROUPS = rf"{MOBILE}{JOIN}\d{{3}}{JOIN}\d\d{JOIN}\d\d"
-OVER = r"(?![^\W_]|[.-]\d)"
-KNOWN = rf"(?:{FORMS['PHONE']} | {MOBILE}(?:{JOIN}\d{{3}}{JOIN}\d\d{JOIN}\d\d|\d{{7}}(?!{MONEY}))){OVER}"  # its groups alone say what it is
-LOCAL = rf"""{NO_SUM}{NO_DATE}(?:
-  (?:{FORMS["PHONE"]} | {GROUPS} | [+(]{{0,2}}\d(?:{SEP}\d){{0,9}}?-\d\d-\d\d){OVER}
-  | [+(]{{0,2}}\d(?:{SEP}\d){{4}}(?:(?:{NEAR}\d){{0,8}}(?:[ ]-[ ]\d\d){{2}}|(?:{NEAR}\d){{0,10}}(?<!\d\d[ ]\d))(?!\d|{MONEY}))"""
-
-NO_PART = r"(?<!\+)(?<!\d[.,\-/])"  # a phone is not the end of a longer number
+KNOWN = rule(rf"{FORMS['PHONE']} | {MOBILE}(?:{JOIN}\d{{3}}{JOIN}\d\d{JOIN}\d\d|\d{{7}})")  # with its word its groups alone say what it is
+PLUS = re.compile(r"(?<!\+)\+[(]?(?=\d)")
+NO_PART = r"(?<!\+)(?<!\d[.,/])"  # a phone is not the end of a longer number
 FORMS = {
     kind: rule(rf"{START}{NO_PART if kind == 'PHONE' else ''}(?:{form}){END}") for kind, form in FORMS.items()
 }
@@ -184,26 +175,21 @@ CHECKED = [
 
 # --- the word before a number, and the form that is enough beside it
 
-NUMBERS = {  # the form of a number beside its word, or in a field with its name
-    "PHONE": LOCAL,
+NUMBERS = {  # the form of a number beside its word, or in a field with its name; a phone has any (`phones`)
     "BIRTH_DATE": DATE,
-    "PASSPORT": r"\d\d[ ]?\d\d[ ]?(?:№[ ]?|номер[ ])?\d{6} | \d\d[ ]?(?:№[ ]?)?\d{7} | [^\W\d_]{2}[ ]?(?:№[ ]?)?\d{7}",
+    "PASSPORT": rf"\d\d[ ]?\d\d{GAP}?(?:№{GAP}?|номер{GAP})?\d{{6}} | (?:\d\d|[^\W\d_]{{2}}){GAP}?(?:№{GAP}?)?\d{{7}}",
     "PERSONAL_NUMBER": PERSONAL,
     "TAX_NUMBER": r"\d{12}|[ABCEHKMАВСЕНКМ][ABCEHKMOPTАВСЕНКМОРТ]\d{7}",
     "INSURANCE_NUMBER": f"{INSURANCE}|{PERSONAL}",  # in Belarus it is the personal number
     "ACCOUNT": rf"\d{{20}}|\d{{5}}{DOT}\d{{3}}{DOT}\d{DOT}\d{{4}}{DOT}\d{{7}}",
 }
 IN_FIELD = {  # what is a number in a row of a field, whatever its other rows are
-    kind: rule(rf"(?P<beside>){START}(?P<value>{form}){END}") for kind, form in {**NUMBERS, "CARD": CARD, "IBAN": IBAN}.items()
+    kind: rule(rf"{START}(?P<value>{form}){END}") for kind, form in {**NUMBERS, "CARD": CARD, "IBAN": IBAN}.items()
 }
-# Right behind a word: signs only, or a colon.
-BESIDE = r"[^\w\n$€£₽]{0,6}?|[^\d\n$€£₽]{0,25}?:[ ]{0,2}"
+# A field with nothing in it: what stands behind it is the next field's.
+NAME = r"""(?:"[^"\n]{1,40}"|'[^'\n]{1,40}'|[^\W\d][\w\-.]{0,39})[ ]?[:=]"""
+FILLED = rf"""(?![^\d\n:=,;]{{0,40}}[:=][ ]?(?:(?:null|none|true|false)(?![^\W_])|""|'')[ ]*(?:[,;}}\]\n]|\Z|{NAME}))"""
 WORDS = {  # the words, and what may stand between them and the number
-    "PHONE": (
-        r"(?P<noun>тел(?:ефон\w{0,3})?|моб(?:ильн\w{2,3})?|факс|вайбер|в[ао]тсап|phones?|tel(?:ephone)?|mobile|cell|fax|whatsapp|viber)"
-        r"|(?:call|text|ring|reach|звони\w{0,2}|позвони\w{0,2}|набери\w{0,2})(?:{G}(?:me|us|him|her|at|on|мне|нам|ему|ей|на|по)){1,2}",
-        rf"(?:(?(noun)(?P<beside>{BESIDE})|(?!))|[^\d\n$€£₽]{{0,25}}?)",
-    ),
     "BIRTH_DATE": (
         r"рожд\w{0,6}|родил\w{0,3}|д\.{G}?р\.?|др|born|birth\w{0,5}|dob|d\.o\.b\.?",
         r"(?:(?!выда|issue)[^\d\n]){0,30}?",
@@ -218,20 +204,28 @@ WORDS = {  # the words, and what may stand between them and the number
     "INSURANCE_NUMBER": (r"снилс|страхов\w{2,8}|snils|insurance|social{G}security", r"[^\d\n]{0,40}?"),
     "ACCOUNT": (r"сч[её]т\w{0,3}|р/сч?|л/сч?|accounts?|acct|a/c", r"[^\d\n]{0,40}?"),
 }
+# A line that names what stands in the lines below it, and one of these: its number in the list, the value, other words.
+HEADINGS = {kind: rule(rf"(?<![^\W_])(?:{word.replace('{G}', GAP)})(?![^\W_])") for kind, (word, _) in WORDS.items()}
+LISTED = {
+    kind: rule(rf"""{GAP}*(?:\d\d?(?:[.)][ ]*|\t))?["'*+-]?[ ]?(?P<value>{form}){END}{r"['\"),;. ]*$" if kind == "BIRTH_DATE" else ""}""")
+    for kind, form in NUMBERS.items()
+}
 WORDS = {
-    kind: rule(rf"(?<![^\W_])(?:{word.replace('{G}', GAP)})(?![^\W_]){gap}{START}(?P<value>{NUMBERS[kind]}){END}")
+    kind: rule(rf"(?<![^\W_])(?:{word.replace('{G}', GAP)})(?![^\W_]){FILLED}{gap}{START}(?P<value>{NUMBERS[kind]}){END}")
     for kind, (word, gap) in WORDS.items()
 }
-BORN_AFTER = rule(rf"{START}(?P<value>{DATE}){GAP}{{0,2}},?{GAP}?\(?(?:г\.?{GAP}?р\b|г(?:ода?|\.)?{GAP}?рожд|рожд)")
-# The word counts for the next phone too: behind a sign or `or`, or behind a space alone if its groups are those of a phone.
-AND = r"(?:[,;/]|(?:и|or|and)(?![^\W_]))"
-PHONE, DIGIT = rule(KNOWN), re.compile(r"\d")
-NEXT_PHONE = rule(rf"(?P<beside>{GAP}?{AND}{GAP}{{0,2}})(?P<value>{LOCAL}){END} | [ ](?:-[ ])?(?P<known>{KNOWN})")
-# The same on the next line, where a phone that begins its line counts too if the one above it began its own.
-NEXT_ROW = rule(
-    rf"""(?P<beside>[ ]{{0,2}}(?P<sign>{AND}|[.)])?[ ]*\n{GAP}*(?P<and>{AND}[ ]{{0,2}})?[^\w\n$€£₽+(]{{0,4}})
-    (?:(?P<known>{KNOWN})|(?P<value>{LOCAL}){END})"""
+PHONE_WORD = rule(
+    rf"""(?<![^\W_])(?:(?P<noun>тел(?:ефон\w{{0,3}})?|моб(?:ильн\w{{2,3}})?|факс|вайбер|в[ао]тсап|phones?|tel(?:ephone)?|mobile|cell|fax
+      |whatsapp|viber)|(?:call|text|ring|reach|звони\w{{0,2}}|позвони\w{{0,2}}|набери\w{{0,2}})
+      (?:{GAP}(?:me|us|him|her|at|on|мне|нам|ему|ей|на|по)){{1,2}})(?![^\W_]){FILLED}(?=(?P<gap>[^\d\n$€£₽]{{0,25}})(?<![^\W_])\d)"""
 )
+BESIDE = re.compile(r"[^\w\n]{0,8}|.*:[ ]{0,2}[+(]{0,3}")  # right behind the word: signs only, or a colon
+BORN_AFTER = rule(rf"{START}(?P<value>{DATE}){GAP}{{0,2}},?{GAP}?\(?(?:г\.?{GAP}?р\b|г(?:ода?|\.)?{GAP}?рожд|рожд)")
+AND = r"(?:[,;/]|(?:и|или|or|and)(?![^\W_]))"  # the word counts for the phone behind it too
+NEXT_ROW = rule(
+    rf"""[ ]{{0,2}}(?P<sign>{AND}|[.)])?(?P<words>[^\d\n]{{1,60}}?)??[ ]*\n{GAP}*(?P<and>{AND}[ ]{{0,2}})?[^\w\n$€£₽+(]{{0,4}}[+(]{{0,2}}(?=\d)"""
+)
+DIGIT = re.compile(r"\d")
 
 # --- a value that its field or its column names
 
@@ -239,20 +233,22 @@ ENOUGH = {  # what a value must hold to be what the name says; the rest of a cel
     "PERSON": rule(r"[^\W\d_]{2}"),
     "PHONE": rule(r"\d(?:[\t ().-]{0,3}\d){4}"),
     "EMAIL": rule(r"@"),
-    "ADDRESS": rule(r"(?s:[^\W\d_]{2}.*\d|\d.*[^\W\d_]{2})"),
+    "ADDRESS": rule(r"[^\W\d_]{2}.*\d|\d.*[^\W\d_]{2}"),
     "BIRTH_DATE": rule(DATE),
     "PASSPORT": rule(r"\d(?:\D{0,3}\d){5}"),
     "CARD": rule(r"\d(?:\D{0,3}\d){11}"),
     "IBAN": rule(r"[A-Z]{2}\d\d.{8}"),
     None: rule(r"\d(?:\D?\d){6}"),
 }
-PAIR = rule(r"""(?<![\w"])(?:"(?P<quoted>[^"]{2,40})"|(?P<bare>[^\W\d][\w\-.]{1,39}))\s?[:=](?:[ ]{0,2}\n|\s)?
-  (?:"(?P<text>[^"]{1,200})"|(?P<number>[^\s"',;{}\[\]][^\s"',;{}\[\]|]{0,60}))""")
+PAIR = rule(rf"""(?<![\w"])(?:"(?P<quoted>[^"]{{2,40}})"|(?P<bare>[^\W\d][\w\-.]{{1,39}}))\s?[:=](?:[ ]{{0,2}}\n(?!{NAME})|[^\S\n])?
+  (?:"(?P<text>[^"]{{1,200}})"|(?P<number>[^\s"',;{{}}\[\]][^\s"',;{{}}\[\]|]{{0,60}}))""")
+NEXT_FIELD = rule(rf"[ ]*(?P<name>{NAME})")
+SHORT_NAME = re.compile(r'[ "]*[A-Z][a-z]{2}[ "]*')  # `Pan`, a surname; `PAN` is the number of a card
+WORD_IN = re.compile(r"[^\W\d_]{3}")  # beside a number: the cell or the row is more than that
 CELLS = {
     "|": re.compile(r"[^|\n]+"),
     "\t": re.compile(r"[^\t\n]+"),
-    ";": re.compile(r'"(?:[^"\n]|"")*"|[^;\n]+'),
-    ",": re.compile(r'"(?:[^"\n]|"")*"|[^,\n]+'),
+    **{sign: re.compile(rf'"(?:[^"\n]|(?<=\\)"|"")*?"(?={sign}|\Z)|[^{sign}\n]+') for sign in ";,"},
     "  ": re.compile(r"\S+(?: \S+)*"),
 }
 
@@ -275,9 +271,17 @@ class Row(tuple):
         return row
 
 
+def is_number(row, kind):
+    """Whether a row of a field is a number itself, which repeats without the other rows. Beside names and addresses it is
+    one only if it is long: `150000` may be a sum."""
+    if any(form.fullmatch(row) for form in IN_FIELD.values()):
+        return True
+    return not WORD_IN.search(row) and sum(map(str.isdigit, row)) >= (8 if kind in ("PERSON", "ADDRESS") else 6)
+
+
 def named(kind, value, at=0):
     """The value of a field that says what it is, without its quotes and spaces; `at` is where it begins."""
-    if not ENOUGH.get(kind, ENOUGH[None]).search(value):
+    if not ENOUGH.get(kind, ENOUGH[None]).search(" ".join(value.split()) if "\n" in value else value):
         return
     rows = []
     for m in ROWS.finditer(value):
@@ -288,11 +292,17 @@ def named(kind, value, at=0):
     if len(rows) == 1:
         yield *rows[0], kind
         return
+    whole = rows and (rows[0][0], rows[-1][1])
     for a, b in rows:
-        yield Row(a, b, kind, (rows[0][0], rows[-1][1]))
+        yield Row(a, b, kind, whole)
+        if is_number(row := value[a - at : b - at].rstrip(",;:. "), kind):
+            yield a, a + len(row), kind
         if kind in IN_FIELD:
             for m in IN_FIELD[kind].finditer(value[a - at : b - at]):
                 yield a + m.start("value"), a + m.end("value"), kind
+        elif kind == "PHONE":
+            for start, end in phones(value[a - at : b - at]):
+                yield a + start, a + end, kind
 
 
 def pairs(text):
@@ -307,12 +317,324 @@ def pairs(text):
         m = PAIR.search(text, m.start(value) if "\n" in m[value] else m.end())
 
 
+# --- the phones of a row of numbers
+
+# `$5` and `EUR 150` name the number behind them; `Рубцов` and `штаб` name no money.
+MONEY = rule(
+    r"""[ ]?(?:(?:руб(?:л[^\W\d_]{1,3})?|р(?=\.(?![ ]?беларус))|byn|rub|шт(?:ук[^\W\d_]?)?|тыс(?:яч[^\W\d_]?)?|млн|коп(?:е[^\W\d_]{1,3})?)(?![^\W_])
+    |zł|[₽%]|(?:[$€£]|(?:usd|eur|euros?)(?![^\W_]))(?![ ]?\d))"""
+)
+AMOUNT = rule(r"[ ]?(?:[$€£]|(?:usd|eur|euros?)(?![^\W_]))")
+GROUP = re.compile(r"(?P<hours>\d?\d:\d\d(?: ?- ?\d?\d:\d\d)?(?!\d))|\d+")
+JOINT = re.compile(r"(?:[ ()\[\].-]{1,6}|[ ]?[\u2014\u2015][ ]?)?[+]?[(]?(?=\d)")
+LOOSE, NO_JOINT = re.compile(r"[ .-]{2}"), re.compile(r"[+\u2014\u2015]")
+FIRST_DIGIT = re.compile(r"(?<![^\W_])\d")
+IN_LIST = re.compile(r"[+(]{0,2}|\d\d?(?:[.)] *|[.)]?\t| ?- )[+(]{0,2}")  # what stands before the first phone of a row
+LIST = rule(rf"[)\]]?[ ]?{AND}[ ]{{0,2}}[+(\[]{{0,2}}(?=\d)")
+SHORT_DATE = re.compile(
+    rf"{DAY}(?:[.-]{DAY}[.-]{YEAR}|\.{DAY}\.\d\d|(?P<hyphens>-{DAY}-\d\d))(?![.-]?\d)|{YEAR}[.-]{DAY}[.-]{DAY}(?![.-]?\d)"
+)
+# How the digits of a number without its codes are written; how many digits a number has behind `+` and a country's code.
+ENDS = {
+    5: {(5,), (1, 2, 2), (2, 3), (3, 2)},
+    6: {(6,), (2, 2, 2), (3, 3), (2, 4), (4, 2)},
+    10: {(6, 4)},
+    7: {(7,), (3, 2, 2), (1, 2, 2, 2), (3, 4), (2, 2, 3), (2, 3, 2), (3, 1, 3)},
+    8: {(8,), (4, 4), (2, 2, 2, 2), (4, 2, 2)},
+    9: {(9,), (3, 3, 3)},
+}
+WHOLE = {(4, 2, 2), (3, 2, 2), (3, 3), (2, 2, 2), (1, 2, 2, 2), (2, 3, 2, 2), (1, 2, 3, 2, 2), (3, 3, 2, 2), (1, 3, 3, 2, 2), (3, 2, 2, 2)}
+ABROAD = {"1": 11, "7": 11, "33": 11, "375": 12, "380": 12, "48": 11, "370": 11, "371": 11, "420": 12, "998": 12, "996": 12, "44": 12, "86": 13}
+CODE = re.compile(rf"(?:80?|0|(?:00)?375)?{MOBILE}\d{{7}}")
+# What stands right behind the last group: a word, a sign with more digits. Before the first one: its number in a list.
+WORD_BEHIND = re.compile(r" {0,2}[^\W\d_]")
+CUT = re.compile(r"[.-]\d")
+LIST_NUMBER = re.compile(r"\d\d?[.)]?\t(?=\d)")
+
+
+class Phone(tuple):
+    """Where a phone of a row begins and ends. `known`: its groups alone say what it is. `form`: how many digits they have."""
+
+    def __new__(cls, start, end, known, form):
+        phone = super().__new__(cls, (start, end))
+        phone.known, phone.form = known, form
+        return phone
+
+
+def _groups(text, at, only):
+    """The groups of digits from `at` on with nothing but signs between them: (start, end, what stands before it)."""
+    groups, joint = [], text[max(0, at - 2) : at]
+    while m := GROUP.match(text, at):
+        a, b = m.span()
+        joined = b < len(text) and text[b].isalpha() and not MONEY.match(text, b)
+        if joined and not groups:
+            break
+        groups.append((a, b, joint))
+        if joined:
+            break
+        m = JOINT.match(text, b)
+        if not m or only and "+" in m.group():
+            break
+        joint, at = m.group(), m.end()
+    return groups
+
+
+def _is_year(digits, i, joint):
+    """`2026`, but not in `2059-9470`; `2026-9470 12 34` is one again."""
+    one, *behind = digits[i : i + 3]
+    halves = joint == "-" and [*map(len, behind)] in ([4], [4, 3], [4, 4], [4, 5], [4, 6]) and behind[0][:2] not in ("19", "20")
+    return len(one) == 4 and one[:2] in ("19", "20") and not halves
+
+
+def _price(form, digits, spaced):
+    """Whether these groups may be written as a sum: `12500`, `12 500`."""
+    return digits[0] != "0" and (len(form) == 1 and len(digits) < 10 or spaced and form[0] < 4 and set(form[1:]) == {3})
+
+
+def _range(low, high, money, beside):
+    """Whether two sums with a hyphen between them are a range. Each is (its form, its digits)."""
+    (a, x), (b, y) = low, high
+    if len(a) == 1 and a[0] < 4 and len(b) == 2:
+        return y.endswith("000") and int(x) < int(y[: b[0]]) and (money or a[0] < 3)
+    if len(a) > 1 and len(b) > 1 and len(x) < 9:
+        return x.endswith("000" if len(x) == 6 else "00") and y.endswith("00")
+    if not money or len(a) != len(b) or int(x) >= int(y) or len(y) - len(x) > 1:
+        return False
+    return not beside or len(y) < (7 if len(x) == len(y) else 6) and x.endswith("00") and y.endswith("00")
+
+
+def _phone(digits, form, joints, plus):
+    """How unlike a phone these groups are: 0.2 for one written as phones are, None if they are none."""
+    n, last = len(digits), form[-1]
+    if not 5 <= n <= 15:
+        return None
+    cost = 0.2 + (0.8 if last < 3 and len(form) > 1 and form[-2] > 3 else 0)
+    first, opened, loose = digits[0], "(" in joints[0], 0
+    code = opened or first == "0"
+    for i, joint in enumerate(joints[1:]):
+        loose += bool(LOOSE.search(joint.strip("()[]")) or "(" in joint and i > 0 or ")" in joint and not opened)
+        opened = opened or "(" in joint
+    codes = {k: sum(form[:k]) for k in range(min(4, len(form)))}
+    exact = not plus and n > 8 and n - 7 in (*codes.values(), n) and CODE.fullmatch(digits)
+    cost += 0.3 if loose == 1 and len(form) > 3 and not exact else (0.5 if set(form) == {3} or n < 6 else 0.05 if exact else 0.15) * loose
+    if plus:
+        n -= any("(" in joint and digits[sum(form[: i + 1])] == "0" for i, joint in enumerate(joints[1:]))
+        exact = next((ABROAD[digits[:k]] == n for k in (1, 2, 3) if digits[:k] in ABROAD), None)
+        size = {9: 0.4, 10: 0.15, 11: 0.1, 12: 0.1, 13: 0.8, 14: 0.8, 15: 1}.get(n, 1.2)
+        return cost + (0 if exact else size + 0.6 * (exact is False)) + (0.8 if last == 1 else 0)
+    if last < 3 and len(form) > 2 and not exact and joints[-1] == " " and {*joints[1:-1]} == {"-"}:
+        cost += 1.2
+    likely = {k for k, c in codes.items() if n > 9 or code or k < 2 and c in {7: (0, 1), 8: (0, 1), 9: (0, 2)}.get(n, (0,))}
+    missing = 12 if digits[:2] == "00" else 11 if CODE.match(digits + "0" * 7) and first == "8" and len(form) > 1 else 0
+    cost += -0.1 if exact else 0.3 if n < missing else 0
+    usual = exact or any(form[k:] in ENDS.get(sum(form[k:]), ()) for k in likely)
+    cost += 0 if usual else 1.2 if last == 1 else 0.6
+    if n < 9:
+        cost += 0.5 if first == "0" and len(form) > 1 else 0
+        size = {5: 0.3 if len(form) == 1 or "-" in joints else 0.6, 6: 0.3 if len(form) == 2 else 0.1, 7: 0.3 if form == (2, 3, 2) else 0}
+        return cost + size.get(n, 0 if first == "8" and form[0] == 1 else 0.2)
+    if n == 9:
+        return cost
+    good = {10: first == "0" or form[0] in (3, 4, 6, 10), 11: first in "078" or form[0] == 1, 12: digits[:3] == "375"}
+    return cost + (0 if good.get(n, digits[:2] == "00") else 0.8 if n < 12 else 1.5 + 0.5 * (n - 12))
+
+
+def _part(text, at, beside, only=False):
+    """The phones of the groups that begin at `at`, and where these end. A price, a date and hours are read as
+    what they are, and of all ways to part the groups the one counts whose parts look most like that. Right `beside` the
+    word three groups of three are a phone, elsewhere a sum. `only`: the row ends before the next `+`.
+
+    Each part has a cost: about 0.1 for a price, a date, hours or a card, 0.2 for a phone as phones are written (`_phone`),
+    0.4 to 1.2 for a group that says nothing, 1.5 or more for what is hardly ever written so. Two parts cost 0.15 more than
+    one, or 0.5 if a hyphen or a dot joins them. The numbers are set by test_rules.py and test_cases.py, and by nothing else."""
+    groups = _groups(text, at, only)
+    size, stop = len(groups), groups[-1][1] if groups else at
+    if not groups:
+        return [], stop
+    digits = [text[a:b] for a, b, _ in groups]
+    money = bool(MONEY.match(text, stop))
+    word = WORD_BEHIND.match(text, stop)
+    cut = CUT.match(text, stop)
+    years = [_is_year(digits, i, groups[i + 1][2] if i + 1 < size else "") for i in range(size)]
+    best = [(0, 0, None)] + [None] * size  # up to each group: the cost, where its last part begins, the phone it is
+
+    def take(i, j, cost, phone=None):
+        joint = groups[i][2] if i else ""
+        cost += best[i][0] + (0.15 if joint == " " else 0)
+        if joint in ("-", ".") and (i > 1 or len(digits[0]) > 3 and not years[0]):
+            cost += 0.5
+        if best[j] is None or cost < best[j][0]:
+            best[j] = cost, i, phone
+
+    def sums(i):
+        """Where the sums that begin with this group end."""
+        for j in range(i + 1, min(size, i + 5) + 1):
+            form = tuple(map(len, digits[i:j]))
+            if _price(form, "".join(digits[i:j]), all(joint == " " for *_, joint in groups[i + 1 : j])):
+                yield j, (form, "".join(digits[i:j]))
+
+    for i, (a, b, joint) in enumerate(groups):
+        plus, tight, near = "+" in joint, i and joint in "-.", beside or i
+        long = len(digits[i])
+        if ":" in digits[i]:
+            take(i, i + 1, 0.05)
+            continue
+        listed = sum(map(len, digits[i + 1 :])) > 4 and long < 3 and groups[i + 1][2] in (". ", ") ")
+        alone = 0.65 if i and word and long < 3 and i == size - 1 else 0.4 if years[i] or listed else 0.8 if long == 4 or i == size - 1 else 1
+        if not i:
+            behind = groups[1][2] if size > 1 else ""  # `1 - 29 611 22 33`; the same sign once more is one inside a number
+            if behind == ")":  # `1)29 611 22 33`
+                listed = long == 1 and "(" not in joint and digits[1][0] != "0"
+            elif behind.strip() in ("-", ".") and long < 3 and not (digits[0] == "8" and digits[1][0] == "0"):
+                once = size == 2 or behind != groups[2][2]
+                listed = listed or once and (long == 1 or " " in behind)
+            alone = 0.5 if years[0] or listed or not beside else 0.75 if long == 4 and digits[0][0] != "0" else 1.2
+        take(i, i + 1, 3 if plus else 0.3 if long > 15 else 1.5 if long > 4 else alone)
+        if i + 1 < size and sum(map(len, digits[i:])) < 5:
+            take(i, size, 0.85)
+        if tuple(map(len, digits[i : i + 4])) == (4, 4, 4, 4) and len({one for *_, one in groups[i + 1 : i + 4]}) == 1:
+            take(i, i + 4, 0.1)
+        if not plus and not tight:
+            for k, low in sums(i):
+                # right behind the word `2912345 руб.` and `291 234 567 890 руб.` begin with a phone
+                phone = beside and not i and (long in (7, 9) and k == 1 and not digits[0].endswith("00000") or k == 4 and long == 3)
+                if k == size and (money or k == 1 and long < 7 and AMOUNT.match(text, b)) and not phone:
+                    take(i, k, 0.05 if k == i + 1 else 0.15)
+                elif k - i > 1 and not i and (k == size or not beside):
+                    take(i, k, 0.1 if k == size and not beside else 0.45 if long < 3 else 1)
+                if k < size and groups[k][2].strip() == "-":
+                    for j, high in sums(k):
+                        if _range(low, high, money and j == size, near):
+                            take(i, j, 0.1)
+            date = SHORT_DATE.match(text, a)
+            date_end = next((j + 1 for j in range(i, size) if date and groups[j][1] == date.end()), None)
+            if date_end and not (near and date["hyphens"]):
+                take(i, date_end, 0.1)
+            elif date_end and joint == " " and "+" in groups[0][2]:
+                take(i, date_end, 0.4)
+            if i + 1 < size and groups[i + 1][2].strip() == "-" and digits[i + 1].isdigit() and int(digits[i]) < int(digits[i + 1]) < 32:
+                belarus = i + 2 < size and digits[i + 1] == "8" and digits[i + 2][0] == "0"  # `1 - 8 029 611 22 33`
+                if i + 2 == size or groups[i + 2][2] not in (groups[i + 1][2], "-", ".") and not belarus:
+                    take(i, i + 2, 0.7 if near else 0.5)
+        for j in range(i + 1, min(size, i + 15) + 1):
+            if j > i + 1 and NO_JOINT.search(groups[j - 1][2]) or ":" in digits[j - 1]:
+                break
+            value, form = "".join(digits[i:j]), tuple(map(len, digits[i:j]))
+            if len(value) > 15:
+                break
+            joints = [joint for *_, joint in groups[i:j]]
+            cost = None if j == size and cut else _phone(value, form, joints, plus)
+            if cost is not None:
+                begin = a - plus
+                begin -= "(" in joint and text[begin - 1] == "(" and ")" in "".join(joints[1:])
+                if j == size and word and form[-1] < 3 and joints[-1] not in (" ", "-", ".") and form[:-1] in WHOLE:
+                    cost += 0.8  # `- 24 часа`
+                if j < size and "-" in groups[j][2].strip("-") and "-" in "".join(one.strip("-") for one in joints[1:]):
+                    cost += 0 if CODE.fullmatch(value) else 0.3  # the same sign goes on
+                cost += 0.5 if len(value) == 5 and form != (1, 2, 2) and j == size - 1 and len(digits[j]) == 2 else 0  # `21616 80`, `435-49 32`
+                cost += 0.7 if i and not beside and not plus and len(value) < 9 else 0
+                take(i, j, cost, (begin, groups[j - 1][1], form, plus))
+    phones, j = [], size
+    while j:
+        _, i, phone = best[j]
+        if phone:
+            a, b, form, plus = phone
+            known = sum(form) > 8 if plus else bool(KNOWN.fullmatch(_plain(text[a:b])))
+            phones.append(Phone(a, b, known, form))
+        j = i
+    return phones[::-1], stop
+
+
+def row(text, at, beside=True):
+    """The phones of a row of numbers with signs of a list between them."""
+    out = []
+    if m := LIST_NUMBER.match(text, at):  # its number in a list
+        at = m.end()
+    while True:
+        phones, stop = _part(text, at, beside)
+        out += phones
+        m = LIST.match(text, stop) if phones else None
+        if not m:
+            return out
+        at, beside = m.end(), True
+
+
+def follow(text, at):
+    """The phones that go on behind the one that ends at `at`."""
+    m = LIST.match(text, at) or JOINT.match(text, at)
+    return row(text, m.end()) if m else []
+
+
+def below(text, phones):
+    """The phones on the lines below a row of phones, each as if it stood behind the word itself."""
+    a = phones[0][0]
+    start = text.rfind("\n", max(0, a - 20), a) + 1
+    column = start > a - 20 and not text[start:a].strip(" \t-*(\"'") and len(phones) == 1  # it begins its line
+    form = phones[0].form
+    while phones and (m := NEXT_ROW.match(text, phones[-1][1])):
+        if m["words"] and not column:
+            return
+        phones, listed = row(text, m.end()), m["and"] or (m["sign"] or ".") not in ".)"
+        if not phones or not IN_LIST.fullmatch(text, m.end(), phones[0][0]):
+            return
+        first = phones[0]
+        usual = first.form in ENDS.get(sum(first.form), ()) and (len(first.form) > 2 or first.form == (7,))
+        plain = first.known or first.form == (4, 6) or usual and set(first.form) != {3}
+        if first.form != form and (m["words"] or not listed and not plain and (not column or set(first.form) == {3})):
+            return
+        yield from phones
+        column = True
+
+
+def _plain(number):
+    """A phone with one sign between two groups and the brackets close to its code."""
+    number = re.sub(r"\(+ *", "(", re.sub(r" *\)+", ")", number))
+    return re.sub(r" *-[ -]*", "-", re.sub(r" *\. *", ".", re.sub(r" +", " ", number)))
+
+
+def phones(value):
+    """Every phone in the value of a field that is one."""
+    at = 0
+    while m := FIRST_DIGIT.search(value, at):
+        found = row(value, m.start())
+        yield from found
+        at = max(found[-1][1] if found else 0, GROUP.match(value, m.start()).end())
+
+
+def beside_words(text):
+    """The phones of the row of numbers behind each word: where the word begins, and they."""
+    for m in PHONE_WORD.finditer(text):
+        if found := row(text, m.end("gap"), bool(BESIDE.fullmatch(m["gap"]))):
+            yield m.start(), found
+
+
+def by_word(text):
+    for start, found in beside_words(text):
+        for a, b in found:
+            yield start, b, a, b, "PHONE"
+            start = b  # the word is that of the first one; a phone behind it stands for itself
+
+
+def by_plus(text):
+    for m in PLUS.finditer(text):
+        for phone in _part(text, m.end(), False, True)[0][:1]:
+            if phone[0] <= m.start() and phone.known:
+                yield *phone, *phone, "PHONE"
+
+
 # --- a number by its form, its check digits or the word before it: (where the match begins and ends, the number, its kind)
 
 
 def forms(kind, text):
+    over = 0
+    whole = by_plus(text) if kind == "PHONE" else iter(())  # a part of such a phone is none by itself
+    start, end = next(whole, (len(text), 0))[:2]
     for m in FORMS[kind].finditer(text):
-        yield *m.span(), *m.span(), kind
+        while start <= m.start():
+            over = end
+            start, end = next(whole, (len(text) + 1, 0))[:2]
+        if m.start() >= over:
+            yield *m.span(), *m.span(), kind
 
 
 def checked(kind, form, good, text):
@@ -325,6 +647,9 @@ def checked(kind, form, good, text):
                 break
         else:
             yield a, b, a, b, kind
+            if text[b : b + 1] == " " and (m := FORMS["PHONE"].match(text[b + 1 : b + 60])):
+                a, b = b + 1, b + 1 + m.end()  # the digits before it are those of a number that ends here
+                yield a, b, a, b, "PHONE"
 
 
 def words(kind, text):
@@ -338,6 +663,8 @@ def born_after(text):
 
 
 RULES = [
+    by_word,
+    by_plus,
     *(partial(words, kind) for kind in WORDS),
     born_after,
     *(partial(forms, kind) for kind in FORMS),
@@ -345,52 +672,70 @@ RULES = [
 ]
 
 
-BY_PHONE = RULES[0]
 BY_SIGN = partial(forms, "EMAIL")  # the only one that needs no digit
 
 
+CELL = re.compile(r"[^\t ](?:[^\t]*[^\t ])?")
+
+
+def _by_cell(rows):
+    """A tab is the border of a cell, so no number holds one: what stands on both sides of it are two places."""
+
+    @wraps(rows)
+    def parts(rule, text):
+        for place in rows(rule, text):
+            a, b, kind = place
+            if kind != "PASSPORT" or text.find("\t", a, b) < 0:
+                yield place
+                continue
+            for m in CELL.finditer(text[a:b]):
+                yield Row(a + m.start(), a + m.end(), kind, getattr(place, "whole", (a, b)))
+
+    return parts
+
+
+@_by_cell
 def on_lines(rule, text):
-    for _, end, a, b, kind in rule(text):
+    if rule is by_word:
+        for _, found in beside_words(text):
+            yield from ((*phone, "PHONE") for phone in [*found, *below(text, found)])
+        return
+    for _, _, a, b, kind in rule(text):
         yield a, b, kind
-        if rule is BY_PHONE:
-            yield from more_phones(text, a, b)
 
 
-def more_phones(text, a, b):
-    """The phones that follow the one from a to b, each as if it stood behind the word itself."""
-    column = not text[text.rfind("\n", 0, a) + 1 : a].strip(" \t-*")  # it begins its line
-    while True:
-        if m := NEXT_PHONE.match(text, b):
-            column = False
-        elif (m := NEXT_ROW.match(text, b)) and (m["known"] or column or m["and"] or (m["sign"] or ".") not in ".)"):
-            column = True
-        else:
-            return
-        a, b = m.span("known" if m["known"] else "value")
-        yield a, b, "PHONE"
-
-
+@_by_cell
 def over_breaks(rule, text):
     """A rule over one line end, which reads as a space there: a word and its number on the next line, a number that
     goes on there. It only adds to what the lines give by themselves. An empty line is never looked over."""
     for flat, rows in _two_lines(text):
         for start, stop, a, b, kind in rule(flat):
             begin, end, first, second = rows[bisect_right(rows, start, key=lambda row: row[0]) - 1]
+            start = min(start, a)
             if not start < end < stop:
                 continue
-            if not a < end < b:
-                if a > end and _is_cell(flat, begin, end, b):
+            if a > end:
+                if _is_cell(flat, begin, end, b) or _is_empty(flat, start, end):
                     continue
-                shift = second - end - 1 if a > end else first - begin
-                yield a + shift, b + shift, kind
-                if rule is BY_PHONE:
-                    yield from more_phones(text, a + shift, b + shift)
-            elif not _whole(rule, flat[start:end], kind, flat[a:b], end - a):
+                a, b = a + second - end - 1, b + second - end - 1
+                yield a, b, kind
+                found = [Phone(a, b, True, tuple(map(len, re.findall(r"\d+", text[a:b]))))] + follow(text, b) if rule is by_word else []
+            elif b <= end:
+                yield a + first - begin, b + first - begin, kind
+                continue
+            else:
                 whole = a + first - begin, second + b - end - 1
-                yield Row(whole[0], end + first - begin, kind, whole)
+                if kind == "PHONE" and flat[end + 1].isdigit() and _is_complete(flat[a:end]):
+                    continue
+                if not _whole(rule, flat[start:end], kind, end - a):
+                    yield Row(whole[0], end + first - begin, kind, whole)
+                elif kind != "PHONE" and not (kind == "IBAN" and _is_full(flat[a:b])):
+                    continue  # what stands below a number that is whole is another one
                 yield Row(second, whole[1], kind, whole)
-                if rule is BY_PHONE:
-                    yield from more_phones(text, second, whole[1])
+                found = follow(text, whole[1]) if rule is by_word else []
+            yield from ((*phone, kind) for phone in found[a > end :])
+            if found:
+                yield from ((*phone, kind) for phone in below(text, found))
 
 
 def _two_lines(text, size=50_000):
@@ -412,12 +757,26 @@ def _two_lines(text, size=50_000):
         yield "".join(parts), rows
 
 
-def _whole(rule, line, kind, value, length):
-    """Whether the part of a number before the line end is a number itself, so that what stands below it is another one.
-    A phone whose groups are known only together is one number."""
-    if not any(b - a == length and b == len(line) for _, _, a, b, _ in rule(line)):
-        return False
-    return kind != "PHONE" or not PHONE.fullmatch(value) or bool(PHONE.fullmatch(value[:length]))
+def _whole(rule, line, kind, length):
+    """Whether the part of a number before the line end is a number itself."""
+    return any(b - a == length and b == len(line) for _, _, a, b, _ in rule(line))
+
+
+def _is_complete(phone):
+    """Whether nothing is missing behind these groups, as phones are written."""
+    groups = re.findall(r"\d+", phone)
+    form, number = tuple(map(len, groups)), "".join(groups)
+    if phone[0] == "+":
+        n = next((ABROAD[start] for k in (1, 2, 3) if (start := number[:k]) in ABROAD), 12)
+        return sum(form) >= n
+    return sum(form) > 6 and form in WHOLE
+
+
+def _is_empty(flat, word, end):
+    """Whether the word names a field with nothing in it, above the line of another field."""
+    below = NEXT_FIELD.match(flat, end) if flat[word:end].rstrip().endswith((":", "=")) else None
+    name = below and below["name"]
+    return bool(name) and (name[0] in "\"'" or name[-1] == "=" or "a" <= name[0] <= "z" or bool(field(name)))
 
 
 def _is_cell(flat, begin, end, stop):
@@ -432,76 +791,207 @@ def _is_cell(flat, begin, end, stop):
     return False
 
 
+LINES = re.compile(r"[^\n]+|\n(?=\n)")
+
+
+def lists(text):
+    """The numbers one a line below the word that names them, down to the first line that holds none."""
+    kinds = ()
+    for m in LINES.finditer(text):
+        line = m.group()
+        found = [(kind, value) for kind in kinds if (value := LISTED[kind].match(line))]
+        for kind, value in found:
+            yield m.start() + value.start("value"), m.start() + value.end("value"), kind
+        if not found:
+            names = len(line) <= LONGEST and not DIGIT.search(line)
+            kinds = [kind for kind, word in HEADINGS.items() if word.search(line)] if names else ()
+
+
 # --- tables
 
 
-def lines(view, text):
-    """Where each line begins and ends, and whether it stands in a string of JSON that holds more than one line. Such a
-    string ends at its quote, and what stands around it is a line outside. The view knows which signs are escapes; behind
-    an escape that stands in no string, the quotes up to the real end of the line are those of the cells."""
-    at, inside, plain, quote, start = 0, False, False, None, view.start
-    for m in re.finditer(r'"|\n|\Z', text):
-        i = m.start()
-        escape = bool(start and m.group()) and start[i + 1] - start[i] > 1
-        if m.group() == '"':
-            if escape or plain:
-                continue
-            if inside:
-                yield at, i, True
-                at, inside = i + 1, False
-            else:
-                quote = i if quote is None else None  # it opens a string or closes one
-            continue
-        if escape and quote is not None:
-            yield at, quote, False
-            at, inside = quote + 1, True
-        yield at, i, inside
-        at, quote, inside, plain = i + 1, None, inside and escape, escape and not inside
-
-
 def tables(view):
-    """A column whose heading names it, down to the end of the table. A string of JSON is a text of its own."""
-    text, outside, before = clean(view), {}, False
-    for at, end, inside in lines(view, text):
-        if inside and not before:
-            within = {}
-        for a, b, kind in _row(text[at:end], within if inside else outside):
-            yield at + a, at + b, kind
-        before = inside
+    """A column whose heading names it, down to the end of the table. A string that holds lines is a text of its own, with
+    its own ends; what stands around one that holds a table is read without it."""
+    text, start = clean(view), view.start
+    hidden, at = [], 0
+    for a, b, alone in _strings(text, start) if "\n" in text else ():
+        columns = Columns()
+        yield from _table(text, a, b, start, columns)
+        if alone or columns.found:
+            hidden += text[at:a], re.sub(r"[^\n]", " ", text[a:b]).replace("\n", "\0")
+            at = b
+    yield from _table("".join([*hidden, text[at:]]), 0, len(text), start, Columns())
 
 
-def _row(line, columns):
-    """The values of a line under the headings above it. `columns` are theirs: the sign between the cells and, if that
-    is spaces, how many cells there are -> place of a cell -> kinds, the newest heading first.
+STRING = re.compile(r"""(?:(?<=[:=(\[{,])|(?<=[:=(\[{,][ \n])|\A[\s\ufeff]*)(?P<sign>["'])|(?P<any>")""")
+STRING_END = {sign: re.compile(rf"{sign}(?=[\s\ufeff]*(?:[,:}}\])]|\Z)|[ ]*\n)") for sign in "\"'"}
+
+
+def _strings(text, start):
+    """The strings, of JSON or of a program, that hold a line end, and whether it is one by what stands before it: one behind
+    a comma may be a cell. The view knows which signs are escapes."""
+
+    def written(i):
+        return start is not None and start[i + 1] - start[i] > 1
+
+    def places(form):
+        return [m.start() for m in form.finditer(text) if not written(m.start())]
+
+    def first(found, a):
+        i = bisect_left(found, a)
+        return found[i] if i < len(found) else -1
+
+    ends, quotes = places(re.compile(r"\n")), places(re.compile('"'))
+    closing = {sign: places(form) for sign, form in STRING_END.items()}
+    at = 0
+    while m := STRING.search(text, at):
+        a = m.end()
+        at = a
+        if written(a - 1):
+            continue
+        sign, end = m["sign"] or m["any"], first(ends, a)
+        end = len(text) if end < 0 else end  # of the line
+        b = first(quotes, a) if sign == '"' else -1
+        b = b if b < end else -1
+        if m["sign"] and b < 0:
+            b = first(closing[sign], a)
+        if b < 0:
+            at = a if sign == "'" else end
+            continue
+        at = b + 1
+        if text.find("\n", a, b) >= 0:
+            yield a, b, bool(m["sign"]) and text[max(0, a - 3) : a - 1].rstrip()[-1:] in tuple(":=([{")
+
+
+class Columns:
+    """What the headings of a table name: `now` by the last one, `above` by those before it. The sign between the cells and,
+    if that is spaces, how many cells there are -> place of a cell -> kinds, the newest heading first."""
+
+    def __init__(self):
+        self.now, self.above, self.width, self.found = {}, {}, {}, False
+
+    def clear(self):
+        self.now, self.above, self.width = {}, {}, {}
+
+    def in_step(self, cells):
+        return next((sign for sign, width in self.width.items() if len(cells.get(sign, ())) == width), None)
+
+
+def _table(text, at, stop, start, columns):
+    """The rows from `at` to `stop`. A real end of a line ends a row, and an escaped one where no real ones are; where both
+    are, an escaped one stands in a cell if the row has all its cells with it, and so does one between quotes."""
+
+    def ends(a, b, real):
+        out, i = [], text.find("\n", a, b)
+        while i >= 0:
+            if not real or start is None or start[i + 1] - start[i] < 2:
+                out.append(i)
+            i = text.find("\n", i + 1, b)
+        return out
+
+    real = start is not None and bool(ends(at, stop, True))
+    own = [*ends(at, stop, real), stop]
+    i = 0
+    while i < len(own):
+        a, b = at, own[i]
+        i += 1
+        at = b + 1
+        line = text[a:b].replace("\n", "\0")
+        cells = _all_cells(line)
+        step = columns.in_step(cells)
+        if columns.width and line.count('"') % 2 and (not step or _is_open(line[cells[step][-1][0] :])):  # it goes on below
+            for j in range(i, min(i + 20, len(own))):
+                longer = text[a : own[j]].replace("\n", "\0")
+                if longer.count('"') % 2 == 0:
+                    if columns.in_step(more := _all_cells(longer)):
+                        line, cells, b, i, at = longer, more, own[j], j + 1, own[j] + 1
+                    break
+        if "\0" in line and not (columns.width and columns.in_step(cells)):
+            for c in [*(m.start() for m in re.finditer("\0", line)), len(line)]:
+                piece = text[a : b - len(line) + c]
+                yield from _row(piece, a, _all_cells(piece), columns)
+                a = b - len(line) + c + 1
+            continue
+        yield from _row(text[a:b], a, cells, columns)
+        if columns.width and not step and i < len(own) and not columns.in_step(_all_cells(text[at : own[i]])):
+            line = text[a : own[i]].replace("\n", "\0")  # one row in two lines, if they have its cells together
+            cells = _all_cells(line)
+            if (step := columns.in_step(cells)) and not any(field(line[c:e]) for c, e in cells[step]):
+                yield from (found for found in _row(line, a, cells, columns) if found[0] > b and found[2] != "PERSON")
+
+
+def _is_open(cell):
+    return cell[:1] == '"' and not (len(cell) > 1 and cell.rstrip()[-1] == '"')
+
+
+def _all_cells(line):
+    return {sign: _cells(line, sign, form) for sign, form in CELLS.items() if sign in line}
+
+
+def _row(line, at, cells, columns):
+    """The values of a line under the headings above it.
 
     A line with a listed word may be a heading or a row: `карта` names a column and a way to pay. It is a row if a column
-    holds what its heading says and that is more than a name, and a heading if a listed word stands where a name should.
-    Else it is read as both: what is found in it counts, and the columns above it go on together with its own."""
-    if not line.strip():
+    holds a number as its heading says, and nothing beside it. Else it is read as both: what is found in it counts, and it
+    names columns, which go on together with those above. If a listed word stands where a name should, or it names a
+    column of names elsewhere, it takes their place, and these are read again in a row that shows they still hold."""
+    if not line.strip() and not ("\t" in line and "\t" in columns.width):
         columns.clear()
         return
-    cells = {s: _cells(line, s, form) for s, form in CELLS.items() if s in line}
-    values, heading = [], False
-    for (sign, count), kinds in columns.items():
-        found = cells.get(sign, ())
-        for i, (a, b) in enumerate(found if count in (0, len(found)) else ()):
-            if i in kinds:
-                listed = field(line[a:b])
-                heading = heading or bool(listed) and "PERSON" in kinds[i]
-                value = next(filter(None, (list(named(kind, line[a:b], a)) for kind in kinds[i])), [])
-                values += value if not listed else []
-    if all(kind == "PERSON" for *_, kind in values):
-        if heading:
-            columns.clear()
-            values = []
-        for sign, found in cells.items():
-            heads = {i: kind for i, (a, b) in enumerate(found) if (kind := field(line[a:b]))}
-            if heads and len(found) > 1:
-                kinds = columns.setdefault((sign, len(found) if sign == "  " else 0), {})
-                for i, kind in heads.items():
-                    kinds[i] = [kind, *(other for other in kinds.get(i, ()) if other != kind)]
-                break
-    yield from values
+    step = columns.in_step(cells)
+    if step:
+        cells = {step: cells[step]}
+    listed = {sign: {i: kind for i, (a, b) in enumerate(found) if (kind := field(line[a:b]))} for sign, found in cells.items()}
+    for (sign, _), kinds in columns.now.items():  # an abbreviation written as a name, where a name should stand, is one
+        names = [i for i in listed.get(sign, ()) if "PERSON" in kinds.get(i, ()) and SHORT_NAME.fullmatch(line[slice(*cells[sign][i])])]
+        listed[sign] = {i: kind for i, kind in listed.get(sign, {}).items() if i not in names}
+
+    def values(kinds_of):
+        for (sign, count), kinds in kinds_of.items():
+            found = cells.get(sign, ())
+            for i, (a, b) in enumerate(found if count in (0, len(found)) else ()):
+                if i in kinds and i not in listed[sign]:
+                    if value := next(filter(None, (list(named(kind, line[a:b], at + a)) for kind in kinds[i])), None):
+                        yield sign, i, kinds[i][0], value, line[a:b]
+
+    found = [*values(columns.now)]
+    if not any(kind not in ("PERSON", "ADDRESS") and not WORD_IN.search(cell) for *_, kind, _, cell in found):
+        for sign, heads in listed.items():
+            if not heads or len(cells[sign]) < 2:
+                continue
+            key = sign, len(cells[sign]) if sign == "  " else 0
+            old = columns.now.get(key, {})
+            people = [i for i, kinds in old.items() if "PERSON" in kinds]
+            elsewhere = any(kind == "PERSON" and i not in people for i, kind in heads.items()) and not heads.keys() & {*people}
+            if people and elsewhere:
+                found = []
+            if elsewhere and people or heads.keys() & {*people}:
+                columns.above = _joined(columns.now, columns.above)
+                columns.now = {}
+            columns.now = _joined({key: {i: [kind] for i, kind in heads.items()}}, columns.now)
+            columns.width[sign], columns.found = len(cells[sign]), True
+            break
+    for *_, value, _ in found:
+        yield from value
+    if columns.above and not any(listed.values()):
+        filled = {(sign, i) for sign, i, *_ in found}
+        rest = [*values(columns.above)]
+        named_now = {(sign, i) for (sign, _), kinds in columns.now.items() for i in kinds}
+        numbers = any(kind not in ("PERSON", "ADDRESS") for _, _, kind, *_ in found)
+        if not filled or not numbers and any((sign, i) not in named_now and kind not in ("PERSON", "ADDRESS") for sign, i, kind, *_ in rest):
+            for *_, value, _ in rest:
+                yield from value
+
+
+def _joined(first, second):
+    """The columns of two headings, the kinds of the first one before those of the second."""
+    out = {key: {i: [*kinds] for i, kinds in columns.items()} for key, columns in first.items()}
+    for key, columns in second.items():
+        for i, kinds in columns.items():
+            mine = out.setdefault(key, {}).setdefault(i, [])
+            mine += [kind for kind in kinds if kind not in mine]
+    return out
 
 
 def _cells(line, sign, form):
@@ -527,4 +1017,4 @@ def steps(view):
     text = clean(view)
     found = RULES if DIGIT.search(text) else [BY_SIGN]
     passes = [on_lines, over_breaks] if "\n" in text else [on_lines]
-    return [*(partial(one, rule, text) for one in passes for rule in found), partial(pairs, text), partial(tables, view)]
+    return [*(partial(one, rule, text) for one in passes for rule in found), partial(pairs, text), partial(lists, text), partial(tables, view)]

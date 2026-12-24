@@ -11,7 +11,7 @@ const directory = fileURLToPath(new URL("../../cloud/finder/test/plain/", import
 const files = readdirSync(directory).filter((name) => /^test_.*\.py$/.test(name));
 
 describe("finder", { concurrency: 2 }, () => {
-  it("has its tests", () => assert.equal(files.length, 5));
+  it("has its tests", () => assert.equal(files.length, 6));
   for (const name of files)
     it(name, () => promisify(execFile)("python3", ["-B", path.join(directory, name)]));
 });
