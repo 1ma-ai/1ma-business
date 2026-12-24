@@ -104,6 +104,7 @@ export async function exerciseWatch(controller, fake, request) {
   assert.equal(events.length, 2);
 
   system("disable", "--now", timer);
+  sudo("rm", "-f", "/etc/systemd/system/" + timer);
   drift("/etc/systemd/system/" + timer, "\n[Timer]\nOnUnitActiveSec=1d\n");
   system("daemon-reload");
   const units = (await request("diagnostics")).units;

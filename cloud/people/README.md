@@ -102,7 +102,8 @@ a 512 MiB memory maximum so the unit reaches its own cap before the slice.
 
 ## The person's 1ma
 
-The unit runs `service.mjs person <home>`. Each start puts back what the
+The unit runs `service.mjs person <home>` from the release that
+`/opt/company/people` leads to ([release transaction](../provision/README.md#release-transaction)). Each start puts back what the
 product needs: the address and ports, sign-in required, updates off, idle sessions closed
 after five minutes, and the company's model, which it waits for up to a
 minute. The first start also turns the plugins a company does not use off and
@@ -142,7 +143,7 @@ tests the space alone, with `test/standin.mjs` in place of the server.
 
 ## The entrance
 
-`cloud/web/install` adds `1ma-web.service`: Caddy on port 443, the only part of
+`cloud/web/install` starts `1ma-web.service`: Caddy on port 443, the only part of
 the people's side that the internet reaches. The company server does not run it
 yet; until `/etc/1ma-web` exists the helper leaves it alone.
 

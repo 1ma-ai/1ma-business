@@ -11,13 +11,6 @@ const files = [
   ["../bundle/install.sh", "install.sh", 644],
   ["bootstrap", "bootstrap", 755],
   ["stage.sh", "stage.sh", 755],
-  ["limits", "limits", 755],
-  ["launcher", "launcher", 755],
-  ["start", "start", 755],
-  ["company.service", "/etc/systemd/system/company.service", 644],
-  ["company.service", "company.service", 644],
-  ["operations.mjs", "operations.mjs", 644],
-  ["vm.mjs", "vm.mjs", 644],
 ].map(([source, ...place]) => [read(source), ...place]);
 // A build carries the same digest. A server is ordered only when both are equal.
 export const firstBoot = createHash("sha256")
@@ -72,7 +65,6 @@ install -d -m 0755 /var/lib/cloud-operator/.ssh /opt/company
 cd /opt/company
 ${write("pins", pins, 644)}
 ${files.map(([text, name, mode]) => write(name, text, mode)).join("\n")}
-ln -s service/node_modules node_modules
 echo 'cloud-operator ALL=(root) NOPASSWD: /opt/company/bootstrap "", /opt/company/release "", /opt/company/service/bin/node /opt/company/vm.mjs'  >/etc/sudoers.d/company
 chmod 440 /etc/sudoers.d/company
 visudo -cf /etc/sudoers.d/company

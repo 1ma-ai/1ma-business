@@ -8,11 +8,9 @@ useradd --system --user-group --no-create-home --shell /usr/sbin/nologin 1ma-pro
 install -d /opt/1ma-model/proxy
 install -m 0755 bin/node /opt/1ma-model/
 install -m 0644 cloud/proxy/*.mjs /opt/1ma-model/proxy/
-install -m 0644 cloud/proxy/*.service /etc/systemd/system/
 umask 077
 bin/node cloud/proxy/provision.mjs
 chown root:1ma-proxy /etc/1ma-proxy.json
 chown root:1ma-channel /opt/1ma-worker/proxy.json
 chmod 0640 /etc/1ma-proxy.json /opt/1ma-worker/proxy.json
-systemctl daemon-reload
-systemctl enable --now 1ma-proxy.service
+systemctl start 1ma-proxy.service

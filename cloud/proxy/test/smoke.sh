@@ -24,6 +24,12 @@ NetworkNamespacePath=/run/netns/company
 Environment=NODE_OPTIONS=--import=/opt/fixture.mjs
 Environment=NODE_EXTRA_CA_CERTS=/opt/cert.pem
 UNIT
+# The layout of a server: one release, and the links that lead to it.
+install -d /opt/company/releases/smoke
+ln -s "$release" /opt/company/releases/smoke/service
+ln -s releases/smoke/service /opt/company/service
+ln -s releases/smoke /opt/company/people
+/opt/company/service/cloud/provision/units link
 "$release/cloud/proxy/install" <<'JSON'
 {"company":"Lipa","host":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.company.example","bot":"42:fixture","policy":{"provider":"Example","endpoint":"https://127.0.0.1:18444/v1/chat/completions","model":"fixture","context":32768,"input":2,"output":6,"limit":99204}}
 JSON

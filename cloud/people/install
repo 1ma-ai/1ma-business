@@ -51,7 +51,4 @@ grep -qxE '[a-z0-9-]+(\.[a-z0-9-]+)+' /etc/1ma-people/host
 python3 -I -c 'import json; print(json.dumps(json.load(open("/opt/1ma-worker/proxy.json"))["limit"]))' >/etc/1ma-people/limit.json
 echo 'net.ipv4.ip_forward=1' >/etc/sysctl.d/80-1ma-people.conf
 sysctl -p /etc/sysctl.d/80-1ma-people.conf
-./limits
-install -m 644 *.socket *.service *.timer /etc/systemd/system/
-systemctl daemon-reload
-systemctl enable --now 1ma-people.socket 1ma-people-sweep.timer 1ma-people-removals.timer
+systemctl start 1ma-people.socket 1ma-people-sweep.timer 1ma-people-removals.timer

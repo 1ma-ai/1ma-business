@@ -234,43 +234,19 @@ export async function manage(input, sdk, agents, token, connector = connectorCli
 }
 
 function restoreUnits() {
-  const changed = [];
-  for (const unit of units) {
-    const source =
-      root +
-      (unit === "company.service"
-        ? unit
-        : "service/cloud/" +
-          (unit === "1ma-proxy.service"
-            ? "proxy/"
-            : unit.startsWith("1ma-health.")
-              ? "health/"
-              : "backup/") +
-          unit);
-    const dest = "/etc/systemd/system/" + unit;
-    const desired = readFileSync(source);
-    try {
-      if (readFileSync(dest).equals(desired)) continue;
-    } catch (e) {
-      if (e.code !== "ENOENT") throw e;
-    }
-    execFileSync("install", ["-m", "644", source, dest], options);
-    changed.push(unit);
-  }
-  if (changed.length) {
-    execFileSync("systemctl", ["daemon-reload"], options);
-  }
-  for (const timer of ["1ma-health.timer", "1ma-backup.timer"]) {
-    if (changed.includes(timer)) execFileSync("systemctl", ["restart", timer], options);
-    try {
-      execFileSync("systemctl", ["is-enabled", "--quiet", timer], options);
-      execFileSync("systemctl", ["is-active", "--quiet", timer], options);
-    } catch {
-      execFileSync("systemctl", ["enable", "--now", timer], options);
-      if (!changed.includes(timer)) changed.push(timer);
-    }
-  }
-  return changed;
+  // More than the 90 seconds that one unit may take to stop or start.
+  const each = { ...options, timeout: 120000 };
+  const make = (verb) =>
+    execFileSync(root + "service/cloud/provision/units", [verb], each)
+      .split("\n")
+      .filter(Boolean);
+  const linked = make("link");
+  // A unit that the release no longer has is named too, and is gone by now.
+  for (const unit of linked)
+    if (unit.endsWith(".timer") && existsSync("/etc/systemd/system/" + unit))
+      execFileSync("systemctl", ["try-restart", unit], each);
+  const changed = [...linked, ...make("start")];
+  return [...new Set(changed.map((unit) => (units.includes(unit) ? unit : "people-units")))];
 }
 
 function post(socketPath, path, body, seconds) {

@@ -129,6 +129,20 @@ it("only forwards typed calls and returns no controller credentials", async () =
 });
 
 it("routes the fleet commands and tools with typed arguments, stripping unexpected VM output", async () => {
+  // Everything a repair can name, all at once.
+  const changed = [
+    "template",
+    "1ma-bots",
+    "1ma-auto-updates",
+    "provider-acp",
+    "company.service",
+    "1ma-proxy.service",
+    "1ma-health.timer",
+    "1ma-health.service",
+    "1ma-backup.timer",
+    "1ma-backup.service",
+    "people-units",
+  ];
   const { bb, harness } = ownerHost({
     pluginId: "1ma-cloud",
     settings: { url: "http://127.0.0.1:18442", token: "scope" },
@@ -141,6 +155,7 @@ it("routes the fleet commands and tools with typed arguments, stripping unexpect
       ok: true,
       op: JSON.parse(String(init.body)).op,
       pairCode: "pair 123456",
+      changed,
       token: "SENTINEL",
     }),
   );

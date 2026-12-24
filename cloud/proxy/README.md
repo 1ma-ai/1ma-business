@@ -6,7 +6,7 @@ One company VM, one OpenAI-compatible HTTPS chat-completions endpoint, one permi
 
 Use the verified, sealed company bundle on a fresh systemd VM after installing the worker. Keep its listeners off the public interfaces. The controller creates the DNS records of a fresh random 32-hex-character label under its zone, pointing to this VM. Pass the resulting hostname as `host`. No DNS credential goes to the VM.
 
-Run `cloud/proxy/install` once as the provisioner from the release. Supply the following JSON structure on private stdin, substituting the controller's settings. Never use shell arguments, user data or a task for the bot token.
+Run `cloud/proxy/install` once as the provisioner from the release, after `cloud/provision/units link` has put its unit in place. Supply the following JSON structure on private stdin, substituting the controller's settings. Never use shell arguments, user data or a task for the bot token.
 
 ```json
 {

@@ -2,7 +2,14 @@ import { exerciseBackup } from "./backup-smoke.mjs";
 import { exerciseUpdates } from "./update-smoke.mjs";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync, symlinkSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  readFileSync,
+  readlinkSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { createHash } from "node:crypto";
@@ -121,6 +128,12 @@ try {
   });
   assert.equal((await once(init, "close"))[0], 0);
   await controller.tick();
+  // The first boot has put the release's own installer in the place of that copy.
+  execFileSync("sudo", ["rm", "/opt/company/install.sh"]);
+  execFileSync("sudo", ["tee", "/opt/company/install.sh"], {
+    input: installer.replace("refs/heads/main", ref),
+    stdio: ["pipe", "ignore", "inherit"],
+  });
   assert.ok(controller.get("lipa").hostKey);
   assert.equal(controller.get("lipa").state, "active");
   assert.equal(
@@ -142,12 +155,23 @@ try {
   assert.ok(session.port);
   assert.equal((await fetch("http://127.0.0.1:" + session.port + "/api/v1/threads")).status, 401);
   await exerciseWatch(controller, fake, request);
-  const unit = "/etc/systemd/system/company.service";
-  execFileSync("sudo", ["tee", "-a", unit], { input: "\n# drift\n" });
+  // A file in the place of the link: the repair puts the link back and leaves the release alone.
+  const drifted = { "company.service": "provision", "1ma-people-sweep.timer": "people" };
+  const installed = (unit) => "/etc/systemd/system/" + unit;
+  for (const unit of Object.keys(drifted))
+    execFileSync("sudo", ["sed", "-i", "$a # drift", installed(unit)]);
+  execFileSync("sudo", ["systemctl", "stop", "1ma-backup.timer"]);
   const repair = await request("restore_settings");
-  assert.deepEqual(repair.changed?.sort(), ["company.service"]);
+  assert.deepEqual(repair.changed?.sort(), ["1ma-backup.timer", "company.service", "people-units"]);
   assert.deepEqual((await request("restore_settings")).changed, []);
-  assert.equal(readFileSync(unit, "utf8"), readFileSync("cloud/provision/company.service", "utf8"));
+  for (const [unit, folder] of Object.entries(drifted)) {
+    assert.match(readlinkSync(installed(unit)), /^\/opt\/company\//);
+    assert.equal(
+      readFileSync(installed(unit), "utf8"),
+      readFileSync("cloud/" + folder + "/" + unit, "utf8"),
+    );
+  }
+  execFileSync("systemctl", ["is-active", "--quiet", "1ma-backup.timer"]);
   const pid = () =>
     execFileSync("systemctl", ["show", "-p", "MainPID", "--value", "company"], {
       encoding: "utf8",

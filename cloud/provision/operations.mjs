@@ -11,7 +11,15 @@ export const units = [
 export const assistantVersion = 3;
 // A company server runs these one at a time and in the order they were asked for.
 export const numbered = ["ai_key", "admin_link", "change_responsible", "resume"];
-export const managed = ["template", "1ma-bots", "1ma-auto-updates", "provider-acp", ...units];
+// `people-units` stands for every unit that is not in the list above.
+export const managed = [
+  "template",
+  "1ma-bots",
+  "1ma-auto-updates",
+  "provider-acp",
+  ...units,
+  "people-units",
+];
 // Where one person of a company opens their own 1ma.
 const personAddress = /^https:\/\/[a-z][a-z0-9]{7}\.[a-f0-9]{32}\.[a-z0-9.-]{1,200}\/?$/;
 const count = (n) => Number.isSafeInteger(n) && n >= 0;

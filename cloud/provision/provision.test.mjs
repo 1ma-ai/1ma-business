@@ -146,7 +146,7 @@ test("the digest of the first boot covers every file that the script carries, an
     if (changed.cloudInit(config, order) !== script) carried.push(file);
     assert.equal(differs, carried.includes(file) || file === "provision/init.mjs", file);
   }
-  assert.ok(carried.includes("bundle/install.sh") && carried.includes("provision/vm.mjs"));
+  assert.ok(carried.includes("bundle/install.sh") && carried.includes("provision/bootstrap"));
 });
 test("a server gets the files that the digest was made of, also when they change later", async (t) => {
   const from = new URL("..", import.meta.url).pathname;
