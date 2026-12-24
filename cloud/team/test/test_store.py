@@ -759,6 +759,66 @@ class Undo(Base):
         self.save(store, "Plans/deep/b.txt")
         self.assertEqual((self.undo(store, since)["skipped"], on_disk(store)), ([], before))
 
+    def stand(self, store):
+        """Where every item stands, whether it is in the trash by itself, and its bytes."""
+        return {
+            item["id"]: (store.place_of(item), bool(item["trashed"]), item["version"] and store.version(item, item["version"])["sha256"])
+            for item in store.db.execute("SELECT * FROM item").fetchall()
+        }
+
+    def test_what_the_undo_itself_put_into_the_trash(self):
+        """It is in nobody's way: what was in it comes out, and what was in the trash waits for what returns into it."""
+        def key(store, name):
+            return next(row["item"] for row in store.trash()["items"] if row["name"] == name)
+
+        def renamed(folder, new):
+            def act(store):
+                store.move(ANNA, "Projects", f"{folder}/Projects")
+                store.delete(ANNA, f"{folder}/Projects")
+                new(store)
+            return act
+
+        def a_file(store):
+            store.move(ANNA, "Projects/m.txt", "Projects/z.txt")
+            store.move(ANNA, "Projects/a.txt", "New/a.txt")
+            store.delete(ANNA, "New/a.txt")
+            store.move(ANNA, "Projects/z.txt", "Projects/a.txt")
+
+        def from_the_trash(store):
+            back = key(store, "b.txt")
+            store.move(ANNA, "A", "C/D")
+            store.untrash(ANNA, back)
+            store.delete(ANNA, "C/D")
+
+        def out_of_a_folder(store):
+            store.move(ANNA, "Projects/a.txt", "Projects/z.txt")
+            store.untrash(ANNA, key(store, "P"))
+            store.move(ANNA, "P/x.txt", "New/x.txt")
+            store.move(ANNA, "Projects/z.txt", "P/x.txt")
+
+        ways = {
+            "a new file under its name": renamed("Archive", lambda store: self.save(store, "Projects/new.txt")),
+            "a new folder under its name": renamed("Archive", lambda store: store.make_folder(ANNA, "Projects")),
+            "one level deeper": renamed("Archive/2026", lambda store: store.make_folder(ANNA, "Projects")),
+            "a file": a_file,
+            "a file from the trash": from_the_trash,
+            "a file out of a folder from the trash": out_of_a_folder,
+        }
+        for way, act in ways.items():
+            with self.subTest(way):
+                store = self.make(way.replace(" ", "-"))
+                for path in ("Projects/a.txt", "A/b.txt", "P/x.txt"):
+                    self.save(store, path, path.encode())
+                self.save(store, "Projects/m.txt", b"max", caller=MAX)
+                store.delete(ANNA, "A/b.txt")
+                store.delete(ANNA, "P")
+                before, since = self.stand(store), self.now()
+                act(store)
+                self.assertEqual(self.undo(store, since)["skipped"], [])
+                now = self.stand(store)
+                self.assertEqual({item: now[item] for item in before}, before)
+                self.goes_on(store)
+
     def test_a_folder_and_a_file_that_had_one_name(self):
         """The folder gets it, also when the file left it later."""
         store = self.make()
@@ -794,6 +854,14 @@ class Undo(Base):
         self.assertEqual((self.undo(store, since)["skipped"], "F" in on_disk(store)), ([], False))
         store.untrash(ANNA, key)
         self.assertEqual(on_disk(store)["F/a.txt"], b"one")
+        store.delete(ANNA, "F")
+        # What a colleague changed elsewhere does not return into it. The folder goes back without it.
+        since = self.now()
+        store.untrash(ANNA, key)
+        store.move(ANNA, "F/a.txt", "a.txt")
+        self.replace(store, "a.txt", b"max", MAX)
+        self.assertEqual(self.skipped(self.undo(store, since)), {"F/a.txt": "changed"})
+        self.assertEqual((on_disk(store)["a.txt"], "F" in on_disk(store)), (b"max", False))
 
     def test_colleagues_work_in_folders(self):
         store = self.make()

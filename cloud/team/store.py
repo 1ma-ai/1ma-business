@@ -835,7 +835,7 @@ class Store:
                     with self.held(caller):
                         if self.fresh(run)["finished"]:
                             break  # by the same call, sent twice
-                        while self.step(caller, run, target):
+                        while self.step(caller, run, target, every):
                             done += 1
                     reached.append(("", run["id"], target["item"]))
                 except Refused as refused:
@@ -948,7 +948,7 @@ class Store:
             if one["trashed"]
         ]
 
-    def step(self, caller, run, target):
+    def step(self, caller, run, target, last):
         """One whole change towards the state before. False when it is reached; refused when something is in the way."""
         self.settle()
         item, was, first = self.item(target["item"]), target["was"], target["first"]
@@ -977,11 +977,12 @@ class Store:
             "SELECT 1 FROM item WHERE parent = ? AND trashed IS NULL", (item["id"],)
         ).fetchone():
             raise Refused("filled")
-        # What this person put into it and what cannot leave yet would go to the trash with it.
+        # What this person put into it and what cannot leave yet would go to the trash with it. It also waits for
+        # what has to return into it, until a round changes nothing.
         if lay and self.db.execute(
-            INSIDE + "SELECT 1 FROM undo_item JOIN inside ON inside.id = item"
-            " WHERE run = ? AND item <> ? AND was = 'live' AND result IS NULL",
-            (item["id"], run["id"], item["id"]),
+            INSIDE + "SELECT 1 FROM undo_item WHERE run = ? AND item <> ? AND was = 'live' AND result IS NULL"
+            " AND (item IN inside OR NOT ? AND parent IN inside)",
+            (item["id"], run["id"], item["id"], last),
         ).fetchone():
             raise Refused("filled")
         if was != "none" and target["parent"] != ROOT and not parent:
@@ -990,7 +991,7 @@ class Store:
             # Also what goes back to the trash is changed outside it, where a person would get it back.
             if was != "none" and (not live or not placed):
                 around = self.deleted(run, first, self.above(item))
-                if above and not lay or not all(row["before"] or row["mine"] for row in around):
+                if above and not lay or not all(row["before"] or row["mine"] or row["again"] for row in around):
                     raise Refused("gone")
                 self.relocate(change, stage, tree, item, names.check(nearest(folders, name), bool(item["folder"])))
             elif not same:
