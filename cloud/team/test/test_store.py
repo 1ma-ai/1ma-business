@@ -1609,9 +1609,13 @@ class Kill(Base):
         subprocess.run(["cp", "-a", self.folder / "start", self.folder / name], check=True)
 
     def seen(self, name):
-        """All of it: the tree, every version ever, the trash and the journal."""
+        """All of it: the tree, every version ever, the trash and the journal. No top folder stayed closed."""
         store = self.make(name)
         self.agree(store)
+        for row in store.list()["items"]:
+            for top in (store.files / row["name"], store.text / row["name"]):
+                if row["folder"] and top.exists():
+                    self.assertEqual(top.stat().st_mode & 0o777, 0o750, top)
         versions = {
             (path.parent.name if path.parent.name in self.known else "new", path.name): path.read_bytes()
             for path in store.versions.glob("*/*")
@@ -1628,10 +1632,7 @@ class Kill(Base):
 
     def starts(self, name, state):
         """The start after a kill dies as well, at each of its steps, each time from what the kill left. How many."""
-        db = sqlite3.connect(self.folder / name / "journal.sqlite")
-        cut = db.execute("SELECT 1 FROM pending").fetchone()
-        db.close()
-        step = 1
+        step, cut = 1, True
         while cut:
             again = f"{name}, start {step}"
             subprocess.run(["cp", "-a", self.folder / name, self.folder / again], check=True)

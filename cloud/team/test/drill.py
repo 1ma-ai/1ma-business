@@ -8,6 +8,7 @@ import grp
 import http.client
 import json
 import os
+import shutil
 import socket
 import sqlite3
 import subprocess
@@ -253,30 +254,59 @@ def killed():
     assert os.stat("/run/1ma-team").st_ino == place
 
 
-def room_to_undo(path, less):
-    """Where saving is refused, every way back still works. With less than half of the reserve only a delete does."""
-    since, aside = now(), {"path": path, "to": "Aside/deep/moved.bin"}
-    assert ask(ANNA, "PUT", "/file", b"x" * 3 * MB, path="Aside/y.bin") == {"code": "full"}
-    assert ask(ANNA, "POST", "/move", **aside) == {}
-    result = ask(ANNA, "POST", "/undo", since=since)
-    assert result["finished"] and not result["skipped"], result
-    assert (ROOT / "files" / path).exists() and "Aside" not in rows()
+def quota(limit):
+    subprocess.run(["xfs_quota", "-x", "-c", f"limit -p {limit} 1", "/mnt/drill"], check=True)
 
-    def restore():
+
+def to_the_last(limit):
+    """From a little above its mark each kind of change works until it is refused, and a delete still does then."""
+    filler = ROOT / "filler"
+    filler.mkdir()
+
+    def folder(number):
+        return ask(ANNA, "POST", "/folder", path=f"{limit} {number}")
+
+    def move(number):
+        [path] = [f"Moved/{name}/x.txt" for name in rows(path="Moved") if rows(path=f"Moved/{name}")]
+        return ask(ANNA, "POST", "/move", path=path, to=f"Moved/{limit} {number}/x.txt")
+
+    def restore(_):
         new, old = (row["version"] for row in ask(ANNA, "GET", "/versions", path="twice.txt")["versions"][:2])
         return ask(ANNA, "POST", "/restore", path="twice.txt", version=old, **{"from": new})
 
-    [key] = [row["item"] for row in ask(ANNA, "GET", "/trash")["items"] if row["name"] == "deleted.txt"]
-    assert "version" in restore()
-    assert ask(ANNA, "POST", "/untrash", item=key) == {"path": "deleted.txt"}
-    assert ask(ANNA, "DELETE", "/item", path="deleted.txt") == {}
-    limit = f"limit -p {less(os.statvfs(ROOT / 'files'))} 1"
-    subprocess.run(["xfs_quota", "-x", "-c", limit, "/mnt/drill"], check=True)
-    assert ask(ANNA, "POST", "/move", **aside) == {"code": "full"}
-    assert ask(ANNA, "POST", "/undo", run=str(result["run"])) == {"code": "full"}
-    assert restore() == {"code": "full"}
-    assert ask(ANNA, "POST", "/untrash", item=key) == {"code": "full"}
-    return ask(ANNA, "DELETE", "/item", path=path)
+    def untrash(_):
+        [key] = [row["item"] for row in ask(ANNA, "GET", "/trash")["items"] if row["name"] == "deleted.txt"]
+        answer = ask(ANNA, "POST", "/untrash", item=key)
+        return answer if "code" in answer else ask(ANNA, "DELETE", "/item", path=answer["path"])
+
+    def undo(_):
+        since = now()
+        assert ask(ANNA, "DELETE", "/item", path=f"{limit}.txt") == {}
+        return ask(ANNA, "POST", "/undo", since=since)
+
+    for act, share in ((folder, 1), (move, 0.5), (restore, 0.5), (untrash, 0.5), (undo, 0.5)):
+        left = os.statvfs(ROOT / "files")
+        if limit == "ihard":
+            quota(f"ihard={left.f_files - left.f_favail + int(100 * share) + 30}")  # a move announces 24
+        else:
+            used = (left.f_blocks - left.f_bavail) * left.f_frsize
+            quota(f"bhard={(used + int(50 * MB * share) + 5 * MB) // 1024}k")
+        if share < 1:
+            assert ask(ANNA, "PUT", "/file", b"x", path="no.txt") == {"code": "full"}
+        for number in range(30):
+            answer = act(number)
+            if "code" in answer:
+                break
+            assert not answer.get("skipped"), (limit, act.__name__, answer)
+            if limit == "ihard":
+                (filler / f"{act.__name__} {number}").touch()
+            else:
+                with open(filler / "bytes", "ab") as file:
+                    file.write(bytes(MB))
+        assert answer.get("code") == "full" and number, (limit, act.__name__, number, answer)
+        assert ask(ANNA, "DELETE", "/item", path=f"Spare/{limit} {act.__name__}") == {}
+        print("  ", limit, act.__name__, number, flush=True)
+    shutil.rmtree(filler)
 
 
 def limits():
@@ -291,7 +321,10 @@ def limits():
 
     first = ask(ANNA, "PUT", "/file", b"one", path="twice.txt")["version"]
     ask(ANNA, "PUT", "/file", b"two", path="twice.txt", **{"from": first})
-    ask(ANNA, "PUT", "/file", b"one", path="deleted.txt")
+    acts = ("folder", "move", "restore", "untrash", "undo")
+    spare = [f"Spare/{limit} {act}" for limit in ("bhard", "ihard") for act in acts]
+    for path in ("deleted.txt", "bhard.txt", "ihard.txt", "Moved/0/x.txt", *spare):
+        assert "version" in ask(ANNA, "PUT", "/file", b"one", path=path)
     ask(ANNA, "DELETE", "/item", path="deleted.txt")
 
     block = os.urandom(90 * MB)
@@ -307,7 +340,7 @@ def limits():
     for number in range(30):
         if ask(ANNA, "PUT", "/file", block[: 2 * MB], path=f"small {number}.bin") == {"code": "full"}:
             break
-    small = room_to_undo("small 0.bin", lambda left: f"bhard={(left.f_blocks - left.f_bavail) * left.f_frsize // 1024 + 20_000}k")
+    to_the_last("bhard")
     kept = len(list((ROOT / "versions").glob("*/*")))
     # The kernel's own answer past the reserve is one the service knows.
     past = run(
@@ -318,21 +351,20 @@ def limits():
     assert past.stdout.decode().strip() in ("ENOSPC", "EDQUOT"), past
     for number in range(len(saved)):
         assert ask(ANNA, "DELETE", "/item", path=f"big {number}.bin") == {}
-    assert small == {}, small
     assert len(list((ROOT / "versions").glob("*/*"))) == kept, "a delete removed a version"
 
     # The trash keeps its bytes; more room by size leaves the number of files as the limit.
-    subprocess.run(["xfs_quota", "-x", "-c", "limit -p bhard=1500m 1", "/mnt/drill"], check=True)
+    quota("bhard=1500m ihard=350")
     for number in range(300):
         answer = ask(ANNA, "PUT", "/file", b"x", path=f"many/{number}.txt")
         if "code" in answer:
             break
     assert answer == {"code": "full"} and number > 20, (answer, number)
     assert os.statvfs(ROOT / "files").f_favail >= 100
-    assert room_to_undo("many/0.txt", lambda left: f"ihard={left.f_files - left.f_favail + 45}") == {}
+    to_the_last("ihard")
     assert ask(ANNA, "DELETE", "/item", path="many") == {}
     assert "many" not in rows()
-    subprocess.run(["xfs_quota", "-x", "-c", "limit -p ihard=20000 1", "/mnt/drill"], check=True)
+    quota("ihard=20000")
     assert "version" in ask(ANNA, "PUT", "/file", b"x", path="again.txt")
 
 
