@@ -146,7 +146,7 @@ export function newLink(person: Person) {
 export const remove = ({ slug, name }: Person) =>
   ask({
     title: `Remove ${name}?`,
-    note: `Access ends now. Chats and files are erased in 30 days. In Telegram, remove ${name} with /people.`,
+    note: `Access ends now. Chats and files are erased in 30 days. Files in the company folder stay. In Telegram, remove ${name} with /people.`,
     text: "Remove",
     destructive: true,
     run: () => act("dialog", { verb: "remove", slug }),

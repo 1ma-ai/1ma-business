@@ -36,6 +36,12 @@ node --input-type=module -e '
 mkdir "$root/team"
 cp ../team/{install,refused.json,*.py,*.socket,*.service} "$root/team/"
 ../team/papers "$root/reader"
+# A person's 1ma builds this plugin where it runs, without npm: its sources, its packages
+# as the lockfile has them and, below, bb's four build tools.
+git -C ../.. archive HEAD plugins/1ma-team | tar -xf - -C "$root"
+pnpm --filter bb-plugin-1ma-team deploy --prod --ignore-scripts --config.inject-workspace-packages=true \
+  --config.node-linker=hoisted "$RUNNER_TEMP/plugin"
+mv "$RUNNER_TEMP/plugin/node_modules" "$root/plugins/1ma-team/"
 cp ../health/{*.mjs,*.json,*.service,*.timer} "$root/cloud/health/"
 cp ../proxy/{*.mjs,*.service,install} "$root/cloud/proxy/"
 if [[ -f ../worker/provider.json ]]; then
@@ -46,7 +52,8 @@ fi
 echo '{"name":"company-server","private":true}' > "$root/package.json"
 packages=("$server"/1ma-server-*.tgz)
 test "${#packages[@]}" = 1
-npm install --prefix "$root" --no-audit --no-fund --omit=dev --no-save "${packages[0]}"
+read -ra tools <<<"$PLUGIN_TOOLS"
+npm install --prefix "$root" --no-audit --no-fund --omit=dev --no-save "${packages[0]}" "${tools[@]}"
 node pack.mjs "$root" "$server/1ma-provenance.json" "${packages[0]}" "$version" "$checksum" "$out/opencode"
 cp "$root/manifest.json" "$out/"
 tar -C "$root" -cf - . | gzip -1 > "$out/company.tgz"
