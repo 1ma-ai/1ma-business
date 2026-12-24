@@ -185,7 +185,7 @@ It is an undo with a number of its own.
 Each file is brought to its state by the ordinary changes that are missing: its place, then its content,
 compared by SHA-256. What was in the trash lies there again with its old content and its old place, or,
 if its old folder is in the trash too, where it stood last; what lay in a deleted folder is then an entry
-of its own. Of two that had one name one gets it, a folder before a file; the other is named. An undo
+of its own. Of two that had one name only one can get it; the other is named. An undo
 ends only when everything is at its state or named in `skipped`, with the path the person knew:
 
 | Code      | Why it was left                                                                       |

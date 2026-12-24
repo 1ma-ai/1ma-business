@@ -820,16 +820,26 @@ class Undo(Base):
                 self.goes_on(store)
 
     def test_a_folder_and_a_file_that_had_one_name(self):
-        """The folder gets it, also when the file left it later."""
-        store = self.make()
-        self.save(store, "Plan/a.txt")
-        self.save(store, "x.txt", b"file")
-        since = self.now()
-        store.move(ANNA, "Plan", "Old")
-        store.move(MAX, "x.txt", "Plan")
-        store.move(ANNA, "Plan", "y.txt")
-        self.assertEqual(self.undo(store, since)["skipped"], [{"path": "Plan", "code": "taken"}])
-        self.assertEqual(on_disk(store), {"Plan": None, "Plan/a.txt": b"one", "y.txt": b"file"})
+        """One gets it, the other is named and stays where it is."""
+        ways = {
+            "nothing on it": {"Plan": None, "Plan/a.txt": b"one", "y.txt": b"file"},
+            "a third on it": {"Plan": b"file", "Old": None, "Old/a.txt": b"one"},
+        }
+        for way, stands in ways.items():
+            with self.subTest(way):
+                store = self.make(way.replace(" ", "-"))
+                self.save(store, "Plan/a.txt")
+                self.save(store, "x.txt", b"file")
+                self.save(store, "z.txt", b"third")
+                since = self.now()
+                store.move(ANNA, "Plan", "Old")
+                store.move(MAX, "x.txt", "Plan")
+                store.move(ANNA, "Plan", "y.txt")
+                if way == "a third on it":
+                    store.move(ANNA, "z.txt", "Plan")
+                self.assertEqual(self.undo(store, since)["skipped"], [{"path": "Plan", "code": "taken"}])
+                self.assertEqual(on_disk(store), stands | {"z.txt": b"third"})
+                self.goes_on(store)
 
     def test_a_folder_that_was_in_the_trash(self):
         store = self.make()
