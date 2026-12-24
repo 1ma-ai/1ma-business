@@ -113,3 +113,20 @@ it("refuses a worktree of a repository outside the project's folders", async () 
   await mkdir(other);
   expect(await inspectCheckout(outside, ".", signal, [other, join(temp, "gone")])).toBeNull();
 });
+
+it("reads a clone in the task's own storage, and no other task's", async () => {
+  const environment = join(temp, "env");
+  await mkdir(environment);
+  const [own, other] = ["thr_own", "thr_other"].map((id) => join(temp, "storage", id));
+  for (const storage of [own!, other!]) {
+    const clone = join(storage, "repo");
+    await mkdir(clone, { recursive: true });
+    execFileSync("git", ["init", "-q", "-b", "fix"], { cwd: clone });
+    execFileSync("git", ["remote", "add", "origin", origin], { cwd: clone });
+  }
+  expect(await inspectCheckout(environment, join(own!, "repo"), signal, [own!])).toEqual({
+    origin,
+    branch: "fix",
+  });
+  expect(await inspectCheckout(environment, join(other!, "repo"), signal, [own!])).toBeNull();
+});

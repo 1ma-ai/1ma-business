@@ -53,16 +53,22 @@ export function registerClaimTool(
       let checkoutRepo = projectRepo;
       const fromCheckout = project.gitRemoteUrl === null || checkout !== undefined;
       if (fromCheckout) {
+        const storage = await bb.sdk.threads
+          .storageLocation({ threadId: ctx.threadId, signal: ctx.signal })
+          .catch(() => null);
         const confirmed = environment?.path
           ? await inspect(
               environment.hostId,
               {
                 environmentPath: environment.path,
                 checkout: checkout ?? ".",
-                projectPaths: project.sources
-                  .filter((source) => source.hostId === environment.hostId)
-                  .map((source) => source.path)
-                  .slice(0, 32),
+                projectPaths: [
+                  ...project.sources
+                    .filter((source) => source.hostId === environment.hostId)
+                    .map((source) => source.path)
+                    .slice(0, 31),
+                  ...(storage?.hostId === environment.hostId ? [storage.storageRootPath] : []),
+                ],
               },
               ctx.signal,
             )
@@ -78,13 +84,13 @@ export function registerClaimTool(
       }
       if (
         !isWatchedRepo(current, projectRepo) ||
-        projectRepo !== ref.repo ||
+        !isWatchedRepo(current, ref.repo) ||
         checkoutRepo !== ref.repo
       ) {
         return refuse(
           fromCheckout
             ? strings.claimCheckoutMismatch(ref.repo)
-            : `This chat's project is not ${ref.repo}, a watched repository; nothing was claimed.`,
+            : `This chat's project is not ${ref.repo}, a watched repository; nothing was claimed. If you worked in a clone of ${ref.repo}, pass its folder as checkout.`,
         );
       }
       // The pass drops a claim made off the pull request's branch, and none comes from `main`.
@@ -93,7 +99,7 @@ export function registerClaimTool(
         await bb.sdk.threads.getPluginMetadata({ threadId: ctx.threadId, signal: ctx.signal }),
       );
       const settled = policy();
-      if (isExcludedRepo(settled, projectRepo) || !isWatchedRepo(settled, projectRepo))
+      if (!isWatchedRepo(settled, projectRepo) || !isWatchedRepo(settled, ref.repo))
         return refuse("The superagent's settings changed during the claim; nothing was claimed.");
       await marked(ctx.threadId, () =>
         bb.sdk.threads.updatePluginMetadata({

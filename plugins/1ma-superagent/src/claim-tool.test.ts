@@ -20,6 +20,7 @@ async function setup(
     settings?: Record<string, string>;
     fetch?: typeof fetch;
     branchName?: string | null;
+    storageHost?: string;
   } = {},
 ) {
   const metadata: Record<string, unknown> = {};
@@ -35,7 +36,7 @@ async function setup(
       expect(method).toBe("inspectCheckout");
       const { environmentPath, checkout } = input as { environmentPath: string; checkout: string };
       expect(environmentPath).toBe("/folder");
-      expect(input).toMatchObject({ projectPaths: ["/project"] });
+      expect(input).toMatchObject({ projectPaths: ["/project", "/storage/thr_1"] });
       if (checkout === ".")
         return rootRepo ? { origin: "https://github.com/example/app", branch: "feat-a" } : null;
       if (checkout === "detached")
@@ -66,6 +67,10 @@ async function setup(
       },
       threads: {
         get: async () => makeThreadResponse({ id: "thr_1", environmentId: "env_1" }),
+        storageLocation: async ({ threadId }) => ({
+          hostId: extra.storageHost ?? "host_folder",
+          storageRootPath: `/storage/${threadId}`,
+        }),
         getPluginMetadata: async () => {
           await reading.during();
           return metadata;
@@ -212,6 +217,45 @@ describe("sa_claim_pr", () => {
       { threadId: "thr_1", projectId: "proj_app" },
     );
     expect(result).toMatchObject({ isError: true });
+    expect(metadata).toEqual({});
+    await harness.lifecycle.dispose();
+  });
+
+  it("claims a PR of a second watched repository from a clone in the task's own storage", async () => {
+    const { harness, metadata } = await setup("https://github.com/example/app.git");
+    await harness.behavior.callAgentTool(
+      CLAIM_TOOL,
+      { url: "https://github.com/example/site/pull/7", checkout: "site" },
+      { threadId: "thr_1", projectId: "proj_app" },
+    );
+    expect(metadata.claims).toEqual([
+      {
+        repo: "example/site",
+        number: 7,
+        branch: "feat-b",
+        checkoutConfirmed: true,
+        claimedAt: expect.any(Number),
+      },
+    ]);
+    await harness.lifecycle.dispose();
+  });
+
+  it.each([
+    ["https://github.com/example/app.git", "site", undefined, "checkout"],
+    ["https://github.com/example/app.git", "site", "app", "watched repository"],
+    ["https://github.com/example/app.git", "other", "other", "watched repository"],
+    ["https://github.com/example/app.git", "private", "private", "watched repository"],
+    ["https://github.com/example/other.git", "site", "site", "watched repository"],
+    ["https://github.com/example/private.git", "site", "site", "excluded"],
+  ])("project %s, PR of %s, checkout %s: refused", async (remote, repo, checkout, problem) => {
+    const { harness, metadata } = await setup(remote);
+    const result = await harness.behavior.callAgentTool(
+      CLAIM_TOOL,
+      { url: `https://github.com/example/${repo}/pull/7`, ...(checkout ? { checkout } : {}) },
+      { threadId: "thr_1", projectId: "proj_app" },
+    );
+    expect(result).toMatchObject({ isError: true });
+    expect(JSON.stringify(result)).toContain(problem);
     expect(metadata).toEqual({});
     await harness.lifecycle.dispose();
   });

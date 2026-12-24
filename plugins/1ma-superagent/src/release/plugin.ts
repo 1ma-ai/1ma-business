@@ -6,6 +6,7 @@ import { z } from "zod";
 import { strings } from "../../strings.js";
 import { readClaims, checkClaim } from "../claims.js";
 import { repoFromRemoteUrl } from "../github/names.js";
+import { type ProjectChoice, projectOf } from "./project.js";
 import type { GitHubGate } from "../github/gate.js";
 import { GitHubError, type GitHubReader, type LandingReads } from "../github/reader.js";
 import type { Executor, ServerId, ThreadMetadataRow } from "../observation.js";
@@ -127,14 +128,8 @@ export function registerRelease(
     if (!result) throw Error("server_offline");
     return result;
   };
-  const projectFor = async (hostId: string, repoPath: string, repo: string) => {
-    const projects = await bb.sdk.projects.list({ signal });
-    const project =
-      projects.find((p) => p.sources.some((s) => s.hostId === hostId && s.path === repoPath)) ??
-      projects.find((p) => repoFromRemoteUrl(p.gitRemoteUrl) === repo) ??
-      projects.find((p) =>
-        p.sources.some((s) => s.hostId === hostId && repoPath.startsWith(s.path + "/")),
-      );
+  const projectFor = async (hostId: string, target: ProjectChoice) => {
+    const project = projectOf(await bb.sdk.projects.list({ signal }), hostId, target);
     if (!project) throw Error("review_project_missing");
     return project;
   };
@@ -201,9 +196,13 @@ export function registerRelease(
         },
         await machine(),
       ),
-    spawn: async (row, _target, path, model) => {
+    spawn: async (row, target, path, model) => {
       const { hostId } = await machine();
-      const project = await projectFor(hostId, row.repo_path, row.repo);
+      const project = await projectFor(hostId, {
+        projectId: target.projectId,
+        repo: row.repo,
+        repoPath: row.repo_path,
+      });
       if (!control()) throw Error("review_disabled");
       const thread = await bb.sdk.threads.spawn({
         projectId: project.id,
@@ -316,7 +315,7 @@ export function registerRelease(
       spawnHelper: async (target, request) => {
         if (!control()) throw Error("release_disabled");
         const { hostId } = await machine();
-        const project = await projectFor(hostId, target.repoPath, target.repo);
+        const project = await projectFor(hostId, target);
         const model = reviews.helperModel(target);
         if (!model) throw Error("helper_models_unavailable");
         const thread = await bb.sdk.threads.spawn({
@@ -328,7 +327,13 @@ export function registerRelease(
             workspace: { type: "managed-worktree", baseBranch: { kind: "default" } },
           },
           title: strings.helperTitle(request.repo, request.pr),
-          prompt: strings.helperPrompt(request.repo, request.pr, request.head, request.findings),
+          prompt: strings.helperPrompt(
+            request.repo,
+            request.pr,
+            request.head,
+            request.findings,
+            target.projectId !== undefined,
+          ),
           pluginMetadata: { helper: { repo: request.repo, pr: request.pr, head: request.head } },
         });
         return thread.id;
@@ -368,7 +373,7 @@ export function registerRelease(
     spawn: async ({ target, stopKey, token, model, title, prompt }) => {
       if (!control()) throw Error("release_disabled");
       const { hostId } = await machine();
-      const project = await projectFor(hostId, target.repoPath, target.repo);
+      const project = await projectFor(hostId, target);
       const thread = await bb.sdk.threads.spawn({
         projectId: project.id,
         ...model,
