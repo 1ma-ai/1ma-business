@@ -136,6 +136,41 @@ describe("local executor", () => {
     expect(harness.callsTo("threads.stop")).toEqual([]);
   });
 
+  it.each([
+    ["active", [], [], true],
+    ["idle", ["pending"], [], true],
+    ["idle", ["resolved"], [], false],
+    ["error", [], [{ payload: { kind: "retry" }, state: "waiting", waitingOn: null }], true],
+    ["idle", [], [{ payload: { kind: "inline" }, state: "waiting", waitingOn: null }], false],
+    [
+      "error",
+      [],
+      [{ payload: { kind: "retry" }, state: "waiting", waitingOn: { kind: "superseded" } }],
+      false,
+    ],
+    [
+      "error",
+      [],
+      [{ payload: { kind: "retry" }, state: "failed_exhausted", waitingOn: null }],
+      false,
+    ],
+  ])("reads what a chat does (%s, questions %j, queue %j)", async (status, asked, queued, busy) => {
+    const { sdk } = createFakeSdk({
+      pluginId: "1ma-superagent",
+      overrides: {
+        threads: {
+          get: async () =>
+            makeThreadResponse({ id: "thr_a", status: status as "active", updatedAt: 7 }),
+          interactions: { list: async () => asked.map((state) => ({ status: state })) as never },
+          queuedMessages: { list: async () => queued as never },
+        },
+      },
+    });
+    expect(
+      await createLocalExecutor(sdk, "mac").taskActivity("thr_a", new AbortController().signal),
+    ).toEqual({ busy, lastActiveAt: 7 });
+  });
+
   it("reads one chat's status with a single-chat read", async () => {
     const { sdk, harness } = createFakeSdk({
       pluginId: "1ma-superagent",

@@ -61,6 +61,7 @@ export function fakeExecutor(
     taskOutcome: async () => null,
     queuedWaits: async () => [],
     threadStatus: unused("threadStatus"),
+    taskActivity: unused("taskActivity"),
     ...overrides,
   };
 }
