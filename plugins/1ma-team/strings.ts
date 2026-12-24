@@ -1,4 +1,5 @@
 import type { Undone } from "./src/commands.js";
+import { CLI_ROWS_MAX } from "./src/limits.js";
 
 /** Every text of the plugin. The page's texts are approved with the mockup; change none alone. */
 export const strings = {
@@ -71,13 +72,15 @@ export const agent = {
   put: "Save a file to the company folder; everyone in the company sees it",
   rm: "Move a file or folder of the company folder to its trash",
   mv: "Rename or move a file or folder of the company folder; missing folders are made",
-  undo: "Take back what this person and their agents changed in the company folder since a moment, in every chat",
+  undo: "Take back what this person and their agents changed in the company folder since a moment, in every chat, or one earlier undo",
   path: "Path in the company folder, with or without /company/ in front",
   copy: "The file to save",
   from: "The version `1ma files get` printed; needed to replace a file",
   newPath: "The whole new path, with the new name at its end",
   fromSeen: "The version `1ma files get` printed; then only that version is moved",
   since: "The moment with its time zone, such as 2026-12-24T10:00:00Z; at most 30 days ago",
+  run: "The number of an earlier undo, from its answer: takes back that undo and nothing else",
+  page: "The part of the list of what was not taken back",
   noFolder: "This command needs a current folder.",
   got: (name: string, version: string) => `Copied to ${name}\nVersion ${version}`,
   put_: (path: string, version: string) => `Saved to /company/${path}\nVersion ${version}`,
@@ -86,19 +89,31 @@ export const agent = {
   notMoved: (path: string) =>
     `/company/${path} was changed since that version. Nothing was moved. Get it again and look at it first.`,
   noTime: "Give a moment of the last 30 days with its time zone, such as 2026-12-24T10:00:00Z.",
-  unfinished: (why: string, left: number, since: string) =>
-    `${why}\nThe undo is not finished: ${left} files and folders are left. ` +
-    `Run the same command again: 1ma files undo --since ${since}`,
-  undone: ({ time, undone, skipped }: Undone, finished: string) =>
-    undone + skipped.length === 0
-      ? "Nothing was changed since then."
-      : [
-          `Files and folders that are as they were: ${undone}`,
-          `Not taken back: ${skipped.length}`,
-          ...skipped.map(({ path, code }) => `/company/${path}: ${SKIPPED[code] ?? refusal(code)}`),
-          `To take this undo back: 1ma files undo --since ${time}`,
-          `To undo only what is changed from now on: 1ma files undo --since ${finished}`,
-        ].join("\n"),
+  noRun: "This person has no finished undo with this number in the last 30 days.",
+  /** `left` is not known when an answer was lost. */
+  unfinished: (why: string, left: number | undefined, command: string) =>
+    `${why}\n` +
+    (left === undefined
+      ? "A part of the undo may be done. "
+      : `The undo is not finished: ${left} files and folders are left. `) +
+    `Run the same command again: ${command}`,
+  undone: ({ run, finished, undone, skipped }: Undone, command: string, page: number) => {
+    const later = `To undo only what is changed from now on: 1ma files undo --since ${finished}`;
+    if (undone + skipped.length === 0) return `Nothing was changed since then.\n${later}`;
+    const end = page * CLI_ROWS_MAX;
+    return [
+      `Files and folders that are as they were: ${undone}`,
+      `Not taken back: ${skipped.length}`,
+      `To take this undo back: 1ma files undo --run ${run}`,
+      later,
+      ...skipped
+        .slice(end - CLI_ROWS_MAX, end)
+        .map(({ path, code }) => `/company/${path}: ${SKIPPED[code] ?? refusal(code)}`),
+      ...(skipped.length > end
+        ? [`${skipped.length - end} more are not shown: ${command} --page ${page + 1}`]
+        : []),
+    ].join("\n");
+  },
   inTheWay: (name: string) => `${name} exists here already. Move it away or rename it first.`,
   noCopy: (name: string) => `There is no file ${name} here.`,
   missing: (path: string) => `There is no /company/${path}.`,

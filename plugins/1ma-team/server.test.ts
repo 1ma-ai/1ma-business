@@ -252,7 +252,7 @@ describe("the agents' way back", () => {
   });
 
   const since = "2026-12-24T10:00:00Z";
-  const result = { time: "T1", finished: null, left: 300, undone: 200, skipped: [] };
+  const result = { run: 7, finished: null, left: 300, undone: 200, skipped: [] };
 
   it("asks until the undo is finished and prints everything that was skipped", async () => {
     const skipped = ["changed", "gone", "taken", "filled", "missing", "name"].map((code) => ({
@@ -268,14 +268,14 @@ describe("the agents' way back", () => {
     expect(said(done).split("\n")).toEqual([
       "Files and folders that are as they were: 494",
       "Not taken back: 6",
+      "To take this undo back: 1ma files undo --run 7",
+      "To undo only what is changed from now on: 1ma files undo --since T2",
       "/company/changed.md: somebody else or another chat has changed it, or something in it, since",
       "/company/gone.md: its folder was deleted by somebody else or later",
       "/company/taken.md: another file or folder has its name now",
       "/company/filled.md: there is still something in it",
       "/company/missing.md: not open to this person, or gone",
       "/company/name.md: This name can't be used.",
-      "To take this undo back: 1ma files undo --since T1",
-      "To undo only what is changed from now on: 1ma files undo --since T2",
     ]);
     expect(asked.map((one) => one.call)).toEqual(Array(3).fill("POST /undo"));
     expect(new Set(asked.map((one) => JSON.stringify(one.query))).size).toBe(1);
@@ -292,13 +292,57 @@ describe("the agents' way back", () => {
     );
   });
 
-  it("needs a moment, and says when there is nothing to take back", async () => {
+  it("says so when the first call already made a part", async () => {
+    const again = `Run the same command again: 1ma files undo --since ${since}`;
+    answer = () => ({ status: 409, json: { code: "full", left: 3 } });
+    expect(said(await run("undo", "--since", since))).toContain(
+      `${refusal("full")}\nThe undo is not finished: 3 files and folders are left. ${again}`,
+    );
+    // Its answer is lost: how much is left is not known.
+    answer = () => ({ json: result, cut: true });
+    expect(said(await run("undo", "--since", since))).toContain(
+      `${refusal("unavailable")}\nA part of the undo may be done. ${again}`,
+    );
+    // Refused before anything was done.
+    answer = refused("full");
+    expect(said(await run("undo", "--since", since))).not.toContain("Run the same command");
+  });
+
+  it("prints a long list in parts, each path once", async () => {
+    const skipped = Array.from({ length: 1000 }, (_, at) => ({ path: `${at}.md`, code: "gone" }));
+    answer = () => ({ json: { ...result, finished: "T2", left: 0, skipped } });
+    const seen: string[] = [];
+    let args: string[] | undefined = ["--run", "6"];
+    while (args) {
+      const lines = said(await run("undo", ...args)).split("\n");
+      expect(lines.length).toBeLessThanOrEqual(205);
+      expect(lines[1]).toBe("Not taken back: 1000");
+      expect(lines[2]).toBe("To take this undo back: 1ma files undo --run 7");
+      seen.push(...lines.filter((line) => line.startsWith("/company/")));
+      const next = /^(\d+) more are not shown: 1ma files undo (.+)$/.exec(lines.at(-1)!);
+      if (next) expect(Number(next[1])).toBe(1000 - seen.length);
+      args = next?.[2]!.split(" ");
+    }
+    expect(asked).toHaveLength(5);
+    expect(asked[0]!.query).toMatchObject({ run: "6" });
+    expect(seen.map((line) => line.split(":")[0])).toEqual(
+      skipped.map((one) => `/company/${one.path}`),
+    );
+  });
+
+  it("needs a moment or a number, and says when there is nothing to take back", async () => {
     expect((await run("undo")).exitCode).not.toBe(0);
+    expect((await run("undo", "--since", since, "--run", "7")).exitCode).not.toBe(0);
     expect(asked).toEqual([]);
     answer = refused("time");
     expect(said(await run("undo", "--since", "10:00"))).toContain("with its time zone");
-    answer = () => ({ json: { ...result, finished: "T1", left: 0, undone: 0 } });
-    expect(said(await run("undo", "--since", since))).toBe("Nothing was changed since then.");
+    answer = refused("run");
+    expect(said(await run("undo", "--run", "8"))).toContain("no finished undo with this number");
+    answer = () => ({ json: { ...result, finished: "T2", left: 0, undone: 0 } });
+    expect(said(await run("undo", "--since", since))).toBe(
+      "Nothing was changed since then.\n" +
+        "To undo only what is changed from now on: 1ma files undo --since T2",
+    );
   });
 
   it("is in the agents' instruction", () => {
