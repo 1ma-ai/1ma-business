@@ -47,7 +47,7 @@ export class Watcher {
     this.pending.delete(company);
     const current = c.get(company);
     if (current.generation !== generation || current.state !== "active") return;
-    c.transaction(() => this.record(order, sample));
+    return c.transaction(() => this.record(order, sample));
   }
 
   open(company, checks) {
@@ -96,5 +96,6 @@ export class Watcher {
       latest,
       opened,
     );
+    return misses;
   }
 }

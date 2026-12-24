@@ -140,6 +140,7 @@ const row = z.object({
     "deleted",
     "rejected",
     "failed",
+    "gone",
   ]),
   removeAt: z.int().positive().optional(),
   vm: z.enum(["unknown", "running", "off", "starting", "stopping"]).optional(),

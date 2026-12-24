@@ -66,6 +66,11 @@ test("credentials survive in private orders, never in hosting data, status, audi
   c.now = () => Date.now() + 8 * 86400000;
   fake.storageFailure = JSON.stringify(first);
   await c.tick();
+  c.now = () => Date.now() + 8 * 86400000 + 60000;
+  await c.tick();
+  // The storage does not keep the server.
+  assert.equal(fake.servers.length, 1);
+  await c.tick();
   assert.equal(c.get("lipa").state, "removing");
   assert.ok(logs.length);
   const text = JSON.stringify([
@@ -99,12 +104,14 @@ test("power restore keeps the repository, final removal checks its generation an
   account.home_directory = "unrelated";
   t.mock.method(console, "error", () => {});
   await c.tick();
-  assert.equal(fake.accounts.size, 1);
-  assert.deepEqual(removed, []);
-  account.home_directory = name;
-  await c.tick();
   c.now = () => Date.now() + 8 * 86400000 + 60000;
   await c.tick();
+  await c.tick();
+  assert.equal(fake.servers.length, 0);
+  assert.equal(fake.accounts.size, 1);
+  assert.deepEqual(removed, []);
+  assert.equal(c.get("lipa").state, "removing");
+  account.home_directory = name;
   await c.tick();
   assert.equal(fake.accounts.size, 0);
   assert.equal(removed.length, 1);

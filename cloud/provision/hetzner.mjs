@@ -69,9 +69,10 @@ export class Hetzner {
     for (const name of [generation, "*." + generation]) {
       const path = base + "/" + name + "/A";
       const { rrset } = await this.call(path);
-      if (rrset && (rrset.records.length !== 1 || rrset.records[0].value !== ip))
-        throw Error("Unexpected DNS target");
-      if (!!rrset === create) continue;
+      const targets = rrset?.records.map((record) => record.value) ?? [];
+      if (create && targets.some((target) => target !== ip)) throw Error("Unexpected DNS target");
+      // Each name is judged by itself: one that points elsewhere now is not deleted.
+      if (targets.includes(ip) === create) continue;
       const { action } = create
         ? await this.call(base, { name, type: "A", ttl, records: [{ value: ip }] })
         : await this.call(path, undefined, "DELETE");

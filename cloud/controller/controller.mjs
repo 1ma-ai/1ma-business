@@ -120,7 +120,14 @@ export class Controller {
     }
   }
   async watch() {
-    await Promise.all(this.fleet().map((order) => this.watcher.read(order)));
+    await Promise.all(
+      this.fleet().map(async (order) => {
+        const misses = await this.watcher.read(order);
+        // Whether a server that does not answer is still there.
+        if (order.state === "failed" || (misses >= 3 && !this.busy.has(order.company)))
+          await this.reconcile(order);
+      }),
+    );
   }
   transaction(run) {
     this.db.exec("BEGIN IMMEDIATE");
@@ -419,12 +426,17 @@ export class Controller {
     if (op === "create") return this.create({ company, ...input });
     if (!["delete", "restore"].includes(op)) return this.remote(order, input);
     if (this.busy.has(company)) return status(order, "busy");
-    if (op === "delete" && ["active", "failed"].includes(order.state)) {
+    if (op === "delete" && ["active", "failed", "gone"].includes(order.state)) {
       this.sessions.get(order.generation)?.close();
       this.sessions.delete(order.generation);
       this.watcher.pending.delete(company);
-      order.beforeStop = order.state;
-      order.state = "stopping";
+      if (order.state === "gone") {
+        order.state = "off";
+        order.removeAt = this.now() + week;
+      } else {
+        order.beforeStop = order.state;
+        order.state = "stopping";
+      }
       this.notify(order, "server.deleting");
       await this.advance(order);
     } else if (op === "restore" && ["stopping", "off"].includes(order.state)) {
@@ -525,6 +537,40 @@ export class Controller {
     delete order.backup;
     this.save(order);
   }
+  startRemoval(order) {
+    if (order.state === "removing") return;
+    order.state = "removing";
+    delete order.namesUntil;
+    this.notify(order, "server.removing");
+  }
+  // No server has the label of this order. It is gone only if none has its number either.
+  async missing({ company, state, vm, removeAt, namesUntil }) {
+    const ending = ["off", "removing"].includes(state);
+    if (state === "off" && namesUntil !== undefined && this.now() < removeAt) return;
+    if (await this.hosting.exists({ vm })) throw Error();
+    await this.removeNames(this.get(company));
+    const order = this.get(company);
+    if (order.state !== state || this.busy.has(company)) return;
+    if (!ending) {
+      order.state = "gone";
+      delete order.namesUntil;
+      delete order.restoreRequested;
+      delete order.phone;
+      this.notify(order, "server.missing");
+      return;
+    }
+    if (this.now() < removeAt) return;
+    this.startRemoval(order);
+    await this.removeBackup(order);
+    order.state = "deleted";
+    delete order.pairCode;
+    delete order.username;
+    delete order.phone;
+    this.transaction(() => {
+      this.db.prepare("UPDATE tokens SET token=NULL WHERE orderId=?").run(order.requestId);
+      this.save(order);
+    });
+  }
   async advance(order) {
     if (this.inFlight.has(order.requestId)) return;
     this.inFlight.add(order.requestId);
@@ -547,27 +593,8 @@ export class Controller {
           this.accept(order, vm);
         return;
       }
-      const removing = order.state === "removing";
-      if (
-        !vm &&
-        (removing || order.namesUntil === undefined) &&
-        !(await this.hosting.exists(order))
-      ) {
-        await this.removeNames(order);
-        if (removing) {
-          await this.removeBackup(order);
-          order.state = "deleted";
-          delete order.pairCode;
-          delete order.username;
-          delete order.phone;
-          this.transaction(() => {
-            this.db.prepare("UPDATE tokens SET token=NULL WHERE orderId=?").run(order.requestId);
-            this.save(order);
-          });
-          return;
-        }
-      }
-      if (!vm || vm.id !== order.vm || vm.ip !== order.ip) throw Error();
+      if (!vm) return await this.missing(order);
+      if (vm.id !== order.vm || vm.ip !== order.ip) throw Error();
       if (this.get(order.company).state !== order.state) return;
       switch (order.state) {
         case "installing": {
@@ -637,12 +664,7 @@ export class Controller {
         case "off":
           if (this.now() < order.removeAt) return;
           if (vm.status !== "off") throw Error();
-          if (!removing) {
-            order.state = "removing";
-            delete order.namesUntil;
-            this.notify(order, "server.removing");
-          }
-          await this.removeBackup(order);
+          this.startRemoval(order);
           await this.removeNames(order);
           if (this.now() < order.namesUntil) return;
           await this.hosting.remove(order);
@@ -661,17 +683,20 @@ export class Controller {
   async tick() {
     await Promise.all(
       this.fleet().map(async (order) => {
-        if (order.state === "failed") return;
+        if (["failed", "gone"].includes(order.state)) return;
         if (order.state === "active") {
           if (order.pollAt <= this.now()) await this.remote(order, { op: "enrollment" });
           return;
         }
-        try {
-          await this.advance(order);
-        } catch {
-          console.error("Company reconciliation failed");
-        }
+        await this.reconcile(order);
       }),
     );
+  }
+  async reconcile(order) {
+    try {
+      await this.advance(order);
+    } catch {
+      console.error("Company reconciliation failed");
+    }
   }
 }
