@@ -206,15 +206,13 @@ it("says that nobody knows whether the link arrived when its answer was lost", a
       async () => Promise.reject(Error("SENTINEL")),
       async () => new Response("  "),
       async () => new Response("{}"),
+      async () => new Response("{}", { status: 403 }),
     ];
     for (const answer of lost) {
       send.mockImplementation(answer);
       for (const text of await both("admin_link")) expect(text).toContain(strings.reasons.unknown);
       for (const text of await both("resume")) expect(text).toContain(strings.unavailable);
     }
-    // The controller took nothing.
-    send.mockImplementation(async () => new Response("{}", { status: 403 }));
-    for (const text of await both("admin_link")) expect(text).toContain(strings.unavailable);
     send.mockImplementation(async () =>
       Response.json({
         company: "lipa",

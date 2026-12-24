@@ -330,11 +330,9 @@ export default function plugin(bb: BbPluginApi) {
         payload = { op: "add_token", token: take(bb.storage.experimental_directory(), ticket) };
       } else payload = { op, ...operations[op].parse(input) };
       const { url, token } = await settings.get();
-      const send: typeof fetch = async (...request) => {
+      const send: typeof fetch = (...request) => {
         unclear = op === "admin_link";
-        const response = await fetch(...request);
-        unclear &&= response.ok;
-        return response;
+        return fetch(...request);
       };
       const data = await query(
         { url, token },
