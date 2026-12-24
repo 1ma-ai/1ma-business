@@ -225,7 +225,8 @@ const silent = new Set(
 // What a part has or has not: it counts that it is there, not what it is.
 const states = /^(disabled|readOnly|description|error|control)$/;
 // Every look a tag of a ready part can have. A choice of two gives both; so does a state
-// that comes and goes. A value that cannot be read is a look that no sample can have.
+// that comes and goes. A value that cannot be read, and so any spread, is a look that no
+// sample can have.
 const unread = "{...}";
 function looksOf(tag) {
   const props = tag.attributes.properties
@@ -233,7 +234,7 @@ function looksOf(tag) {
     .map((one) => [one.name.getText(), one.initializer?.expression ?? one.initializer])
     .filter(([name]) => !silent.has(`${tag.tagName.getText()}.${name}`))
     .toSorted(([a], [b]) => (a < b ? -1 : 1));
-  let all = [""];
+  let all = [tag.attributes.properties.some(ts.isJsxSpreadAttribute) ? ` ${unread}` : ""];
   const also = (choices) =>
     (all = all.flatMap((look) => choices.map((one) => (one ? `${look} ${one}` : look))));
   const there = (value) =>
@@ -463,4 +464,12 @@ test("every ready part of the pages is among the samples, in the same variants a
   assert.deepEqual(more("readOnly\n", "readOnly\n          disabled\n"), [
     "Input disabled readOnly",
   ]);
+  // Nobody can read what a spread brings, so a sample has none on a ready part.
+  for (const [from, to] of [
+    ["<SettingsList>", "<SettingsList {...options}>"],
+    ['className="w-full" disabled>', 'className="w-full" disabled {...extra}>'],
+  ]) {
+    assert.ok(samples.includes(from), from);
+    assert.throws(() => missing(sources, samples.replaceAll(from, to)), /a sample shows one look/);
+  }
 });
