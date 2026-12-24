@@ -111,6 +111,7 @@ export const agent = {
     const later = `To undo what was changed after this undo ended: ${command("undo", "--since", String(finished))}`;
     if (!page && undone + skipped.length === 0) return `Nothing was changed since then.\n${later}`;
     const end = (page ?? 1) * CLI_ROWS_MAX;
+    const more = command("undo", "--skipped", run, "--page", (page ?? 1) + 1);
     return [
       ...(left ? [agent.left(left)] : []),
       `Files and folders that are as they were: ${undone}`,
@@ -120,11 +121,7 @@ export const agent = {
       ...skipped
         .slice(end - CLI_ROWS_MAX, end)
         .map(({ path, code }) => `/company/${path}: ${SKIPPED[code] ?? refusal(code)}`),
-      ...(skipped.length > end
-        ? [
-            `${skipped.length - end} more are not shown: ${command("undo", "--skipped", run, "--page", (page ?? 1) + 1)}`,
-          ]
-        : []),
+      ...(skipped.length > end ? [`${skipped.length - end} more are not shown: ${more}`] : []),
     ].join("\n");
   },
   inTheWay: (name: string) => `${name} exists here already. Move it away or rename it first.`,

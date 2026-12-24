@@ -17,6 +17,7 @@ export interface Undone {
 
 const target = { name: "path", description: agent.path, required: true } as const;
 const COUNTED = { min: 1, max: Number.MAX_SAFE_INTEGER } as const;
+const NUMBER = { type: "integer", placeholder: "number", ...COUNTED } as const;
 const inside = (given: string) => given.replace(/^\/company\//, "");
 
 function here(ctx: PluginCliContext, name: string) {
@@ -141,14 +142,9 @@ export const filesCommands = (service: Service) =>
         summary: agent.undo,
         options: {
           since: { type: "string", description: agent.since },
-          run: { type: "integer", description: agent.run, placeholder: "number", ...COUNTED },
-          skipped: {
-            type: "integer",
-            description: agent.skipped,
-            placeholder: "number",
-            ...COUNTED,
-          },
-          page: { type: "integer", description: agent.page, placeholder: "number", ...COUNTED },
+          run: { ...NUMBER, description: agent.run },
+          skipped: { ...NUMBER, description: agent.skipped },
+          page: { ...NUMBER, description: agent.page },
         },
         constraints: [
           { kind: "exactly-one", options: ["since", "run", "skipped"] },
@@ -156,13 +152,11 @@ export const filesCommands = (service: Service) =>
         ],
         async run({ options: { since, run, skipped, page } }, ctx) {
           if (skipped) {
-            const shown = await told(
-              service.ask<Undone>("GET", "/undo", { run: skipped.toString() }),
-              { run: agent.noUndo },
-            );
+            const list = service.ask<Undone>("GET", "/undo", { run: skipped.toString() });
+            const shown = await told(list, { run: agent.noUndo });
             return { exitCode: 0, stdout: agent.undone(shown, page ?? 1) };
           }
-          const given = run ? ["--run", run] : ["--since", since!];
+          const again = command("undo", ...(run ? ["--run", run] : ["--since", since!]));
           const query = { since, run: run?.toString(), op: operation(), chat: ctx.threadId };
           let done: Undone | undefined;
           // Each call makes a stretch of the changes; the same call goes on with the rest.
@@ -176,9 +170,7 @@ export const filesCommands = (service: Service) =>
               const lost = code === "unavailable";
               const left = lost ? undefined : ((facts.left as number | undefined) ?? done?.left);
               throw new PluginCliError(
-                lost || left !== undefined
-                  ? agent.unfinished(why, left, command("undo", ...given))
-                  : why,
+                lost || left !== undefined ? agent.unfinished(why, left, again) : why,
                 { code },
               );
             }
