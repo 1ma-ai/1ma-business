@@ -6,7 +6,7 @@ import { isIPv4 } from "node:net";
 const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
 const write = (name, body, mode) =>
   `base64 -d <<< ${gzipSync(body).toString("base64")} | gzip -d > ${name}\nchmod ${mode} ${name}`;
-// Every file of the first boot: its source, its name on the server and its mode.
+// Every file of the first boot: its text, its name on the server and its mode.
 const files = [
   ["../bundle/install.sh", "install.sh", 644],
   ["bootstrap", "bootstrap", 755],
@@ -18,10 +18,10 @@ const files = [
   ["company.service", "company.service", 644],
   ["operations.mjs", "operations.mjs", 644],
   ["vm.mjs", "vm.mjs", 644],
-];
+].map(([source, ...place]) => [read(source), ...place]);
 // A build carries the same digest. A server is ordered only when both are equal.
 export const firstBoot = createHash("sha256")
-  .update(JSON.stringify(["init.mjs", ...files.map(([source]) => source)].map(read)))
+  .update(JSON.stringify([read("init.mjs"), ...files.map(([text]) => text)]))
   .digest("hex");
 
 export function cloudInit(
@@ -71,7 +71,7 @@ useradd --system --user-group --home-dir /var/lib/cloud-operator --no-create-hom
 install -d -m 0755 /var/lib/cloud-operator/.ssh /opt/company
 cd /opt/company
 ${write("pins", pins, 644)}
-${files.map(([source, name, mode]) => write(name, read(source), mode)).join("\n")}
+${files.map(([text, name, mode]) => write(name, text, mode)).join("\n")}
 ln -s service/node_modules node_modules
 echo 'cloud-operator ALL=(root) NOPASSWD: /opt/company/bootstrap "", /opt/company/release "", /opt/company/service/bin/node /opt/company/vm.mjs'  >/etc/sudoers.d/company
 chmod 440 /etc/sudoers.d/company

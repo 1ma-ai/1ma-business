@@ -1,5 +1,15 @@
 import assert from "node:assert/strict";
-import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  appendFileSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -137,4 +147,36 @@ test("the digest of the first boot covers every file that the script carries, an
     assert.equal(differs, carried.includes(file) || file === "provision/init.mjs", file);
   }
   assert.ok(carried.includes("bundle/install.sh") && carried.includes("provision/vm.mjs"));
+});
+test("a server gets the files that the digest was made of, also when they change later", async (t) => {
+  const from = new URL("..", import.meta.url).pathname;
+  const dir = mkdtempSync(join(tmpdir(), "first-boot-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  cpSync(join(from, "provision"), join(dir, "provision"), { recursive: true });
+  mkdirSync(join(dir, "bundle"));
+  cpSync(join(from, "bundle/install.sh"), join(dir, "bundle/install.sh"));
+  const loaded = await import(pathToFileURL(join(dir, "provision/init.mjs")));
+  assert.equal(loaded.firstBoot, firstBoot);
+  appendFileSync(join(dir, "provision/bootstrap"), "\n");
+  assert.equal(loaded.cloudInit(config, order), cloudInit(config, order));
+});
+test("a server is ready when the page is there, and by no other answer", (t) => {
+  const source = readFileSync(new URL("bootstrap", import.meta.url), "utf8");
+  const [ready] = /^ready\(\) \{[^]*?^\}/mu.exec(source);
+  const dir = mkdtempSync(join(tmpdir(), "ready-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const [name, text] of [
+    ["systemctl", "true"],
+    ["curl", "printf $CODE"],
+  ])
+    writeFileSync(join(dir, name), "#!/bin/bash\n" + text + "\n", { mode: 0o700 });
+  for (const [CODE, status] of [
+    ["200", 0],
+    ["204", 1],
+    ["302", 1],
+    ["500", 1],
+  ]) {
+    const env = { CODE, PATH: dir + ":/usr/bin:/bin" };
+    assert.equal(spawnSync("bash", ["-euc", ready + "\nready"], { env }).status, status, CODE);
+  }
 });
