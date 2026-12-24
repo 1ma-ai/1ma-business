@@ -570,11 +570,15 @@ def pair(invite):
     return identity
 
 
-def no_access(slug):
-    assert not (keys / slug).exists() and not mapped(slug)
+def silent(slug):
     denied(door,slug)
     assert not pid(slug)
     assert subprocess.run(["pgrep","-u","1ma-p-"+slug]).returncode == 1
+
+
+def no_access(slug):
+    assert not (keys / slug).exists() and not mapped(slug)
+    silent(slug)
 
 
 def life():
@@ -850,9 +854,8 @@ def removals():
     os.close(turn)
     for slug in slugs[1:]:
         no_access(slug)
-    assert not completed(slugs[0]) and not pid(slugs[0])
-    assert subprocess.run(["pgrep","-u","1ma-p-"+slugs[0]]).returncode == 1
-    assert not (keys/slugs[0]).exists() and not mapped(slugs[0])
+    assert not completed(slugs[0]) and standing(slugs[0]) != "removed"
+    no_access(slugs[0])
     user(busy,"rmdir",token)
     assert "invite" in json.loads(link.communicate()[0])
     assert http(busy,"health") == "ok"
@@ -861,6 +864,7 @@ def removals():
     run("systemctl","kill","--signal=KILL",slow)
     complete(slugs[0])
     no_access(slugs[0])
+    assert standing(slugs[0]) == "removed"
     settled()
     assert pid(a) == before
 
@@ -900,12 +904,22 @@ def removals():
     assert standing(slug) == "removed"
     relink(slug)
     between_minutes()
+    # One step fails: their 1ma has ended all the same, and the run of a minute does the rest.
     obstacle.mkdir()
     request("remove",session=session,slug=slug,refused=True)
     assert standing(slug) != "removed"
+    silent(slug)
     request("link",session=session,slug=slug,standing=standing(slug),refused=True)
+    obstacle.rmdir()
+    complete(slug)
+    no_access(slug)
+    assert standing(slug) == "removed"
+    relink(slug)
 
     print("nobody is erased before that",flush=True)
+    between_minutes()
+    obstacle.mkdir()
+    request("remove",session=session,slug=slug,refused=True)
     change("registry",lambda db: db["people"][slug].update(eraseAt=0))
     assert subprocess.run([*node,"sweep"]).returncode
     assert people()[slug]["state"] == "removed" and people()[slug]["name"] == "Example"
@@ -964,6 +978,7 @@ def files():
             end.set()
         holding.result()
     until(lambda: completed(slug),90)
+    no_access(slug)
     assert standing(slug) == "removed"
 
     # The real service, which halts once: when a file is to appear, or when all its bytes are there.
