@@ -728,13 +728,13 @@ class Undo(Base):
         self.agree(store)
         store = self.make("another")
         self.save(store, "A/x.docx")
-        # Deleted by another task of the same person after the bound: not part of it, so it is named.
+        # Deleted by another task of the same person after the bound: not part of it, so both are named.
         since = self.now()
         store.move(ANNA, "A/x.docx", "New/x.docx")
         with patch.object(module, "STRETCH", 0):
             store.undo(ANNA, since)
         store.delete(self.OTHER, "New")
-        self.assertEqual(self.skipped(self.undo(store, since)), {"A/x.docx": "gone"})
+        self.assertEqual(self.skipped(self.undo(store, since)), {"A/x.docx": "gone", "New": "changed"})
 
     def test_new_things_in_a_folder_that_comes_back(self):
         """A folder returns with all that was in it; what is new in it goes again."""
@@ -1059,14 +1059,26 @@ class Undo(Base):
         self.assertEqual((self.skipped(self.undo(store, since)), on_disk(store)), ({"A/a.txt": "gone"}, {}))
 
     def test_a_colleague_was_faster(self):
-        """What is as it was already, whoever saw to that, is neither changed nor named."""
-        store = self.make()
-        self.save(store, "a.txt")
-        since = self.now()
-        store.delete(ANNA, "a.txt")
-        store.untrash(MAX, store.trash()["items"][0]["item"])
-        rows, before = len(journal(store)), on_disk(store)
-        self.assertEqual((self.undo(store, since)["skipped"], len(journal(store)), on_disk(store)), ([], rows, before))
+        """What somebody else changed later is named, also when that made it as it was."""
+        ways = {
+            "came back from the trash": (
+                lambda store: store.delete(ANNA, "a.txt"),
+                lambda store: store.untrash(MAX, store.trash()["items"][0]["item"])),
+            "the old bytes saved again": (
+                lambda store: self.replace(store, "a.txt", b"new"),
+                lambda store: self.replace(store, "a.txt", b"one", MAX)),
+        }
+        for way, (by_anna, by_max) in ways.items():
+            with self.subTest(way):
+                store = self.make(way)
+                self.save(store, "a.txt")
+                since = self.now()
+                by_anna(store)
+                by_max(store)
+                rows, before = len(journal(store)), on_disk(store)
+                self.assertEqual(before, {"a.txt": b"one"})
+                self.assertEqual(self.skipped(self.undo(store, since)), {"a.txt": "changed"})
+                self.assertEqual((len(journal(store)), on_disk(store)), (rows, before))
 
     def test_two_that_had_one_name(self):
         """An undo goes backwards: the one that left the name last gets it."""

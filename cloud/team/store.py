@@ -953,13 +953,13 @@ class Store:
         above = self.deleted(run, first, folders)
         # What lay in the trash goes back to its place there, unless that lies in the trash itself: then where it is.
         placed = (item["parent"], item["name"]) == (target["parent"], name) or lay and bool(above)
+        if self.db.execute(OTHERS + "= ?", (run["id"], first, item["id"])).fetchone():
+            raise Refused("changed")
         if was == "none":
             if not live:
                 return False
         elif placed and same and bool(item["trashed"]) == lay and (lay or all(row["again"] for row in above)):
             return False
-        if self.db.execute(OTHERS + "= ?", (run["id"], first, item["id"])).fetchone():
-            raise Refused("changed")
         if item["folder"] and not (was == "live" and placed) and self.db.execute(
             INSIDE + OTHERS + "IN inside", (item["id"], run["id"], first)
         ).fetchone():
