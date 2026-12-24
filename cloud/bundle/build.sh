@@ -41,6 +41,8 @@ cp ../team/{install,refused.json,*.py,*.socket,*.service} "$root/team/"
 git -C ../.. archive HEAD plugins/1ma-team | tar -xf - -C "$root"
 pnpm --filter bb-plugin-1ma-team deploy --prod --ignore-scripts --config.inject-workspace-packages=true \
   --config.node-linker=hoisted "$RUNNER_TEMP/plugin"
+# pnpm's notes about this machine, one of them closed to everybody else.
+rm -r "$RUNNER_TEMP/plugin/node_modules/".{modules.yaml,pnpm,pnpm-workspace-state-v1.json}
 mv "$RUNNER_TEMP/plugin/node_modules" "$root/plugins/1ma-team/"
 cp ../health/{*.mjs,*.json,*.service,*.timer} "$root/cloud/health/"
 cp ../proxy/{*.mjs,*.service,install} "$root/cloud/proxy/"
