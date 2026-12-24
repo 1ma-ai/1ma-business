@@ -453,7 +453,7 @@ async function companyFiles({ boss, bossCookie, id, slug, cookie, page }) {
   await proof("two employees and their agents share the company's files", async () => {
     writeFileSync(homeOf(boss) + "/make.py", office, { mode: 0o644 });
     const { output: saved } = await theirs(
-      "run: mkdir offers && cd offers && python3 ../make.py && echo no document >scan.pdf && " +
+      'run: mkdir offers && cd offers && python3 "$HOME/make.py" && echo no document >scan.pdf && ' +
         'for one in *; do 1ma files put "$one" "Offers/$one"; done',
     );
     for (const name of ["offer.docx", "prices.xlsx", "scan.pdf"])
@@ -500,8 +500,7 @@ async function companyFiles({ boss, bossCookie, id, slug, cookie, page }) {
   });
 
   await proof("a file goes up and comes down in the browser", async () => {
-    await page.goto(addressOf(slug));
-    await page.getByText("Company files", { exact: true }).first().click();
+    await page.goto(addressOf(slug) + "/plugins/1ma-team/files");
     const row = (name) => page.locator("[data-resource-row]").filter({ hasText: name });
     await row("Offers").waitFor({ timeout: 30000 });
     const buffer = randomBytes(3 * 2 ** 20);
@@ -574,7 +573,7 @@ print([tried(os.stat, folder + "/files/Offers/terms.txt") for folder in ("/srv/c
     const fill = (size) =>
       run(
         "setpriv",
-        ["--reuid=1ma-team", "--regid=1ma-team", "--clear-groups"].concat(
+        ["--reuid=1ma-team", "--regid=1ma-people", "--clear-groups"].concat(
           "fallocate",
           "-l",
           String(size),
@@ -797,10 +796,12 @@ async function twoPeople() {
   });
 
   await proof("a chat with a tool call in the own home", async () => {
+    const from = asked.length;
     thread = await chat(slug, cookie, 'run: echo mine > "$HOME/note" && echo written');
     assert.match(thread.output, /^done: [^]*written/);
     assert.equal(readFileSync(homeOf(slug) + "/note", "utf8"), "mine\n");
-    assert.ok(asked.length > 1 && asked.every((who) => who === slug));
+    const payers = asked.slice(from);
+    assert.ok(payers.length > 1 && payers.every((who) => who === slug));
   });
 
   await proof("the other person sees none of it", async () => {
