@@ -114,6 +114,10 @@ export class Controller {
     const selected = this.db.prepare("SELECT pins FROM selection WHERE id=1").get();
     if (selected) this.desired = { ...desired, ...pins(JSON.parse(selected.pins)) };
     this.watcher = new Watcher(this);
+    for (const order of this.fleet().filter((o) => o.sending)) {
+      delete order.sending;
+      this.notify(order, "admin-link.unknown");
+    }
   }
   async watch() {
     await Promise.all(this.fleet().map((order) => this.watcher.read(order)));
@@ -213,22 +217,21 @@ export class Controller {
       this.db.prepare("UPDATE audit SET result=? WHERE rowid=?").run(code, row);
     }
   }
+  // A new link signs out whoever joined with the last one. So the order says that a
+  // try has left, and one whose answer was lost is never repeated by itself. The
+  // caller saves what follows from the answer: a reason, or none when it was sent.
   async issue(order) {
+    delete order.pollAt;
+    order.sending = true;
+    this.save(order);
+    let reason = "unknown";
     try {
-      const input = forced({ op: "key_link" });
-      const result = receipt(input, await this.execute(order, input));
-      delete order.pollAt;
-      delete order.linkFailures;
-      this.save(order);
-      return result;
-    } catch {
-      order.linkFailures = (order.linkFailures ?? 0) + 1;
-      if (order.linkFailures === 3) {
-        delete order.pollAt;
-        this.notify(order, "setup.unavailable");
-      } else this.save(order);
-      throw Error("Setup unavailable");
-    }
+      const input = forced({ op: "admin_link" });
+      ({ reason } = receipt(input, await this.execute(order, input)));
+    } catch {}
+    delete order.sending;
+    if (!reason) delete order.linkFailures;
+    return reason;
   }
   async poll(order) {
     order.pollAt = this.now() + 60000;
@@ -240,7 +243,16 @@ export class Controller {
       else order.pairCode = result.pairCode;
       this.save(order);
     }
-    if (!order.pairCode) await this.issue(order);
+    if (order.pairCode) return;
+    const reason = await this.issue(order);
+    if (reason === "not_sent") order.linkFailures = (order.linkFailures ?? 0) + 1;
+    if (reason === "busy" || (reason === "not_sent" && order.linkFailures < 3))
+      order.pollAt = this.now() + 60000;
+    else if (reason) {
+      delete order.linkFailures;
+      return this.notify(order, "admin-link." + (reason === "unknown" ? "unknown" : "unsent"));
+    }
+    this.save(order);
   }
   async rollout() {
     if (this.rolling || this.promoting) return { reason: "busy" };
@@ -302,13 +314,14 @@ export class Controller {
       if (input.op === "status" && ["running", "off", "starting", "stopping"].includes(vm.status))
         state.vm = vm.status;
       if (vm.status !== "running") throw Error();
-      if (input.op === "key_link") {
+      if (input.op === "admin_link") {
         if (order.pairCode) return status(order, "not_enrolled");
-        if (order.linkFailures >= 3) {
-          delete order.linkFailures;
-          order.pollAt = this.now() + 60000;
-        }
-        return { ...status(order), ...(await this.issue(order)) };
+        const { pollAt } = order;
+        const reason = await this.issue(order);
+        // A pending try stays only if this one certainly sent nothing.
+        if (reason && reason !== "unknown") order.pollAt = pollAt;
+        this.save(order);
+        return reason ? status(order, reason) : { ...status(order), ok: true };
       }
       if (input.op === "enrollment") {
         await this.poll(order);

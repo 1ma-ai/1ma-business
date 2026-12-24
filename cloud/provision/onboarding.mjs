@@ -1,9 +1,8 @@
 import { mediaReply, mediaTurns, tableTurn } from "../bundle/media-smoke.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createHmac } from "node:crypto";
 import { once } from "node:events";
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, request } from "node:https";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
@@ -18,6 +17,10 @@ const phone = "+10000000000";
 const cert = () => readFileSync("/opt/cert.pem");
 export const telegramRequest = (url, init) =>
   fetch(url.replace("https://api.telegram.org/", TELEGRAM_API_BASE + "/"), init);
+
+// Every link and session of this run, for the search of smoke.sh. One in a line.
+const keep = (secret) =>
+  appendFileSync(process.env.TMPDIR + "/links", secret + "\n", { mode: 0o600 });
 
 export function clean(value) {
   const serialized = JSON.stringify(value);
@@ -35,10 +38,10 @@ function report(output) {
   }
 }
 
-export function keyLinkFailure(error, run = spawnSync) {
-  const units = ["1ma-setup.service", "1ma-gate.socket", "1ma-gate@*.service", "1ma-proxy.service"];
-  console.error("First key link attempt failed");
-  report(error.message);
+export function linkFailure(message, run = spawnSync) {
+  const units = ["1ma-web.service", "1ma-entry.service", "1ma-people.socket", "1ma-proxy.service"];
+  console.error("The administrator link was not sent at the first try");
+  report(message);
   for (const args of [
     ["systemctl", "status", "--no-pager", "--full", ...units],
     ["journalctl", "--no-pager", "-n", "50", ...units.flatMap((unit) => ["-u", unit])],
@@ -59,28 +62,37 @@ async function until(label, read, timeout = 15000) {
   } while (Date.now() < deadline);
   throw Error("Timed out waiting for " + label);
 }
-function visit(url, body) {
+// What the browser asks the company's address: a page, or what one of its buttons does.
+function visit(host, path, body, cookie) {
   return new Promise((resolve, reject) => {
     const req = request(
       {
         hostname: "127.0.0.1",
-        servername: url.hostname,
+        servername: host,
         ca: cert(),
         agent: false,
         method: body ? "POST" : "GET",
-        path: url.pathname,
-        headers: { host: url.hostname, origin: url.origin, "content-type": "application/json" },
-        signal: AbortSignal.timeout(15000),
+        path,
+        headers: {
+          host,
+          origin: "https://" + host,
+          "content-type": "application/json",
+          ...(cookie && { cookie }),
+        },
+        signal: AbortSignal.timeout(300000),
       },
       async (res) => {
         let text = "";
         for await (const chunk of res) text += chunk;
-        if (res.statusCode !== 200) reject(Error("Setup returned " + res.statusCode));
-        else resolve(text);
+        if (res.statusCode !== 200) return reject(Error(path + " returned " + res.statusCode));
+        resolve({
+          answer: body ? JSON.parse(text) : text,
+          cookie: res.headers["set-cookie"]?.[0].split(";")[0],
+        });
       },
     );
     req.on("error", reject);
-    req.end(JSON.stringify(body));
+    req.end(body && JSON.stringify(body));
   });
 }
 function webhookReply({ messages, tools }) {
@@ -184,23 +196,44 @@ export async function fixtures() {
           .sent()
           .map((c) => c.params)
           .find(check);
+      const stranger = { id: 6006, is_bot: false, first_name: "Stranger", language_code: "en" };
+      const contact = (from, user, number) =>
+        telegram.sendFiles(
+          from,
+          { contact: { first_name: from.first_name, phone_number: number, user_id: user.id } },
+          {},
+        );
+      const prompts = (from) =>
+        telegram
+          .sent()
+          .filter(
+            ({ params: p }) =>
+              p.chat_id === from.id && p.reply_markup?.keyboard?.[0][0].request_contact,
+          ).length;
+      // The code alone, somebody else's contact and another number enroll nobody.
+      telegram.send(stranger, "Hello");
+      telegram.send(stranger, pairCode);
+      await until("contact request", () => prompts(stranger) === 1);
+      contact(stranger, owner, phone);
+      contact(stranger, stranger, "+10000000001");
+      await until("both refusals", () => prompts(stranger) === 3);
       telegram.send(owner, pairCode);
-      await until("contact request", () =>
-        sent((p) => p.reply_markup?.keyboard?.[0][0].request_contact),
-      );
-      telegram.sendFiles(
-        owner,
-        { contact: { first_name: "Owner", phone_number: phone, user_id: owner.id } },
-        {},
-      );
+      await until("contact request", () => prompts(owner) === 1);
+      contact(owner, owner, phone);
       await until("enrollment", () => sent((p) => p.reply_markup?.remove_keyboard));
+      telegram.send(stranger, "Hello again");
+      await until("answer to the stranger", () =>
+        sent((p) => p.chat_id === stranger.id && p.reply_markup?.inline_keyboard),
+      );
       await sleep(61000);
       const execute = controller.execute;
       controller.execute = async (order, input) => {
         try {
-          return await execute(order, input);
+          const answer = await execute(order, input);
+          if (input.op === "admin_link" && answer.reason) linkFailure(answer.reason);
+          return answer;
         } catch (error) {
-          if (input.op === "key_link") keyLinkFailure(error);
+          if (input.op === "admin_link") linkFailure(error.message);
           throw error;
         }
       };
@@ -209,29 +242,45 @@ export async function fixtures() {
       } finally {
         controller.execute = execute;
       }
-      if (controller.get("lipa").linkFailures)
-        throw Error("Setup unavailable on the first key link attempt");
+      const { linkFailures } = controller.get("lipa");
+      if (linkFailures || controller.watcher.alerts(0).length)
+        throw Error("The administrator link was not sent at the first try");
       assert.equal((await status()).pairCode, undefined);
-      const invite = await until("key link", () =>
-        sent((p) => p.reply_markup?.inline_keyboard?.[0][0].web_app),
+      const links = telegram
+        .sent()
+        .map((c) => c.params)
+        .filter((p) => JSON.stringify(p).includes("/join#"));
+      assert.deepEqual(
+        links.map((p) => p.chat_id),
+        [owner.id],
       );
-      assert.equal(invite.chat_id, owner.id);
-      const url = new URL(invite.reply_markup.inline_keyboard[0][0].web_app.url);
-      assert.equal(url.hostname, controller.get("lipa").generation + ".setup.example");
-      assert.ok(fake.dns.has(url.hostname));
-      assert.match(await visit(url), /html/i);
-      const auth_date = String(Math.floor(Date.now() / 1000));
-      const user = JSON.stringify({ id: owner.id });
-      const secret = createHmac("sha256", "WebAppData").update(BOT_TOKEN).digest();
-      const hash = createHmac("sha256", secret)
-        .update("auth_date=" + auth_date + "\nuser=" + user)
-        .digest("hex");
-      const data = new URLSearchParams({ auth_date, user, hash }).toString();
-      assert.match(await visit(url, { data }), /lipa/);
-      assert.equal(await visit(url, { data, key }), "saved");
-      await until("key confirmation", () =>
-        sent((p) => p.chat_id === owner.id && p.text.includes("Key saved")),
+      assert.equal(
+        links[0].text,
+        "1ma for lipa is ready. Add your AI key and invite your team. This link is only for you.",
       );
+      const [[button]] = links[0].reply_markup.inline_keyboard;
+      const host = controller.get("lipa").generation + ".setup.example";
+      const inviteOf = (url) => {
+        const [address, token] = url.split("#");
+        assert.equal(address, "https://" + host + "/join");
+        assert.match(token, /^[a-f0-9]{64}$/);
+        keep(token);
+        return token;
+      };
+      assert.equal(button.text, "Open");
+      assert.ok(fake.dns.has(host) && fake.dns.has("*." + host));
+      assert.match((await visit(host, "/join")).answer, /html/i);
+      const joined = await visit(host, "/join", { invite: inviteOf(button.url) });
+      assert.equal(joined.answer.url, "/team");
+      keep(joined.cookie.split("=")[1]);
+      assert.match((await visit(host, "/team")).answer, /html/i);
+      const team = async (body) => (await visit(host, "/team", body, joined.cookie)).answer;
+      const [first, ...others] = (await team({ verb: "list" })).people;
+      assert.deepEqual([first.name, first.admin, others], [owner.first_name, true, []]);
+      await team({ verb: "key", key });
+      // person.mjs opens this one, as the employee.
+      const { invite } = await team({ verb: "add", name: "Employee" });
+      writeFileSync(process.env.RUNNER_TEMP + "/employee", inviteOf(invite), { mode: 0o600 });
       const saved = await controller.request({ op: "ai_key", company: "lipa", key });
       assert.equal(clean(saved).ok, true);
       const group = { id: -555, type: "group", title: "Team" };
@@ -251,7 +300,7 @@ export async function fixtures() {
       clean(controller.db.prepare("select * from audit").all());
       assert.ok(Date.now() - start < 900000);
       console.log(
-        "Company creation through Telegram enrollment, HTTPS key submission and staff answer in seconds",
+        "Company creation through Telegram enrollment, the Team page and staff answer in seconds",
         Math.ceil((Date.now() - start) / 1000),
       );
     },

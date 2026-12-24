@@ -137,15 +137,12 @@ export async function manage(input, sdk, agents, token, connector = connectorCli
     if (result.paused !== paused) throw Error();
     return { ok: true };
   }
-  if (["enrollment", "key_link"].includes(input.op)) {
+  if (["enrollment", "admin_link"].includes(input.op)) {
     const { bots } = await rpc("list", {});
     if (bots.length !== 1) throw Error();
     const target = { botId: bots[0].id };
     const owner = await rpc("telegramOwner", target);
-    if (input.op === "key_link") {
-      if (!owner) throw Error();
-      return owner;
-    }
+    if (input.op === "admin_link") return owner;
     return owner ? { enrolled: true } : { enrolled: false, ...(await rpc("telegramCode", target)) };
   }
   const installAssistant = async (connect) => {
@@ -265,27 +262,65 @@ function restoreUnits() {
   return changed;
 }
 
-export function saveAiKey(key, socketPath = "/run/1ma-proxy/admin.sock") {
+const gateway = "/run/1ma-proxy/admin.sock";
+function post(socketPath, path, body, seconds) {
   return new Promise((resolve, reject) => {
-    const req = request(
-      {
-        socketPath,
-        path: "/key",
-        method: "POST",
-        agent: false,
-        signal: AbortSignal.timeout(290000),
-      },
-      (res) => {
-        res.resume();
-        if (res.statusCode === 204) resolve({ ok: true });
-        else if (res.statusCode === 422) resolve({ reason: "key_refused" });
-        else if (res.statusCode === 429) resolve({ reason: "limit_reached" });
-        else reject(Error());
-      },
-    );
+    const signal = AbortSignal.timeout(seconds * 1000);
+    const req = request({ socketPath, path, method: "POST", agent: false, signal }, (res) => {
+      res.resume();
+      resolve(res.statusCode);
+    });
     req.on("error", reject);
-    req.end(JSON.stringify({ key }));
+    req.end(JSON.stringify(body));
   });
+}
+export async function saveAiKey(key, socketPath = gateway) {
+  const status = await post(socketPath, "/key", { key }, 290);
+  if (status === 422) return { reason: "key_refused" };
+  if (status === 429) return { reason: "limit_reached" };
+  if (status !== 204) throw Error();
+  return { ok: true };
+}
+
+// The seconds of each part of an administrator's link: the bot's own server, the
+// helper with its wait for a turn, the names and the message.
+export const parts = { service: 45, helper: 300, send: 45 };
+const people = (line) =>
+  JSON.parse(
+    execFileSync(root + "service/bin/node", [root + "service/cloud/people/people.mjs"], {
+      ...options,
+      env: { PATH: "/usr/sbin:/usr/bin:/sbin:/bin" },
+      timeout: parts.helper * 1000,
+      input: JSON.stringify(line) + "\n",
+    }),
+  );
+// What the helper says when it refuses. After anything else, too, nothing was sent.
+const refusals = {
+  "Updating, try again in a few minutes": "busy",
+  "Another person": "other_person",
+  Full: "full",
+};
+export async function adminLink(owner, helper = people, socketPath = gateway) {
+  if (!owner) return { reason: "not_enrolled" };
+  const { user, language } = owner;
+  const name = owner.name.trim().slice(0, 100);
+  if (!name) return { reason: "name_missing" };
+  let reply;
+  try {
+    reply = helper({ verb: "admin", name, user });
+  } catch {
+    return { reason: "not_sent" };
+  }
+  const { slug, invite, error } = reply;
+  if (!invite) return { reason: refusals[error] ?? "not_sent" };
+  const status = await post(
+    socketPath,
+    "/invite",
+    { user, language, slug, invite },
+    parts.send,
+  ).catch(() => {});
+  if (status === 204) return { ok: true };
+  return { reason: status === 409 ? "not_sent" : "unknown" };
 }
 
 async function operate(input) {
@@ -357,16 +392,12 @@ async function operate(input) {
           {
             ...options,
             env: { ...options.env, HOME: home, BB_SERVER_URL: url, BB_DATA_DIR: home + "/data" },
-            timeout: 45000,
+            timeout: parts.service * 1000,
             input: JSON.stringify({ input, token }),
           },
         ),
       );
-      if (input.op === "key_link") {
-        const { issueKeyLink } = await import("/opt/1ma-model/setup/issue.mjs");
-        await issueKeyLink(result.user, result.language);
-        return { ok: true };
-      }
+      if (input.op === "admin_link") return adminLink(result);
       if (changed.length) result.changed.push(...changed);
       return result;
     }
@@ -394,8 +425,9 @@ if (import.meta.main) {
     } else if (process.getuid() === 0) {
       result = await operate(input);
     } else throw Error();
+    // The root part needs the account itself. Its own answer never has it.
     process.stdout.write(
-      JSON.stringify(service && input.op === "key_link" ? result : receipt(input, result)),
+      JSON.stringify(service && input.op === "admin_link" ? result : receipt(input, result)),
     );
   } catch {
     process.exitCode = 64;

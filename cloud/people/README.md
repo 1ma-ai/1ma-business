@@ -6,17 +6,17 @@ line (up to 4096 characters including newline) on stdin or the socket. Read one
 JSON line. A failure has an `error` field. Keep requests and replies out of
 command arguments and logs.
 
-| verb         | other fields                                                | reply fields                                   |
-| ------------ | ----------------------------------------------------------- | ---------------------------------------------- |
-| admin (root) | name for a new administrator or slug for an existing person | slug, invite                                   |
-| admin (root) | clear set to true before a handover                         | none                                           |
-| redeem       | invite                                                      | slug, code, session for the administrator only |
-| list         | session                                                     | admin, people, key                             |
-| add          | session, name                                               | slug, invite                                   |
-| link         | session, slug, standing                                     | slug, invite                                   |
-| remove       | session, slug                                               | none                                           |
-| open         | session                                                     | slug, code of the administrator                |
-| key          | session, key                                                | none                                           |
+| verb         | other fields                                   | reply fields                                   |
+| ------------ | ---------------------------------------------- | ---------------------------------------------- |
+| admin (root) | user, and name or, with no administrator, slug | slug, invite                                   |
+| admin (root) | clear set to true before a handover            | none                                           |
+| redeem       | invite                                         | slug, code, session for the administrator only |
+| list         | session                                        | admin, people, key                             |
+| add          | session, name                                  | slug, invite                                   |
+| link         | session, slug, standing                        | slug, invite                                   |
+| remove       | session, slug                                  | none                                           |
+| open         | session                                        | slug, code of the administrator                |
+| key          | session, key                                   | none                                           |
 
 In `list` a person is the registry's entry with `slug` and `standing`: `invited`
 (nobody has used their last link yet), `joined` or `removed`. `key` is the gateway's `/state`, or null while the
@@ -29,9 +29,11 @@ A link or session that is no good is denied before the helper takes a lock.
 person's sign-ins. `standing` is what the sender saw in the list: when it is no
 longer so, `link` refuses with `Changed` and changes nothing.
 
-Only one administrator can hold the Team session. Calling admin again for that
-person performs the same reset as link. The entrance must finish enrollment
-before calling admin after a handover. Dates are Unix milliseconds.
+Only one administrator can hold the Team session. `user` is their Telegram account,
+and the place belongs to it: calling admin again for that account performs the same
+reset as link, and for any other it is refused with `Another person`. The registry
+keeps the account beside `admin`; no answer has it. The server must finish the
+enrollment before calling admin after a handover. Dates are Unix milliseconds.
 
 The registry and link hashes in `/var/lib/1ma-people` survive in-place recovery.
 The helper takes a shared nonblocking lock on the backup directory, except for

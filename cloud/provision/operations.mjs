@@ -96,7 +96,7 @@ export function forced(input) {
         "resume",
         "access",
         "enrollment",
-        "key_link",
+        "admin_link",
         "backup_now",
         "snapshots",
       ].includes(op),
@@ -152,6 +152,16 @@ export function projectHealth(value) {
   }
 }
 
+// Why the administrator's link was not sent, or that nobody can tell whether it was.
+const refusals = [
+  "busy",
+  "not_sent",
+  "unknown",
+  "not_enrolled",
+  "name_missing",
+  "other_person",
+  "full",
+];
 export const priorities = ["emergency", "alert", "critical", "error"];
 export function receipt(input, value) {
   switch (input.op) {
@@ -221,6 +231,10 @@ export function receipt(input, value) {
     case "change_responsible":
       assert(typeof value.pairCode === "string" && /^pair \d{6}$/.test(value.pairCode));
       return { pairCode: value.pairCode };
+    case "admin_link":
+      if (refusals.includes(value.reason)) return { reason: value.reason };
+      assert(value.ok === true);
+      return { ok: true };
     default:
       assert(value.ok === true);
       return { ok: true };

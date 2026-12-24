@@ -367,8 +367,12 @@ def isolation():
 gateway = Gateway()
 gateway.start()
 print("admin", flush=True)
-admin = request("admin",name="A")
+admin = request("admin",name="A",user=1)
 a = admin["slug"]
+# The place is that account's alone, and no answer on the socket tells which one it is.
+before = (state/"links.json").read_text()
+request("admin",name="B",user=2,refused=True)
+assert (state/"links.json").read_text() == before
 session = request("redeem", invite=admin["invite"])["session"]
 b = request("add",session=session,name="B")["slug"]
 print("two people",flush=True)
@@ -667,7 +671,7 @@ def life():
     assert request("add",session=session,name="B")["slug"] != b
     request("admin",clear=True)
     request("list",session=session,refused=True)
-    session = request("redeem",invite=request("admin",slug=a)["invite"])["session"]
+    session = request("redeem",invite=request("admin",slug=a,user=1)["invite"])["session"]
     assert request("list",session=session)["admin"] == a
 
 
@@ -707,7 +711,7 @@ console.log = (...args) => {step(); log(...args);};
     for verb in ["list","redeem","link","remove","admin","add"]:
         for n in range(1,30):
             print("interrupt",verb,n,flush=True)
-            data = dict(verb=verb,session=session,name="Example",slug=a if verb == "admin" else active)
+            data = dict(verb=verb,session=session,name="Example",user=1,slug=a if verb == "admin" else active)
             if verb == "redeem":
                 data.update(invite=relink(active))
             if verb == "link":
@@ -727,7 +731,7 @@ console.log = (...args) => {step(); log(...args);};
                 no_access(active)
                 relink(active)
             if verb == "admin":
-                session = request("redeem",invite=request("admin",slug=a)["invite"])["session"]
+                session = request("redeem",invite=request("admin",slug=a,user=1)["invite"])["session"]
             if verb == "add":
                 new = set(json.loads((state/"registry.json").read_text())["people"]) - before
                 assert len(new) == 1

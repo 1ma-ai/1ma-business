@@ -163,16 +163,16 @@ function answer(req, res) {
 const asked = [];
 let pieces = []; // Of the answer that waits for the browser: { when, text }.
 
-// A client of the person's address. The company server has no entrance yet: there,
-// and with "direct", it stands behind the door, where the entrance forwards to.
-const authority = company ? undefined : readFileSync("/etc/drill-root.crt");
+// A client of the person's address. With "direct" it stands behind the door, where
+// the entrance forwards to.
+const authority = readFileSync(company ? "/opt/cert.pem" : "/etc/drill-root.crt");
 const headers = (slug, cookie) => ({
   host: slug + "." + host,
   "x-forwarded-proto": "https",
   origin: addressOf(slug),
   ...(cookie && { cookie }),
 });
-function door(slug, path, { method = "GET", cookie, body, direct = company, ...extra } = {}) {
+function door(slug, path, { method = "GET", cookie, body, direct, ...extra } = {}) {
   return new Promise((resolve, reject) => {
     const name = extra.tls ?? extra.headers?.host ?? slug + "." + host;
     const req = (direct ? http : https).request({
@@ -327,10 +327,13 @@ const seconds = (since) => ((Date.now() - since) / 1000).toFixed(1);
 
 async function companyServer() {
   let slug;
-  await proof("one person on a company server", async () => {
-    const boss = await people({ verb: "admin", name: "Boss" });
-    slug = boss.slug;
-    const { code } = await people({ verb: "redeem", invite: boss.invite });
+  await proof("the employee added on the Team page gets an answer from their agent", async () => {
+    // Their link, as the provisioning drill got it there.
+    const invite = readFileSync(process.argv[3], "utf8");
+    const employee = await people({ verb: "redeem", invite });
+    assert.equal(employee.session, undefined);
+    slug = employee.slug;
+    const { code } = employee;
     await access(slug, "health");
     const cookie = await signIn(slug, code);
     const { output } = await chat(slug, cookie, "Hello");
@@ -358,7 +361,7 @@ async function companyServer() {
 
 async function twoPeople() {
   let started = Date.now();
-  const admin = await people({ verb: "admin", name: "Boss" });
+  const admin = await people({ verb: "admin", name: "Boss", user: 1 });
   console.log("seconds until the administrator is ready:", seconds(started));
   const boss = admin.slug;
   const first = await people({ verb: "redeem", invite: admin.invite });

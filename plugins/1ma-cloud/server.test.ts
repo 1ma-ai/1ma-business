@@ -154,7 +154,7 @@ it("routes the fleet commands and tools with typed arguments, stripping unexpect
       "restore_settings",
       "change_responsible",
       "access",
-      "key_link",
+      "admin_link",
     ]) {
       const extra =
         op === "change_responsible"

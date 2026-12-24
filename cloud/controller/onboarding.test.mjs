@@ -34,9 +34,9 @@ function setup(t) {
           return { pairCode: "pair 123456", username: "team_bot" };
         case "enrollment":
           return enrolled
-            ? { enrolled: true, user: 42, language: "ru" }
+            ? { enrolled: true, user: 42, name: "Anna", language: "ru" }
             : { enrolled: false, pairCode: "pair 222222" };
-        case "key_link":
+        case "admin_link":
           return { ok: true };
         case "status":
           return { release: desired.release };
@@ -191,7 +191,7 @@ test("pairing ends and one link is asked for after enrolment", async (t) => {
   await s.create();
   await s.tick();
   assert.equal((await s.request("status")).pairCode, "pair 123456");
-  assert.equal((await s.request("key_link")).reason, "not_enrolled");
+  assert.equal((await s.request("admin_link")).reason, "not_enrolled");
   s.advance(59999);
   await s.tick();
   assert.equal(s.calls.filter((c) => c.op === "enrollment").length, 0);
@@ -207,8 +207,8 @@ test("pairing ends and one link is asked for after enrolment", async (t) => {
   s.advance(3600000);
   s.restart();
   await s.tick();
-  assert.equal(s.calls.filter((c) => c.op === "key_link").length, 1);
-  assert.equal((await s.request("key_link")).ok, true);
+  assert.equal(s.calls.filter((c) => c.op === "admin_link").length, 1);
+  assert.equal((await s.request("admin_link")).ok, true);
 });
 for (const state of ["installing", "provisioning", "stopping", "off", "restoring", "removing"])
   test("a server that is gone in the state " + state + " leaves no name behind", async (t) => {
@@ -307,7 +307,7 @@ test("the public operation rejects private VM operations, malformed phones and c
     { op: "connect", phone },
     { op: "enrollment" },
     { op: "create", requestId: "request-lipa", cents: 899, phone: "10000000000" },
-    { op: "key_link", user: 123 },
+    { op: "admin_link", user: 123 },
   ])
     assert.throws(() => operation({ company, ...args }));
 });
@@ -350,7 +350,7 @@ test("the VM consumes the protected form locally and enrollment never returns th
             );
             return { pairCode: "pair 123456", username: "team_bot" };
           case "bots.v2.telegramOwner":
-            return { user: 42, language: "ru" };
+            return { user: 42, name: "Anna", language: "ru" };
           default:
             throw Error();
         }
@@ -362,11 +362,11 @@ test("the VM consumes the protected form locally and enrollment never returns th
   assert.equal(existsSync(file), false);
   const check = forced({ op: "enrollment" });
   assert.deepEqual(await manage(check, sdk), { enrolled: true });
-  assert.deepEqual(receipt(check, { enrolled: true, user: 42, language: "ru" }), {
+  assert.deepEqual(receipt(check, { enrolled: true, user: 42, name: "Anna", language: "ru" }), {
     enrolled: true,
   });
   assert.throws(() => forced({ ...input, token: botToken() }));
-  assert.throws(() => forced({ op: "key_link", user: 42 }));
+  assert.throws(() => forced({ op: "admin_link", user: 42 }));
   assert.throws(() => receipt(input, { pairCode: "pair 123456", username: "bad/value" }));
 });
 
@@ -433,29 +433,95 @@ test("unconfirmed purchases alert once at fifteen minutes without releasing the 
   assert.equal((await s.request("status")).state, "installing");
 });
 
-test("three setup failures stop automatic link attempts until key_link", async (t) => {
+// The server's answers to the tries of the administrator link, one after the other.
+async function enrolled(t, ...answers) {
   const s = setup(t);
   const execute = s.options.execute;
-  let attempts = 0;
   s.options.execute = async (order, input) => {
-    if (input.op === "key_link" && ++attempts <= 3) throw Error();
-    return execute(order, input);
+    if (input.op !== "admin_link") return execute(order, input);
+    s.calls.push(input);
+    const answer = answers.shift() ?? { ok: true };
+    if (answer === "lost") throw Error();
+    return answer;
   };
   s.restart();
   await s.add();
   await s.create();
   await s.tick();
   s.enroll();
-  for (let n = 0; n < 5; n++) {
-    s.advance(60000);
-    await s.tick();
-    await s.tick();
-    s.restart();
+  const minutes = async (count) => {
+    for (let n = 0; n < count; n++) {
+      s.advance(60000);
+      await s.tick();
+      await s.tick();
+      s.restart();
+    }
+  };
+  return Object.assign(s, {
+    answers,
+    minutes,
+    tries: () => s.calls.filter((c) => c.op === "admin_link").length,
+  });
+}
+const [busy, notSent, unknown] = ["busy", "not_sent", "unknown"].map((reason) => ({ reason }));
+test("a link that was not sent is tried three times a minute apart, then an alert asks for a person", async (t) => {
+  const s = await enrolled(t, notSent, busy, busy, busy, notSent, notSent);
+  await s.minutes(5);
+  assert.deepEqual([s.tries(), s.codes()], [5, []]);
+  await s.minutes(5);
+  assert.deepEqual([s.tries(), s.codes()], [6, ["admin-link.unsent"]]);
+  assert.equal((await s.request("admin_link")).ok, true);
+  assert.equal(s.tries(), 7);
+});
+for (const reason of ["name_missing", "other_person", "full"])
+  test("a try that waiting cannot help is not repeated: " + reason, async (t) => {
+    const s = await enrolled(t, notSent, { reason });
+    await s.minutes(5);
+    assert.deepEqual([s.tries(), s.codes()], [2, ["admin-link.unsent"]]);
+  });
+for (const answer of [unknown, "lost"])
+  test("a try with an unknown end is never repeated: " + (answer.reason ?? answer), async (t) => {
+    const s = await enrolled(t, notSent, answer);
+    await s.minutes(5);
+    assert.deepEqual([s.tries(), s.codes()], [2, ["admin-link.unknown"]]);
+  });
+test("a try that a restart of the controller cut off counts as unknown", async (t) => {
+  const s = await enrolled(t);
+  const answered = Promise.withResolvers();
+  const left = Promise.withResolvers();
+  const execute = s.options.execute;
+  s.options.execute = async (order, input) => {
+    if (input.op !== "admin_link") return execute(order, input);
+    left.resolve();
+    await answered.promise;
+    throw Error();
+  };
+  s.restart();
+  s.advance(60000);
+  const cut = s.tick();
+  await left.promise;
+  s.options.execute = execute;
+  s.restart();
+  await s.minutes(3);
+  assert.deepEqual([s.tries(), s.codes()], [0, ["admin-link.unknown"]]);
+  answered.resolve();
+  await cut.catch(() => {});
+  assert.deepEqual(s.codes(), ["admin-link.unknown"]);
+});
+test("a link sent by hand takes the place of a pending try, a refused one does not", async (t) => {
+  for (const [answer, tries] of [
+    [{ ok: true }, 2],
+    [unknown, 2],
+    [notSent, 3],
+    [busy, 3],
+  ]) {
+    const s = await enrolled(t, busy, answer);
+    await s.minutes(1);
+    const { ok, reason } = await s.request("admin_link");
+    assert.deepEqual({ ok, reason }, { ok: undefined, reason: undefined, ...answer });
+    await s.minutes(3);
+    assert.deepEqual([s.tries(), s.codes()], [tries, []]);
   }
-  assert.equal(attempts, 3);
-  assert.deepEqual(s.codes(), ["setup.unavailable"]);
-  assert.equal((await s.request("key_link")).ok, true);
-  assert.equal(attempts, 4);
 });
 
 test("deletion alerts before power-off and exactly once on final removal", async (t) => {

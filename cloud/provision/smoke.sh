@@ -9,7 +9,27 @@ verify_host() {
 }
 if verify_host; then exit 1; fi
 bash cloud/provision/fixtures.sh
-if ! node cloud/provision/simulation.mjs; then
+# Every place that a link or session of this run could have got to, each as one file.
+links_absent() {
+  local places=$TMPDIR/places file
+  mkdir "$places"
+  cp "$TMPDIR/output" "$places/output"
+  cp "$TMPDIR/company.db" "$places/controller-database"
+  sudo journalctl -b --no-pager -o json >"$places/journal"
+  sudo cat /var/log/company-install.log >"$places/install-log"
+  sudo cat /opt/1ma-control/controller.log >"$places/controller-log"
+  # 1: a file changed or went while it was read.
+  sudo tar -C /var/lib -c 1ma 1ma-people 1ma-proxy >"$places/state" || (($? == 1))
+  for file in "$TMPDIR/company.db" $(sudo find /var/lib/1ma /var/lib/1ma-proxy -name '*.db'); do
+    sudo python3 -I -c '
+import sqlite3, sys
+for line in sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True).iterdump(): print(line)
+' "$file" >"$places/tables${file//\//-}"
+  done
+  bash cloud/provision/links-absent "$TMPDIR/links" "$places"/*
+  rm -r "$places"
+}
+if ! node cloud/provision/simulation.mjs 2>&1 | tee "$TMPDIR/output"; then
   sudo journalctl -u 1ma-proxy --no-pager -o cat | grep -E '^Model response [0-9]{3}$' || true
   # The fixture contains private credentials. Only emit fixed labels and counts.
   sudo python3 -I - <<'PY'
@@ -32,8 +52,10 @@ with sqlite3.connect("file:/var/lib/1ma/data/bb.db?mode=ro", uri=True) as db:
         if db.execute("select 1 from events where data like ? limit 1", ("%" + flag + "%",)).fetchone():
             print("event contains", flag)
 PY
+  if [[ -s $TMPDIR/links ]]; then links_absent; fi
   exit 1
 fi
+links_absent
 sudo journalctl -u company -u 1ma-proxy -u ssh --no-pager >"$TMPDIR/journal"
 grep -q 'Model response 200$' "$TMPDIR/journal"
 if grep -E 'Model response [0-9]{3}$' "$TMPDIR/journal" | grep -v 'Model response 200$'; then exit 1; fi

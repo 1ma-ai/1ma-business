@@ -550,7 +550,12 @@ function begin(req) {
     if (admin && req.clear === true) {
       if (db.admin) revoke(auth, db.admin);
       db.admin = null;
+      delete db.account;
       return null;
+    }
+    if (admin) {
+      requireThat(Number.isSafeInteger(req.user));
+      requireThat(!db.admin || db.account === req.user, "Another person");
     }
     const adding = req.verb === "add" || (admin && !req.slug && !db.admin);
     if (admin && db.admin) requireThat(!req.slug || req.slug === db.admin);
@@ -569,7 +574,8 @@ function begin(req) {
       if (person.state !== "adding") person.state = "resetting";
       delete person.stopped;
     }
-    if (admin) db.admin = target;
+    // The place belongs to a Telegram account. Nobody but root is told which one.
+    if (admin) Object.assign(db, { admin: target, account: req.user });
     return target;
   });
 }

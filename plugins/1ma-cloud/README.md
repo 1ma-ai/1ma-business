@@ -10,7 +10,7 @@ Install only on the owner's server. The [controller installer](../../cloud/contr
 | `1ma cloud token-prepare`                        | `cloud_token_prepare`      |
 | `1ma cloud token-add <ticket>`                   | `cloud_token_add`          |
 | `1ma cloud ai-key lipa`                          | `cloud_ai_key`             |
-| `1ma cloud key-link lipa`                        | `cloud_key_link`           |
+| `1ma cloud admin-link lipa`                      | `cloud_admin_link`         |
 | `1ma cloud list`                                 | `cloud_list`               |
 | `1ma cloud status lipa`                          | `cloud_status`             |
 | `1ma cloud create x req-1234 899 <phone> [zone]` | `cloud_create`             |
@@ -44,7 +44,9 @@ Agents on this host may have the same OS identity as the plugin. The controller 
 
 Use `cloud_change_responsible` or `1ma cloud change-responsible` only if the owner explicitly requested the change in this conversation and specified both the company and the new phone number. The change revokes the current responsible person's approvals and issues a fresh pairing code bound to the new number. Give the pairing code only to the owner. Keep the number private. Command arguments may appear in shell history.
 
-After creation, check status for the bot username and current pairing code. Give the code only to the owner to pass to the responsible person. They send the code privately to the bot and share their own Telegram contact. The bot sends them a private model setup link. If it expires, key-link requests another one. The responsible person enters their own key on that page.
+After creation, check status for the bot username and current pairing code. Give the code only to the owner to pass to the responsible person. They send the code privately to the bot and share their own Telegram contact. The bot then sends them a private link to the Team page, where they add the company's AI key and invite people. The link works once within seven days. `admin-link` sends a new one, which ends the previous link and signs out a responsible person who has already joined. No command, alert or log shows the link.
+
+If `admin-link` answers `not_sent`, no message left: check the server and run it again. On `unknown`, or after a lost connection, ask the responsible person first whether the message arrived. On `name_missing`, ask them to write to the bot once. `other_person` means that somebody else is the administrator: run `change-responsible`.
 
 For a company without its own key, ask the owner first. Run `1ma cloud ai-key lipa` in an owner task on the Linux server. The owner enters the key for the configured provider in the Secrets form. The plugin consumes the single-use form file in private RAM before sending the request. The gateway verifies usage in a one-token stream before replacing the key. The command reports `ok`, `key_refused`, `limit_reached` or `unavailable`. Never request a key in chat or pass it as an argument.
 

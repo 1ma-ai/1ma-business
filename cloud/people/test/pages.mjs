@@ -145,7 +145,7 @@ export async function pages({
   async function administrator() {
     const good = session && !(await ask(cookieOf(session), { verb: "list" })).error;
     if (!good) {
-      const { invite } = await people({ verb: "admin", slug: boss });
+      const { invite } = await people({ verb: "admin", user: 1 });
       ({ session } = await people({ verb: "redeem", invite }));
     }
     return session;
@@ -225,7 +225,7 @@ export async function pages({
   });
 
   await proof("the administrator's link leads to Team, and Team into their own 1ma", async () => {
-    const { invite } = await people({ verb: "admin", slug: boss });
+    const { invite } = await people({ verb: "admin", user: 1 });
     const page = await open(invite);
     await page.waitForURL(origin + "/team", { timeout: 60000 });
     await page.getByRole("heading", { name: "Team", exact: true }).waitFor();
@@ -944,7 +944,7 @@ export async function pages({
     await inside(await open(await shown(page, name)), named(name));
     await people({ verb: "remove", slug: named(name), session });
 
-    const own = () => people({ verb: "admin", slug: boss });
+    const own = () => people({ verb: "admin", user: 1 });
     await joining((await own()).invite, boss);
     const again = await open((await own()).invite);
     await again.waitForURL(origin + "/team", { timeout: 60000 });

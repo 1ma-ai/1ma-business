@@ -9,7 +9,7 @@ export const usage = {
   token_prepare: "",
   token_add: " <ticket>",
   ai_key: " <company>",
-  key_link: " <company>",
+  admin_link: " <company>",
   status: " <company>",
   create: " <company> <request-id> <monthly-cents> <phone> [time-zone]",
   delete: " <company>",
@@ -74,8 +74,8 @@ export const strings = {
     token_prepare:
       "Ask the owner first. For a fresh BotFather bot run `1ma secret request TELEGRAM_BOT_TOKEN --write-env <file>` with the returned file. Never read the file or ask for the token in chat. Call cloud_token_add with the ticket.",
     token_add: "Register the bot using only the single-use ticket from cloud_token_prepare.",
-    key_link:
-      "Send a new model key link to the enrolled responsible person after the previous link expires.",
+    admin_link:
+      "Let the company bot send the responsible person a new private link to the Team page. The link works once within seven days. It ends the previous link and signs out a responsible person who has already joined, so on unknown ask them first whether the message arrived.",
     status:
       "Check a company server or get a quote for a new one. Give the pairing code only to the owner. Prices are monthly euro cents including IPv4, excluding VAT.",
     create: `First use cloud_status and ask the owner in 1ma to approve the purchase. Name the company, Hetzner CX33 size and monthly price including IPv4, excluding VAT. Only after approval, send that price in euro cents and a fresh request ID. Supply the international phone number (starting with +) the owner gave for the responsible person. Give the IANA time zone of the company’s country in timezone (defaults to Europe/Berlin). Reuse that ID if the outcome is uncertain. Only on provider_refused, follow these steps. ${retryPurchase}`,
@@ -93,7 +93,14 @@ export const strings = {
     unavailable: "unavailable",
     no_token: "Add a fresh Telegram bot before purchasing a server.",
     not_enrolled: "The responsible person has not enrolled yet.",
-    link_active: "Wait until the current link window expires.",
+    not_sent: "The administrator link was not sent. Check the server and run admin-link again.",
+    unknown:
+      "It is not known whether the administrator link arrived. Ask the responsible person before running admin-link again.",
+    name_missing:
+      "The bot does not know the responsible person's name yet. Ask them to write to the bot once, then run admin-link again.",
+    other_person:
+      "The administrator is another person than the one enrolled with the bot. Run change-responsible.",
+    full: "All 15 places are taken. The administrator removes somebody first.",
     busy: "busy",
     inactive: "inactive",
     cap: "The controller's server limit has been reached. No server was purchased.",
@@ -128,8 +135,10 @@ export const notices = {
           return "Server setup failed. Check the company status. Billing may continue.";
         case "provision.unconfirmed":
           return "The purchase is still unconfirmed after 15 minutes. Check the hosting account before retrying.";
-        case "setup.unavailable":
-          return "The setup link failed three times. Check the server and request a new link.";
+        case "admin-link.unsent":
+          return "The administrator link was not sent. Run admin-link: it sends the link or says what to do first.";
+        case "admin-link.unknown":
+          return "It is not known whether the administrator link arrived. Ask the responsible person first: a link that arrived works for seven days, and a new one signs out somebody who has already joined.";
         default:
           return undefined;
       }
@@ -151,8 +160,10 @@ export const notices = {
           return "Не удалось настроить сервер. Проверьте состояние компании. Плата за сервер может начисляться дальше.";
         case "provision.unconfirmed":
           return "Покупка сервера не подтверждена за 15 минут. Перед повторной попыткой проверьте её у хостера.";
-        case "setup.unavailable":
-          return "Трижды не удалось выдать ссылку для ввода ключа. Проверьте сервер и запросите новую ссылку.";
+        case "admin-link.unsent":
+          return "Ссылка администратора не отправлена. Запустите admin-link: команда отправит её или скажет, что сделать сначала.";
+        case "admin-link.unknown":
+          return "Неизвестно, дошла ли ссылка администратора. Сначала спросите ответственного: дошедшая работает семь дней, а новая завершит сеанс того, кто уже вошёл.";
         default:
           return undefined;
       }

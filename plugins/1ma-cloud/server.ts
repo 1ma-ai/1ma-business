@@ -36,7 +36,7 @@ const operations = {
   token_prepare: z.strictObject({}),
   token_add: z.strictObject({ ticket }),
   ai_key: target,
-  key_link: target,
+  admin_link: target,
   status: target,
   create: purchase,
   delete: target,
@@ -183,7 +183,11 @@ const row = z.object({
       "price_changed",
       "no_token",
       "not_enrolled",
-      "link_active",
+      "not_sent",
+      "unknown",
+      "name_missing",
+      "other_person",
+      "full",
       "request_conflict",
       "cap",
       "expired",
@@ -235,7 +239,7 @@ const deadlines: Partial<Record<Operation, number>> = {
   backup_now: 12_100_000,
   restart: 330_000,
   ai_key: 330_000,
-  key_link: 330_000,
+  admin_link: 480_000,
 };
 
 export default function plugin(bb: BbPluginApi) {

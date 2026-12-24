@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { chmodSync, readFileSync, rmSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { Gateway, bounded } from "./gateway.mjs";
+import { invite } from "./invite.mjs";
 import { Links } from "../setup/links.mjs";
 import { lease } from "../setup/lease.mjs";
 import { page, form, invitation, confirmation } from "../setup/page.mjs";
@@ -75,10 +76,12 @@ export function model(gateway) {
   }, 128);
 }
 
-export function admin(gateway) {
+export function admin(gateway, send) {
   return listener(async (req) => {
     if (req.method === "GET" && req.url === "/state")
       return { status: 200, type: "application/json", body: JSON.stringify(gateway.state()) };
+    if (req.method === "POST" && req.url === "/invite")
+      return { status: await send(await bounded(req, 1024)) };
     if (req.method !== "POST" || req.url !== "/key") return { status: 404 };
     const { key } = await bounded(req, 2048);
     const status = await gateway.probe(key);
@@ -172,7 +175,7 @@ if (import.meta.main) {
     ["setup", setupPage, 0o660],
     ["issue", issue, 0o600],
     // Only root can connect through a socket with no write bits.
-    ["admin", admin(gateway), 0o000],
+    ["admin", admin(gateway, (body) => invite(config, body)), 0o000],
   ]) {
     const path = "/run/1ma-proxy/" + name + ".sock";
     rmSync(path, { force: true });
