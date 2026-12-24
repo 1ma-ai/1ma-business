@@ -284,7 +284,7 @@ function post(socketPath, path, body, seconds) {
     req.end(JSON.stringify(body));
   });
 }
-async function saveAiKey(key, socketPath) {
+export async function saveAiKey(key, socketPath) {
   const status = await post(socketPath, "/check", { key }, parts.check);
   if (status === 422) return { reason: "key_refused" };
   if (status === 429) return { reason: "limit_reached" };

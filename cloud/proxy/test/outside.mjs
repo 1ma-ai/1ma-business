@@ -37,7 +37,7 @@ function privateOnly() {
 }
 await wait(() => existsSync("/run/1ma-proxy/admin.sock"));
 privateOnly();
-assert.deepEqual(await saveAiKey(secret), { ok: true });
+assert.deepEqual(await saveAiKey(secret, "/run/1ma-proxy/admin.sock"), { ok: true });
 privateOnly();
 assert.equal(readFileSync(base + "calls", "utf8"), "call\n");
 const db = new DatabaseSync(base + "usage.db", { readOnly: true });

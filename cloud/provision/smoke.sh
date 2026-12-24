@@ -18,8 +18,9 @@ links_absent() {
   sudo journalctl -b --no-pager -o json >"$places/journal"
   sudo cat /var/log/company-install.log >"$places/install-log"
   sudo cat /opt/1ma-control/controller.log >"$places/controller-log"
+  # The homes are read where they are mounted, not as the image of their disk.
   # 1: a file changed or went while it was read.
-  sudo tar -C /var/lib -c 1ma 1ma-people 1ma-proxy >"$places/state" || (($? == 1))
+  sudo tar -C /var/lib --exclude=homes.img -c 1ma 1ma-people 1ma-homes 1ma-proxy >"$places/state" || (($? == 1))
   for file in "$TMPDIR/company.db" $(sudo find /var/lib/1ma /var/lib/1ma-proxy -name '*.db'); do
     sudo python3 -I -c '
 import sqlite3, sys
