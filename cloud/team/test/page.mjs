@@ -499,10 +499,10 @@ try {
     assert.match(files("mv", "/company/Offers/plan.txt", "2027/plan.txt"), /is now/);
     boris("PUT", "/file", { path: "2027/boris.txt" }, "x");
     const said = files("undo", "--since", since);
-    assert.match(said, /as they were: 1\nNot taken back: 1\n\/company\/2027: somebody else/);
+    assert.match(said, /as they were: 1\nNot taken back: 1\n[^]*\n\/company\/2027: somebody else/);
     assert.equal(readFileSync(company + "Offers/plan.txt", "utf8"), "of Boris");
     // The command it prints takes the undo back.
-    const again = said.match(/take this undo back: 1ma files (undo --since \S+)/)[1];
+    const again = said.match(/take this undo back: 1ma files (undo --run \d+)/)[1];
     assert.match(files(...again.split(" ")), /as they were: 1\nNot taken back: 0/);
     assert.equal(readFileSync(company + "2027/plan.txt", "utf8"), "of Boris");
     assert.throws(() => files("undo", "--since", "10:00"), /time zone/);

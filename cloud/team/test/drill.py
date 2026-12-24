@@ -254,17 +254,28 @@ def killed():
 
 
 def room_to_undo(path, less):
-    """Where saving is refused, a move and an undo still work. With less than half of the reserve only a delete does."""
+    """Where saving is refused, every way back still works. With less than half of the reserve only a delete does."""
     since, aside = now(), {"path": path, "to": "Aside/deep/moved.bin"}
     assert ask(ANNA, "PUT", "/file", b"x" * 3 * MB, path="Aside/y.bin") == {"code": "full"}
     assert ask(ANNA, "POST", "/move", **aside) == {}
     result = ask(ANNA, "POST", "/undo", since=since)
     assert result["finished"] and not result["skipped"], result
     assert (ROOT / "files" / path).exists() and "Aside" not in rows()
+
+    def restore():
+        new, old = (row["version"] for row in ask(ANNA, "GET", "/versions", path="twice.txt")["versions"][:2])
+        return ask(ANNA, "POST", "/restore", path="twice.txt", version=old, **{"from": new})
+
+    [key] = [row["item"] for row in ask(ANNA, "GET", "/trash")["items"] if row["name"] == "deleted.txt"]
+    assert "version" in restore()
+    assert ask(ANNA, "POST", "/untrash", item=key) == {"path": "deleted.txt"}
+    assert ask(ANNA, "DELETE", "/item", path="deleted.txt") == {}
     limit = f"limit -p {less(os.statvfs(ROOT / 'files'))} 1"
     subprocess.run(["xfs_quota", "-x", "-c", limit, "/mnt/drill"], check=True)
     assert ask(ANNA, "POST", "/move", **aside) == {"code": "full"}
-    assert ask(ANNA, "POST", "/undo", since=result["time"]) == {"code": "full"}
+    assert ask(ANNA, "POST", "/undo", run=str(result["run"])) == {"code": "full"}
+    assert restore() == {"code": "full"}
+    assert ask(ANNA, "POST", "/untrash", item=key) == {"code": "full"}
     return ask(ANNA, "DELETE", "/item", path=path)
 
 
@@ -277,6 +288,11 @@ def limits():
     assert left.f_files == 300, left
     whole = os.statvfs("/mnt/drill")
     assert whole.f_blocks * whole.f_frsize > 1500 * MB
+
+    first = ask(ANNA, "PUT", "/file", b"one", path="twice.txt")["version"]
+    ask(ANNA, "PUT", "/file", b"two", path="twice.txt", **{"from": first})
+    ask(ANNA, "PUT", "/file", b"one", path="deleted.txt")
+    ask(ANNA, "DELETE", "/item", path="deleted.txt")
 
     block = os.urandom(90 * MB)
     saved = []

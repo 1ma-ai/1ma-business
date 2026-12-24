@@ -41,7 +41,7 @@ files (directories and copies count too):
 | a delete                                            | nothing          |
 
 A full folder that refuses saves can still be put in order, and that never takes the room a delete
-needs.
+needs. An undo that has something to take back needs half for its rows, also where it only deletes.
 
 A move is one rename, id and versions stay, and what is in a folder goes with it, also what is in
 the trash there. The text copy leaves first and arrives last, so it is missing for a moment and
@@ -102,8 +102,9 @@ The socket has no start limit (`TriggerLimitIntervalSec=0`): with one, systemd w
 when many short documents follow each other.
 
 The table `text` is the queue. A save puts `!! not ready yet` in place before the file changes, so a
-copy never shows the text of another version. Everything in `text/` can be deleted at any time: the
-next start reads the documents again. One that was not readable stays so until it is saved again.
+copy never shows the text of another version. Everything in `text/` can be deleted at any time: the next
+start reads the documents again. While a save or an earlier version is cut off, the waiting copy may
+already name the version that was coming. One that was not readable stays so until it is saved again.
 Leave the directory itself in place, people's spaces hold it.
 
 ## Who asks
@@ -140,7 +141,7 @@ the moment they connect.
 | `POST /move?path&to&from&op&chat`         | `{}`; `to` is the whole new path, missing folders are made     |
 | `GET /trash?after`                        | `items` of the last 30 days, the newest first, and `next`      |
 | `POST /untrash?item&op&chat`              | `path`, where it is now                                        |
-| `POST /undo?since&op&chat`                | how far the undo is, see below                                 |
+| `POST /undo?since&run&op&chat`            | how far the undo is, see below; `since` or `run`, not both     |
 
 A check takes at most 100 files and 512 KB of list; more is refused with `size`. The page cuts a
 choice by the same two bounds (`limits.ts` there, `PIECE` in `team.py` here). Read into memory, the
@@ -150,7 +151,8 @@ MB.
 `op` is one id for everything a person does at once, `chat` is a note for the journal and decides
 nothing. A refusal is `409` with a `code`: `who`, `missing`, `exists` (with the present version, its
 size, time and author), `taken`, `name`, `type`, `archive`, `skipped`, `size`, `full`, `cut`, `op`,
-`time`, `call`. A fault is `503` with `unavailable`; the log names the place in the code, never a file.
+`time`, `run`, `call`. A fault is `503` with `unavailable`; the log names the place in the code, never a
+file.
 
 `from` is what the person saw at that place: the version of a file, or of a folder as `/list` gives
 it. A move without it takes what is there now. What comes back from the trash goes to its folder, or
@@ -165,16 +167,23 @@ are among them; check that list again whenever the version of an agent changes.
 ## Undoing many changes
 
 `POST /undo` takes back what one person and their agents changed since a moment (with its time zone, at
-most 30 days ago), and nothing that anybody else did. The first call writes down what that is: every file
-and folder with a journal row of this person since then, and its state before the first of them. What
-happens after that call is not part of it. A call ends after 200 changes, never in the middle of a file,
-and says how many files and folders are `left`; the same call goes on until there is a time in
-`finished`, and from then on answers the same. The answer's `time` as `since` takes the undo itself
-back; `finished` as `since` leaves it.
+most 30 days ago), and nothing that anybody else did. The first call writes down what that is: every
+file and folder with a journal row of this person since then, and its state before the first of them.
+What happens after that call is not part of it, also when it finds nothing: the same moment then stays
+empty. A moment that is still to come is refused. A call ends after 200 changes, never in the middle of
+a file, and says how many files and folders are `left`; the same call goes on until there is a time in
+`finished`, and from then on answers the same. `finished` as `since` takes back only what is changed
+later; after the clock of the machine was set back, note a new time instead.
+
+The answer's `run` is its number. `POST /undo?run` takes back that undo and nothing else, for the same
+person and as long: whatever anybody changed since, this person's other chats too, stays and is named.
+It is an undo with a number of its own.
 
 Each file is brought to its state by the ordinary changes that are missing: its place, then its content,
-compared by SHA-256. An undo ends only when everything is at its state or named in `skipped`, with the
-path the person knew:
+compared by SHA-256. What was in the trash lies there again with its old content and its old place. Of
+two that had the same name, the one that left it last gets it. What is at its state already, whoever saw
+to that, is not changed and not named. An undo ends only when everything is at its state or named in
+`skipped`, with the path the person knew:
 
 | Code      | Why it was left                                                                       |
 | --------- | ------------------------------------------------------------------------------------- |
@@ -185,8 +194,8 @@ path the person knew:
 | `missing` | not open to this person, or gone                                                      |
 
 Codes of `names.py` are possible too. An undo that was cut off or refused with `full` stays half done
-until the same call comes again. 3,000 files, all moved and a third of them overwritten, took 11 seconds
-in 21 calls on a GitHub runner, the longest 0.8.
+until the same call comes again; the refusal says how many are `left`. 3,000 files, all moved and a
+third of them overwritten, took 11 seconds in 21 calls on a GitHub runner, the longest 0.8.
 
 ## Tests
 

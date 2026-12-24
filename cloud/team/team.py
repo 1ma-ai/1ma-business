@@ -178,7 +178,7 @@ class Handler(BaseHTTPRequestHandler):
         return {"path": self.server.store.untrash(self.caller(), self.asked.get("item", ""))}
 
     def undo(self):
-        return self.server.store.undo(self.caller(), self.asked.get("since", ""))
+        return self.server.store.undo(self.caller(), self.asked.get("since", ""), self.asked.get("run"))
 
     def delete(self):
         self.server.store.delete(self.caller(), self.asked.get("path", ""))

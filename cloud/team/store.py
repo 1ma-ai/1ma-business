@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS text (
   tries INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS text_waiting ON text (state) WHERE state = 'waiting';
 CREATE TABLE IF NOT EXISTS undo (
-  id INTEGER PRIMARY KEY, actor TEXT NOT NULL, since TEXT NOT NULL, bound INTEGER NOT NULL,
+  id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL, since TEXT, takes TEXT UNIQUE, bound INTEGER NOT NULL,
   time TEXT NOT NULL, op TEXT NOT NULL, finished TEXT, UNIQUE (actor, since));
 CREATE TABLE IF NOT EXISTS undo_item (
   run INTEGER NOT NULL, item TEXT NOT NULL, first INTEGER NOT NULL, was TEXT NOT NULL, parent TEXT,
@@ -87,14 +87,20 @@ INSIDE = """
 WITH RECURSIVE inside (id) AS (
   VALUES (?) UNION ALL SELECT item.id FROM inside JOIN item ON item.parent = inside.id)
 """
-# Rows that an undo leaves alone: somebody else's after the first of this person, anybody's after its bound.
-OTHERS = "SELECT 1 FROM journal WHERE (number > ? AND actor <> ? OR number > ?) AND op <> ? AND item "
+# What a run takes back: the rows of the run it names, or this person's up to its bound.
+MINE = "CASE WHEN takes IS NULL THEN journal.actor = undo.actor AND number <= bound ELSE journal.op = takes END"
+# Rows on an item after its first one that are neither that nor the run's own.
+OTHERS = (
+    "SELECT 1 FROM journal JOIN undo ON undo.id = ? WHERE number > ? AND journal.op <> undo.op"
+    f" AND NOT ({MINE}) AND item "
+)
 # New files go first, their names get free. Then what was there, folders before what is in them. New folders last.
+# Of two that want one name the one that left it last comes first: an undo goes backwards.
 TARGETS = """
 SELECT undo_item.*, item.folder FROM undo_item LEFT JOIN item ON item.id = undo_item.item
 WHERE run = ? AND (result IS NULL OR ?)
 ORDER BY CASE WHEN was = 'live' THEN 2 - folder ELSE 3 * folder END,
-  CASE WHEN was = 'live' THEN length(path) ELSE -length(path) END
+  folder * CASE WHEN was = 'live' THEN length(path) ELSE -length(path) END, first DESC
 """
 RESULT = "UPDATE undo_item SET result = ? WHERE run = ? AND item = ?"
 PAGE = 1000
@@ -151,10 +157,10 @@ class People:
 class Change:
     """What the database will say once the change is on disk."""
 
-    def __init__(self, caller, after=""):
+    def __init__(self, caller):
         self.caller = caller
         self.actor = f"person:{caller.number}"
-        self.time = max(moment(datetime.now(timezone.utc)), after)
+        self.time = moment(datetime.now(timezone.utc))
         self.rows = []
         # The rights unit of the copies that appear, and what the one copy says until its file is read.
         # Without words: the copies that lie in the stage. None: no copy appears.
@@ -188,6 +194,12 @@ def just_after(time):
 
 def path_of(parts):
     return "/".join(parts)
+
+
+def nearest(folders, name):
+    """Where something of this name goes from the trash: to the lowest of its folders that is still there."""
+    there = itertools.takewhile(lambda folder: not folder["trashed"], folders)
+    return path_of([*(folder["name"] for folder in there), name])
 
 
 def label(item):
@@ -534,13 +546,19 @@ class Store:
         with self.staging() as (stage, _), self.change(caller) as change:
             self.discard(change, stage, self.find(path))
 
-    def discard(self, change, stage, item):
-        """One row, also for a folder: what is in it goes with it, however much that is."""
+    def discard(self, change, stage, item, place=None, marked=True):
+        """One row, also for a folder: what is in it goes with it, however much that is.
+
+        It is deleted where it stands, or gets the place it once had in the trash: a folder and a name.
+        There it lies by itself, or without a mark of its own in a folder that was deleted.
+        """
         path = self.place_of(item)
-        change.journal("delete", item["id"], item["unit"], old=(path, item["version"], item["parent"]))
-        change.add(
-            "UPDATE item SET trashed = ?, trashed_op = ? WHERE id = ?", change.time, change.caller.op, item["id"]
-        )
+        unit = self.stand(change, item, *place) if place else item["unit"]
+        change.journal("delete", item["id"], unit, old=(path, item["version"], item["parent"]))
+        if marked:
+            change.add(
+                "UPDATE item SET trashed = ?, trashed_op = ? WHERE id = ?", change.time, change.caller.op, item["id"]
+            )
         change.add(INSIDE + "DELETE FROM text WHERE item IN inside", item["id"])
         self.carry_out(change, stage, old=path.split("/"))
 
@@ -567,8 +585,7 @@ class Store:
             item = self.db.execute("SELECT * FROM item WHERE id = ? AND trashed >= ?", (key, days_ago(DAYS))).fetchone()
             if not item or not self.is_open(item["unit"]):
                 raise Refused("missing")
-            there = itertools.takewhile(lambda folder: not folder["trashed"], self.above(item))
-            path = path_of([one["name"] for one in (*there, item)])
+            path = nearest(self.above(item), item["name"])
             self.relocate(change, stage, tree, item, names.check(path, bool(item["folder"])))
             return path
 
@@ -595,30 +612,21 @@ class Store:
 
         Its id and versions stay. The rights unit of everything in it follows, also of what is in the trash there.
         """
-        key, was = item["id"], item["unit"]
+        key = item["id"]
         above = self.free(item, parts)
-        parent, unit = (above[-1]["id"], above[-1]["unit"]) if above else (ROOT, key if item["folder"] else ROOT)
-        old = self.place_of(item) if self.is_live(item) else None
+        was = self.place_of(item)
+        old = was if self.is_live(item) else None
         inside = [] if old else self.db.execute(WHOLE, (key,)).fetchall()
         with self.room(0, places(parts) + 2 * len(inside), HALF):
-            change.add(
-                "UPDATE item SET parent = ?, name = ?, folded = ?, trashed = NULL, trashed_op = NULL WHERE id = ?",
-                parent, parts[-1], names.folded(parts[-1]), key,
-            )
-            if unit != was:
-                if unit == key:  # a new top folder is open to whom the one it leaves is open
-                    change.add("INSERT INTO rights SELECT ?, who FROM rights WHERE unit = ?", unit, was)
-                elif was == key:
-                    change.add("DELETE FROM rights WHERE unit = ?", was)
-                change.add(INSIDE + "UPDATE item SET unit = ? WHERE id IN inside", key, unit)
-                change.add(INSIDE + "UPDATE text SET unit = ? WHERE item IN inside", key, unit)
+            unit = self.stand(change, item, above[-1] if above else None, parts[-1])
+            # What lies in a deleted folder without a mark of its own is moved out of it.
             change.journal(
-                "move" if old else "untrash", key, unit,
-                (old, item["version"], item["parent"]), (path_of(parts), item["version"]),
+                "untrash" if item["trashed"] else "move", key, unit,
+                (was, item["version"], item["parent"]), (path_of(parts), item["version"]),
             )
             change.copies = unit, None
             if not old:
-                self.build(change, stage, tree, inside, parts[-1], unit, self.is_open(was))
+                self.build(change, stage, tree, inside, parts[-1], unit, self.is_open(item["unit"]))
             elif not item["folder"] and copies.ending(item["name"]) != copies.ending(parts[-1]):
                 change.add("DELETE FROM text WHERE item = ?", key)
                 version = self.version(item, item["version"])
@@ -628,6 +636,23 @@ class Store:
                 change, stage, old=old and old.split("/"), new=parts, inside=parts[-1:],
                 version=None if item["folder"] else f"{key}/{item['version']}",
             )
+
+    def stand(self, change, item, folder, name):
+        """The rows of an item that gets this folder, None for the root, and this name. Says its rights unit."""
+        key, was = item["id"], item["unit"]
+        parent, unit = (folder["id"], folder["unit"]) if folder else (ROOT, key if item["folder"] else ROOT)
+        change.add(
+            "UPDATE item SET parent = ?, name = ?, folded = ?, trashed = NULL, trashed_op = NULL WHERE id = ?",
+            parent, name, names.folded(name), key,
+        )
+        if unit != was:
+            if unit == key:  # a new top folder is open to whom the one it leaves is open
+                change.add("INSERT INTO rights SELECT ?, who FROM rights WHERE unit = ?", unit, was)
+            elif was == key:
+                change.add("DELETE FROM rights WHERE unit = ?", was)
+            change.add(INSIDE + "UPDATE item SET unit = ? WHERE id IN inside", key, unit)
+            change.add(INSIDE + "UPDATE text SET unit = ? WHERE item IN inside", key, unit)
+        return unit
 
     def build(self, change, stage, tree, inside, name, unit, is_open):
         """A tree from the trash: links to its versions, and copies that wait to be read."""
@@ -679,11 +704,11 @@ class Store:
         return sha256.hexdigest()
 
     @contextmanager
-    def change(self, caller, after=""):
+    def change(self, caller):
         """One change at a time, by a person who is still here, after any that was cut off."""
         with self.held(caller):
             self.settle()
-            change = Change(caller, after)
+            change = Change(caller)
             if self.db.execute(
                 "SELECT 1 FROM journal WHERE op = ? AND actor <> ?", (caller.op, change.actor)
             ).fetchone():
@@ -800,42 +825,47 @@ class Store:
 
     # Undoing many changes of one person
 
-    def undo(self, caller, since):
-        """Takes back what this person changed since then, and nothing anybody else did.
+    def undo(self, caller, since=None, number=None):
+        """Takes back what this person changed since a moment, or what one earlier run changed, and nothing else.
 
         The first call fixes what that is. Each call makes a stretch of the changes; the same call again
         goes on, and says the same once all is done.
         """
         with self.change(caller) as change:
-            run = self.run(change, since)
-        if not run:
-            return {"time": change.time, "finished": change.time, "left": 0, "undone": 0, "skipped": []}
+            run = self.run(change, since, number)
         caller, done, every = caller._replace(op=run["op"]), 0, False
         while not run["finished"] and done < STRETCH:
             with self.turn:
                 before = self.newest(run["op"])
                 targets = self.db.execute(TARGETS, (run["id"], every)).fetchall()
-            reached, blocked = [], []
+            reached, blocked, stopped = [], [], None
             for target in targets:
                 try:
                     with self.held(caller):
+                        if self.fresh(run)["finished"]:
+                            break  # by the same call, sent twice
                         while self.step(caller, run, target):
                             done += 1
                     reached.append(("", run["id"], target["item"]))
                 except Refused as refused:
                     if refused.code in ("full", "who"):
-                        raise
+                        stopped = refused
+                        break
                     blocked.append((refused.code, run["id"], target["item"]))
                 if done >= STRETCH:
                     break
             with self.turn:
-                still = self.newest(run["op"]) == before
-                with self.together():
-                    self.db.executemany(RESULT, reached + (blocked if still and every else []))
-                    if still and every:
-                        end = just_after(self.db.execute("SELECT time FROM journal ORDER BY number DESC").fetchone()[0])
-                        self.db.execute("UPDATE undo SET finished = ? WHERE id = ?", (end, run["id"]))
-                run = self.db.execute("SELECT * FROM undo WHERE id = ?", (run["id"],)).fetchone()
+                still = not stopped and self.newest(run["op"]) == before
+                if not self.fresh(run)["finished"]:
+                    with self.together():
+                        self.db.executemany(RESULT, reached + (blocked if still and every else []))
+                        if still and every:
+                            last = self.db.execute("SELECT time FROM journal ORDER BY number DESC").fetchone()
+                            end = max(run["time"], just_after(last["time"])) if last else run["time"]
+                            self.db.execute("UPDATE undo SET finished = ? WHERE id = ?", (end, run["id"]))
+                run = self.fresh(run)
+            if stopped:
+                raise Refused(stopped.code, left=self.result(run)["left"])
             # The last round looks at every target again: what was at its state may have left it, as when
             # a folder came back from the trash with a new file in it.
             every = still
@@ -844,106 +874,131 @@ class Store:
     def newest(self, op):
         return self.db.execute("SELECT max(number) FROM journal WHERE op = ?", (op,)).fetchone()[0]
 
-    def run(self, change, since):
-        """The run of this person and this moment, new or begun before; None when there is nothing to take back.
+    def fresh(self, run):
+        return self.db.execute("SELECT * FROM undo WHERE id = ?", (run["id"],)).fetchone()
 
-        Everything after its bound is not part of it. All that it changes is as old as its time or newer.
+    def run(self, change, since, number):
+        """The run of this person and this moment, or the one that takes back an earlier one; new or begun before.
+
+        Everything after its bound is not part of it. One that finds nothing to take back is kept, too: sent
+        again, it must not find what was changed in the meantime.
         """
-        try:
-            since = datetime.fromisoformat(since)
-            if not since.tzinfo:
-                raise ValueError
-            since = moment(since)
-        except (ValueError, OverflowError):
-            raise Refused("time") from None
-        find = "SELECT * FROM undo WHERE actor = ? AND since = ?"
-        run = self.db.execute(find, (change.actor, since)).fetchone()
+        takes = None
+        if number:
+            taken = self.db.execute(
+                "SELECT * FROM undo WHERE id = ? AND actor = ? AND finished IS NOT NULL", (number, change.actor)
+            ).fetchone()
+            if not taken:
+                raise Refused("run")
+            start, takes, since = taken["time"], taken["op"], None
+        else:
+            try:
+                start = datetime.fromisoformat(since)
+                if not start.tzinfo:
+                    raise ValueError
+                start = since = moment(start)
+            except (ValueError, OverflowError):
+                raise Refused("time") from None
+        find = "SELECT * FROM undo WHERE actor = ? AND since = ? OR takes = ?"
+        run = self.db.execute(find, (change.actor, since, takes)).fetchone()
         if run:
             return run
-        if since < days_ago(DAYS):
-            raise Refused("time")
-        bound = self.db.execute("SELECT max(number) FROM journal").fetchone()[0]
-        last = self.db.execute("SELECT max(time) FROM journal WHERE actor = ?", (change.actor,)).fetchone()[0]
-        if not last or last < since:
-            return None
+        if start < days_ago(DAYS) or since and since > change.time:
+            raise Refused("run" if takes else "time")
+        what, values = ("op = ?", (takes,)) if takes else ("actor = ? AND time >= ?", (change.actor, since))
         with self.together():
             key = self.db.execute(
-                "INSERT INTO undo (actor, since, bound, time, op) VALUES (?, ?, ?, ?, ?)",
-                (change.actor, since, bound, max(change.time, just_after(last)), secrets.token_hex(16)),
+                "INSERT INTO undo (actor, since, takes, bound, time, op)"
+                " VALUES (?, ?, ?, (SELECT coalesce(max(number), 0) FROM journal), ?, ?)",
+                (change.actor, since, takes, change.time, secrets.token_hex(16)),
             ).lastrowid
-            # The state before is what the person's first row says was there.
-            self.db.execute(
+            # The state before is what the first of these rows says was there.
+            count = self.db.execute(
                 "INSERT INTO undo_item (run, item, first, was, parent, version, path)"
-                " SELECT ?, item, number, CASE WHEN old_path IS NOT NULL THEN 'live'"
-                " WHEN action = 'untrash' THEN 'trash' ELSE 'none' END,"
+                " SELECT ?, item, number, CASE WHEN action = 'untrash' THEN 'trash'"
+                " WHEN old_path IS NOT NULL THEN 'live' ELSE 'none' END,"
                 " old_parent, old_version, coalesce(old_path, new_path) FROM journal WHERE number IN"
-                " (SELECT min(number) FROM journal WHERE actor = ? AND time >= ? GROUP BY item)",
-                (key, change.actor, since),
-            )
-        return self.db.execute(find, (change.actor, since)).fetchone()
+                f" (SELECT min(number) FROM journal WHERE {what} GROUP BY item)",
+                (key, *values),
+            ).rowcount
+            if count:  # a target and the row of its change take less than this
+                with self.room(count << 10, 0, HALF):
+                    pass
+        return self.db.execute(find, (change.actor, since, takes)).fetchone()
 
     def result(self, run):
         with self.turn:
             rows = self.db.execute("SELECT * FROM undo_item WHERE run = ? ORDER BY path", (run["id"],)).fetchall()
         return {
-            "time": run["time"], "finished": run["finished"],
+            "run": run["id"], "finished": run["finished"],
             "left": sum(row["result"] is None for row in rows),
             "undone": sum(row["result"] == "" for row in rows),
             "skipped": [{"path": row["path"], "code": row["result"]} for row in rows if row["result"]],
         }
 
+    def deleted(self, run, first, folders):
+        """How each of these that is in the trash went there: before that row, by the run, by what it takes back."""
+        return [
+            self.db.execute(
+                f"SELECT number < ? AS before, journal.op = undo.op AS again, {MINE} AS mine"
+                " FROM journal JOIN undo ON undo.id = ? WHERE item = ? AND action = 'delete' ORDER BY number DESC",
+                (first, run["id"], one["id"]),
+            ).fetchone()
+            for one in folders
+            if one["trashed"]
+        ]
+
     def step(self, caller, run, target):
         """One whole change towards the state before. False when it is reached; refused when something is in the way."""
         self.settle()
-        item, me, back = self.item(target["item"]), f"person:{caller.number}", target["was"] == "live"
+        item, was, first = self.item(target["item"]), target["was"], target["first"]
         if not item or not self.is_open(item["unit"]):
             raise Refused("missing")
-        name = target["path"].rpartition("/")[2]
-        gone = [
-            self.db.execute(
-                "SELECT * FROM journal WHERE item = ? AND action = 'delete' ORDER BY number DESC", (one["id"],)
-            ).fetchone()
-            for one in (*self.above(item), item)
-            if one["trashed"]
-        ]
+        name, live = target["path"].rpartition("/")[2], self.is_live(item)
         placed = (item["parent"], item["name"]) == (target["parent"], name)
-        # A folder that this run put back in the trash has its contents with it, as before.
-        there = placed and all(row["op"] == run["op"] and row["item"] != item["id"] for row in gone)
         old = None if item["folder"] or not target["version"] else self.version(item, target["version"])
         same = not old or old["sha256"] == self.version(item, item["version"])["sha256"]
-        if there and same if back else gone:
+        parent = self.item(target["parent"])
+        folders = [*self.above(parent), parent] if parent else []
+        above = self.deleted(run, first, folders)
+        # In the trash by itself, or with its folder: one there since before, or put back there by this run.
+        lay = was == "trash" or bool(above) and all(row["before"] or row["again"] for row in above)
+        if was == "none":
+            if not live:
+                return False
+        elif placed and same and bool(item["trashed"]) == (was == "trash") and (lay or not above):
             return False
-        others = (target["first"], me, run["bound"], run["op"])
-        if self.db.execute(OTHERS + "= ?", (*others, item["id"])).fetchone():
+        if self.db.execute(OTHERS + "= ?", (run["id"], first, item["id"])).fetchone():
             raise Refused("changed")
-        if item["folder"] and not (back and placed) and self.db.execute(
-            INSIDE + OTHERS + "IN inside", (item["id"], *others)
+        if item["folder"] and not (was == "live" and placed) and self.db.execute(
+            INSIDE + OTHERS + "IN inside", (item["id"], run["id"], first)
         ).fetchone():
             raise Refused("changed")
-        if target["was"] == "none" and self.db.execute(
+        if was == "none" and self.db.execute(
             "SELECT 1 FROM item WHERE parent = ? AND trashed IS NULL", (item["id"],)
         ).fetchone():
             raise Refused("filled")
         # What this person put into it and what cannot leave yet would go to the trash with it.
-        if target["was"] == "trash" and self.db.execute(
-            INSIDE + "SELECT 1 FROM undo_item WHERE run = ? AND was = 'live' AND result IS NULL AND item IN inside",
-            (item["id"], run["id"]),
+        if lay and self.db.execute(
+            INSIDE + "SELECT 1 FROM undo_item JOIN inside ON inside.id = item"
+            " WHERE run = ? AND item <> ? AND was = 'live' AND result IS NULL",
+            (item["id"], run["id"], item["id"]),
         ).fetchone():
             raise Refused("filled")
-        if back and not there:
-            if any(row["item"] != item["id"] and (row["actor"] != me or row["number"] > run["bound"]) for row in gone):
-                raise Refused("gone")
-            parent = self.item(target["parent"])
-            if target["parent"] != ROOT and not (parent and self.is_live(parent)):
-                raise Refused("gone")
-            place = f"{self.place_of(parent)}/{name}" if parent else name
-        with self.staging() as (stage, tree), self.change(caller, run["time"]) as change:
-            if back and not there:
-                self.relocate(change, stage, tree, item, names.check(place, bool(item["folder"])))
+        if was != "none" and target["parent"] != ROOT and not parent:
+            raise Refused("gone")
+        with self.staging() as (stage, tree), self.change(caller) as change:
+            # Also what goes back to the trash is changed outside it, where a person would get it back.
+            if was != "none" and (not live or not lay and not placed):
+                around = self.deleted(run, first, self.above(item))
+                if above and not lay or not all(row["before"] or row["mine"] for row in around):
+                    raise Refused("gone")
+                self.relocate(change, stage, tree, item, names.check(nearest(folders, name), bool(item["folder"])))
             elif not same:
                 self.bring_back(change, stage, tree, item, old)
             else:
-                self.discard(change, stage, item)
+                with self.room(0, 2, HALF):
+                    self.discard(change, stage, item, (parent, name) if lay else None, was != "live")
         return True
 
     # Copies

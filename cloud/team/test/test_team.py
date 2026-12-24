@@ -121,7 +121,8 @@ class Service(unittest.TestCase):
         status, result, _ = self.ask("POST", "/undo", since=since)
         self.assertEqual((status, result["left"], result["skipped"], self.ask("GET", "/list")[1]["items"]), (200, 0, [], []))
         self.assertEqual(self.ask("POST", "/undo", since=since)[1], result)
-        self.assertEqual(self.ask("POST", "/undo", since=result["time"])[1]["skipped"], [])
+        self.assertEqual(self.ask("POST", "/undo", run=str(result["run"]))[1]["skipped"], [])
+        self.assertEqual(self.ask("POST", "/undo", run="99")[:2], (409, {"code": "run"}))
         self.assertEqual(self.ask("GET", "/file", path="B/2.txt")[1], b"one")
 
     def test_the_caller_is_not_what_the_request_says(self):
