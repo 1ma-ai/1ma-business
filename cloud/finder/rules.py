@@ -367,6 +367,7 @@ CODE = re.compile(rf"(?:80?|0|(?:00)?375)?{MOBILE}\d{{7}}")
 # What stands right behind the last group: a word, a sign with more digits. Before the first one: its number in a list.
 WORD_BEHIND = re.compile(r" {0,2}[^\W\d_]")
 CUT = re.compile(r"[.-]\d")
+A_COUNT = re.compile(r" \d\d? ?[^\W\d]")  # behind three groups of three it says that they are no sum
 DIALLED = re.compile(r"(?:810|00|011)(?=[1-9])")  # as one dials abroad: from here, from most countries and from America
 LIST_NUMBER = re.compile(rf"(?:\d\d?[.)]?\t|(?<!\()(?!8[.)] ?0|{MOBILE}[.)] ?\d(?:\D?\d){{6}}(?!\D?\d))\d\d?(?:\) ?|\. (?!\d+\. ))|(?<=- ))[+(]{{0,2}}(?=\d(?:[^\w\n]{{0,3}}\d){{4}})")
 
@@ -631,7 +632,7 @@ def below(text, phones):
         first = phones[0]
         usual = first.form in ENDS.get(sum(first.form), ()) and (len(first.form) > 2 or first.form == (7,))
         plain = first.known or first.form == (4, 6) or usual and set(first.form) != {3}
-        if first.form != form and not listed and (m["words"] or not plain and (not column or set(first.form) == {3})):
+        if first.form != form and not listed and not A_COUNT.match(text, first[1]) and (m["words"] or not plain and (not column or set(first.form) == {3})):
             return
         yield from phones
         column = True
