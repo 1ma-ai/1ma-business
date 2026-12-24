@@ -72,12 +72,14 @@ def stop(backup):
 def start(paused, *, candidate=False):
     BLOCKED.unlink()
     run("systemctl", "start", *reversed(SERVICES))
-    # The pages are read once, when their service starts. Only a candidate is judged by them.
-    run("systemctl", "--no-block", "try-restart", "1ma-entry.service")
+    # The pages are read once, when their service starts. The next visitor starts it again.
+    run("systemctl", "stop", "1ma-entry.service")
     check("ready")
-    if candidate:
-        run("curl", "-qfs", "--max-time", "60", "--unix-socket", "/run/1ma-entry.sock",
-            "http://localhost/join")
+    # Only a candidate is judged by its pages.
+    if candidate and run("curl", "-qs", "--max-time", "60", "-o", "/dev/null", "-w", "%{http_code}",
+                         "--unix-socket", "/run/1ma-entry.sock", "http://localhost/join",
+                         capture=True) != b"200":
+        raise ValueError()
     if not paused:
         check("resume" if candidate else "reopen")
 

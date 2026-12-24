@@ -722,7 +722,7 @@ test("candidate waits through a Telegram network retry and keeps a bounded deadl
   assert.ok(timeout > 150 && timeout <= 200);
 });
 
-const restarts = ({ units }) => units.filter((args) => args.includes("try-restart"));
+const restarts = ({ units }) => units.filter((args) => args.includes("1ma-entry.service"));
 const pages = ({ checks }) =>
   checks.filter(([, action]) => action === "page").map(([build]) => build);
 
@@ -733,10 +733,8 @@ test("a candidate whose pages do not open is refused, and the old release is not
   assert.equal(run.current, "a".repeat(64));
   assert.ok(!existsSync(join(run.root, state, "blocked")));
   assert.deepEqual(pages(run), ["b"]);
-  assert.deepEqual(
-    restarts(run),
-    Array(2).fill(["--no-block", "try-restart", "1ma-entry.service"]),
-  );
+  // It has ended before the release is judged and before the transaction is over.
+  assert.deepEqual(restarts(run), Array(2).fill(["stop", "1ma-entry.service"]));
 });
 
 test("an update and a rollback each restart the pages' service", (t) => {

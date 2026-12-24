@@ -61,10 +61,9 @@ export async function exerciseUpdates(controller, request, telegram, first, next
   };
   // The pages come from the release that is selected, not from the one before it.
   const pages = () => {
-    sudo(
-      ..."curl -qfsS --max-time 60 -o /dev/null --unix-socket /run/1ma-entry.sock".split(" "),
-      "http://localhost/join",
-    );
+    const curl = "curl -qsS --max-time 60 -o /dev/null -w %{http_code}".split(" ");
+    const page = ["--unix-socket", "/run/1ma-entry.sock", "http://localhost/join"];
+    assert.equal(sudo(...curl, ...page), "200");
     const pid = system("show", "-p", "MainPID", "--value", "1ma-entry.service");
     assert.equal(sudo("readlink", "-f", "/proc/" + pid + "/exe"), selected() + "/service/bin/node");
   };

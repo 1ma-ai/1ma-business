@@ -67,9 +67,7 @@ def command(*args, **options):
     if args[0] == "curl":
         assert args[-1] == "http://localhost/join"
         checks.append((current.resolve().name[0], "page", options.get("timeout")))
-        if scenario == "pages":
-            raise ValueError()
-        return
+        return b"204" if scenario == "pages" else b"200"
     assert args[0] == "setpriv"
     action = args[-1]
     checks.append((current.resolve().name[0], action, options["timeout"]))
