@@ -7,7 +7,7 @@ import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connect } from "./server.js";
 import { Service } from "./src/service.js";
-import { refusal } from "./strings.js";
+import { agent, refusal } from "./strings.js";
 
 type Answer = { status?: number; json?: unknown; bytes?: Buffer; version?: string; cut?: boolean };
 interface Asked {
@@ -221,6 +221,89 @@ describe("the agents' command", () => {
     expect(asked[0]).toMatchObject({ call: "DELETE /item", query: { path: "A", chat: "thr_1" } });
     answer = () => ({ status: 409, json: { code: "missing" } });
     expect(said(await run("rm", "A"))).toContain("There is no /company/A.");
+  });
+});
+
+describe("the agents' way back", () => {
+  const refused = (code: string) => () => ({ status: 409, json: { code } });
+
+  it("moves, with and without the version that was seen", async () => {
+    expect(said(await run("mv", "/company/A/a.md", "/company/B/b.md"))).toBe(
+      "/company/A/a.md is now /company/B/b.md",
+    );
+    expect(said(await run("mv", "A", "B", "--from", "3"))).toBe("/company/A is now /company/B");
+    expect(asked[0]).toMatchObject({ call: "POST /move" });
+    expect(asked.map(({ query: { op, ...query } }) => query)).toEqual([
+      { path: "A/a.md", to: "B/b.md", chat: "thr_1" },
+      { path: "A", to: "B", from: "3", chat: "thr_1" },
+    ]);
+  });
+
+  it.each([
+    ["exists", "/company/A was changed since that version. Nothing was moved."],
+    ["missing", "There is no /company/A."],
+    ["taken", refusal("taken")],
+    ["full", refusal("full")],
+  ])("says why nothing was moved: %s", async (code, sentence) => {
+    answer = refused(code);
+    const result = await run("mv", "A", "B", "--from", "3");
+    expect(result.exitCode).not.toBe(0);
+    expect(said(result)).toContain(sentence);
+  });
+
+  const since = "2026-12-24T10:00:00Z";
+  const result = { time: "T1", finished: null, left: 300, undone: 200, skipped: [] };
+
+  it("asks until the undo is finished and prints everything that was skipped", async () => {
+    const skipped = ["changed", "gone", "taken", "filled", "missing", "name"].map((code) => ({
+      path: `${code}.md`,
+      code,
+    }));
+    const answers = [result, { ...result, left: 100, undone: 400 }];
+    answer = () => ({
+      json: answers.shift() ?? { ...result, finished: "T2", left: 0, undone: 494, skipped },
+    });
+    const done = await run("undo", "--since", since);
+    expect(done.exitCode).toBe(0);
+    expect(said(done).split("\n")).toEqual([
+      "Files and folders that are as they were: 494",
+      "Not taken back: 6",
+      "/company/changed.md: somebody else or another chat has changed it, or something in it, since",
+      "/company/gone.md: its folder was deleted by somebody else or later",
+      "/company/taken.md: another file or folder has its name now",
+      "/company/filled.md: there is still something in it",
+      "/company/missing.md: not open to this person, or gone",
+      "/company/name.md: This name can't be used.",
+      "To take this undo back: 1ma files undo --since T1",
+      "To undo only what is changed from now on: 1ma files undo --since T2",
+    ]);
+    expect(asked.map((one) => one.call)).toEqual(Array(3).fill("POST /undo"));
+    expect(new Set(asked.map((one) => JSON.stringify(one.query))).size).toBe(1);
+    expect(asked[0]!.query).toMatchObject({ since, chat: "thr_1" });
+  });
+
+  it("says that an undo is not finished and how it goes on", async () => {
+    answer = () => (asked.length > 1 ? refused("full")() : { json: result });
+    const cut = await run("undo", "--since", since);
+    expect(cut.exitCode).not.toBe(0);
+    expect(said(cut)).toContain(refusal("full"));
+    expect(said(cut)).toContain(
+      `The undo is not finished: 300 files and folders are left. Run the same command again: 1ma files undo --since ${since}`,
+    );
+  });
+
+  it("needs a moment, and says when there is nothing to take back", async () => {
+    expect((await run("undo")).exitCode).not.toBe(0);
+    expect(asked).toEqual([]);
+    answer = refused("time");
+    expect(said(await run("undo", "--since", "10:00"))).toContain("with its time zone");
+    answer = () => ({ json: { ...result, finished: "T1", left: 0, undone: 0 } });
+    expect(said(await run("undo", "--since", since))).toBe("Nothing was changed since then.");
+  });
+
+  it("is in the agents' instruction", () => {
+    for (const command of ["mv", "undo --since"])
+      expect(agent.instruction).toContain(`1ma files ${command}`);
   });
 });
 

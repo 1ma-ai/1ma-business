@@ -9,6 +9,9 @@ FORBIDDEN = set('<>:"\\|?*\u2028\u2029')
 # They make a name read differently from what it is: invoice_fdp.exe.
 DIRECTION = set("\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
 
+# A whole path is shorter.
+LONGEST = 400
+
 
 class Refused(Exception):
     """`code` is what the page and the command turn into a sentence."""
@@ -64,6 +67,6 @@ def check(path, folder=False):
     for part in parts[:-1]:
         check_part(part, True)
     check_part(parts[-1], folder)
-    if len(path) >= 400 or folded(parts[0]) == "knowledge":
+    if len(path) >= LONGEST or folded(parts[0]) == "knowledge":
         raise Refused("name")
     return parts

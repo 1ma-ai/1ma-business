@@ -102,10 +102,13 @@ class Handler(BaseHTTPRequestHandler):
         )
 
     def do_GET(self):
-        self.answer({"/list": self.list, "/file": self.file})
+        self.answer({"/list": self.list, "/file": self.file, "/versions": self.versions, "/trash": self.trash})
 
     def do_POST(self):
-        self.answer({"/check": self.check, "/folder": self.folder})
+        self.answer({
+            "/check": self.check, "/folder": self.folder, "/move": self.move, "/restore": self.restore,
+            "/untrash": self.untrash, "/undo": self.undo,
+        })
 
     def do_PUT(self):
         self.answer({"/file": self.save})
@@ -116,6 +119,14 @@ class Handler(BaseHTTPRequestHandler):
     def list(self):
         with self.server.store.held(self.caller()):
             return self.server.store.list(self.asked.get("path", ""), self.asked.get("after"))
+
+    def versions(self):
+        with self.server.store.held(self.caller()):
+            return self.server.store.versions_of(self.asked.get("path", ""))
+
+    def trash(self):
+        with self.server.store.held(self.caller()):
+            return self.server.store.trash(self.asked.get("after"))
 
     def file(self):
         with self.server.store.held(self.caller()):
@@ -150,6 +161,24 @@ class Handler(BaseHTTPRequestHandler):
     def folder(self):
         self.server.store.make_folder(self.caller(), self.asked.get("path", ""))
         return {}
+
+    def move(self):
+        self.server.store.move(
+            self.caller(), self.asked.get("path", ""), self.asked.get("to", ""), self.asked.get("from")
+        )
+        return {}
+
+    def restore(self):
+        version = self.server.store.restore(
+            self.caller(), self.asked.get("path", ""), self.asked.get("version", ""), self.asked.get("from")
+        )
+        return {"version": version}
+
+    def untrash(self):
+        return {"path": self.server.store.untrash(self.caller(), self.asked.get("item", ""))}
+
+    def undo(self):
+        return self.server.store.undo(self.caller(), self.asked.get("since", ""))
 
     def delete(self):
         self.server.store.delete(self.caller(), self.asked.get("path", ""))

@@ -8,9 +8,12 @@ import os
 import shutil
 import sqlite3
 import sys
+import subprocess
 import tempfile
 import threading
+import time
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -114,7 +117,10 @@ class Base(unittest.TestCase):
             copy = store.text / item["path"] / "text.txt"
             self.assertEqual((copy.read_text(), item["copied"]), (text, item["version"]), item["path"])
             places |= {copy, *copy.parents[: len(item["path"].split("/"))]}
-        self.assertEqual({store.text, *store.text.rglob("*")}, places)
+        there = {store.text, *store.text.rglob("*")}
+        self.assertLessEqual(places, there)
+        # A folder whose last document left may still have its own here, empty.
+        self.assertLessEqual({str(p.relative_to(store.text)) for p in there - places}, {k for k, v in on_disk(store).items() if v is None})
 
 
 class Saves(Base):
@@ -282,9 +288,9 @@ class Saves(Base):
                 return super().read(size)
 
         # Room for one of the two; the tests around this one may use the disk too.
-        fixed = os.statvfs_result((*left[:3], 1000 // left.f_frsize + 1, 1000 // left.f_frsize + 1, *left[5:]))
+        fixed = os.statvfs_result((*left[:3], 10**6, 10**6, *left[5:]))
         with patch.object(module.os, "statvfs", return_value=fixed):
-            store.spare_bytes = fixed.f_bavail * fixed.f_frsize - 1000
+            store.spare_bytes = fixed.f_bavail * fixed.f_frsize - (module.places(["a"]) << 12) - 1000
             store.save(ANNA, "first.txt", Slow(b"x" * 600), 600)
             self.assertEqual((codes, store.coming), (["full"], [0, 0]))
             self.save(store, "second.txt", b"x" * 600)
@@ -309,6 +315,569 @@ class Saves(Base):
         store.make_folder(MAX, "New")
         self.assertEqual(on_disk(store), {"a.docx": b"one", "New": None})
         self.agree(store)
+
+
+class Back(Base):
+    """One thing at a time: an earlier version, another place, back from the trash."""
+
+    def test_an_earlier_version(self):
+        store = self.make()
+        first = self.save(store, "A/a.docx")
+        second = self.save(store, "A/a.docx", b"three", first, MAX)
+        self.fill(store)
+        rows = store.versions_of("A/a.docx")["versions"]
+        self.assertEqual([(r["version"], r["size"], r["who"]) for r in rows], [(second, 5, "Max"), (first, 3, "Anna")])
+        for start in (None, first):
+            facts = self.refused("exists", store.restore, ANNA, "A/a.docx", first, start)
+            self.assertEqual((facts["version"], facts["who"]), (second, "Max"))
+        other = self.save(store, "b.docx")
+        for path, version, start in (("A/a.docx", other, second), ("A/a.docx", "", second), ("A", first, None), ("c", first, None)):
+            self.refused("missing", store.restore, ANNA, path, version, start)
+        third = store.restore(ANNA, "A/a.docx", first, second)
+        self.assertEqual(on_disk(store)["A/a.docx"], b"one")
+        self.assertEqual([r["version"] for r in store.versions_of("A/a.docx")["versions"]], [third, second, first])
+        row = journal(store)[-1]
+        self.assertEqual((row["action"], row["old_version"], row["new_version"], row["new_path"]), ("restore", 2, 3, "A/a.docx"))
+        self.agree(store)
+        # The same content is no change.
+        self.assertEqual(store.restore(ANNA, "A/a.docx", first, third), third)
+        self.assertEqual(len(journal(store)), row["number"])
+
+    def test_another_name_or_place(self):
+        store = self.make()
+        first = self.save(store, "A/a.docx")
+        second = self.save(store, "A/a.docx", b"two", first)
+        self.save(store, "A/B/c.docx")
+        self.save(store, "C/c.docx", b"other")
+        self.fill(store)
+        ids = {i["name"]: i["id"] for i in store.db.execute("SELECT * FROM item WHERE name IN ('a.docx', 'B')")}
+        store.move(ANNA, "A/a.docx", "New/er/b.docx", second)
+        self.assertEqual([r["version"] for r in store.versions_of("New/er/b.docx")["versions"]], [second, first])
+        store.move(ANNA, "A/B", "C/D")
+        self.assertEqual(on_disk(store), {"A": None, "C": None, "C/D": None, "C/D/c.docx": b"one", "C/c.docx": b"other",
+                                          "New": None, "New/er": None, "New/er/b.docx": b"two"})
+        self.assertEqual(self.ids(store, "New/er/b.docx", "C/D"), [ids["a.docx"], ids["B"]])
+        # Nothing is read again.
+        self.assertIsNone(store.waiting())
+        self.agree(store)
+        rows = [(r["action"], r["item"], r["old_path"], r["new_path"], r["old_parent"]) for r in journal(store)[-2:]]
+        [top] = self.ids(store, "A")
+        self.assertEqual(rows, [("move", ids["a.docx"], "A/a.docx", "New/er/b.docx", top), ("move", ids["B"], "A/B", "C/D", top)])
+
+    def ids(self, store, *paths):
+        return [store.find(path)["id"] for path in paths]
+
+    def test_where_nothing_can_go(self):
+        store = self.make()
+        for path in ("A/B/c.txt", "A/d.txt", "e.txt"):
+            self.save(store, path)
+        before, rows = on_disk(store), len(journal(store))
+        for path, to, code in (
+            ("A", "A/B/A", "name"), ("A", "A/x", "name"), ("A/B", "a", "taken"), ("e.txt", "A/d.txt", "taken"),
+            ("e.txt", "A/D.TXT", "taken"), ("e.txt", "a/x.txt", "taken"), ("e.txt", "A/d.txt/x.txt", "taken"),
+            ("e.txt", "e.exe", "type"), ("e.txt", "e.zip", "archive"), ("e.txt", "A/~$e.docx", "skipped"), ("A", "Knowledge", "name"),
+            ("e.txt", "x" * 121, "name"), ("none.txt", "x.txt", "missing"), ("a", "B", "missing"),
+            ("e.txt", "New/x\n/e.txt", "name"),
+        ):
+            with self.subTest(f"{path} to {to}"):
+                self.refused(code, store.move, ANNA, path, to)
+        self.assertEqual((on_disk(store), len(journal(store))), (before, rows))
+        # A path inside would be too long.
+        deep = "/".join(["x" * 100] * 3)
+        store.make_folder(ANNA, deep)
+        self.save(store, "A/B/" + "y" * 100 + ".txt")
+        self.refused("name", store.move, ANNA, "A/B", f"{deep}/B")
+        store.move(ANNA, "A/d.txt", f"{deep}/d.txt")
+        # Where it is already.
+        rows = len(journal(store))
+        store.move(ANNA, "A/B", "A/B")
+        self.assertEqual(len(journal(store)), rows)
+        self.agree(store)
+
+    def test_what_the_person_saw_is_moved(self):
+        store = self.make()
+        first = self.save(store, "A/a.txt")
+        folder = store.list()["items"][0]["version"]
+        second = self.save(store, "A/a.txt", b"two", first, MAX)
+        facts = self.refused("exists", store.move, ANNA, "A/a.txt", "b.txt", first)
+        self.assertEqual((facts["version"], facts["who"]), (second, "Max"))
+        store.delete(MAX, "A")
+        store.make_folder(MAX, "A")
+        self.assertEqual(self.refused("exists", store.move, ANNA, "A", "B", folder), {"version": store.list()["items"][0]["version"]})
+        store.move(ANNA, "A", "B", store.list()["items"][0]["version"])
+        self.assertEqual(on_disk(store), {"B": None})
+
+    def test_only_other_letters(self):
+        store = self.make()
+        self.save(store, "Offers/plan.docx")
+        self.fill(store)
+        store.move(ANNA, "Offers/plan.docx", "Offers/Plan.docx")
+        store.move(ANNA, "Offers", "OFFERS")
+        self.assertEqual(on_disk(store), {"OFFERS": None, "OFFERS/Plan.docx": b"one"})
+        self.agree(store)
+
+    def test_a_folder_into_the_one_that_was_in_it(self):
+        store = self.make()
+        self.save(store, "A/B/c.docx")
+        store.move(ANNA, "A/B", "B")
+        store.move(ANNA, "A", "B/A")
+        self.assertEqual(on_disk(store), {"B": None, "B/A": None, "B/c.docx": b"one"})
+        self.agree(store)
+
+    def test_to_the_top_and_back(self):
+        """A new top folder is open to whom the one it leaves is open, with all that is in it."""
+        store = self.make()
+        self.save(store, "A/B/C/c.docx")
+        self.save(store, "A/B/old.docx")
+        store.delete(MAX, "A/B/old.docx")
+        self.fill(store)
+        [a, b] = self.ids(store, "A", "A/B")
+
+        def units():
+            inside = module.INSIDE + "SELECT DISTINCT unit FROM item WHERE id IN inside"
+            return (
+                [r[0] for r in store.db.execute(inside, (b,))], [r[0] for r in store.db.execute("SELECT DISTINCT unit FROM text")],
+                {r["unit"]: r["who"] for r in store.db.execute("SELECT * FROM rights")},
+            )
+
+        for to, unit, rows in (("B", b, {"root", a, b}), ("A/B", a, {"root", a})):
+            store.move(ANNA, "B" if to == "A/B" else "A/B", to)
+            self.assertEqual(units(), ([unit], [unit], dict.fromkeys(rows, "everyone")))
+            self.assertEqual(oct((store.files / to).stat().st_mode & 0o777), "0o750")
+            self.assertEqual(self.save(store, f"{to}/{unit}.txt")[:2], "1-")
+            self.agree(store)
+        # A file at the top belongs to nobody's folder.
+        store.move(ANNA, "A/B/C/c.docx", "c.docx")
+        self.assertEqual(store.find("c.docx")["unit"], "root")
+        # What leaves a closed folder stays closed. In 3a nobody can close one; a lost row does.
+        key = store.db.execute("SELECT id FROM item WHERE name = 'old.docx'").fetchone()[0]
+        store.db.execute("DELETE FROM rights WHERE unit = ?", (a,))
+        self.refused("missing", store.move, ANNA, "A/B", "B")
+        self.refused("missing", store.untrash, ANNA, key)
+        self.assertEqual(store.trash()["items"], [])
+
+    def test_from_the_trash(self):
+        store = self.make()
+        first = self.save(store, "A/B/c.docx")
+        second = self.save(store, "A/B/c.docx", b"two", first, MAX)
+        self.save(store, "A/B/note.txt")
+        self.save(store, "A/B/gone.txt")
+        store.make_folder(ANNA, "A/B/Empty")
+        self.fill(store)
+        before = on_disk(store)
+        del before["A/B/gone.txt"]
+        store.delete(MAX, "A/B/gone.txt")
+        store.delete(ANNA, "A/B")
+        rows = store.trash()["items"]
+        self.assertEqual([(r["name"], r["folder"], r["who"]) for r in rows], [("B", True, "Anna"), ("gone.txt", False, "Max")])
+        with patch.object(module, "PAGE", 1):
+            page = store.trash()
+            self.assertEqual((page["items"], store.trash(page["next"])["items"]), (rows[:1], rows[1:]))
+        self.assertEqual(store.untrash(ANNA, rows[0]["item"]), "A/B")
+        self.assertEqual(on_disk(store), before)
+        self.assertEqual([r["version"] for r in store.versions_of("A/B/c.docx")["versions"]], [second, first])
+        self.assertEqual([r["name"] for r in store.trash()["items"]], ["gone.txt"])
+        self.agree(store)
+        self.refused("missing", store.untrash, ANNA, rows[0]["item"])
+        # Its folder is gone: the nearest one above that is there.
+        store.delete(MAX, "A/B")
+        self.assertEqual(store.untrash(ANNA, rows[1]["item"]), "A/gone.txt")
+        store.delete(MAX, "A/gone.txt")
+        store.delete(MAX, "A")
+        self.assertEqual(store.untrash(ANNA, rows[1]["item"]), "gone.txt")
+        self.assertEqual(store.untrash(ANNA, rows[0]["item"]), "B")
+        self.assertEqual(store.untrash(ANNA, self.trashed(store, "A")), "A")
+        self.assertEqual(oct((store.files / "B").stat().st_mode & 0o777), "0o750")
+        self.assertIn(rows[0]["item"], [r[0] for r in store.db.execute("SELECT unit FROM rights")])
+        self.agree(store)
+
+    def trashed(self, store, name):
+        return next(row["item"] for row in store.trash()["items"] if row["name"] == name)
+
+    def test_what_does_not_come_back(self):
+        store = self.make()
+        self.save(store, "a.txt")
+        store.delete(ANNA, "a.txt")
+        self.save(store, "A.txt", b"new")
+        key = self.trashed(store, "a.txt")
+        self.refused("taken", store.untrash, ANNA, key)
+        store.delete(ANNA, "A.txt")
+        for days, code in ((31, "missing"), (29, None)):
+            store.db.execute("UPDATE item SET trashed = ? WHERE id = ?", (module.days_ago(days), key))
+            self.assertEqual(key in [row["item"] for row in store.trash()["items"]], not code)
+            if code:
+                self.refused(code, store.untrash, ANNA, key)
+            else:
+                store.untrash(ANNA, key)
+        self.refused("missing", store.untrash, ANNA, "no such id")
+        self.assertEqual(on_disk(store), {"a.txt": b"one"})
+        self.agree(store)
+
+
+class Undo(Base):
+    """What one person changed since a moment, and nothing of anybody else."""
+
+    OTHER = ANNA._replace(op="op-anna-2", chat="thr_b")
+
+    def now(self):
+        time.sleep(0.002)
+        return module.moment(module.datetime.now(module.timezone.utc))
+
+    def undo(self, store, since, caller=ANNA):
+        """As the command does it."""
+        while not (result := store.undo(caller, since))["finished"]:
+            pass
+        self.agree(store)
+        self.assertEqual(result["left"], 0)
+        return result
+
+    def skipped(self, result):
+        return {one["path"]: one["code"] for one in result["skipped"]}
+
+    def replace(self, store, path, data, caller=ANNA):
+        return self.save(store, path, data, module.label(store.find(path)), caller)
+
+    def test_three_hundred_files(self):
+        store = self.make()
+        for number in range(300):
+            self.save(store, f"In/{number}.txt", b"%d" % number, caller=MAX)
+        self.save(store, "x.txt", b"x")
+        self.save(store, "y.txt", b"y")
+        before, since = on_disk(store), self.now()
+        for number in range(300):
+            store.move(ANNA, f"In/{number}.txt", f"Out/{number % 7}/{number}.txt")
+            if number % 3 == 0:
+                self.replace(store, f"Out/{number % 7}/{number}.txt", b"new")
+        for path, to in (("x.txt", "z.txt"), ("y.txt", "x.txt"), ("z.txt", "y.txt")):
+            store.move(ANNA, path, to)
+        self.replace(store, "Out/5/5.txt", b"max", MAX)
+        self.save(store, "In/6.txt", b"another", caller=MAX)
+        rows = len(journal(store))
+        first = store.undo(ANNA, since)
+        self.assertEqual((first["finished"], len(journal(store)) - rows), (None, module.STRETCH))
+        self.assertGreater(first["left"], 0)
+        result = self.undo(store, since)
+        self.assertEqual(self.skipped(result), {
+            "In/5.txt": "changed", "In/6.txt": "taken", "x.txt": "taken", "y.txt": "taken",
+            "Out": "changed", "Out/5": "changed", "Out/6": "filled",
+        })
+        want = before | {"x.txt": b"y", "y.txt": b"x", "In/6.txt": b"another", "Out": None, "Out/5": None, "Out/6": None,
+                         "Out/5/5.txt": b"max", "Out/6/6.txt": b"new"}
+        del want["In/5.txt"]
+        self.assertEqual(on_disk(store), want)
+        self.assertEqual(result["undone"], 298 + 5)
+        # The same again changes nothing and says the same.
+        rows = len(journal(store))
+        self.assertEqual((self.undo(store, since), len(journal(store))), (result, rows))
+        self.assertEqual({r["action"] for r in journal(store)[-300:]} & {"save", "folder"}, set())
+
+    def test_back_and_back_again(self):
+        """Every way a file or folder can have changed; then the undo itself is taken back."""
+        store = self.make()
+        for path in ("moved.txt", "both.docx", "Folder/in.docx", "gone.txt", "Gone/in.txt", "written.docx", "again.txt"):
+            self.save(store, path, path.encode())
+        store.delete(ANNA, "again.txt")
+        third = store.restore(ANNA, "written.docx", self.first(store, "written.docx"), self.replace(store, "written.docx", b"2"))
+        self.assertEqual(third[:2], "3-")
+        before, since, versions = on_disk(store), self.now(), self.versions(store)
+        store.move(ANNA, "moved.txt", "Folder/moved.txt")
+        store.move(ANNA, "both.docx", "New/deep/both.pdf")
+        self.replace(store, "New/deep/both.pdf", b"new")
+        store.move(ANNA, "Folder", "New/Folder")
+        self.replace(store, "New/Folder/in.docx", b"new")
+        self.replace(store, "gone.txt", b"new")
+        store.delete(ANNA, "gone.txt")
+        self.replace(store, "Gone/in.txt", b"new")
+        store.delete(ANNA, "Gone")
+        for number in range(5):
+            self.replace(store, "written.docx", b"%d" % number)
+        key = store.trash()["items"][-1]["item"]
+        self.assertEqual(store.untrash(ANNA, key), "again.txt")
+        self.replace(store, "again.txt", b"new")
+        store.make_folder(ANNA, "New/empty")
+        after = on_disk(store)
+        result = self.undo(store, since)
+        self.assertEqual((result["skipped"], on_disk(store)), ([], before))
+        self.assertEqual({k: v for k, v in self.versions(store).items() if k in versions}, versions)
+        self.assertEqual(store.versions_of("written.docx")["versions"][0]["version"][:2], "9-")
+        # What was in the trash is there again, as it was.
+        self.assertEqual(store.untrash(MAX, key), "again.txt")
+        self.assertEqual(on_disk(store)["again.txt"], b"again.txt")
+        store.delete(MAX, "again.txt")
+        self.fill(store)
+        again = self.undo(store, result["time"])
+        self.assertEqual((self.skipped(again), on_disk(store)), ({"again.txt": "changed"}, {k: v for k, v in after.items() if k != "again.txt"}))
+        self.fill(store)
+        self.agree(store)
+
+    def first(self, store, path):
+        return store.versions_of(path)["versions"][-1]["version"]
+
+    def versions(self, store):
+        return {str(p.relative_to(store.versions)): p.read_bytes() for p in store.versions.glob("*/*")}
+
+    def test_only_what_is_missing_is_done(self):
+        """Compared by content: a file whose version 1 is there as version 3 is not written again."""
+        store = self.make()
+        first = self.save(store, "a.txt")
+        self.save(store, "b.txt")
+        since = self.now()
+        store.restore(ANNA, "a.txt", first, self.replace(store, "a.txt", b"two"))
+        store.move(ANNA, "b.txt", "c.txt")
+        store.move(ANNA, "c.txt", "b.txt")
+        rows = len(journal(store))
+        self.assertEqual((self.undo(store, since)["undone"], len(journal(store))), (2, rows))
+        since = self.now()
+        self.assertEqual(self.undo(store, since)["undone"], 0)
+        # Nothing was found: the same moment is looked at anew.
+        self.replace(store, "a.txt", b"three")
+        self.assertEqual((self.undo(store, since)["undone"], on_disk(store)["a.txt"]), (1, b"one"))
+
+    def test_moved_into_a_new_folder_that_was_deleted(self):
+        store = self.make()
+        self.save(store, "A/x.docx")
+        self.save(store, "A/y.docx", b"y")
+        before, since = on_disk(store), self.now()
+        store.move(ANNA, "A/x.docx", "New/x.docx")
+        store.move(ANNA, "A/y.docx", "New/y.docx")
+        self.replace(store, "New/y.docx", b"new")
+        store.delete(ANNA, "New")
+        self.assertEqual((self.undo(store, since)["skipped"], on_disk(store)), ([], before))
+        self.assertEqual([r["name"] for r in store.trash()["items"]], ["New"])
+        self.fill(store)
+        self.agree(store)
+        # Deleted by another task of the same person after the bound: not part of it, so it is named.
+        since = self.now()
+        store.move(ANNA, "A/x.docx", "New/x.docx")
+        with patch.object(module, "STRETCH", 0):
+            store.undo(ANNA, since)
+        store.delete(self.OTHER, "New")
+        self.assertEqual(self.skipped(self.undo(store, since)), {"A/x.docx": "gone"})
+
+    def test_new_things_in_a_folder_that_comes_back(self):
+        """A folder returns with all that was in it; what is new in it goes again."""
+        for way in ("nothing", "move", "delete"):
+            with self.subTest(way):
+                store = self.make(way)
+                self.save(store, "D/price.xlsx", b"old")
+                before, since = on_disk(store), self.now()
+                if way == "move":
+                    store.move(ANNA, "D/price.xlsx", "old.xlsx")
+                elif way == "delete":
+                    store.delete(ANNA, "D/price.xlsx")
+                self.save(store, "D/new.xlsx" if way == "nothing" else "D/price.xlsx", b"new")
+                store.delete(ANNA, "D")
+                self.assertEqual((self.undo(store, since)["skipped"], on_disk(store)), ([], before))
+
+    def test_a_new_folder_on_the_old_place(self):
+        store = self.make()
+        self.save(store, "Plans/a.txt")
+        before, since = on_disk(store), self.now()
+        store.move(ANNA, "Plans", "Old plans")
+        self.save(store, "Plans/deep/b.txt")
+        self.assertEqual((self.undo(store, since)["skipped"], on_disk(store)), ([], before))
+
+    def test_a_folder_that_was_in_the_trash(self):
+        store = self.make()
+        self.save(store, "F/a.txt")
+        self.save(store, "x.txt")
+        self.save(store, "z.txt")
+        store.delete(ANNA, "F")
+        key, since = store.trash()["items"][0]["item"], self.now()
+        store.untrash(ANNA, key)
+        self.replace(store, "F/a.txt", b"new")
+        store.move(ANNA, "x.txt", "F/x.txt")
+        store.move(ANNA, "z.txt", "F/z.txt")
+        self.save(store, "z.txt", b"max", caller=MAX)
+        # A file whose place is taken stays where it is, and so does the folder.
+        self.assertEqual(self.skipped(self.undo(store, since)), {"F": "filled", "z.txt": "taken"})
+        self.assertEqual(on_disk(store), {"F": None, "F/a.txt": b"one", "F/z.txt": b"one", "x.txt": b"one", "z.txt": b"max"})
+        store.move(ANNA, "F/z.txt", "zz.txt")
+        store.delete(ANNA, "F")
+        since = self.now()
+        store.untrash(ANNA, key)
+        self.replace(store, "F/a.txt", b"new")
+        self.assertEqual((self.undo(store, since)["skipped"], "F" in on_disk(store)), ([], False))
+        store.untrash(ANNA, key)
+        self.assertEqual(on_disk(store)["F/a.txt"], b"one")
+
+    def test_colleagues_work_in_folders(self):
+        store = self.make()
+        for path in ("Back/a.txt", "Edited/a.txt", "Trashed/a.txt", "Deep/er/a.txt", "Named/er/a.txt", "Plain/a.txt", "b.txt"):
+            self.save(store, path)
+        store.delete(ANNA, "Back")
+        since = self.now()
+        store.untrash(ANNA, store.trash()["items"][0]["item"])
+        self.save(store, "Back/max.txt", b"max", caller=MAX)
+        store.move(ANNA, "Edited", "Edited 2")
+        self.replace(store, "Edited 2/a.txt", b"max", MAX)
+        store.move(ANNA, "Trashed", "Trashed 2")
+        store.delete(MAX, "Trashed 2/a.txt")
+        self.replace(store, "Deep/er/a.txt", b"new")
+        store.delete(MAX, "Deep")
+        self.replace(store, "Named/er/a.txt", b"new")
+        store.move(MAX, "Named", "Renamed")
+        store.make_folder(ANNA, "New")
+        self.save(store, "New/max.txt", b"max", caller=MAX)
+        store.move(ANNA, "Plain/a.txt", "a.txt")
+        store.delete(MAX, "Plain")
+        store.move(ANNA, "b.txt", "c.txt")
+        self.replace(store, "c.txt", b"max", MAX)
+        before = on_disk(store)
+        self.assertEqual(self.skipped(self.undo(store, since)), {
+            "Back": "changed", "Edited": "changed", "Trashed": "changed", "Deep/er/a.txt": "gone", "New": "changed",
+            "Plain/a.txt": "gone", "b.txt": "changed",
+        })
+        self.assertEqual(on_disk(store), before | {"Renamed/er/a.txt": b"one"})
+
+    def test_what_happens_between_two_calls(self):
+        """Another task of the same person and a colleague go on working; what is taken back was fixed at the start."""
+        store = self.make()
+        for number in range(6):
+            self.save(store, f"{number}.txt")
+        since = self.now()
+        for number in range(6):
+            self.replace(store, f"{number}.txt", b"new")
+        with patch.object(module, "STRETCH", 2):
+            self.assertEqual(store.undo(ANNA, since)["left"], 4)
+            self.replace(store, "5.txt", b"other", self.OTHER)
+            self.save(store, "other.txt", b"other", caller=self.OTHER)
+            self.replace(store, "0.txt", b"max", MAX)
+            days = module.days_ago
+            with patch.object(module, "days_ago", lambda count: days(count - 60)):
+                result = self.undo(store, since)
+                self.refused("time", store.undo, ANNA, self.now())
+        # Half of the answer may be lost: the next one is complete.
+        self.assertEqual(self.skipped(store.undo(ANNA, since)), {"0.txt": "changed", "5.txt": "changed"})
+        self.assertEqual(on_disk(store), {"0.txt": b"max", "5.txt": b"other", "other.txt": b"other"}
+                         | {f"{number}.txt": b"one" for number in range(1, 5)})
+        # The time it gives for later changes.
+        time.sleep(0.002)
+        self.replace(store, "1.txt", b"later")
+        self.assertEqual(self.undo(store, result["finished"])["undone"], 1)
+        self.assertEqual((on_disk(store)["1.txt"], on_disk(store)["5.txt"]), (b"one", b"other"))
+
+    def test_the_clock(self):
+        """The order is the journal's: times that are equal or run backwards change nothing."""
+        for step in (0, -5000):
+            store = self.make(str(step))
+            self.save(store, "a.txt")
+            self.save(store, "b.txt")
+            start = datetime.now(timezone.utc) + timedelta(seconds=10)
+            ticks = itertools.count(1)
+
+            class Clock(datetime):
+                @classmethod
+                def now(cls, zone=None):
+                    return start + timedelta(milliseconds=step * next(ticks) if step else 0) + timedelta(hours=1)
+
+            since = module.moment(start)
+            with patch.object(module, "datetime", Clock):
+                self.replace(store, "a.txt", b"2")
+                self.replace(store, "a.txt", b"3")
+                store.move(ANNA, "a.txt", "c.txt")
+                self.save(store, "a.txt", b"new")
+                result = self.undo(store, since)
+                self.assertEqual((result["skipped"], on_disk(store)), ([], {"a.txt": b"one", "b.txt": b"one"}))
+                self.assertGreater(result["time"], since)
+                again = self.undo(store, result["time"])
+                self.assertEqual((again["skipped"], on_disk(store)), ([], {"a.txt": b"new", "b.txt": b"one", "c.txt": b"3"}))
+
+    def test_when(self):
+        store = self.make()
+        self.save(store, "a.txt")
+        for since in ("", "yesterday", "2026-12-24", "2026-12-24T10:00:00", "0001-01-01T00:00:00+14:00", module.days_ago(31)):
+            self.refused("time", store.undo, ANNA, since)
+        since = datetime.fromisoformat(module.days_ago(29)).astimezone(timezone(timedelta(hours=3))).isoformat()
+        self.assertEqual((self.undo(store, since)["undone"], on_disk(store)), (1, {}))
+
+    def test_a_closed_folder(self):
+        store = self.make()
+        self.save(store, "A/a.txt")
+        since = self.now()
+        self.replace(store, "A/a.txt", b"new")
+        store.move(ANNA, "A/a.txt", "a.txt")
+        self.save(store, "A/b.txt")
+        store.db.execute("DELETE FROM rights WHERE unit <> 'root'")
+        before = on_disk(store)
+        self.assertEqual((self.skipped(self.undo(store, since)), on_disk(store)), ({"A/a.txt": "missing", "A/b.txt": "missing"}, before))
+
+    def test_no_room_and_removed(self):
+        store = self.make()
+        for number in range(4):
+            self.save(store, f"{number}.txt")
+        since = self.now()
+        for number in range(4):
+            self.replace(store, f"{number}.txt", b"new")
+        with patch.object(module, "STRETCH", 2):
+            store.undo(ANNA, since)
+        store.spare_files = 1 << 62
+        self.refused("full", store.undo, ANNA, since)
+        store.spare_files = 0
+        write_people(self.folder / "people", state="removed")
+        self.refused("who", store.undo, ANNA, since)
+        write_people(self.folder / "people")
+        self.assertEqual((self.undo(store, since)["undone"], set(on_disk(store).values())), (4, {b"one"}))
+
+
+class Room(Base):
+    def test_to_the_last_one(self):
+        """Saving stops at the whole reserve, undoing at half of it, and a delete works after both."""
+        for limit in ("files", "bytes"):
+            with self.subTest(limit):
+                store = self.make(limit)
+                first = self.save(store, "a.docx")
+                second = self.save(store, "a.docx", b"two", first)
+                since = Undo.now(self)
+                self.save(store, "a.docx", b"three", second)
+                for number in range(3):
+                    self.save(store, f"T{number}/deep/er/x.docx")
+                    store.delete(MAX, f"T{number}")
+                gone = [row["item"] for row in store.trash()["items"]]
+                root, real = store.files.parent, os.statvfs(store.files)
+
+                def used():
+                    kept = {p.lstat().st_ino: p.lstat() for top in ("files", "text", "versions", "incoming")
+                            for p in (root / top).rglob("*")}
+                    return len(kept), sum(1 + one.st_size // 4096 for one in kept.values())
+
+                most = [10**9, 10**9]
+                most[limit == "bytes"] = used()[limit == "bytes"] + 400
+
+                def left(*_):
+                    files, blocks = (whole - now for whole, now in zip(most, used()))
+                    return os.statvfs_result((4096, 4096, most[1], blocks, blocks, most[0], files, files, *real[8:]))
+
+                def repeat(action, reserve):
+                    with self.assertRaises(Refused) as caught:
+                        for number in range(400):
+                            action(number)
+                    self.assertEqual(caught.exception.code, "full")
+                    self.assertGreater(number, 5)
+                    free = left().f_favail if limit == "files" else left().f_bavail
+                    self.assertTrue(reserve <= free < reserve + 40, free)
+
+                store.spare_files, store.spare_bytes = (200, 0) if limit == "files" else (0, 200 << 12)
+                with patch.object(module.os, "statvfs", left):
+                    repeat(lambda number: self.save(store, f"New {number}/b.docx"), 200)
+                    self.refused("full", store.make_folder, ANNA, "One/more")
+                    store.restore(ANNA, "a.docx", first, store.versions_of("a.docx")["versions"][0]["version"])
+                    self.assertEqual(store.undo(ANNA, since)["skipped"], [])
+                    self.assertEqual(on_disk(store)["a.docx"], b"two")
+                    store.untrash(ANNA, gone.pop())
+                    now = Undo.now(self)
+                    store.move(ANNA, "a.docx", "One/more/a.docx")
+                    places = ["One/more/a.docx"] + [f"{number}/x/y/a.docx" for number in range(400)]
+                    repeat(lambda number: store.move(ANNA, places[number], places[number + 1]), 100)
+                    path = store.place_of(store.db.execute("SELECT * FROM item WHERE name = 'a.docx'").fetchone())
+                    store.spare_files, store.spare_bytes = 2 * store.spare_files, 2 * store.spare_bytes
+                    self.refused("full", store.restore, ANNA, path, first, store.versions_of(path)["versions"][0]["version"])
+                    self.refused("full", store.undo, ANNA, now)
+                    self.refused("full", store.untrash, ANNA, gone.pop())
+                    for row in store.list()["items"]:
+                        store.delete(ANNA, row["name"])
+                self.assertEqual(on_disk(store), {})
+                self.agree(store)
 
 
 class Journal(Base):
@@ -469,33 +1038,50 @@ class Together(Base):
 class Kill(Base):
     """A child process dies before its 1st, 2nd … nth call to the disk or the database."""
 
-    ACTIONS = {
-        "new file": lambda t, s: t.save(s, "b.docx", b"two"),
-        "new file in new folders": lambda t, s: t.save(s, "X/Y/b.docx", b"two"),
-        "replace": lambda t, s: t.save(s, "A/a.docx", b"two", s.list("A")["items"][1]["version"], MAX),
-        "new folder": lambda t, s: s.make_folder(ANNA, "N"),
-        "delete a file": lambda t, s: s.delete(ANNA, "A/a.docx"),
-        "delete a folder": lambda t, s: s.delete(ANNA, "A"),
-        "delete an empty folder": lambda t, s: s.delete(ANNA, "Empty"),
+    # What is done, and the whole changes that it makes before the last one.
+    SAVES = {
+        "new file": [lambda t, s: t.save(s, "b.docx", b"two")],
+        "new file in new folders": [lambda t, s: t.save(s, "X/Y/b.docx", b"two")],
+        "replace": [lambda t, s: t.save(s, "A/a.docx", b"two", s.list("A")["items"][1]["version"], MAX)],
+        "new folder": [lambda t, s: s.make_folder(ANNA, "N")],
+        "delete a file": [lambda t, s: s.delete(ANNA, "A/a.docx")],
+        "delete a folder": [lambda t, s: s.delete(ANNA, "A")],
+        "delete an empty folder": [lambda t, s: s.delete(ANNA, "Empty")],
+        "restore": [lambda t, s: s.restore(ANNA, "A/a.docx", *[s.versions_of("A/a.docx")["versions"][n]["version"] for n in (1, 0)])],
+    }
+    MOVES = {
+        "move a file": [lambda t, s: s.move(ANNA, "A/a.docx", "Empty/b.docx")],
+        "move into new folders": [
+            lambda t, s: s.move(ANNA, "A/a.docx", "X/Y/a.docx"), lambda t, s: s.make_folder(ANNA, "X/Y"),
+        ],
+        "another ending": [lambda t, s: s.move(ANNA, "A/a.docx", "A/a.pdf")],
+        "other letters": [lambda t, s: s.move(ANNA, "A/a.docx", "A/A.docx")],
+        "move a folder": [lambda t, s: s.move(ANNA, "A/B", "A/D")],
+        "move a folder to the top": [lambda t, s: s.move(ANNA, "A/B", "B")],
+        "move a top folder into another": [lambda t, s: s.move(ANNA, "A", "Empty/A")],
+    }
+    RETURNS = {
+        "a file from the trash": [lambda t, s: t.untrash(s, "t.docx")],
+        "a folder from the trash": [lambda t, s: t.untrash(s, "T")],
+        "a folder from the trash to the top": [lambda t, s: t.untrash(s, "In")],
     }
 
+    def untrash(self, store, name):
+        return store.untrash(ANNA, next(row["item"] for row in store.trash()["items"] if row["name"] == name))
+
     def dies(self, step, work):
-        """Runs `work` in a child that stops at `step`. True when it died, False when it got through."""
+        """Runs `work` in a child that stops at `step`, counted from `arm()`. True when it died, False when it got through."""
         child = os.fork()
         if not child:
             code = 1
             try:
-                left = [step]
+                left, armed = [step], []
 
                 def count():
-                    left[0] -= 1
-                    if not left[0]:
-                        os._exit(9)
-
-                class Counting(sqlite3.Connection):
-                    def execute(self, *args):
-                        count()
-                        return super().execute(*args)
+                    if armed:
+                        left[0] -= 1
+                        if not left[0]:
+                            os._exit(9)
 
                 def counted(real):
                     def call(*args, **more):
@@ -503,13 +1089,15 @@ class Kill(Base):
                         return real(*args, **more)
                     return call
 
-                def arm():
-                    for name in STEPS:
-                        setattr(os, name, counted(getattr(os, name)))
-                    connect = sqlite3.connect
-                    module.sqlite3.connect = lambda *a, **m: connect(*a, factory=Counting, **m)
+                class Counting(sqlite3.Connection):
+                    execute = counted(sqlite3.Connection.execute)
+                    executemany = counted(sqlite3.Connection.executemany)
 
-                work(arm)
+                for name in STEPS:
+                    setattr(os, name, counted(getattr(os, name)))
+                connect = sqlite3.connect
+                module.sqlite3.connect = lambda *a, **m: connect(*a, factory=Counting, **m)
+                work(lambda: armed.append(1))
                 code = 0
             finally:
                 os._exit(code)
@@ -517,18 +1105,48 @@ class Kill(Base):
         self.assertIn(code, (0, 9))
         return code == 9
 
-    def start(self, name):
-        store = self.make(name)
-        self.save(store, "A/a.docx")
+    def start(self):
+        """One store that every kill gets a copy of, with the hard links between its files and versions."""
+        store = self.make("start")
+        self.save(store, "A/a.docx", b"one", self.save(store, "A/a.docx", b"zero"))
         self.save(store, "A/B/c.docx")
         store.make_folder(ANNA, "Empty")
+        for path in ("A/t.docx", "A/T/deep/in.docx", "A/T/on.docx", "Out/In/deep/in.docx"):
+            self.save(store, path, path.encode())
         self.fill(store)
+        for path in ("A/t.docx", "A/T", "Out/In", "Out"):
+            store.delete(ANNA, path)
+        self.known = {row["id"]: row["name"] for row in store.db.execute("SELECT * FROM item")}
         store.db.close()
 
+    def act(self, act, name):
+        """Dying while the store opens is a test of its own; so the steps are those of the change."""
+        def work(arm):
+            store = self.make(name)
+            arm()
+            act(self, store)
+        return work
+
+    def reopen(self, name):
+        """The start after a kill, from where it looks at what was cut off."""
+        def work(arm):
+            settle = Store.settle
+            with patch.object(Store, "settle", lambda store: (arm(), settle(store))[1]):
+                self.make(name)
+        return work
+
+    def again(self, name):
+        subprocess.run(["cp", "-a", self.folder / "start", self.folder / name], check=True)
+
     def seen(self, name):
+        """All of it: the tree, every version ever, the trash and how many changes there were."""
         store = self.make(name)
         self.agree(store)
-        state = on_disk(store), len(journal(store))
+        versions = {
+            (path.parent.name if path.parent.name in self.known else "new", path.name): path.read_bytes()
+            for path in store.versions.glob("*/*")
+        }
+        state = on_disk(store), len(journal(store)), versions, [row["name"] for row in store.trash()["items"]]
         store.db.close()
         return state
 
@@ -538,67 +1156,120 @@ class Kill(Base):
         db.close()
         for tree in ("files", "text"):
             for top in (self.folder / name / tree).iterdir():
-                # A copy at the top belongs to a file there, not to a folder.
+                # A copy at the top belongs to a file there, not to a folder. What was open before may stay open.
                 if top.is_dir() and not (top / "text.txt").is_file() and top.stat().st_mode & 0o050:
-                    self.assertIn((top.name,), rows, tree)
+                    if top.name not in self.known.values():
+                        self.assertIn((top.name,), rows, tree)
 
-    def copies_fit(self, name, visible, held, deleting):
+    def copies_fit(self, name, visible, held, all_there):
         """What an agent finds beside the files at this moment, also one that stands in a copy's folder."""
         root, found = self.folder / name / "text", {}
         for copy in root.rglob("text.txt"):
-            found[str(copy.parent.relative_to(root))] = copy.read_text()
+            found[str(copy.parent.relative_to(root))] = said = copy.read_text().split("\n")[1]
+            if said != copies.WAITING:
+                self.assertEqual(said.encode(), visible.get(str(copy.parent.relative_to(root)), b"no such file"), copy)
         try:
             with open(os.open("text.txt", os.O_RDONLY, dir_fd=held)) as file:
-                found["A/a.docx", "held"] = file.read()
+                said = file.read().split("\n")[1]
+            if said != copies.WAITING:  # the folder may have moved with its file
+                self.assertIn(said.encode(), visible.values())
         except FileNotFoundError:
             pass
-        for path, text in found.items():
-            said = text.split("\n")[1]
-            if said != copies.WAITING:
-                path = path if isinstance(path, str) else path[0]
-                self.assertEqual(said.encode(), visible.get(path, b"no such file"), path)
-        if not deleting:
+        if all_there:
             self.assertLessEqual({path for path, data in visible.items() if data is not None}, set(found))
 
-    def test_at_every_step(self):
-        for action, act in self.ACTIONS.items():
+    def test_saves_and_deletes_at_every_step(self):
+        self.at_every_step(self.SAVES)
+
+    def test_moves_at_every_step(self):
+        self.at_every_step(self.MOVES)
+
+    def test_returns_at_every_step(self):
+        self.at_every_step(self.RETURNS)
+
+    def at_every_step(self, actions):
+        self.start()
+        for action, (act, *earlier) in actions.items():
             with self.subTest(action):
-                self.start(action)
-                before = self.seen(action)
-
-                def work(arm, name):
-                    arm()
-                    act(self, self.make(name))
-
-                self.assertFalse(self.dies(10**9, lambda arm: work(arm, action)))
-                after = self.seen(action)
-                self.assertNotEqual(before, after)
-                ends, step, died = set(), 0, True
+                states = []
+                for number, change in enumerate((None, *earlier, act)):
+                    name = f"{action}, whole {number}"
+                    self.again(name)
+                    if change:
+                        self.assertFalse(self.dies(10**9, self.act(change, name)))
+                    states.append(self.seen(name))
+                self.assertEqual(len({str(state[0]) for state in states}), len(states))
+                ends, step, died, starts = set(), 0, True, 0
                 while died:
                     step += 1
                     name = f"{action} {step}"
-                    self.start(name)
+                    self.again(name)
                     held = os.open(self.folder / name / "text/A/a.docx", os.O_RDONLY)
-                    died = self.dies(step, lambda arm: work(arm, name))
+                    died = self.dies(step, self.act(act, name))
                     visible = {
                         str(p.relative_to(self.folder / name / "files")): None if p.is_dir() else p.read_bytes()
                         for p in (self.folder / name / "files").rglob("*")
                     }
-                    self.assertIn(visible, (before[0], after[0]), f"seen after dying at {step}")
+                    [state] = [state for state in states if state[0] == visible] or [None]
+                    self.assertIsNotNone(state, f"seen after dying at {step}: {visible}")
                     self.none_open_without_a_row(name)
-                    self.copies_fit(name, visible, held, action.startswith("delete"))
+                    leaves = action.startswith(("delete", "move", "another", "other"))
+                    self.copies_fit(name, visible, held, not leaves)
                     os.close(held)
                     again = 0
-                    if died and step % 3 == 0:
-                        # The start after it dies too, one step later every time, until one gets through.
-                        while self.dies(again + 1, lambda arm: (arm(), self.make(name))):
-                            again += 1
-                    ended = self.seen(name)
-                    self.assertEqual(ended, after if visible == after[0] else before, f"{step}, {again}")
-                    ends.add(ended[1])
+                    # With a change cut off, the start after it dies too, one step later every time, until one gets through.
+                    db = sqlite3.connect(self.folder / name / "journal.sqlite")
+                    cut = db.execute("SELECT 1 FROM pending").fetchone()
+                    db.close()
+                    while cut and self.dies(again + 1, self.reopen(name)):
+                        again += 1
+                    starts += again
+                    self.assertEqual(self.seen(name), state, f"{step}, {again}")
+                    ends.add(state[1])
                     shutil.rmtree(self.folder / name)
-                self.assertEqual(ends, {before[1], after[1]})
-                print(f"{action}: killed at each of {step - 1} steps")
+                self.assertEqual(ends, {state[1] for state in states})
+                print(f"{action}: killed at each of {step - 1} steps, and {starts} starts after it")
+
+    def test_an_undo_at_every_step(self):
+        """The same command goes on after a kill, and ends as if there had been none."""
+        self.start()
+        store = self.make("start")
+        before, since = on_disk(store), Undo.now(self)
+        store.move(ANNA, "A/a.docx", "New/a.docx")
+        self.save(store, "New/a.docx", b"two", module.label(store.find("New/a.docx")))
+        store.move(ANNA, "A/B", "B")
+        store.delete(ANNA, "New")
+        self.save(store, "A/a.docx", b"another")
+        self.untrash(store, "T")
+        store.delete(ANNA, "Empty")
+        self.fill(store)
+        self.known = {row["id"]: row["name"] for row in store.db.execute("SELECT * FROM item")}
+        store.db.close()
+
+        def undo(_, store):
+            while not store.undo(ANNA, since)["finished"]:
+                pass
+
+        self.again("whole")
+        self.assertFalse(self.dies(10**9, self.act(undo, "whole")))
+        whole = self.seen("whole")
+        self.assertEqual(whole[0], before)
+        step, died = 0, True
+        while died:
+            step += 1
+            name = f"undo {step}"
+            self.again(name)
+            died = self.dies(step, self.act(undo, name))
+            self.none_open_without_a_row(name)
+            self.seen(name)
+            # Every third goes on dying, later every time, until it gets through.
+            more = 1 if step % 3 else step
+            while died and step % 3 == 0 and self.dies(more, self.act(undo, name)):
+                more += 7
+            self.assertFalse(self.dies(10**9, self.act(undo, name)))
+            self.assertEqual(self.seen(name), whole, step)
+            shutil.rmtree(self.folder / name)
+        print(f"undo: killed at each of {step - 1} steps")
 
     def test_publishing_at_every_step(self):
         step, died = 0, True

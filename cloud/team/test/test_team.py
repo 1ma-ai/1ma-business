@@ -80,6 +80,50 @@ class Service(unittest.TestCase):
         self.assertEqual(self.ask("GET", "/file", path="New")[1], {"code": "missing"})
         self.assertEqual(self.ask("GET", "/other")[1], {"code": "call"})
 
+    def test_the_calls_that_undo(self):
+        """Each does its work, keeps the operation and the chat, and answers a refusal with its code."""
+        first = self.ask("PUT", "/file", b"one", path="A/№ 1.txt")[1]["version"]
+        since = self.store.versions_of("A/№ 1.txt")["versions"][0]["time"]
+        second = self.ask("PUT", "/file", b"two", path="A/№ 1.txt", **{"from": first})[1]["version"]
+        rows = self.ask("GET", "/versions", path="A/№ 1.txt")[1]["versions"]
+        self.assertEqual([(r["version"], r["size"], r["who"]) for r in rows], [(second, 3, "Anna"), (first, 3, "Anna")])
+        self.assertEqual(self.ask("GET", "/versions", path="A")[:2], (409, {"code": "missing"}))
+
+        def restore(start):
+            return self.ask("POST", "/restore", path="A/№ 1.txt", version=first, op="op3", chat="thr_1", **{"from": start})[:2]
+
+        status, refused = restore(first)
+        self.assertEqual((status, refused["code"], refused["version"], refused["who"]), (409, "exists", second, "Anna"))
+        status, third = restore(second)
+        self.assertEqual((status, third["version"][:2]), (200, "3-"))
+        self.assertEqual((self.rows()[-1]["op"], self.rows()[-1]["chat"]), ("op3", "thr_1"))
+
+        def move(path, to, **more):
+            return self.ask("POST", "/move", path=path, to=to, op="op4", chat="thr_1", **more)[:2]
+
+        folder = self.ask("GET", "/list")[1]["items"][0]["version"]
+        self.assertEqual(move("A/№ 1.txt", "B/2.txt", **{"from": second})[1]["code"], "exists")
+        self.assertEqual(move("A/№ 1.txt", "B/2.txt", **{"from": third["version"]}), (200, {}))
+        self.assertEqual([r["action"] for r in self.rows() if r["op"] == "op4"], ["folder", "move"])
+        self.assertEqual(move("A", "A/B", **{"from": folder}), (409, {"code": "name"}))
+        self.assertEqual(move("A", "B", **{"from": folder}), (409, {"code": "taken"}))
+        self.assertEqual(move("A", "C", **{"from": folder}), (200, {}))
+        self.assertEqual(move("A", "C"), (409, {"code": "missing"}))
+
+        self.assertEqual(self.ask("DELETE", "/item", path="B")[0], 200)
+        [row] = self.ask("GET", "/trash")[1]["items"]
+        self.assertEqual((row["name"], row["folder"], row["who"]), ("B", True, "Anna"))
+        self.assertEqual(self.ask("POST", "/untrash", item=row["item"], op="op5")[:2], (200, {"path": "B"}))
+        self.assertEqual(self.ask("POST", "/untrash", item=row["item"])[:2], (409, {"code": "missing"}))
+        self.assertEqual(self.ask("GET", "/trash")[1], {"items": [], "next": None})
+
+        self.assertEqual(self.ask("POST", "/undo", since="yesterday")[:2], (409, {"code": "time"}))
+        status, result, _ = self.ask("POST", "/undo", since=since)
+        self.assertEqual((status, result["left"], result["skipped"], self.ask("GET", "/list")[1]["items"]), (200, 0, [], []))
+        self.assertEqual(self.ask("POST", "/undo", since=since)[1], result)
+        self.assertEqual(self.ask("POST", "/undo", since=result["time"])[1]["skipped"], [])
+        self.assertEqual(self.ask("GET", "/file", path="B/2.txt")[1], b"one")
+
     def test_the_caller_is_not_what_the_request_says(self):
         self.ask("PUT", "/file", b"one", path="a.txt", op="op1", chat="thr_1", actor="person:1", behalf="person:1")
         self.ask("PUT", "/file", b"one", path="b.txt", op="no such/form", chat="<b>")
@@ -96,7 +140,8 @@ class Service(unittest.TestCase):
         for person in [*cases, {"number": 8, "state": "active"}]:
             self.people(**person)
             for method, call in (("GET", "/list"), ("GET", "/file"), ("PUT", "/file"), ("DELETE", "/item"),
-                                 ("POST", "/folder"), ("POST", "/check"), ("GET", "/other")):
+                                 ("POST", "/folder"), ("POST", "/check"), ("GET", "/versions"), ("GET", "/trash"),
+                                 ("POST", "/move"), ("POST", "/restore"), ("POST", "/untrash"), ("POST", "/undo"), ("GET", "/other")):
                 self.assertEqual(self.ask(method, call, b"x", path="a.txt")[:2], nothing, person)
         self.people(state="active")
         self.assertEqual(len(self.ask("GET", "/list")[1]["items"]), 1)
@@ -115,7 +160,9 @@ class Service(unittest.TestCase):
         """Nothing is selected for a person once Remove has returned."""
         self.ask("PUT", "/file", b"one", path="a.txt")
         same = self.store.people.same
-        for method, call, body in (("GET", "/list", None), ("GET", "/file", None),
+        for method, call, body in (("GET", "/list", None), ("GET", "/file", None), ("GET", "/versions", None),
+                                   ("GET", "/trash", None), ("POST", "/move", None), ("POST", "/restore", None),
+                                   ("POST", "/untrash", None), ("POST", "/undo", None),
                                    ("POST", "/check", b'[{"path": "a.txt", "size": 1}]'), ("PUT", "/file", b"x")):
             with self.subTest(f"{method} {call}"):
                 self.people(state="active")

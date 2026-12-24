@@ -1,6 +1,7 @@
 """Run by drill.sh as root: real OS users against the real unit on a disk with quotas.
 
-`drill.py call <method> <call> <query as JSON>` asks as the user who runs it.
+`drill.py call <method> <call> <query as JSON>` asks as the user who runs it, `drill.py many <files>` changes
+so many files and takes it all back.
 """
 import errno
 import grp
@@ -12,6 +13,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -20,15 +22,57 @@ ANNA, BORIS, UNKNOWN, BELOW, NO_GROUP = 20001, 20002, 20003, 19001, 20004
 MB = 10**6
 
 
-def call(method, route, query):
+def send(method, route, query, body=b""):
     line = http.client.HTTPConnection("localhost", timeout=60)
     line.sock = socket.socket(socket.AF_UNIX)
     line.sock.connect("/run/1ma-team/sock")
-    body = sys.stdin.buffer.read()
-    line.request(method, f"{route}?{urlencode(json.loads(query))}", body)
-    reply = line.getresponse()
+    line.request(method, f"{route}?{urlencode(query)}", body)
+    return line.getresponse()
+
+
+def call(method, route, query):
+    reply = send(method, route, json.loads(query), sys.stdin.buffer.read())
     head = {"status": reply.status, "version": reply.headers["version"]}
     sys.stdout.buffer.write(json.dumps(head).encode() + b"\n" + reply.read())
+
+
+def many(count):
+    """What an agent can do in an hour, and one command that takes it back. Prints how long each part took."""
+    took, start = {}, time.monotonic()
+
+    def done(part):
+        nonlocal start
+        took[part], start = round(time.monotonic() - start, 1), time.monotonic()
+
+    def answer(*asked):
+        reply = send(*asked)
+        found = json.loads(reply.read())
+        assert reply.status == 200, (asked, found)
+        return found
+
+    # Every second one is a document with a copy of its text.
+    names = [f"{number}.{'txt' if number % 2 else 'docx'}" for number in range(count)]
+    versions = [answer("PUT", "/file", {"path": f"In/{name}"}, b"before")["version"] for name in names]
+    done("save")
+    since = now()
+    for number, (name, version) in enumerate(zip(names, versions)):
+        answer("POST", "/move", {"path": f"In/{name}", "to": f"Out/{number % 50}/{name}"})
+        if number % 3 == 0:
+            answer("PUT", "/file", {"path": f"Out/{number % 50}/{name}", "from": version}, b"after")
+    done("change")
+    calls, result = [], {"finished": None}
+    while not result["finished"]:
+        began = time.monotonic()
+        result = answer("POST", "/undo", {"since": since})
+        calls.append(time.monotonic() - began)
+    done("undo")
+    assert (result["left"], result["skipped"]) == (0, []), result
+    print(json.dumps({"files": count, **took, "calls": len(calls), "longest call": round(max(calls), 1)}))
+
+
+def now():
+    time.sleep(0.01)
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
 def run(uid, *argv, body=b"", **more):
@@ -91,6 +135,44 @@ def two_people():
     assert (refused["code"], refused["who"], refused["version"]) == ("exists", "Boris", second), refused
     assert ask(ANNA, "PUT", "/file", b"three", path="Client docs/plan.txt")["code"] == "exists"
     assert file.read_bytes() == b"two"
+
+
+def way_back():
+    """One person's agent moves, overwrites and deletes; a colleague goes on working; the undo takes back only the first."""
+    for name in ("price.txt", "old.txt", "plan.docx"):
+        ask(ANNA, "PUT", "/file", b"one", path=f"Offers/{name}")
+    tree = ROOT / "files"
+    before = {name: (tree / "Offers" / name).stat().st_ino for name in ("price.txt", "old.txt", "plan.docx")}
+    since = now()
+    assert ask(ANNA, "POST", "/move", path="Offers/price.txt", to="2027/Prices/price.txt") == {}
+    seen = rows(ANNA, "2027/Prices")["price.txt"]["version"]
+    ask(ANNA, "PUT", "/file", b"two", path="2027/Prices/price.txt", **{"from": seen})
+    assert ask(ANNA, "DELETE", "/item", path="Offers/old.txt") == {}
+    assert ask(ANNA, "POST", "/move", path="Offers/plan.docx", to="Offers/Plan.docx", **{"from": "1-00000000"})["code"] == "exists"
+    assert ask(ANNA, "POST", "/move", path="Offers/plan.docx", to="Offers/Plan.docx") == {}
+    ask(BORIS, "PUT", "/file", b"of Boris", path="2027/boris.txt")
+    assert run(BORIS, "cat", tree / "2027/Prices/price.txt").stdout == b"two"
+    assert [(row["name"], row["who"]) for row in ask(BORIS, "GET", "/trash")["items"]] == [("old.txt", "Anna")]
+    versions = ask(BORIS, "GET", "/versions", path="2027/Prices/price.txt")["versions"]
+    assert [row["version"][0] for row in versions] == ["2", "1"], versions
+
+    result = ask(ANNA, "POST", "/undo", since=since)
+    assert result["finished"] and result["skipped"] == [{"path": "2027", "code": "changed"}], result
+    # The second person reads all of it, the very same files as before.
+    assert {name: (tree / "Offers" / name).stat().st_ino for name in before} == before
+    assert run(BORIS, "cat", *(tree / "Offers" / name for name in before)).stdout == b"one" * 3
+    assert run(BORIS, "cat", ROOT / "text/Offers/plan.docx/text.txt").stdout.startswith(b"File ")
+    assert not (ROOT / "text/Offers/Plan.docx").exists()
+    assert list(rows(BORIS, "2027")) == ["boris.txt"]
+    # Undoing somebody else's changes is not possible, bringing one deleted file back is.
+    assert ask(BORIS, "POST", "/undo", since=since)["undone"] == 1
+    assert "2027" in rows() and rows(ANNA, "2027") == {}
+    ask(ANNA, "DELETE", "/item", path="Offers")
+    key = ask(BORIS, "GET", "/trash")["items"][0]["item"]
+    assert ask(BORIS, "POST", "/untrash", item=key) == {"path": "Offers"}
+    assert run(ANNA, "cat", *(tree / "Offers" / name for name in before)).stdout == b"one" * 3
+    for name in ("Offers", "2027"):
+        ask(ANNA, "DELETE", "/item", path=name)
 
 
 def only_employees():
@@ -171,6 +253,21 @@ def killed():
     assert os.stat("/run/1ma-team").st_ino == place
 
 
+def room_to_undo(path, less):
+    """Where saving is refused, a move and an undo still work. With less than half of the reserve only a delete does."""
+    since, aside = now(), {"path": path, "to": "Aside/deep/moved.bin"}
+    assert ask(ANNA, "PUT", "/file", b"x" * 3 * MB, path="Aside/y.bin") == {"code": "full"}
+    assert ask(ANNA, "POST", "/move", **aside) == {}
+    result = ask(ANNA, "POST", "/undo", since=since)
+    assert result["finished"] and not result["skipped"], result
+    assert (ROOT / "files" / path).exists() and "Aside" not in rows()
+    limit = f"limit -p {less(os.statvfs(ROOT / 'files'))} 1"
+    subprocess.run(["xfs_quota", "-x", "-c", limit, "/mnt/drill"], check=True)
+    assert ask(ANNA, "POST", "/move", **aside) == {"code": "full"}
+    assert ask(ANNA, "POST", "/undo", since=result["time"]) == {"code": "full"}
+    return ask(ANNA, "DELETE", "/item", path=path)
+
+
 def limits():
     # The person's own limit and the folder's hold side by side on one disk.
     own = run(ANNA, "dd", "if=/dev/zero", "of=/mnt/drill/anna/x", "bs=1M", "count=6")
@@ -191,6 +288,10 @@ def limits():
     assert answer == {"code": "full"} and len(saved) >= 4, (answer, len(saved))
     assert ask(ANNA, "PUT", "/file", block, path="big 0.bin", **{"from": saved[0]}) == {"code": "full"}
     assert (ROOT / "files/big 0.bin").read_bytes() == block
+    for number in range(30):
+        if ask(ANNA, "PUT", "/file", block[: 2 * MB], path=f"small {number}.bin") == {"code": "full"}:
+            break
+    small = room_to_undo("small 0.bin", lambda left: f"bhard={(left.f_blocks - left.f_bavail) * left.f_frsize // 1024 + 20_000}k")
     kept = len(list((ROOT / "versions").glob("*/*")))
     # The kernel's own answer past the reserve is one the service knows.
     past = run(
@@ -201,6 +302,7 @@ def limits():
     assert past.stdout.decode().strip() in ("ENOSPC", "EDQUOT"), past
     for number in range(len(saved)):
         assert ask(ANNA, "DELETE", "/item", path=f"big {number}.bin") == {}
+    assert small == {}, small
     assert len(list((ROOT / "versions").glob("*/*"))) == kept, "a delete removed a version"
 
     # The trash keeps its bytes; more room by size leaves the number of files as the limit.
@@ -211,21 +313,30 @@ def limits():
             break
     assert answer == {"code": "full"} and number > 20, (answer, number)
     assert os.statvfs(ROOT / "files").f_favail >= 100
+    assert room_to_undo("many/0.txt", lambda left: f"ihard={left.f_files - left.f_favail + 45}") == {}
     assert ask(ANNA, "DELETE", "/item", path="many") == {}
     assert "many" not in rows()
     subprocess.run(["xfs_quota", "-x", "-c", "limit -p ihard=20000 1", "/mnt/drill"], check=True)
     assert "version" in ask(ANNA, "PUT", "/file", b"x", path="again.txt")
 
 
+def one_command():
+    done = run(ANNA, "/usr/bin/python3", "-I", "-c", CALLER, "many", os.environ.get("DRILL_FILES", "300"))
+    assert done.returncode == 0, done.stderr.decode()
+    print(done.stdout.decode(), end="")
+
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["call"]:
         call(*sys.argv[2:])
+    elif sys.argv[1:2] == ["many"]:
+        many(int(sys.argv[2]))
     else:
         # Other users cannot read this checkout.
         CALLER = Path(__file__).read_text()
         people()
         service("start")
-        for part in (two_people, only_employees, rights, killed, limits):
+        for part in (two_people, way_back, only_employees, rights, killed, limits, one_command):
             part()
             print("ok", part.__name__, flush=True)
         for name in rows():
