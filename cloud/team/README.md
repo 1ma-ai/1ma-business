@@ -173,9 +173,10 @@ most 30 days ago), and nothing that anybody else did. The first call writes down
 file and folder with a journal row of this person since then, and its state before the first of them.
 What happens after that call is not part of it, also when it finds nothing: the same moment then stays
 empty. A moment that is still to come is refused. A call ends after 200 changes, never in the middle of
-a file, and says how many files and folders are `left`; the same call goes on until there is a time in
-`finished`, and from then on answers the same. `finished` as `since` takes back only what is changed
-later; after the clock of the machine was set back, note a new time instead.
+a file (one that needs three may make it 202), and says how many files and folders are `left`; the same
+call goes on until there is a time in `finished`, and from then on answers the same. `finished` as
+`since` takes back only what is changed later; after the clock of the machine was set back, note a new
+time instead.
 
 The answer's `run` is its number. `POST /undo?run` takes back that undo and nothing else, for the same
 person and as long: whatever anybody changed since, this person's other chats too, stays and is named.
@@ -184,8 +185,9 @@ It is an undo with a number of its own.
 Each file is brought to its state by the ordinary changes that are missing: its place, then its content,
 compared by SHA-256. What was in the trash lies there again with its old content and its old place, or,
 if its old folder is in the trash too, where it stood last; what lay in a deleted folder is then an entry
-of its own. Of two that had the same name, the one that left it last gets it. An undo ends only when
-everything is at its state or named in `skipped`, with the path the person knew:
+of its own. Of two that had one name one gets it, a folder before a file, else the one whose first
+change is the later; the other is named. An undo ends only when everything is at its state or named in
+`skipped`, with the path the person knew:
 
 | Code      | Why it was left                                                                       |
 | --------- | ------------------------------------------------------------------------------------- |

@@ -95,7 +95,7 @@ OTHERS = (
     f" AND NOT ({MINE}) AND item "
 )
 # New files go first, their names get free. Then what was there, folders before what is in them. New folders last.
-# Of two that want one name the one that left it last comes first: an undo goes backwards.
+# Of two that had one name one gets it: a folder before a file, else the one whose first change is the later.
 TARGETS = """
 SELECT undo_item.*, item.folder FROM undo_item LEFT JOIN item ON item.id = undo_item.item
 WHERE run = ? AND (result IS NULL OR ?)

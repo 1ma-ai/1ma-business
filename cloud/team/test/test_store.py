@@ -759,6 +759,18 @@ class Undo(Base):
         self.save(store, "Plans/deep/b.txt")
         self.assertEqual((self.undo(store, since)["skipped"], on_disk(store)), ([], before))
 
+    def test_a_folder_and_a_file_that_had_one_name(self):
+        """The folder gets it, also when the file left it later."""
+        store = self.make()
+        self.save(store, "Plan/a.txt")
+        self.save(store, "x.txt", b"file")
+        since = self.now()
+        store.move(ANNA, "Plan", "Old")
+        store.move(MAX, "x.txt", "Plan")
+        store.move(ANNA, "Plan", "y.txt")
+        self.assertEqual(self.undo(store, since)["skipped"], [{"path": "Plan", "code": "taken"}])
+        self.assertEqual(on_disk(store), {"Plan": None, "Plan/a.txt": b"one", "y.txt": b"file"})
+
     def test_a_folder_that_was_in_the_trash(self):
         store = self.make()
         self.save(store, "F/a.txt")
