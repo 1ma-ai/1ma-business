@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { describeError } from "../executors/paging.js";
-import { type BuildVerdict, readBuildVerdict } from "../release/build-verdict.mjs";
+import { type BuildVerdict, readBuildVerdict, runVerdict } from "../release/build-verdict.mjs";
 import {
   type GhRequest,
   type GhResult,
@@ -83,6 +83,26 @@ const commitPullsSchema = z.array(
     .strict(),
 );
 
+const headRunsSchema = z.object({
+  total_count: z.number(),
+  workflow_runs: z.array(
+    z.object({
+      id: z.number().int().positive(),
+      head_sha: z.string(),
+      head_branch: z.string().nullable(),
+      event: z.string(),
+      status: z.string(),
+      conclusion: z.string().nullable(),
+    }),
+  ),
+});
+const headJobsSchema = z.object({
+  total_count: z.number(),
+  jobs: z.array(
+    z.object({ name: z.string(), status: z.string(), conclusion: z.string().nullable() }),
+  ),
+});
+
 export class GitHubError extends Error {
   constructor(message: string) {
     super(message);
@@ -143,6 +163,11 @@ export interface GitHubReader {
 }
 
 export interface LandingReads {
+  // The checks of a pull request's head, by the same jobs that decide a build of main.
+  headVerdict(
+    build: { repo: string; workflow: string; sha: string; buildJobs: readonly string[] },
+    signal: AbortSignal,
+  ): Promise<BuildVerdict>;
   pullDetail(repo: string, number: number, signal: AbortSignal): Promise<PullDetail>;
   compareStatus(
     repo: string,
@@ -204,6 +229,24 @@ export function createGitHubReader(gh: GhApi): GitHubReader & LandingReads {
         mergeableState: raw.mergeable_state,
         mergeCommitSha: raw.merge_commit_sha,
       };
+    },
+    async headVerdict({ repo, workflow, sha, buildJobs }, signal) {
+      const runs = await getJson({ op: "headRuns", repo, workflow, sha }, headRunsSchema, signal);
+      if (runs.total_count > runs.workflow_runs.length)
+        throw new GitHubError(`checks of ${sha}: ${runs.total_count} runs, more than one page`);
+      const [run] = runs.workflow_runs
+        .filter(
+          (each) =>
+            each.head_sha === sha &&
+            each.event === "pull_request" &&
+            !(each.status === "completed" && each.conclusion === "cancelled"),
+        )
+        .toSorted((a, b) => b.id - a.id);
+      if (run === undefined) return "none";
+      const jobs = await getJson({ op: "runJobs", repo, runId: run.id }, headJobsSchema, signal);
+      if (jobs.total_count > jobs.jobs.length)
+        throw new GitHubError(`checks of ${sha}: ${jobs.total_count} jobs, more than one page`);
+      return runVerdict(run, jobs.jobs, buildJobs);
     },
     async compareStatus(repo, base, head, signal) {
       return (await getJson({ op: "compare", repo, base, head }, compareSchema, signal)).status;

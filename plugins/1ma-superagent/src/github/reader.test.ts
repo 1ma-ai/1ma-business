@@ -144,6 +144,77 @@ describe("GitHub reads of the landing", () => {
     expect(requests).toHaveLength(1);
   });
 
+  describe("the checks of a head", () => {
+    const build = { repo: "example/app", workflow: "ci.yml", sha: H, buildJobs: ["All checks"] };
+    const runs = `/repos/example/app/actions/workflows/ci.yml/runs?head_sha=${H}&event=pull_request&per_page=100`;
+    const jobsOf = (id: number) =>
+      `/repos/example/app/actions/runs/${id}/jobs?filter=latest&per_page=100`;
+    const run = (id: number, more: Record<string, unknown> = {}) => ({
+      id,
+      head_sha: H,
+      head_branch: "feature",
+      event: "pull_request",
+      status: "completed",
+      conclusion: "success",
+      ...more,
+    });
+    const page = (...workflow_runs: unknown[]) => ({
+      total_count: workflow_runs.length,
+      workflow_runs,
+    });
+    const jobs = (conclusion: string | null, name = "All checks", status = "completed") => ({
+      total_count: 1,
+      jobs: [{ name, status, conclusion }],
+    });
+    const verdict = (answers: Record<string, unknown>) =>
+      github(answers).reader.headVerdict(build, signal);
+
+    it("are those of its newest run, not of an older green one", async () => {
+      expect(await verdict({ [runs]: page(run(1)), [jobsOf(1)]: jobs("success") })).toBe("green");
+      expect(
+        await verdict({
+          [runs]: page(run(1), run(2, { conclusion: "failure" })),
+          [jobsOf(1)]: jobs("success"),
+          [jobsOf(2)]: jobs("failure"),
+        }),
+      ).toBe("red");
+      expect(
+        await verdict({
+          [runs]: page(run(2, { status: "in_progress", conclusion: null }), run(1)),
+          [jobsOf(1)]: jobs("success"),
+          [jobsOf(2)]: jobs(null, "All checks", "in_progress"),
+        }),
+      ).toBe("running");
+      expect(
+        await verdict({
+          [runs]: page(run(1), run(2, { conclusion: "cancelled" })),
+          [jobsOf(1)]: jobs("success"),
+        }),
+      ).toBe("green");
+    });
+
+    it("are missing without a run of this head or without a listed job", async () => {
+      expect(await verdict({ [runs]: page() })).toBe("none");
+      expect(await verdict({ [runs]: page(run(1, { head_sha: M })) })).toBe("none");
+      expect(await verdict({ [runs]: page(run(1, { event: "push" })) })).toBe("none");
+      expect(await verdict({ [runs]: page(run(1)), [jobsOf(1)]: jobs("skipped") })).toBe("none");
+      expect(await verdict({ [runs]: page(run(1)), [jobsOf(1)]: jobs("success", "Other") })).toBe(
+        "none",
+      );
+    });
+
+    it("are an error when they cannot be read whole", async () => {
+      await expect(verdict({})).rejects.toThrow("HTTP 404");
+      await expect(verdict({ [runs]: page(run(1)) })).rejects.toThrow("HTTP 404");
+      await expect(
+        verdict({ [runs]: { total_count: 2, workflow_runs: [run(1)] } }),
+      ).rejects.toThrow("more than one page");
+      await expect(
+        verdict({ [runs]: page(run(1)), [jobsOf(1)]: { ...jobs("success"), total_count: 101 } }),
+      ).rejects.toThrow("more than one page");
+    });
+  });
+
   it("6 a PR detail without a merge field is an error, not a default", async () => {
     const { merged: _merged, ...withoutMerged } = detail;
     for (const body of [withoutMerged, { ...detail, merge_commit_sha: "main" }]) {

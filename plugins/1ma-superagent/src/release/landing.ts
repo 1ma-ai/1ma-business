@@ -49,6 +49,9 @@ import {
   owedReports,
   reportOf,
   runCommand,
+  MERGEABLE_STATES,
+  isBlocked,
+  withChecks,
 } from "./landing-core.js";
 import {
   type ConditionInput,
@@ -601,15 +604,17 @@ class Pass {
   private reads(): Reads {
     const { github, host } = this.deps.io;
     const { signal } = this.deps;
-    const { repo, workflow, buildJobs, repoPath } = this.target;
+    const { repo, repoPath } = this.target;
+    const builds = {
+      repo,
+      workflow: this.target.workflow ?? "",
+      buildJobs: this.target.buildJobs ?? [],
+    };
     return {
       main: () => attempt("main", () => github.mainHead(repo, signal)),
       build: (sha) =>
         attempt(`the main build of ${sha.slice(0, 7)}`, () =>
-          github.buildVerdict(
-            { repo, workflow: workflow ?? "", sha, buildJobs: buildJobs ?? [] },
-            signal,
-          ),
+          github.buildVerdict({ ...builds, sha }, signal),
         ),
       chain: async (installed, main): Promise<Read<Chain>> => {
         const first = installed[0];
@@ -642,13 +647,17 @@ class Pass {
       pr: (number) =>
         attempt(`#${number}`, async (): Promise<PrDetail> => {
           const pull = await github.pullDetail(repo, number, signal);
-          return {
+          const detail = {
             open: pull.state === "open" && !pull.merged,
             draft: pull.draft,
             base: pull.baseRef,
             head: pull.headSha,
             mergeable: pull.mergeableState,
           };
+          if (!detail.open || detail.draft || !MERGEABLE_STATES.includes(detail.mergeable))
+            return detail;
+          const checks = await github.headVerdict({ ...builds, sha: detail.head }, signal);
+          return { ...detail, mergeable: withChecks(detail.mergeable, checks) };
         }),
       contains: (head, main) =>
         attempt(`whether ${head.slice(0, 7)} contains main`, async () => {
@@ -1074,7 +1083,7 @@ class Pass {
           head: entry.head,
           since: same?.since ?? now,
           blockedSince:
-            detail.mergeable === "blocked" && detail.head === entry.head
+            isBlocked(detail.mergeable) && detail.head === entry.head
               ? (same?.blockedSince ?? now)
               : null,
           refusals: same?.refusals ?? 0,
@@ -1142,7 +1151,7 @@ class Pass {
       let since: number | null = null;
       if (detail.mergeable === "dirty") since = row.since;
       else if (
-        detail.mergeable === "blocked" &&
+        isBlocked(detail.mergeable) &&
         row.blockedSince !== null &&
         now - row.blockedSince >= BLOCKED_TELL_MS
       )

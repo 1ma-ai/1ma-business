@@ -317,6 +317,18 @@ export const releasePanelStrings = {
 };
 
 const sha7 = (sha: string) => sha.slice(0, 7);
+const headChecks: Record<"en" | "ru", Partial<Record<string, string>>> = {
+  en: {
+    checks_red: "its checks are red",
+    checks_running: "its checks are running",
+    checks_none: "it has no finished checks",
+  },
+  ru: {
+    checks_red: "проверки этой версии красные",
+    checks_running: "проверки этой версии идут",
+    checks_none: "у этой версии нет завершённых проверок",
+  },
+};
 const clock = (at: number) => `${new Date(at).toISOString().slice(11, 16)} UTC`;
 const because = (reason: string | null) => (reason === null ? "" : ` (${reason})`);
 const LISTED_PRS = 10;
@@ -561,8 +573,8 @@ export const landingMessages = {
       : `main has no build of «${workflow}» at ${sha7(main)} for 30 minutes after #${pr} was merged. A fix must be based on ${sha7(main)}; claim it as usual.`,
   blocked: (language: CardLanguage, pr: number, head: string, state: string, since: number) =>
     language === "ru"
-      ? `#${pr} на ${sha7(head)} не влит: GitHub сообщает «${state}» с ${clock(since)}.`
-      : `#${pr} at ${sha7(head)} is not merged: GitHub reports «${state}» since ${clock(since)}.`,
+      ? `#${pr} на ${sha7(head)} не влит: ${headChecks.ru[state] ?? `GitHub сообщает «${state}»`} с ${clock(since)}.`
+      : `#${pr} at ${sha7(head)} is not merged: ${headChecks.en[state] ?? `GitHub reports «${state}»`} since ${clock(since)}.`,
   refused: (language: CardLanguage, pr: number, head: string, status: number) =>
     language === "ru"
       ? `GitHub трижды отказал в слиянии #${pr} на ${sha7(head)} (последний ответ ${status}).`
