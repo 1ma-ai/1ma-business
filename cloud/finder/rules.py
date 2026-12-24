@@ -6,6 +6,7 @@ import re
 import unicodedata
 from bisect import bisect_left, bisect_right
 from functools import partial, wraps
+from itertools import accumulate
 from pathlib import Path
 from weakref import WeakKeyDictionary
 
@@ -344,7 +345,15 @@ ENDS = {
     9: {(9,), (3, 3, 3)},
 }
 WHOLE = {(4, 2, 2), (3, 2, 2), (3, 3), (2, 2, 2), (1, 2, 2, 2), (2, 3, 2, 2), (1, 2, 3, 2, 2), (3, 3, 2, 2), (1, 3, 3, 2, 2), (3, 2, 2, 2)}
-ABROAD = {"1": 11, "7": 11, "33": 11, "375": 12, "380": 12, "48": 11, "370": 11, "371": 11, "420": 12, "998": 12, "996": 12, "44": 12, "86": 13}
+# How many digits a phone has with the code of its country, by that code.
+ABROAD = {
+    **dict.fromkeys("1 7 27 31 33 34 40 41 48 51 56 61 66 370 371 373 374 386 389 974 976 993".split(), (11,)),
+    **dict.fromkeys("20 30 38 44 52 57 90 91 92 98 254 351 375 380 420 421 966 992 994 995 996 998".split(), (12,)),
+    **dict.fromkeys("32 36 46 65 372".split(), (10, 11)),
+    **dict.fromkeys("39 60 81 82 84 353 358 359 381 385 971 972".split(), (11, 12)),
+    **dict.fromkeys("43 49 62 63".split(), (11, 12, 13)),
+    **{"45": (10,), "47": (10,), "55": (12, 13), "86": (13,), "234": (13,)},
+}
 CODE = re.compile(rf"(?:80?|0|(?:00)?375)?{MOBILE}\d{{7}}")
 # What stands right behind the last group: a word, a sign with more digits. Before the first one: its number in a list.
 WORD_BEHIND = re.compile(r" {0,2}[^\W\d_]")
@@ -403,8 +412,23 @@ def _range(low, high, money, beside):
     return not beside or len(y) < (7 if len(x) == len(y) else 6) and x.endswith("00") and y.endswith("00")
 
 
-def _phone(digits, form, joints, plus):
-    """How unlike a phone these groups are: 0.2 for one written as phones are, None if they are none."""
+def _length(digits):
+    """How many digits a number of this country has with its code, where all have the same."""
+    return next((ABROAD[digits[:k]][0] for k in (3, 2, 1) if len(ABROAD.get(digits[:k], ())) == 1), None)
+
+
+def _is_abroad(digits, form, home):
+    """Whether a foreign number stands here with its country's code and no plus before it. `home`: with a zero in brackets."""
+    if len(digits) > 11 and digits.startswith("011"):  # as one dials abroad from America
+        digits, form = digits[3:], form[1:]
+    elif form[:3] == (3, 2, 2) or form[1:2] not in ((1,), (4,)) and 9 in accumulate(form) and CODE.fullmatch(digits[:9]):
+        return False  # a phone of this country and something behind it
+    sizes = {len(digits), len(digits) - home}
+    return any(sizes.intersection(ABROAD.get(digits[:k], ())) for k in (form[:1] if len(form) > 1 else (1, 2, 3)))
+
+
+def _phone(digits, form, joints, plus, near):
+    """How unlike a phone these groups are: 0.2 for one written as phones are, None if they are none. `near`: beside the word."""
     n, last = len(digits), form[-1]
     if not 5 <= n <= 15:
         return None
@@ -417,11 +441,12 @@ def _phone(digits, form, joints, plus):
     codes = {k: sum(form[:k]) for k in range(min(4, len(form)))}
     exact = not plus and n > 8 and n - 7 in (*codes.values(), n) and CODE.fullmatch(digits)
     cost += 0.3 if loose == 1 and len(form) > 3 and not exact else (0.5 if set(form) == {3} or n < 6 else 0.05 if exact else 0.15) * loose
+    home = any("(" in joint and digits[sum(form[: i + 1])] == "0" for i, joint in enumerate(joints[1:]))  # `+44 (0) 20`
     if plus:
-        n -= any("(" in joint and digits[sum(form[: i + 1])] == "0" for i, joint in enumerate(joints[1:]))
-        exact = next((ABROAD[digits[:k]] == n for k in (1, 2, 3) if digits[:k] in ABROAD), None)
+        n -= home
+        length = _length(digits)
         size = {9: 0.4, 10: 0.15, 11: 0.1, 12: 0.1, 13: 0.8, 14: 0.8, 15: 1}.get(n, 1.2)
-        return cost + (0 if exact else size + 0.6 * (exact is False)) + (0.8 if last == 1 else 0)
+        return cost + (0 if n == length else size + 0.6 * bool(length)) + (0.8 if last == 1 else 0)
     if last < 3 and len(form) > 2 and not exact and joints[-1] == " " and {*joints[1:-1]} == {"-"}:
         cost += 1.2
     likely = {k for k, c in codes.items() if n > 9 or code or k < 2 and c in {7: (0, 1), 8: (0, 1), 9: (0, 2)}.get(n, (0,))}
@@ -435,7 +460,15 @@ def _phone(digits, form, joints, plus):
         return cost + size.get(n, 0 if first == "8" and form[0] == 1 else 0.2)
     if n == 9:
         return cost
-    good = {10: first == "0" or form[0] in (3, 4, 6, 10), 11: first in "078" or form[0] == 1, 12: digits[:3] == "375"}
+    if near and _is_abroad(digits, form, home):
+        return min(cost, 0.45)
+    if near and len(form) == 1:
+        return min(cost + 0.8, 1)
+    good = {
+        10: first == "0" or form[0] in (3, 4, 6, 10),
+        11: first in "078" or form[0] == 1 or form == (3, 4, 4),
+        12: digits[:3] == "375" or form == (4, 8),
+    }
     return cost + (0 if good.get(n, digits[:2] == "00") else 0.8 if n < 12 else 1.5 + 0.5 * (n - 12))
 
 
@@ -523,7 +556,7 @@ def _part(text, at, beside, only=False):
             if len(value) > 15:
                 break
             joints = [joint for *_, joint in groups[i:j]]
-            cost = None if j == size and cut else _phone(value, form, joints, plus)
+            cost = None if j == size and cut else _phone(value, form, joints, plus, near)
             if cost is not None:
                 begin = a - plus
                 begin -= "(" in joint and text[begin - 1] == "(" and ")" in "".join(joints[1:])
@@ -575,7 +608,7 @@ def below(text, phones):
         if m["words"] and not column:
             return
         phones, listed = row(text, m.end()), m["and"] or (m["sign"] or ".") not in ".)"
-        if not phones or not IN_LIST.fullmatch(text, m.end(), phones[0][0]):
+        if not phones or not IN_LIST.fullmatch(text, min(m.end(), phones[0][0]), phones[0][0]):
             return
         first = phones[0]
         usual = first.form in ENDS.get(sum(first.form), ()) and (len(first.form) > 2 or first.form == (7,))
@@ -767,8 +800,7 @@ def _is_complete(phone):
     groups = re.findall(r"\d+", phone)
     form, number = tuple(map(len, groups)), "".join(groups)
     if phone[0] == "+":
-        n = next((ABROAD[start] for k in (1, 2, 3) if (start := number[:k]) in ABROAD), 12)
-        return sum(form) >= n
+        return sum(form) >= (_length(number) or 12)
     return sum(form) > 6 and form in WHOLE
 
 
