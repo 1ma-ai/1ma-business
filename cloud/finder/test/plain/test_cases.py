@@ -611,7 +611,7 @@ class Crossed(unittest.TestCase):
             texts += [f'"{name}"{before}:{after}\n{after}"{value}"\n']
             if before or after:
                 texts += [f'{{"n": 5, "id": 17, "{name}"{before}:{after}{empty}, "id": 1712345678}}' for empty in ("null", '""', "[]", "{}", "false")]
-            if name not in ("fio", "address"):
+            if name not in ("fio", "address", "card", "iban"):  # without quotes these two count by their check digits
                 texts += [f"{name}{before}:{after}{value}\nstatus: ok"]
             for text in texts:
                 _, inside = read(text)

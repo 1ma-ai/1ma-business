@@ -29,6 +29,7 @@ HYPHENS = re.compile(
     rf"[\u2212{''.join(c for c in _signs('Pd') if c not in '-\u2015' and 'EM DASH' not in unicodedata.name(c))}]"
 )
 GAP = r"[\t ]"  # around a word, and between the series and the number of a passport, which `_by_row` parts at a tab
+GAPS = rf"{GAP}*"  # between the name of a field, its sign and its value
 JOIN, DOT = "[ -]", "[ .-]"  # what stands between two groups of a number
 EDGE = " \t\r\n\ufeff\"'*"  # around a name or a value and no part of it; U+FEFF is what a file may begin with
 CLEAN = WeakKeyDictionary()  # every rule asks for it; it goes with its view
@@ -188,8 +189,8 @@ IN_FIELD = {  # what is a number in a row of a field, whatever its other rows ar
     kind: rule(rf"{START}(?P<value>{form}){END}") for kind, form in {**NUMBERS, "CARD": CARD, "IBAN": IBAN}.items()
 }
 # A field with nothing in it: what stands behind it is the next field's.
-NAME = r"""(?:"[^"\n]{1,40}"|'[^'\n]{1,40}'|[^\W\d][\w\-.]{0,39})[ ]?[:=]"""
-FILLED = rf"""(?![^\d\n:=,;]{{0,40}}[:=][ ]?(?:(?:null|none|true|false)(?![^\W_])|""|'')[ ]*(?:[,;}}\]\n]|\Z|{NAME}))"""
+NAME = r"""(?:"[^"\n]{1,40}"|'[^'\n]{1,40}'|[^\W\d][\w\-.]{0,39})""" + rf"{GAPS}[:=]"
+FILLED = rf"""(?![^\d\n:=,;]{{0,40}}[:=]{GAPS}(?:(?:null|none|true|false)(?![^\W_])|""|''|\[\]|{{}}){GAPS}(?:[,;}}\]\n]|\Z|{NAME}))"""
 WORDS = {  # the words, and what may stand between them and the number
     "BIRTH_DATE": (
         r"рожд\w{0,6}|родил\w{0,3}|д\.{G}?р\.?|др|born|birth\w{0,5}|dob|d\.o\.b\.?",
@@ -241,9 +242,9 @@ ENOUGH = {  # what a value must hold to be what the name says; the rest of a cel
     "IBAN": rule(r"[A-Z]{2}\d\d.{8}"),
     None: rule(r"\d(?:\D?\d){6}"),
 }
-PAIR = rule(rf"""(?<![\w"])(?:"(?P<quoted>[^"]{{2,40}})"|(?P<bare>[^\W\d][\w\-.]{{1,39}}))\s?[:=](?:[ ]{{0,2}}\n(?!{NAME})|[^\S\n])?
+PAIR = rule(rf"""(?<![\w"])(?:"(?P<quoted>[^"]{{2,40}})"|(?P<bare>[^\W\d][\w\-.]{{1,39}}))\s*[:=]{GAPS}(?:\n(?!{GAPS}{NAME}){GAPS})?
   (?:"(?P<text>[^"]{{1,200}})"|(?P<number>[^\s"',;{{}}\[\]][^\s"',;{{}}\[\]|]{{0,60}}))""")
-NEXT_FIELD = rule(rf"[ ]*(?P<name>{NAME})")
+NEXT_FIELD = rule(rf"{GAPS}(?P<name>{NAME})")
 SHORT_NAME = re.compile(r'[ "]*[A-Z][a-z]{2}[ "]*')  # `Pan`, a surname; `PAN` is the number of a card
 WORD_IN = re.compile(r"[^\W\d_]{3}")  # beside a number: the cell or the row is more than that
 CELLS = {
@@ -859,7 +860,7 @@ def tables(view):
     yield from _table("".join([*hidden, text[at:]]), 0, len(text), start, Columns())
 
 
-STRING = re.compile(r"""(?:(?<=[:=(\[{,])|(?<=[:=(\[{,][ \n])|\A[\s\ufeff]*)(?P<sign>["'])|(?P<any>")""")
+STRING = re.compile(r"""(?P<before>[:=(\[{,]|\A)[\s\ufeff]*(?P<sign>["'])|(?P<any>")""")
 STRING_END = {sign: re.compile(rf"{sign}(?=[\s\ufeff]*(?:[,:}}\])]|\Z)|[ ]*\n)") for sign in "\"'"}
 
 
@@ -896,7 +897,7 @@ def _strings(text, start):
             continue
         at = b + 1
         if text.find("\n", a, b) >= 0:
-            yield a, b, bool(m["sign"]) and text[max(0, a - 3) : a - 1].rstrip()[-1:] in tuple(":=([{")
+            yield a, b, (m["before"] or ",") in ":=([{"
 
 
 class Columns:
