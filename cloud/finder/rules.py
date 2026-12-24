@@ -329,6 +329,11 @@ MONEY = rule(
     |zł|[₽%]|(?:[$€£]|(?:usd|eur|euros?)(?![^\W_]))(?![ ]?\d))"""
 )
 AMOUNT = rule(r"[ ]?(?:[$€£]|(?:usd|eur|euros?)(?![^\W_]))")
+# What a number counts, or the month it is a day of. Only the border behind a phone (`_part`): `24 часа`, `15 мая`.
+COUNTED = rule(
+    rf"""[ ]?(?:(?:час(?:а|ов)?|мин(?:ут\w?)?|дн(?:я|ей)|день|этаж\w?|мест[ао]?|человека?|лет|года?|hours?|days?|min(?:utes?)?|floors?)(?![^\W_])
+    |{MONTH})"""
+)
 GROUP = re.compile(r"(?P<hours>\d?\d:\d\d(?: ?- ?\d?\d:\d\d)?(?!\d))|\d+")
 JOINT = re.compile(r"(?:[ ()\[\].-]{1,6}|[ ]?[\u2014\u2015][ ]?)?[+]?[(]?(?=\d)")
 LOOSE, NO_JOINT = re.compile(r"[ .-]{2}"), re.compile(r"[+\u2014\u2015]")
@@ -347,7 +352,7 @@ ENDS = {
     8: {(8,), (4, 4), (2, 2, 2, 2), (4, 2, 2)},
     9: {(9,), (3, 3, 3)},
 }
-WHOLE = {(4, 2, 2), (3, 2, 2), (3, 3), (2, 2, 2), (1, 2, 2, 2), (2, 3, 2, 2), (1, 2, 3, 2, 2), (3, 3, 2, 2), (1, 3, 3, 2, 2), (3, 2, 2, 2)}
+WHOLE = {(4, 2, 2), (3, 2, 2), (3, 3), (2, 2, 2), (1, 2, 2, 2), (2, 3, 2, 2), (1, 2, 3, 2, 2), (3, 3, 2, 2), (1, 3, 3, 2, 2), (3, 2, 2, 2), (3, 3, 3)}
 # How many digits a phone has with the code of its country, by that code.
 ABROAD = {
     **dict.fromkeys("1 7 27 31 33 34 40 41 48 51 56 61 66 370 371 373 374 386 389 974 976 993".split(), (11,)),
@@ -361,6 +366,7 @@ CODE = re.compile(rf"(?:80?|0|(?:00)?375)?{MOBILE}\d{{7}}")
 # What stands right behind the last group: a word, a sign with more digits. Before the first one: its number in a list.
 WORD_BEHIND = re.compile(r" {0,2}[^\W\d_]")
 CUT = re.compile(r"[.-]\d")
+DIALLED = re.compile(r"810|00|011")  # as one dials abroad: from here, from most countries and from America
 LIST_NUMBER = re.compile(r"\d\d?[.)]?\t(?=\d)")
 
 
@@ -424,9 +430,7 @@ def _length(digits):
 
 def _is_abroad(digits, form, joints, home):
     """Whether one foreign number stands here with its country's code and no plus before it. `home`: with a zero in brackets."""
-    if len(digits) > 11 and digits.startswith("011"):  # as one dials abroad from America
-        digits, form, joints = digits[3:], form[1:], joints[1:]
-    elif form[1:2] not in ((1,), (4,)) and 9 in accumulate(form) and CODE.fullmatch(digits[:9]):
+    if form[1:2] not in ((1,), (4,)) and 9 in accumulate(form) and CODE.fullmatch(digits[:9]):
         return False  # a phone of this country and something behind it
     signs = [joint.strip(" ()[]") for joint in joints[2:]]  # behind the code any may stand
     if any(sign and not after for sign, after in pairwise(signs)) or form[1:3] == (2, 2) and sum(form[3:]) > 4:
@@ -437,6 +441,9 @@ def _is_abroad(digits, form, joints, home):
 
 def _phone(digits, form, joints, plus, near):
     """How unlike a phone these groups are: 0.2 for one written as phones are, None if they are none. `near`: beside the word."""
+    if near and len(digits) > 11 and (m := DIALLED.match(digits)) and m.end() in (ends := [*accumulate(form)]):
+        k = ends.index(m.end()) + 1
+        digits, form, joints, plus = digits[m.end() :], form[k:], joints[k:], True
     n, last = len(digits), form[-1]
     if not 5 <= n <= 15:
         return None
@@ -576,6 +583,14 @@ def _part(text, at, beside, only=False):
                 cost += 0.7 if i and not beside and not plus and len(value) < 9 else 0
                 take(i, j, cost, (begin, groups[j - 1][1], form, plus))
     phones, j = [], size
+    _, i, phone = best[size]
+    if money and len(digits[-1]) > 2 or years[-1] or len(digits[-1]) < 3 and COUNTED.match(text, stop):
+        # Where a sum or a count behind the row may begin: a phone that is whole before it does not go on in it.
+        amounts = [k for k in range(1, size) if groups[k][2] not in ("-", ".") and (any(end == size for end, _ in sums(k)) if money else k == size - 1)]
+        amounts = [k for k in amounts if best[k][1] == i or best[k][0] <= best[size][0]]
+        same = phone and phone[2] in WHOLE and size - i > 3 and groups[-1][2] in [joint for *_, joint in groups[i + 1 : -1]]
+        if phone and not same and not CODE.fullmatch("".join(digits[i:])) or not phone and i not in amounts:  # `212 34 56 78 дней нет`
+            j = next((k for k in amounts[::-1] if best[k][2] and _is_complete(text[slice(*best[k][2][:2])])), size)
     while j:
         _, i, phone = best[j]
         if phone:
@@ -805,8 +820,11 @@ def _is_complete(phone):
     """Whether nothing is missing behind these groups, as phones are written."""
     groups = re.findall(r"\d+", phone)
     form, number = tuple(map(len, groups)), "".join(groups)
-    if phone[0] == "+":
-        return sum(form) >= (_length(number) or 12)
+    dialled = len(number) > 11 and DIALLED.match(number)
+    if dialled or "+" in phone:
+        number = number[dialled.end() if dialled else 0 :]
+        length = _length(number)
+        return len(number) == length if length else len(number) >= 12
     return sum(form) > (9 if number[0] == "0" else 6) and form in WHOLE
 
 

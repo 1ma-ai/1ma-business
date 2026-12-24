@@ -536,6 +536,12 @@ BEHIND = {
     "a name": " Анна| - Анна| (Анна)|, Анна",
     "words": " часы работы 9:00-18:00| часто занят| days only| места есть| Мин. заказ 500 руб.| этаж 3| дни приёма: пн| min. 2 os.",
 }
+# What is read otherwise, because the same signs also write something else.
+OTHERWISE = {
+    *product(["601 234 567"], BEHIND["a currency alone"].split("|")),  # a sum of nine digits
+    *product(["234 56 78"], (" 24 часа", " 12 мест", " 15 мин.", " 15 мая")),  # `212 34 56 78 дней нет` is a phone of nine
+    ("601-234-567", " 2026"),  # `234-567 2026` is a phone of America
+}
 
 LABELLED = [
     *(("fio", "Лось Демид"), ("address", "ул. Садовая, 12"), ("phone", "29 555 11 22"), ("card", "4111 1111 1111 1112")),
@@ -557,6 +563,8 @@ class Crossed(unittest.TestCase):
         wrong = []
         for word, phone, (what, ones) in product(("Тел. ", "Phone: "), PHONES, BEHIND.items()):
             for behind in ones.split("|"):
+                if (phone, behind) in OTHERWISE:
+                    continue
                 text = f"{word}{phone}{behind}"
                 a, b = len(word), len(word) + len(phone)
                 ranges, inside = read(text)
