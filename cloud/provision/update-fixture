@@ -50,6 +50,23 @@ entrance-back)
   systemctl daemon-reload
   systemctl restart 1ma-entry.service
   ;;
+files)
+  # In the candidate the service ends each time it starts, until systemd gives up for good.
+  install -d /run/systemd/system/1ma-team.service.d
+  cat >/run/systemd/system/1ma-team.service.d/update.conf <<'UNIT'
+[Unit]
+StartLimitIntervalSec=infinity
+[Service]
+ExecStart=
+ExecStart=/bin/bash -c "test ! -f /opt/company/service/build-id && exec python3 -I -B /opt/company/service/team/team.py"
+UNIT
+  systemctl daemon-reload
+  ;;
+files-back)
+  journalctl -b --no-pager -o cat -u 1ma-team.service | grep 'repeated too quickly' >/dev/null
+  rm /run/systemd/system/1ma-team.service.d/update.conf
+  systemctl daemon-reload
+  ;;
 verify)
   test "$(wc -l </run/update-snapshots)" -ge 2
   test "$(wc -l </run/update-starts)" -ge 4

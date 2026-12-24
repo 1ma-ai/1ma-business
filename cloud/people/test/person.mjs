@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import {
+  chmodSync,
   existsSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -18,6 +20,7 @@ import { connect } from "node:net";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isDeepStrictEqual, promisify } from "node:util";
+import { inventory, json } from "../../bundle/manifest.mjs";
 
 assert.equal(process.env.GITHUB_ACTIONS, "true");
 const company = process.argv[2] === "company";
@@ -325,6 +328,31 @@ const memory = (slug) =>
   Math.round(systemctl("show", "-p", "MemoryCurrent", "--value", unit(slug)) / 2 ** 20);
 const seconds = (since) => ((Date.now() - since) / 1000).toFixed(1);
 
+// The smallest files of the two kinds.
+const office = `
+import zipfile
+base = "http://schemas.openxmlformats.org/"
+office = base + "officeDocument/2006/relationships"
+sheet = base + "spreadsheetml/2006/main"
+def links(kind, target):
+    return f'<Relationships xmlns="{base}package/2006/relationships"><Relationship Id="a" Type="{office}/{kind}" Target="{target}"/></Relationships>'
+for name, parts in {
+    "offer.docx": {
+        "_rels/.rels": links("officeDocument", "word/document.xml"),
+        "word/document.xml": f'<w:document xmlns:w="{base}wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Delivery in May</w:t></w:r></w:p></w:body></w:document>',
+    },
+    "prices.xlsx": {
+        "_rels/.rels": links("officeDocument", "xl/workbook.xml"),
+        "xl/_rels/workbook.xml.rels": links("worksheet", "worksheets/sheet1.xml"),
+        "xl/workbook.xml": f'<workbook xmlns="{sheet}" xmlns:r="{office}"><sheets><sheet name="Prices" sheetId="1" r:id="a"/></sheets></workbook>',
+        "xl/worksheets/sheet1.xml": f'<worksheet xmlns="{sheet}"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Tea in May</t></is></c></row></sheetData></worksheet>',
+    },
+}.items():
+    with zipfile.ZipFile(name, "w") as file:
+        for part, text in parts.items():
+            file.writestr(part, text)
+`;
+
 async function companyServer() {
   let slug;
   await proof("the employee added on the Team page gets an answer from their agent", async () => {
@@ -344,6 +372,47 @@ async function companyServer() {
     usage.close();
     console.log("memory of the person's unit, MiB:", memory(slug));
   });
+  await proof("the company files are up to a quarter of the homes' disk", async () => {
+    assert.equal(systemctl("is-active", "1ma-team.service", "1ma-read.socket"), "active\nactive");
+    const { stdout } = await run("findmnt", ["-no", "OPTIONS", "/srv/company"]);
+    for (const option of ["noexec", "nosuid", "nodev"])
+      assert.ok(stdout.split(",").includes(option), option);
+    const size = (path) => Number(execFileSync("stat", ["-f", "-c", "%b", path]));
+    assert.equal(Math.round(size("/var/lib/1ma-homes") / size("/srv/company")), 4);
+  });
+  const as = (user, group, ...command) =>
+    run("setpriv", ["--reuid=" + user, "--regid=" + user, "--groups=" + group, ...command]);
+  await proof("the installed reader reads a Word and an Excel file", async () => {
+    const { files } = json(root + "/manifest.json");
+    const reader = Object.entries(files).filter(([file]) => file.startsWith("reader/"));
+    assert.ok(reader.length);
+    assert.deepEqual(
+      Object.fromEntries(reader.map(([file, about]) => [file.slice(7), about])),
+      inventory(root + "/reader"),
+    );
+    const folder = mkdtempSync("/tmp/office-");
+    chmodSync(folder, 0o755);
+    execFileSync("python3", ["-I", "-c", office], { cwd: folder });
+    for (const [file, words] of [
+      ["offer.docx", "Delivery in May"],
+      ["prices.xlsx", "Tea in May"],
+    ]) {
+      const save = `curl -sS --unix-socket /run/1ma-team/sock -T ${folder}/${file} http://localhost/file?path=${file}`;
+      const { stdout } = await as("1ma-p-" + slug, "1ma-people", ...save.split(" "));
+      assert.ok(JSON.parse(stdout).version, stdout);
+      const copy = `/srv/company/text/${file}/text.txt`;
+      await until("text of " + file, 60000, async () => readFileSync(copy, "utf8").includes(words));
+    }
+  });
+  await proof("the company files are closed to the bots", async () => {
+    for (const place of ["/srv/company", "/run/1ma-team"]) {
+      await as("1ma-p-" + slug, "1ma-people", "test", "-x", place);
+      for (const user of ["cloud-service", "1ma-worker"]) {
+        const enter = ["--reuid=" + user, "--regid=" + user, "--init-groups", "test", "-x", place];
+        await assert.rejects(run("setpriv", enter), { code: 1 }, user + " in " + place);
+      }
+    }
+  });
   await proof("bots' OpenCode is closed to the company's service", async () => {
     for (const file of ["/opt/company/worker/opencode", "/opt/1ma-worker/opencode"])
       await assert.rejects(
@@ -356,6 +425,9 @@ async function companyServer() {
           file,
         ]),
       );
+  });
+  await proof("the server knows that its clock is right", async () => {
+    assert.ok(existsSync("/run/systemd/timesync/synchronized"));
   });
 }
 
