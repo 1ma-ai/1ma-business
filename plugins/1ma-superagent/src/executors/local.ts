@@ -8,7 +8,7 @@ import type {
   ServerSnapshot,
   ThreadSummary,
 } from "../observation.js";
-import { RESULT_TEXT_LIMIT, outcomeFromTurn } from "../observation.js";
+import { RESULT_TEXT_LIMIT, activityOf, outcomeFromTurn } from "../observation.js";
 import { type PagingLimits, DEFAULT_LIMITS, collectOnce, collectPages } from "./paging.js";
 import { METADATA_BATCH, chunks, combineSnapshot, toThreadSummary } from "./snapshot.js";
 import { PLUGIN_ID } from "./remote-http.js";
@@ -162,6 +162,15 @@ export function createLocalExecutor(
                 ...("pluginId" in row.waitingOn ? { pluginId: row.waitingOn.pluginId } : {}),
               },
       }));
+    },
+    async taskActivity(threadId, signal) {
+      const [thread, interactions, waits] = await Promise.all([
+        sdk.threads.get({ threadId, signal }),
+        sdk.threads.interactions.list({ threadId, signal }),
+        this.queuedWaits(threadId, signal),
+      ]);
+      const hasPendingInteraction = interactions.some(({ status }) => status === "pending");
+      return activityOf({ ...thread, hasPendingInteraction }, waits);
     },
     async taskOutcome(threadId, signal) {
       const question = (await sdk.threads.interactions.list({ threadId, signal })).find(

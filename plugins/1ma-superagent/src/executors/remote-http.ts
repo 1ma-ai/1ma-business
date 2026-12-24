@@ -8,6 +8,7 @@ import {
   type ServerSnapshot,
   type ThreadSummary,
   RESULT_TEXT_LIMIT,
+  activityOf,
   outcomeFromTurn,
 } from "../observation.js";
 import { type PagingLimits, DEFAULT_LIMITS, collectOnce, collectPages } from "./paging.js";
@@ -48,6 +49,7 @@ const queuedWaitsSchema = z.array(
     waitingOn: z.object({ kind: z.string(), pluginId: z.string().optional() }).nullable(),
   }),
 );
+const activitySchema = z.object({ status: z.string(), updatedAt: z.number() });
 const okSchema = z.unknown();
 
 const interactionsSchema = z.array(z.object({ id: z.string(), status: z.string() }));
@@ -319,6 +321,16 @@ export function createRemoteHttpExecutor(options: RemoteHttpOptions): Executor {
                   : { pluginId: row.waitingOn.pluginId }),
               },
       }));
+    },
+    async taskActivity(threadId, signal) {
+      const id = encodeURIComponent(threadId);
+      const [thread, interactions, waits] = await Promise.all([
+        getJson(`/threads/${id}`, activitySchema, signal),
+        getJson(`/threads/${id}/interactions`, interactionsSchema, signal),
+        this.queuedWaits(threadId, signal),
+      ]);
+      const hasPendingInteraction = interactions.some(({ status }) => status === "pending");
+      return activityOf({ ...thread, hasPendingInteraction }, waits);
     },
     async taskOutcome(threadId, signal) {
       const id = encodeURIComponent(threadId);

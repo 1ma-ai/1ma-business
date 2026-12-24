@@ -288,6 +288,17 @@ export class PrStore {
       });
   }
 
+  // The task the service last started to fix this PR's findings in place of its silent author.
+  helper(repo: string, number: number): string | null {
+    const row = this.#db
+      .prepare<[string, number], { thread_id: string }>(
+        `SELECT thread_id FROM release_helpers WHERE repo = ? AND pr = ? AND thread_id IS NOT NULL
+         ORDER BY created_at DESC LIMIT 1`,
+      )
+      .get(repo, number);
+    return row?.thread_id ?? null;
+  }
+
   choice(repo: string, number: number): ClaimChoice | null {
     const row = this.#db
       .prepare(

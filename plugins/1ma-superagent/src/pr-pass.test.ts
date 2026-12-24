@@ -51,6 +51,7 @@ function setup(options: {
   pulls: PullRequest[];
   models?: Record<string, string>;
   policy?: RepoPolicy;
+  localServer?: ServerId;
 }) {
   const db = new Database(":memory:");
   for (const statement of MIGRATIONS) db.exec(statement);
@@ -127,7 +128,7 @@ function setup(options: {
         ["mac", executor("mac")],
         ["linux", executor("linux")],
       ]),
-      localServer: "mac",
+      localServer: options.localServer ?? "mac",
       remotelessProjects: new Map([["linux", new Set(options.folder ? ["proj_app"] : [])]]),
       observed: new Map([
         ["mac", observed.mac ?? "complete"],
@@ -721,7 +722,7 @@ describe("runPrPass", () => {
 
 describe("a second claim on a linked PR", () => {
   const folderClaim = { claims: [{ ...claimsOf(7).claims[0]!, checkoutConfirmed: true }] };
-  const contested = (others: string[], folder = false) => {
+  const contested = (others: string[], folder = false, localServer: ServerId = "mac") => {
     const metadata: Record<string, unknown> = { thr_old: folder ? folderClaim : claimsOf(7) };
     const pulls = [pull(7)];
     const t = setup({
@@ -735,6 +736,7 @@ describe("a second claim on a linked PR", () => {
       metadata,
       pulls,
       folder,
+      localServer,
     });
     const questions = new QuestionStore(t.db);
     const pass = async (now: number, observed: Partial<Record<ServerId, Completeness>> = {}) => {
@@ -791,6 +793,52 @@ describe("a second claim on a linked PR", () => {
       deliveryThreadId: "thr_old",
       linkConfirmedAt: 10_000,
       conflictChat: "linux:thr_new",
+    });
+  });
+
+  describe("by the task the service started in place of a silent author", () => {
+    const takenOver = async (helper = "thr_new") => {
+      const t = contested(["thr_new"], false, "linux");
+      await t.pass(10_000);
+      t.db
+        .prepare(
+          `INSERT INTO release_helpers(repo, pr, head_sha, thread_id, created_at)
+           VALUES('example/app', 7, 'sha7', ?, 15000)`,
+        )
+        .run(helper);
+      t.metadata.thr_new = claimsOf(7, "feature/7", 16_000);
+      await t.pass(20_000);
+      const link = () => {
+        const { deliveryThreadId, conflictChat } = t.prStore.get("example/app", 7)!;
+        return { deliveryThreadId, conflictChat };
+      };
+      return { ...t, link };
+    };
+
+    it("moves the link to it without a question and keeps it there", async () => {
+      const t = await takenOver();
+      expect(t.link()).toEqual({ deliveryThreadId: "thr_new", conflictChat: null });
+      t.pulls[0] = pull(7, { headSha: "fixed" });
+      await t.pass(30_000);
+      expect(t.link()).toEqual({ deliveryThreadId: "thr_new", conflictChat: null });
+      t.unreadIds.add("thr_new");
+      delete t.metadata.thr_new;
+      await t.pass(40_000);
+      expect(t.link()).toEqual({ deliveryThreadId: "thr_new", conflictChat: null });
+      expect(t.conflicts()).toEqual([]);
+    });
+
+    it("asks when the author claims the PR again after it", async () => {
+      const t = await takenOver();
+      t.metadata.thr_old = claimsOf(7, "feature/7", 25_000);
+      await t.pass(30_000);
+      expect(t.link()).toEqual({ deliveryThreadId: "thr_new", conflictChat: "linux:thr_old" });
+      expect(t.conflicts()).toHaveLength(1);
+    });
+
+    it("asks when another task than the started one claims it", async () => {
+      const t = await takenOver("thr_helper");
+      expect(t.link()).toEqual({ deliveryThreadId: "thr_old", conflictChat: "linux:thr_new" });
     });
   });
 

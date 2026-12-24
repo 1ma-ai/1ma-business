@@ -123,6 +123,7 @@ export function decideLink(
   current: CurrentLink | null,
   unread: readonly string[] = [],
   choice: ClaimChoice | null = null,
+  helper: string | null = null,
 ): LinkDecision {
   const verdicts = candidates.map((candidate) => ({
     candidate,
@@ -140,6 +141,20 @@ export function decideLink(
     if (chats.has(choice.chosen)) return { kind: "claim", ...chatOf(choice.chosen) };
     if (current?.chat === choice.chosen && !current.observed)
       return { kind: "kept", conflict: null };
+  }
+  // The task the service started in place of a silent author takes the PR over. An author that
+  // claims again after it is a second claim like any other.
+  if (helper !== null) {
+    const claim = valid.find((entry) => chatKey(entry.candidate) === helper)?.candidate.claim;
+    if (claim === undefined) {
+      if (current?.chat === helper && !current.observed) return { kind: "kept", conflict: null };
+    } else if (
+      valid.every(
+        ({ candidate }) =>
+          chatKey(candidate) === helper || candidate.claim.claimedAt < claim.claimedAt,
+      )
+    )
+      return { kind: "claim", ...chatOf(helper) };
   }
   if (current !== null && (!current.observed || chats.has(current.chat))) {
     const others = [...claimants].filter((chat) => chat !== current.chat).toSorted();
@@ -255,6 +270,7 @@ function recordLink(
       ? `${current.deliveryServerId}:${current.deliveryThreadId}`
       : null;
   const choice = deps.prStore.choice(pull.repo, pull.number);
+  const helper = deps.prStore.helper(pull.repo, pull.number);
   const valid = new Set(
     candidates
       .filter((candidate) => checkClaim(deps.policy, candidate.chat, candidate.claim, pull).ok)
@@ -270,6 +286,7 @@ function recordLink(
     linked === null ? null : { chat: linked, observed: read.has(linked) },
     unread,
     choice,
+    helper === null ? null : `${deps.localServer}:${helper}`,
   );
   deps.prStore.record(pull, decision, branchHint(threads, pull), deps.now);
   deps.prStore.observeClaimants(

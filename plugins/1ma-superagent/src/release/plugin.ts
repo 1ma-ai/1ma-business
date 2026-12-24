@@ -261,6 +261,7 @@ export function registerRelease(
       }
     },
     language,
+    activity: async (author) => executor(author.server_id).taskActivity(author.thread_id, signal),
     send: async (message, row) => {
       const client = executor(message.server_id);
       if (!client.send) throw Error("send_unavailable");

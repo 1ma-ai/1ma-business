@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type Database from "better-sqlite3";
 import { strings, type CardLanguage } from "../../strings.js";
-import type { ServerId } from "../observation.js";
+import type { ServerId, TaskActivity } from "../observation.js";
 import type { Target, Verdict } from "./contract.js";
 import {
   familyOf,
@@ -14,6 +14,7 @@ import { exactModels, type ModelResolver } from "./model-names.js";
 import { LANDING_MESSAGE_KINDS } from "./store.js";
 
 const MINUTE = 60000;
+const SILENCE = 60 * MINUTE;
 export function usageLimit(text: string) {
   return /\b(rate[-_ ]limit(?:ed|ing| exceeded)?|usage[-_ ]limit|insufficient_quota|quota (?:has been )?exceeded|exceeded your current quota|usage_limit_reached)\b/i.test(
     text,
@@ -84,6 +85,8 @@ export interface ReviewIO {
   resume(thread: string, row: Review): Promise<void>;
   clean(row: Review): Promise<void>;
   language(): Promise<CardLanguage>;
+  // null: the author's task is gone.
+  activity(author: Address): Promise<TaskActivity | null>;
   send(message: Message, row: Review | null): Promise<"sent" | "queued" | "relayed">;
 }
 function reviewerFamily(row: Review): Family | undefined {
@@ -826,11 +829,46 @@ export class Reviews {
       }
     }
     await this.deliver(admitted);
-    if (!admitted()) return;
-    this.db
-      .prepare(
-        `UPDATE release_reviews AS r SET owner_attention='author_silent' WHERE state='done' AND owner_attention IS NULL AND NOT EXISTS (SELECT 1 FROM release_reviews newer WHERE newer.repo=r.repo AND newer.pr=r.pr AND newer.head_sha=r.head_sha AND newer.attempt>r.attempt) AND EXISTS (SELECT 1 FROM pr_links p WHERE p.repo=r.repo AND p.number=r.pr AND p.head_sha=r.head_sha AND p.pr_state='open') AND EXISTS (SELECT 1 FROM release_messages m WHERE m.attempt_id=r.attempt_id AND m.state IN ('sent','queued') AND m.updated_at<=?)`,
+    await this.markSilent(admitted);
+  }
+  // An author is silent when its task could work for an hour after the findings came and did not.
+  private async markSilent(admitted: () => boolean) {
+    const unanswered = this.db
+      .prepare<[number], Review & Address & { message_id: string }>(
+        `SELECT r.*, m.message_id, m.server_id, m.thread_id FROM release_reviews r JOIN release_messages m ON m.attempt_id=r.attempt_id
+         WHERE r.state='done' AND r.owner_attention IS NULL AND m.state IN ('sent','queued') AND m.updated_at<=?
+           AND NOT EXISTS (SELECT 1 FROM release_reviews newer WHERE newer.repo=r.repo AND newer.pr=r.pr AND newer.head_sha=r.head_sha AND newer.attempt>r.attempt)
+           AND EXISTS (SELECT 1 FROM pr_links p WHERE p.repo=r.repo AND p.number=r.pr AND p.head_sha=r.head_sha AND p.pr_state='open')`,
       )
-      .run(now - 60 * MINUTE);
+      .all(this.now() - SILENCE);
+    for (const row of unanswered) {
+      if (!admitted()) return;
+      const author = this.current(row) ?? { server_id: row.server_id, thread_id: row.thread_id };
+      let activity: TaskActivity | null;
+      try {
+        activity = await this.io.activity(author);
+      } catch (error) {
+        if (!missingThread(error)) {
+          this.io.warn(`activity of ${author.thread_id}: ${String(error).slice(0, 300)}`);
+          continue;
+        }
+        activity = null;
+      }
+      if (!admitted()) return;
+      const now = this.now();
+      const activeAt = activity?.busy ? now : Math.min(activity?.lastActiveAt ?? 0, now);
+      if (activeAt > now - SILENCE)
+        this.db
+          .prepare(
+            "UPDATE release_messages SET updated_at=? WHERE message_id=? AND state IN ('sent','queued')",
+          )
+          .run(activeAt, row.message_id);
+      else
+        this.db
+          .prepare(
+            "UPDATE release_reviews SET owner_attention='author_silent' WHERE attempt_id=? AND state='done' AND owner_attention IS NULL",
+          )
+          .run(row.attempt_id);
+    }
   }
 }

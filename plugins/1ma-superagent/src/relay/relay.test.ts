@@ -254,6 +254,44 @@ describe("relay control", () => {
     await expect(executor.threadModel("thr_a", signal)).rejects.toThrow(/unavailable/);
   });
 
+  it("tells what a peer's task does from the last call, and nothing it was not told", async () => {
+    const db = database();
+    const relay = new RelayControl(db, () => 10);
+    enrollRelayPeers(db, ["mac"], 1);
+    const executor = createRelayedExecutor(db, "mac", () => 10);
+    const activity = (id: string) => executor.taskActivity(id, new AbortController().signal);
+    await expect(activity("thr_a")).rejects.toThrow(/unavailable/);
+    const call = (
+      completeness: "complete" | "partial",
+      queuedWork: "none" | "waiting",
+      waits: Exchange["waits"],
+    ) =>
+      relay.exchange(
+        exchange({
+          snapshot: {
+            observedAt: 1,
+            completeness,
+            items: {
+              threads: [threadSummary({ threadId: "thr_a", status: "idle", queuedWork })],
+              environments: [],
+              projects: [],
+            },
+          },
+          waits,
+        }),
+        PEERS,
+        send,
+      );
+    call("complete", "none", []);
+    expect(await activity("thr_a")).toMatchObject({ busy: false });
+    expect(await activity("thr_gone")).toBeNull();
+    call("partial", "waiting", []);
+    await expect(activity("thr_a")).rejects.toThrow(/unavailable/);
+    await expect(activity("thr_gone")).rejects.toThrow(/unavailable/);
+    call("partial", "waiting", [{ threadId: "thr_a", waits: [{ retry: true, waitingOn: null }] }]);
+    expect(await activity("thr_a")).toMatchObject({ busy: true });
+  });
+
   it("reads a peer that starts calling in again from nothing it sent before", async () => {
     const db = database();
     const relay = new RelayControl(db, () => 10);

@@ -115,6 +115,15 @@ export interface Executor {
   taskOutcome(threadId: string, signal: AbortSignal): Promise<TaskOutcome | null>;
   queuedWaits(threadId: string, signal: AbortSignal): Promise<QueuedWait[]>;
   threadStatus(threadId: string, signal: AbortSignal): Promise<string>;
+  // null: this server has no such live task.
+  taskActivity(threadId: string, signal: AbortSignal): Promise<TaskActivity | null>;
+}
+
+// `busy`: the task runs, or waits for something other than itself: the owner's answer, a usage
+// limit, a free machine.
+export interface TaskActivity {
+  readonly busy: boolean;
+  readonly lastActiveAt: number;
 }
 
 export interface QueuedWait {
@@ -140,6 +149,16 @@ export function waitingReasonOf(
     return "machine";
   }
   return null;
+}
+
+export function activityOf(
+  thread: Pick<ThreadSummary, "status" | "hasPendingInteraction" | "updatedAt">,
+  waits: readonly QueuedWait[],
+): TaskActivity {
+  return {
+    busy: isRunningStatus(thread.status) || waitingReasonOf(thread, waits) !== null,
+    lastActiveAt: thread.updatedAt,
+  };
 }
 
 export type TaskOutcomeKind = "done" | "question" | "failed" | "stopped";
