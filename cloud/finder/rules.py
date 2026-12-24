@@ -367,7 +367,7 @@ CODE = re.compile(rf"(?:80?|0|(?:00)?375)?{MOBILE}\d{{7}}")
 WORD_BEHIND = re.compile(r" {0,2}[^\W\d_]")
 CUT = re.compile(r"[.-]\d")
 DIALLED = re.compile(r"810|00|011")  # as one dials abroad: from here, from most countries and from America
-LIST_NUMBER = re.compile(r"\d\d?[.)]?\t(?=\d)")
+LIST_NUMBER = re.compile(r"(?:\d\d?[.)]?\t|(?<!\()\d\d?(?:\) ?|\. (?!\d+\. ))|(?<=- ))[+(]{0,2}(?=\d(?:[^\w\n]{0,3}\d){4})")
 
 
 class Phone(tuple):
@@ -604,9 +604,9 @@ def _part(text, at, beside, only=False):
 def row(text, at, beside=True):
     """The phones of a row of numbers with signs of a list between them."""
     out = []
-    if m := LIST_NUMBER.match(text, at):  # its number in a list
-        at = m.end()
     while True:
+        if m := LIST_NUMBER.match(text, at):  # its number in a list
+            at = m.end()
         phones, stop = _part(text, at, beside)
         out += phones
         m = LIST.match(text, stop) if phones else None
@@ -625,18 +625,18 @@ def below(text, phones):
     """The phones on the lines below a row of phones, each as if it stood behind the word itself."""
     a = phones[0][0]
     start = text.rfind("\n", max(0, a - 20), a) + 1
-    column = start > a - 20 and not text[start:a].strip(" \t-*(\"'") and len(phones) == 1  # it begins its line
+    column = start > a - 20 and not text[start:a].strip(" \t-*(\"'.)0123456789") and len(phones) == 1  # it begins its line
     form = phones[0].form
     while phones and (m := NEXT_ROW.match(text, phones[-1][1])):
         if m["words"] and not column:
             return
-        phones, listed = row(text, m.end()), m["and"] or (m["sign"] or ".") not in ".)"
+        phones, listed = row(text, m.end()), m["and"] or (m["sign"] or ".") not in ".)" or LIST_NUMBER.match(text, m.end())
         if not phones or not IN_LIST.fullmatch(text, min(m.end(), phones[0][0]), phones[0][0]):
             return
         first = phones[0]
         usual = first.form in ENDS.get(sum(first.form), ()) and (len(first.form) > 2 or first.form == (7,))
         plain = first.known or first.form == (4, 6) or usual and set(first.form) != {3}
-        if first.form != form and (m["words"] or not listed and not plain and (not column or set(first.form) == {3})):
+        if first.form != form and not listed and (m["words"] or not plain and (not column or set(first.form) == {3})):
             return
         yield from phones
         column = True

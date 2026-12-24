@@ -573,10 +573,12 @@ class Crossed(unittest.TestCase):
         self.none(wrong)
 
     def test_the_place_in_a_list_is_no_part_of_a_phone(self):
-        """In lists of two spellings, whichever comes first. What is glued to the phone or stands before a hyphen may be its code."""
+        """In lists of two spellings, whichever comes first. What is glued to the phone or stands before a hyphen may be its code.
+        `Phones:` over a phone is a field too, and its value is hidden whole, `1)234-56-78`. Below a phone and a word a
+        line of its own that begins with no sign of a list and is written otherwise is let go."""
         wrong = []
         for sign, (one, two) in product(("{}. ", "{}) ", "{})", "{}\t", "{}.\t", "- ", ""), product(PHONES, PHONES[::3])):
-            for tail, (one, two) in (("", (one, two)), (" Анна", (two, one))):
+            for tail, (one, two) in (("", (one, two)), (" Анна", (two, one)))[: 2 if sign else 1]:
                 rows = [f"{sign.format(i)}{phone}{tail}" for i, phone in enumerate((one, two), 1)]
                 text = "Телефоны:\n" + "\n".join(rows)
                 _, inside = read(text)
@@ -585,7 +587,8 @@ class Crossed(unittest.TestCase):
                     at = text.index(phone, at)
                     phones |= written(text, at, at + len(phone))
                     at += len(phone)
-                if phones - inside or inside & (written(text) - phones):
+                more = inside & (written(text) - phones) - ({text.index("1)")} if sign == "{})" else set())
+                if phones - inside or more:
                     wrong.append((text, "visible" if phones - inside else "more"))
         self.none(wrong)
 
