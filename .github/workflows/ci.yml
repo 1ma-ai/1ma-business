@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 env:
-  # What bb builds a plugin with, for a server without npm.
+  # What bb builds a plugin with. Without them beside it, bb downloads them.
   PLUGIN_TOOLS: esbuild@0.28.2 @tailwindcss/node@4.3.0 @tailwindcss/oxide@4.3.0 tailwindcss@4.3.0
 
 jobs:

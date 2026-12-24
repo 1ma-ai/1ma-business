@@ -36,8 +36,8 @@ node --input-type=module -e '
 mkdir "$root/team"
 cp ../team/{install,refused.json,*.py,*.socket,*.service} "$root/team/"
 ../team/papers "$root/reader"
-# A person's 1ma builds this plugin where it runs, without npm: its sources, its packages
-# as the lockfile has them and, below, bb's four build tools.
+# A person's 1ma builds this plugin where it runs and downloads nothing for it: its sources,
+# its packages as the lockfile has them and, below, bb's four build tools.
 git -C ../.. archive HEAD plugins/1ma-team | tar -xf - -C "$root"
 pnpm --filter bb-plugin-1ma-team deploy --prod --ignore-scripts --config.inject-workspace-packages=true \
   --config.node-linker=hoisted "$RUNNER_TEMP/plugin"

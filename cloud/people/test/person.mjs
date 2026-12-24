@@ -654,6 +654,8 @@ async function twoPeople() {
     const { output } = await chat(boss, bossCookie, again, bossChat);
     assert.match(output, /Saved to \/company\/first\.txt\n[^]*first/);
     assert.equal(server(boss), before);
+    const built = readdirSync(homeOf(boss) + "/data/plugins");
+    assert.ok(!built.some((name) => name.startsWith("toolchain")), "build tools were downloaded");
   });
   started = Date.now();
   const added = await people({ verb: "add", name: "Worker", session });
@@ -1084,7 +1086,7 @@ async function twoPeople() {
     const copies = () =>
       [boss, slug].map((who) => {
         const folder = homeOf(who) + "/data/1ma-plugins/";
-        return readdirSync(folder).map((name) => [name, statSync(folder + name).ino]);
+        return readdirSync(folder).map((name) => [name, statSync(folder + name).mtimeMs]);
       });
     const delivered = copies();
     const process = () => systemctl("show", "-p", "MainPID", "--value", "1ma-web.service");
