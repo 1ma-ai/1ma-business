@@ -5,6 +5,7 @@ import io
 import itertools
 import json
 import os
+import random
 import re
 import shutil
 import sqlite3
@@ -14,7 +15,7 @@ import tempfile
 import threading
 import time
 import unittest
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -544,6 +545,8 @@ class Undo(Base):
     """What one person changed since a moment, and nothing of anybody else."""
 
     OTHER = ANNA._replace(op="op-anna-2", chat="thr_b")
+    # Always the same histories, so what one of them finds comes back.
+    SEEDS = range(550, 600)
 
     def now(self):
         time.sleep(0.002)
@@ -551,7 +554,8 @@ class Undo(Base):
 
     def undo(self, store, since=None, number=None):
         """As the command does it. One that never ends fails here."""
-        steps, step = itertools.count(1), Store.step
+        steps, step, end = itertools.count(1), Store.step, time.monotonic() + 20
+        store.db.set_progress_handler(lambda: time.monotonic() > end, 1 << 20)
 
         def bounded(*args):
             self.assertLess(next(steps), 5000)
@@ -565,6 +569,13 @@ class Undo(Base):
         self.agree(store)
         self.assertEqual(result["left"], 0)
         return result
+
+    def goes_on(self, store):
+        """A colleague can save, and the service can start."""
+        self.save(store, "after.txt", b"after", caller=MAX)
+        self.agree(store)
+        store.db.close()
+        self.agree(self.make(store.files.parent.name))
 
     def skipped(self, result):
         return {one["path"]: one["code"] for one in result["skipped"]}
@@ -704,15 +715,15 @@ class Undo(Base):
         self.assertEqual([r["name"] for r in store.trash()["items"]], ["New"])
         self.fill(store)
         self.agree(store)
-        # Taken back, they lie in it again, and come out with it.
+        # Taken back, they lie in the trash again, each by itself where it stood last.
         again = self.undo(store, number=result["run"])
         self.assertEqual((again["skipped"], on_disk(store)), ([], {"A": None}))
         third = self.undo(store, number=again["run"])
         self.assertEqual((third["skipped"], on_disk(store)), ([], before))
         self.assertEqual((self.undo(store, number=third["run"])["skipped"], on_disk(store)), ([], {"A": None}))
-        [row] = store.trash()["items"]
-        store.untrash(ANNA, row["item"])
-        self.assertEqual(on_disk(store), {"A": None, "New": None, "New/x.docx": b"one", "New/y.docx": b"new"})
+        for row in sorted(store.trash()["items"], key=lambda row: row["name"]):
+            store.untrash(ANNA, row["item"])
+        self.assertEqual(on_disk(store), {"A": None, "New": None, "A/x.docx": b"one", "A/y.docx": b"new"})
         self.fill(store)
         self.agree(store)
         store = self.make("another")
@@ -881,7 +892,7 @@ class Undo(Base):
         self.assertGreater(turns, 4)
 
     def test_what_lay_in_the_trash(self):
-        """It lies there again as it was: the bytes and the place, however it went there."""
+        """It lies there again as it was: the bytes and the place, unless that went to the trash itself."""
         ways = {
             "deleted again": lambda store: store.delete(ANNA, "A/y.docx"),
             "moved": lambda store: store.move(ANNA, "A/y.docx", "B/y.docx"),
@@ -903,6 +914,8 @@ class Undo(Base):
                     self.replace(store, "A/y.docx", data)
                 act(store)
                 after, place = on_disk(store), store.place_of(store.item(row["item"]))
+                if place == "New/y.docx":  # then where it stood last
+                    place = "y.docx" if data else "A/y.docx"
                 result = self.undo(store, since)
                 self.assertEqual((result["skipped"], on_disk(store)), ([], before))
                 self.fill(store)
@@ -915,6 +928,114 @@ class Undo(Base):
                 self.fill(store)
                 self.agree(store)
 
+    def test_a_colleague_took_the_old_place_in_the_trash(self):
+        """What lay there before is named and stays where it is, whoever has its name now."""
+        def by_hand(store, key):
+            since = self.now()
+            store.untrash(ANNA, key)
+            store.move(ANNA, "A/x.txt", "B/y.txt")
+            with patch.object(module, "STRETCH", 0):
+                store.undo(ANNA, since)
+            return since, None
+
+        def by_an_undo(store, key):
+            store.untrash(MAX, key)
+            store.move(MAX, "A/x.txt", "B/y.txt")
+            since = self.now()
+            store.move(ANNA, "B/y.txt", "A/x.txt")
+            store.delete(ANNA, "A/x.txt")
+            return None, self.undo(store, since)["run"]
+
+        for way, act, caller in (("a", by_hand, MAX), ("b", by_hand, self.OTHER), ("c", by_an_undo, MAX)):
+            with self.subTest(way):
+                store = self.make(way)
+                self.save(store, "A/x.txt")
+                self.save(store, "B/b.txt")
+                store.delete(ANNA, "A/x.txt")
+                which = act(store, store.trash()["items"][0]["item"])
+                self.save(store, "A/x.txt", b"new", caller=caller)
+                before = on_disk(store)
+                self.assertEqual(before["B/y.txt"], b"one")
+                self.assertEqual((self.skipped(self.undo(store, *which)), on_disk(store)), ({"A/x.txt": "taken"}, before))
+                self.goes_on(store)
+
+    def test_the_old_place_in_the_trash_is_closed(self):
+        store = self.make()
+        self.save(store, "A/x.txt")
+        self.save(store, "B/b.txt")
+        store.delete(ANNA, "A/x.txt")
+        [row] = store.trash()["items"]
+        since = self.now()
+        store.untrash(ANNA, row["item"])
+        store.move(ANNA, "A/x.txt", "B/y.txt")
+        store.db.execute("DELETE FROM rights WHERE unit = (SELECT id FROM item WHERE name = 'A')")
+        before, rows = on_disk(store), len(journal(store))
+        result = self.undo(store, since)
+        self.assertEqual((self.skipped(result), on_disk(store), len(journal(store))), ({"A/x.txt": "missing"}, before, rows))
+        self.goes_on(store)
+
+    def test_a_folder_in_the_one_that_was_in_it(self):
+        """Both lay in the trash. Neither gets into itself, and both lie there again."""
+        store = self.make()
+        self.save(store, "P/D/d.txt", caller=MAX)
+        store.delete(MAX, "P/D")
+        store.delete(MAX, "P")
+        gone = {row["name"]: row["item"] for row in store.trash()["items"]}
+        since = self.now()
+        self.assertEqual((store.untrash(ANNA, gone["D"]), store.untrash(ANNA, gone["P"])), ("D", "P"))
+        store.move(ANNA, "P", "D/P")
+        self.assertEqual((self.undo(store, since)["skipped"], on_disk(store)), ([], {}))
+        self.assertEqual({row["name"] for row in store.trash()["items"]}, {"D", "P"})
+        self.goes_on(store)
+
+    def test_a_deleted_folder_came_back_without_it(self):
+        """What the undo took out of the folder lay in the trash before, and lies there again."""
+        store = self.make()
+        self.save(store, "A/x.docx")
+        since = self.now()
+        store.move(ANNA, "A/x.docx", "New/x.docx")
+        store.delete(ANNA, "New")
+        run = self.undo(store, since)["run"]
+        store.untrash(MAX, next(row["item"] for row in store.trash()["items"] if row["name"] == "New"))
+        self.assertEqual((self.undo(store, number=run)["skipped"], on_disk(store)), ([], {"A": None, "New": None}))
+        [row] = store.trash()["items"]
+        self.assertEqual(store.untrash(ANNA, row["item"]), "New/x.docx")
+        self.goes_on(store)
+
+    def test_short_histories(self):
+        """Whatever came before it, an undo ends, and then a colleague can save and the service can start."""
+        places = ("A/x", "B/x", "A/B", "B/A", "B")
+        for seed in self.SEEDS:
+            chance = random.Random(seed)
+            store, moments, runs = self.make(str(seed)), [self.now()], []
+            path = lambda: chance.choice(places)
+            there = lambda: chance.choice(sorted(on_disk(store)) or places)
+            gone = lambda: chance.choice([row["item"] for row in store.trash()["items"]] or [""])
+
+            def undo(caller):
+                number = chance.choice(runs) if runs and chance.random() < 0.5 else None
+                since = None if number else chance.choice(moments)
+                for _ in range(20):
+                    result = store.undo(caller, since, number)
+                    if result["finished"]:
+                        return runs.append(result["run"])
+                self.fail("does not end")
+
+            acts = 2 * [
+                lambda caller: self.save(store, path(), b"%d" % chance.randrange(9), caller=caller),
+                lambda caller: store.move(caller, there(), path()),
+                lambda caller: store.delete(caller, there()),
+                lambda caller: store.untrash(caller, gone()),
+            ] + [undo]
+            with self.subTest(seed=seed):
+                store.db.set_progress_handler(lambda end=time.monotonic() + 20: time.monotonic() > end, 1 << 20)
+                for act in [chance.choice(acts) for _ in range(20)] + [undo, undo]:
+                    with suppress(Refused):
+                        act(chance.choice((ANNA, ANNA, ANNA, MAX)))
+                    moments.append(self.now())
+                self.agree(store)
+                self.goes_on(store)
+
     def test_a_folder_that_no_longer_exists(self):
         """What was in it is named and stays where it is, not at the top."""
         store = self.make()
@@ -926,6 +1047,16 @@ class Undo(Base):
         result = self.undo(store, since)
         self.assertIn({"path": "A/a.txt", "code": "gone"}, result["skipped"])
         self.assertEqual(on_disk(store), {"B": None, "B/a.txt": b"one"})
+
+    def test_a_colleague_deleted_its_folder(self):
+        """Then it is named, also when it is as it was in there."""
+        store = self.make()
+        self.save(store, "A/a.txt")
+        since = self.now()
+        for data in (b"new", b"one"):
+            self.replace(store, "A/a.txt", data)
+        store.delete(MAX, "A")
+        self.assertEqual((self.skipped(self.undo(store, since)), on_disk(store)), ({"A/a.txt": "gone"}, {}))
 
     def test_a_colleague_was_faster(self):
         """What is as it was already, whoever saw to that, is neither changed nor named."""

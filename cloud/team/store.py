@@ -546,19 +546,11 @@ class Store:
         with self.staging() as (stage, _), self.change(caller) as change:
             self.discard(change, stage, self.find(path))
 
-    def discard(self, change, stage, item, place=None, marked=True):
-        """One row, also for a folder: what is in it goes with it, however much that is.
-
-        It is deleted where it stands, or gets the place it once had in the trash: a folder and a name.
-        There it lies by itself, or without a mark of its own in a folder that was deleted.
-        """
+    def discard(self, change, stage, item):
+        """One row, also for a folder: what is in it goes with it, however much that is."""
         path = self.place_of(item)
-        unit = self.stand(change, item, *place) if place else item["unit"]
-        change.journal("delete", item["id"], unit, old=(path, item["version"], item["parent"]))
-        if marked:
-            change.add(
-                "UPDATE item SET trashed = ?, trashed_op = ? WHERE id = ?", change.time, change.caller.op, item["id"]
-            )
+        change.journal("delete", item["id"], item["unit"], old=(path, item["version"], item["parent"]))
+        change.add("UPDATE item SET trashed = ?, trashed_op = ? WHERE id = ?", change.time, change.caller.op, item["id"])
         change.add(INSIDE + "DELETE FROM text WHERE item IN inside", item["id"])
         self.carry_out(change, stage, old=path.split("/"))
 
@@ -619,9 +611,8 @@ class Store:
         inside = [] if old else self.db.execute(WHOLE, (key,)).fetchall()
         with self.room(0, places(parts) + 2 * len(inside), HALF):
             unit = self.stand(change, item, above[-1] if above else None, parts[-1])
-            # What lies in a deleted folder without a mark of its own is moved out of it.
             change.journal(
-                "untrash" if item["trashed"] else "move", key, unit,
+                "move" if old else "untrash", key, unit,
                 (was, item["version"], item["parent"]), (path_of(parts), item["version"]),
             )
             change.copies = unit, None
@@ -954,19 +945,18 @@ class Store:
         item, was, first = self.item(target["item"]), target["was"], target["first"]
         if not item or not self.is_open(item["unit"]):
             raise Refused("missing")
-        name, live = target["path"].rpartition("/")[2], self.is_live(item)
-        placed = (item["parent"], item["name"]) == (target["parent"], name)
+        name, live, lay = target["path"].rpartition("/")[2], self.is_live(item), was == "trash"
         old = None if item["folder"] or not target["version"] else self.version(item, target["version"])
         same = not old or old["sha256"] == self.version(item, item["version"])["sha256"]
         parent = self.item(target["parent"])
         folders = [*self.above(parent), parent] if parent else []
         above = self.deleted(run, first, folders)
-        # In the trash by itself, or with its folder: one there since before, or put back there by this run.
-        lay = was == "trash" or bool(above) and all(row["before"] or row["again"] for row in above)
+        # What lay in the trash goes back to its place there, unless that lies in the trash itself: then where it is.
+        placed = (item["parent"], item["name"]) == (target["parent"], name) or lay and bool(above)
         if was == "none":
             if not live:
                 return False
-        elif placed and same and bool(item["trashed"]) == (was == "trash") and (lay or not above):
+        elif placed and same and bool(item["trashed"]) == lay and (lay or all(row["again"] for row in above)):
             return False
         if self.db.execute(OTHERS + "= ?", (run["id"], first, item["id"])).fetchone():
             raise Refused("changed")
@@ -989,7 +979,7 @@ class Store:
             raise Refused("gone")
         with self.staging() as (stage, tree), self.change(caller) as change:
             # Also what goes back to the trash is changed outside it, where a person would get it back.
-            if was != "none" and (not live or not lay and not placed):
+            if was != "none" and (not live or not placed):
                 around = self.deleted(run, first, self.above(item))
                 if above and not lay or not all(row["before"] or row["mine"] for row in around):
                     raise Refused("gone")
@@ -998,7 +988,7 @@ class Store:
                 self.bring_back(change, stage, tree, item, old)
             else:
                 with self.room(0, 2, HALF):
-                    self.discard(change, stage, item, (parent, name) if lay else None, was != "live")
+                    self.discard(change, stage, item)
         return True
 
     # Copies
