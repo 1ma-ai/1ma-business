@@ -167,16 +167,19 @@ test("a server is ready when the page is there, and by no other answer", (t) => 
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const [name, text] of [
     ["systemctl", "true"],
-    ["curl", "printf $CODE"],
+    ["curl", "printf $CODE; exit $EXIT"],
   ])
     writeFileSync(join(dir, name), "#!/bin/bash\n" + text + "\n", { mode: 0o700 });
-  for (const [CODE, status] of [
-    ["200", 0],
-    ["204", 1],
-    ["302", 1],
-    ["500", 1],
+  for (const [CODE, EXIT, ok] of [
+    ["200", "0", true],
+    ["200", "18", false],
+    ["200", "28", false],
+    ["204", "0", false],
+    ["302", "0", false],
+    ["500", "0", false],
   ]) {
-    const env = { CODE, PATH: dir + ":/usr/bin:/bin" };
-    assert.equal(spawnSync("bash", ["-euc", ready + "\nready"], { env }).status, status, CODE);
+    const env = { CODE, EXIT, PATH: dir + ":/usr/bin:/bin" };
+    const { status } = spawnSync("bash", ["-euo", "pipefail", "-c", ready + "\nready"], { env });
+    assert.equal(status === 0, ok, CODE + " and exit " + EXIT);
   }
 });

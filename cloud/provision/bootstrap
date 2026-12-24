@@ -8,7 +8,7 @@ flock -n 9
 # The certificate may come later: the name is not asked, only the pages are.
 ready() {
   systemctl is-active --quiet company
-  test "$(curl -qsS --max-time 60 -o /dev/null -w '%{http_code}' --unix-socket /run/1ma-entry.sock http://localhost/join)" = 200
+  curl -qsS --max-time 60 -o /dev/null -w '%{http_code}' --unix-socket /run/1ma-entry.sock http://localhost/join | grep -qx 200
 }
 if [[ -f installed ]]; then ready; exit; fi
 mkdir incoming
