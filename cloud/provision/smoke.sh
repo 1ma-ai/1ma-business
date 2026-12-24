@@ -15,7 +15,7 @@ links_absent() {
   mkdir "$places"
   cp "$TMPDIR/output" "$places/output"
   cp "$TMPDIR/company.db" "$places/controller-database"
-  sudo journalctl -b --no-pager -o json >"$places/journal"
+  sudo journalctl -b --no-pager -o export >"$places/journal"
   sudo cat /var/log/company-install.log >"$places/install-log"
   sudo cat /opt/1ma-control/controller.log >"$places/controller-log"
   # The homes are read where they are mounted, not as the image of their disk.
