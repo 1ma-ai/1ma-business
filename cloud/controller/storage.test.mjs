@@ -7,6 +7,7 @@ import { config, desired, FakeHosting, seed } from "../provision/fake.mjs";
 async function setup(t) {
   const { StorageBox } = await import("./storage.mjs");
   const fake = new FakeHosting();
+  t.mock.method(globalThis, "fetch", (url, init) => fake.fetch(url, init));
   const removed = [];
   const box = new StorageBox(
     { id: 42, hostKey: config.key, hosting: config.hosting },
@@ -18,7 +19,7 @@ async function setup(t) {
     file: ":memory:",
     desired,
     storage: box,
-    hosting: new Hetzner(config, fake.call.bind(fake)),
+    hosting: new Hetzner(config),
     register: async () => config.key,
     install: async (_, p) => profiles.push(p),
     execute: async (_, body) =>

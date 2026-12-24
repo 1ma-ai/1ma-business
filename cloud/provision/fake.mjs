@@ -47,6 +47,12 @@ export class FakeHosting {
   cents = 899;
   visible = true;
   loseResponse = false;
+  async fetch(url, { method, body }) {
+    const path = url.slice("https://api.hetzner.cloud/v1".length);
+    const answer = await this.call(path, body && JSON.parse(body), method);
+    return answer === undefined ? new Response(null, { status: 404 }) : Response.json(answer);
+  }
+  // Undefined is what is not there.
   async call(path, body, method = body ? "POST" : "GET") {
     this.calls.push({ path, body, method });
     if (/^\/zones\/[\w.-]+\/actions\?status=running$/.test(path)) return { actions: this.running };
@@ -55,11 +61,9 @@ export class FakeHosting {
     if (zone) {
       const host = (zone[2] ?? body.name) + "." + zone[1];
       if (method === "GET")
-        return {
-          rrset: this.dns.has(host)
-            ? { records: [this.dns.get(host)].flat().map((value) => ({ value })) }
-            : null,
-        };
+        return this.dns.has(host)
+          ? { rrset: { records: [this.dns.get(host)].flat().map((value) => ({ value })) } }
+          : undefined;
       if (method === "DELETE") this.dns.delete(host);
       else if (body.type === "A") this.dns.set(host, body.records[0].value);
       else throw Error();
@@ -112,8 +116,9 @@ export class FakeHosting {
         if (!found) throw Error(path);
         const id = Number(found[1]);
         if (method === "DELETE" && this.refuseDeletion) throw Error("provider unavailable");
-        if (method === "DELETE") this.servers = this.servers.filter((s) => s.id !== id);
-        return { server: this.servers.find((s) => s.id === id) ?? null };
+        const server = this.servers.find((s) => s.id === id);
+        if (method === "DELETE") this.servers = this.servers.filter((s) => s !== server);
+        return server && { server };
       }
     }
   }
