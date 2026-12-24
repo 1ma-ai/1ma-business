@@ -863,8 +863,12 @@ describe("incident tasks", () => {
     expect(f.incidents.live(early)).toBe(true);
   });
 
-  it("keeps every record line in the prompt when each is long", async () => {
+  it.each([
+    ["its own project", undefined],
+    ["another repository's project", "proj_other"],
+  ])("keeps every record line in the prompt when each is long: %s", async (_name, projectId) => {
     const f = fixture();
+    if (projectId !== undefined) f.setTarget({ projectId });
     const esc = "\u001b";
     f.setStatus(esc.repeat(1200));
     f.db
@@ -903,6 +907,7 @@ describe("incident tasks", () => {
     await f.pass();
     const prompt = f.spawned[1]?.prompt ?? "";
     expect(Buffer.byteLength(prompt)).toBeLessThanOrEqual(4096);
+    expect(prompt.includes("https://github.com/a/b.git")).toBe(projectId !== undefined);
     for (const label of [
       "Finish with sa_incident_finish",
       "\nStop: {",
@@ -1047,4 +1052,19 @@ describe("incident tasks", () => {
     await f.pass();
     expect(f.incidents.note(f.target)).toContain("task thr_i1 is working on it");
   });
+});
+
+it("a stop of a repository without its own project says where to work", () => {
+  const input = {
+    stop: {},
+    lastAttempt: null,
+    decisions: [],
+    lastFailure: null,
+    earlier: [],
+    status: "",
+  };
+  expect(incidentStrings.prompt({ ...input, clone: "example/app" })).toContain(
+    "git clone --recurse-submodules https://github.com/example/app.git",
+  );
+  expect(incidentStrings.prompt({ ...input, clone: null })).not.toContain("git clone");
 });

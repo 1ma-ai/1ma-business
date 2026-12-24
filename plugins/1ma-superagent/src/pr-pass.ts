@@ -411,7 +411,7 @@ export async function runPrPass(
         recordLink(deps, pull, claims, read, threads);
         if (pull.state === "open") {
           const folderClaims = claims.filter(
-            ({ chat, claim }) => chat.projectRepo === null && claim.checkoutConfirmed,
+            ({ chat, claim }) => chat.projectRepo !== claim.repo && claim.checkoutConfirmed,
           );
           if (folderClaims.length > 0) checkoutClaims.push({ pull, candidates: folderClaims });
         }

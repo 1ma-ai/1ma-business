@@ -54,6 +54,21 @@ describe("checkClaim", () => {
     });
   });
 
+  it("accepts a confirmed clone of a second watched repository, from a watched project only", () => {
+    const two = repoPolicy(
+      ["example/app", "example/site"].map((repo) => ({
+        repo,
+        accounts: { linux: ["linux-bot"] },
+      })),
+      [],
+    );
+    const site = { ...chat, projectRepo: "example/site" };
+    const confirmed: Claim = { ...claim, checkoutConfirmed: true };
+    expect(checkClaim(two, site, confirmed, pull)).toEqual({ ok: true });
+    expect(checkClaim(two, site, claim, pull).ok).toBe(false);
+    expect(checkClaim(policy, site, confirmed, pull).ok).toBe(false);
+  });
+
   it("refuses a claim on a PR of an excluded project", () => {
     const excludedPull = { ...pull, repo: "example/private", headRepo: "example/private" };
     const verdict = checkClaim(

@@ -209,7 +209,7 @@ export async function releaseInstalled(
   signal: AbortSignal,
   deps: { env?: Readonly<Record<string, string | undefined>>; listPlugins?: ListPlugins } = {},
 ): Promise<ReleaseInstalled> {
-  if (input.installRecord !== recordPath(deps.env ?? process.env)) {
+  if (input.installRecord !== recordPath(deps.env ?? process.env, input.repo)) {
     throw new Error("the install record is not the release script's record on this machine");
   }
   const text = await readRecordText(input.installRecord);

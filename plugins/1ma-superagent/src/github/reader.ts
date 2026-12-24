@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { describeError } from "../executors/paging.js";
-import { type BuildVerdict, readBuildVerdict } from "../release/build-verdict.mjs";
+import { type BuildVerdict, readBuildVerdict, runVerdict } from "../release/build-verdict.mjs";
 import {
   type GhRequest,
   type GhResult,
@@ -83,6 +83,28 @@ const commitPullsSchema = z.array(
     .strict(),
 );
 
+const headRunsSchema = z.object({
+  total_count: z.number(),
+  workflow_runs: z.array(
+    z.object({
+      id: z.number().int().positive(),
+      head_sha: z.string(),
+      head_branch: z.string().nullable(),
+      event: z.string(),
+      status: z.string(),
+      conclusion: z.string().nullable(),
+      run_attempt: z.number().int().positive(),
+      pull_requests: z.array(z.object({ number: z.number().int().positive() })),
+    }),
+  ),
+});
+const headJobsSchema = z.object({
+  total_count: z.number(),
+  jobs: z.array(
+    z.object({ name: z.string(), status: z.string(), conclusion: z.string().nullable() }),
+  ),
+});
+
 export class GitHubError extends Error {
   constructor(message: string) {
     super(message);
@@ -143,6 +165,17 @@ export interface GitHubReader {
 }
 
 export interface LandingReads {
+  // The checks of a pull request's head, by the same jobs that decide a build of main.
+  headVerdict(
+    build: {
+      repo: string;
+      number: number;
+      workflow: string;
+      sha: string;
+      buildJobs: readonly string[];
+    },
+    signal: AbortSignal,
+  ): Promise<BuildVerdict>;
   pullDetail(repo: string, number: number, signal: AbortSignal): Promise<PullDetail>;
   compareStatus(
     repo: string,
@@ -204,6 +237,39 @@ export function createGitHubReader(gh: GhApi): GitHubReader & LandingReads {
         mergeableState: raw.mergeable_state,
         mergeCommitSha: raw.merge_commit_sha,
       };
+    },
+    async headVerdict({ repo, number, workflow, sha, buildJobs }, signal) {
+      // Another PR can have the same head and a run against another base: only a run GitHub ties to
+      // this PR alone counts.
+      const newest = async () => {
+        const runs = await getJson({ op: "headRuns", repo, workflow, sha }, headRunsSchema, signal);
+        if (runs.total_count > runs.workflow_runs.length)
+          throw new GitHubError(`checks of ${sha}: ${runs.total_count} runs, more than one page`);
+        return runs.workflow_runs
+          .filter(
+            (each) =>
+              each.head_sha === sha &&
+              each.event === "pull_request" &&
+              each.pull_requests.length > 0 &&
+              each.pull_requests.every((pull) => pull.number === number),
+          )
+          .toSorted((a, b) => b.id - a.id)[0];
+      };
+      const run = await newest();
+      if (run === undefined) return "none";
+      const jobs = await getJson({ op: "runJobs", repo, runId: run.id }, headJobsSchema, signal);
+      if (jobs.total_count > jobs.jobs.length)
+        throw new GitHubError(`checks of ${sha}: ${jobs.total_count} jobs, more than one page`);
+      const verdict = runVerdict(run, jobs.jobs, buildJobs);
+      if (verdict !== "green") return verdict;
+      if (run.conclusion === "cancelled") return "none";
+      const now = await newest();
+      return now?.id === run.id &&
+        now.run_attempt === run.run_attempt &&
+        now.status === run.status &&
+        now.conclusion === run.conclusion
+        ? "green"
+        : "running";
     },
     async compareStatus(repo, base, head, signal) {
       return (await getJson({ op: "compare", repo, base, head }, compareSchema, signal)).status;

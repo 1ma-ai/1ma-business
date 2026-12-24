@@ -176,7 +176,7 @@ export function createPlugin(options: SuperagentOptions = {}) {
     const localFacts = () => ({
       usedLandings: landings.usedLandings(),
       usedRepos: landings.usedRepos(),
-      recordPath: recordPath(process.env),
+      recordPath: (repo: string) => recordPath(process.env, repo),
     });
     let config = toConfig(initial, localFacts());
     let generation = 0;
@@ -592,6 +592,13 @@ export function createPlugin(options: SuperagentOptions = {}) {
         if (isActive()) void runner.request(threadScope(localName(), threadId));
       },
       (hostId, input, signal) => host.call("inspectCheckout", input, { hostId, signal }),
+      async (hostId, { repo, number }, signal) =>
+        createGitHubReader((request) => host.call("gh", request, { hostId, signal }))
+          .pullDetail(repo, number, signal)
+          .then(
+            (pull) => pull.headSha,
+            () => null,
+          ),
       Date.now,
       marked,
     );

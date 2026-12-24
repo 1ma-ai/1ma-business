@@ -182,6 +182,7 @@ function fixture(options: { mode?: "live" | "shadow"; refusal?: TargetRefusal | 
   const world = {
     history: [M0],
     builds: new Map<string, BuildVerdict>(),
+    heads: new Map<string, BuildVerdict>(),
     pulls: new Map<number, PullDetail>(),
     compare: new Map<string, CompareStatus>(),
     parents: new Map<string, string[]>(),
@@ -269,6 +270,7 @@ function fixture(options: { mode?: "live" | "shadow"; refusal?: TargetRefusal | 
     mainHead: () => call("gh:main", main),
     buildVerdict: ({ sha }) => call("gh:build", () => world.builds.get(sha) ?? "green"),
     pullDetail: (_repo, number) => call("gh:pull", () => must(world.pulls.get(number))),
+    headVerdict: ({ sha }) => call("gh:head", () => world.heads.get(sha) ?? "green"),
     compareStatus: (_repo, _base, head) =>
       call("gh:compare", () => world.compare.get(head) ?? "ahead"),
     commitParents: (_repo, sha) => call("gh:parents", () => world.parents.get(sha) ?? []),
@@ -464,11 +466,13 @@ describe("the full path", () => {
       "gh:main",
       "gh:build",
       "gh:pull",
+      "gh:head",
       "host:plugins",
       "host:plugins",
       "gh:main",
       "gh:build",
       "gh:pull",
+      "gh:head",
       "host:merge",
       "gh:pull",
       "gh:parents",
@@ -493,14 +497,14 @@ describe("the full path", () => {
 
     f.clear();
     await f.pass();
-    expect(f.calls).toEqual(["host:record", "host:status"]);
+    expect(f.calls).toEqual(["host:status", "host:record"]);
 
     f.finish("done", { plugins: ["one", "two"] });
     f.clear();
     await f.pass();
     expect(f.calls).toEqual([
-      "host:record",
       "host:status",
+      "host:record",
       "host:cleanup",
       "host:range",
       "gh:main",
@@ -661,11 +665,13 @@ describe("recognising a merge (§4.1)", () => {
       "gh:main",
       "gh:build",
       "gh:pull",
+      "gh:head",
       "host:plugins",
       "host:plugins",
       "gh:main",
       "gh:build",
       "gh:pull",
+      "gh:head",
       "host:merge",
       "gh:pull",
       "gh:parents",
@@ -768,6 +774,65 @@ describe("ready PRs the gate skips", () => {
     f.tick(11 * MIN);
     await f.pass();
     expect(f.messages()).toHaveLength(1);
+  });
+
+  it.each(["red", "running", "none"] as const)(
+    "a head whose checks are %s is not merged where GitHub would let it, the author is told",
+    async (verdict) => {
+      const f = fixture();
+      f.claim(7, H);
+      f.claim(8, H8);
+      f.world.heads.set(H, verdict);
+      await f.pass();
+      const x = f.main();
+      expect(f.landings()).toEqual([expect.objectContaining({ pr: 8, state: "merged" })]);
+      f.world.record = recordAt(x);
+      f.world.plugins = liveAt(x);
+      f.tick(BLOCKED_TELL_MS - 1);
+      await f.pass();
+      expect(f.messages()).toEqual([]);
+      f.tick(10 * MIN);
+      await f.pass();
+      expect(f.messages()).toEqual([
+        expect.objectContaining({
+          pr: 7,
+          kind: "blocked",
+          text: landingMessages.blocked("en", 7, H, `checks_${verdict}`, START),
+        }),
+      ]);
+      f.world.heads.set(H, "green");
+      f.tick(MIN);
+      await f.pass();
+      expect(f.landings()).toEqual(
+        expect.arrayContaining([expect.objectContaining({ pr: 7, state: "merged" })]),
+      );
+    },
+  );
+
+  it("checks that turn red between the decision and the merge stop the merge", async () => {
+    const f = fixture();
+    f.claim(7, H);
+    f.world.before = (name, nth) => {
+      if (name === "gh:head" && nth === 2) f.world.heads.set(H, "red");
+    };
+    await f.pass();
+    expect(f.count("gh:head")).toBe(2);
+    expect(f.count("host:merge")).toBe(0);
+    expect(f.landings()).toEqual([
+      expect.objectContaining({ pr: 7, state: "not_merged", detail: "not sent: none_mergeable" }),
+    ]);
+  });
+
+  it("checks that cannot be read leave main as it is", async () => {
+    const f = fixture();
+    f.claim(7, H);
+    f.world.failing.add("gh:head");
+    await f.pass();
+    expect(f.count("host:merge")).toBe(0);
+    expect(f.landings()).toEqual([]);
+    f.world.failing.clear();
+    await f.pass();
+    expect(f.count("host:merge")).toBe(1);
   });
 
   it("3: unknown mergeability merges later", async () => {
@@ -1132,6 +1197,29 @@ describe("recognising a deploy (§4.1)", () => {
     expect(f.hold()).toBeNull();
   });
 
+  it("a deploy that ends while the pass looks at it is judged by the record it ended with", async () => {
+    const f = fixture();
+    const x = await deployHead(f);
+    const before = must(f.world.record);
+    f.world.record = {
+      ...before,
+      attempts: [
+        ...before.attempts,
+        entry(f.lastDeploy().attemptId, x, null, { phase: "installing", plugins: ["one"] }),
+      ],
+    };
+    f.world.before = (name) => {
+      if (name !== "host:status") return;
+      f.world.before = null;
+      f.world.record = before;
+      f.finish("done", { plugins: ["one"] });
+    };
+    await f.pass();
+    expect(f.lastDeploy()).toMatchObject({ state: "done" });
+    expect(f.hold()).toBeNull();
+    expect(f.incidents()).toEqual([]);
+  });
+
   it("45: lost exit over a failed restore still stops", async () => {
     const f = fixture();
     const x = await deployHead(f);
@@ -1224,6 +1312,22 @@ describe("recognising a deploy (§4.1)", () => {
     expect(new Set(f.starts.map((start) => start.attemptId)).size).toBe(tries);
     expect(f.messages()).toEqual([]);
     expect(f.incidents()).toEqual([expect.objectContaining({ kind: "condition", detail: "busy" })]);
+  });
+
+  it("a script that could not prepare itself is tried again in 30 minutes, with its reason", async () => {
+    const f = fixture();
+    await deployHead(f);
+    const reason = "core cannot be fetched: no route to host";
+    f.world.status = { status: "finished", exitCode: 12, signal: null, tail: `${reason}\n` };
+    await f.pass();
+    expect(f.lastDeploy()).toMatchObject({ state: "not_run", detail: reason });
+    expect(f.condition("deploy_not_run")).toMatchObject({
+      reason,
+      retryAt: f.now() + RETRY_AFTER_BLOCKED_MS,
+    });
+    f.tick(RETRY_AFTER_NOT_RUN_MS);
+    await f.pass();
+    expect(f.count("host:deploy")).toBe(1);
   });
 
   it("67: manual not_run sets no retry time", async () => {
@@ -2066,7 +2170,7 @@ describe("57: the cost of a pass (§14)", () => {
     await deployHead(f);
     f.clear();
     await f.pass();
-    expect(f.calls).toEqual(["host:record", "host:status"]);
+    expect(f.calls).toEqual(["host:status", "host:record"]);
   });
 
   it("merge sent, recognising: the PR and its merge commit, then the decision of the same pass", async () => {
@@ -2098,7 +2202,7 @@ describe("57: the cost of a pass (§14)", () => {
     f.finish("not_run", { cause: "busy" });
     f.clear();
     await f.pass();
-    expect(f.calls).toEqual(["host:record", "host:status", "host:cleanup"]);
+    expect(f.calls).toEqual(["host:status", "host:record", "host:cleanup"]);
     expect(f.line()).toBe(text.deployNotRun("busy", f.now() + RETRY_AFTER_NOT_RUN_MS));
   });
 
@@ -2135,7 +2239,14 @@ describe("57: the cost of a pass (§14)", () => {
     f.world.compare.set(H, "behind");
     f.clear();
     await f.pass();
-    expect(f.calls).toEqual(["host:record", "gh:main", "host:chain", "gh:pull", "gh:compare"]);
+    expect(f.calls).toEqual([
+      "host:record",
+      "gh:main",
+      "host:chain",
+      "gh:pull",
+      "gh:head",
+      "gh:compare",
+    ]);
   });
 
   it("verified, gate open: main, the build and the PR reads", async () => {
@@ -2165,11 +2276,12 @@ describe("57: the cost of a pass (§14)", () => {
     f.clear();
     await f.pass();
     expect(f.calls.filter((name) => name === "host:plugins")).toHaveLength(2);
-    expect(f.calls.slice(5)).toEqual([
+    expect(f.calls.slice(6)).toEqual([
       "host:plugins",
       "gh:main",
       "gh:build",
       "gh:pull",
+      "gh:head",
       "host:merge",
       "gh:pull",
       "gh:parents",

@@ -54,9 +54,11 @@ export async function inspectCheckout(
     if (!known(commonDir)) return null;
     const origin = await git("remote", "get-url", "origin");
     const ref = await git("symbolic-ref", "--quiet", "HEAD").catch(() => null);
+    const head = await git("rev-parse", "--quiet", "--verify", "HEAD^{commit}").catch(() => null);
     return {
       origin,
       branch: ref?.startsWith("refs/heads/") ? ref.slice("refs/heads/".length) : null,
+      head,
     };
   } catch {
     return null;

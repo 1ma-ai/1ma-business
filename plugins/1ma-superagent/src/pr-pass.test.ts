@@ -918,14 +918,17 @@ describe("a second claim on a linked PR", () => {
   });
 });
 
-it("links each checkout's PR in a shared folder", async () => {
+it.each([
+  ["a shared folder", true],
+  ["another watched repository's project", false],
+])("links each checkout's PR in %s", async (_name, folder) => {
   const repos = ["example/app", "example/site"];
   const branches = ["feat-a", "feat-b"];
   const pulls = repos.map((repo, i) =>
     pull(i + 1, { repo, headRepo: repo, headRef: branches[i]! }),
   );
   const { run, prStore } = setup({
-    folder: true,
+    folder,
     threads: { mac: [], linux: [{ id: "first" }, { id: "second" }] },
     policy: repoPolicy(
       repos.map((repo) => ({ repo, accounts: { mac: [], linux: ["linux-bot"] } })),
@@ -952,6 +955,8 @@ it("links each checkout's PR in a shared folder", async () => {
   await run(10000);
   for (const [i, pr] of pulls.entries())
     expect(prStore.get(pr.repo, pr.number)?.deliveryThreadId).toBe(i === 0 ? "first" : "second");
+  const link = prStore.get("example/site", 2)!;
+  expect(prStore.hasCheckoutClaim(link, "linux", "second")).toBe(true);
 });
 
 describe("two claims before any link", () => {
