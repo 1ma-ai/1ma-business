@@ -54,7 +54,7 @@ ExecStart=/usr/bin/python3 -I -B /opt/company/service/team/team.py --spare-bytes
 UNIT
 sudo systemctl daemon-reload
 trap 'sudo journalctl -b --no-pager -o cat -u 1ma-team | tail -60' ERR
-sudo python3 -I -B cloud/team/test/drill.py
+sudo --preserve-env=DRILL_FILES python3 -I -B cloud/team/test/drill.py
 sudo python3 -I -B cloud/team/test/documents.py "$RUNNER_TEMP/made-up"
 
 # The page: everything of the first employee in one place they can read and build in.

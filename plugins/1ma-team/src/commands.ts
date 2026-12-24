@@ -2,11 +2,22 @@ import { constants } from "node:fs";
 import { link, lstat, open, rm } from "node:fs/promises";
 import path from "node:path";
 import { cliCommand, defineCli, PluginCliError, type PluginCliContext } from "@get-bb/plugin-sdk";
-import { agent, refusal } from "../strings.js";
+import { agent, command, refusal } from "../strings.js";
 import { LIMIT, operation } from "./limits.js";
 import { Refused, type Service } from "./service.js";
 
+/** An answer of `/undo`. `run` and `finished` are for the next undo: of this one, of later changes. */
+export interface Undone {
+  run: number;
+  finished: string | null;
+  left: number;
+  undone: number;
+  skipped: { path: string; code: string }[];
+}
+
 const target = { name: "path", description: agent.path, required: true } as const;
+const COUNTED = { min: 1, max: Number.MAX_SAFE_INTEGER } as const;
+const NUMBER = { type: "integer", placeholder: "number", ...COUNTED } as const;
 const inside = (given: string) => given.replace(/^\/company\//, "");
 
 function here(ctx: PluginCliContext, name: string) {
@@ -105,6 +116,66 @@ export const filesCommands = (service: Service) =>
             { missing: agent.missing(from) },
           );
           return { exitCode: 0, stdout: agent.removed(from) };
+        },
+      }),
+      mv: cliCommand({
+        summary: agent.mv,
+        positionals: [target, { name: "new-path", description: agent.newPath, required: true }],
+        options: { from: { type: "string", description: agent.fromSeen } },
+        async run({ positionals, options }, ctx) {
+          const from = inside(positionals.path);
+          const to = inside(positionals["new-path"]);
+          await told(
+            service.ask("POST", "/move", {
+              path: from,
+              to,
+              from: options.from,
+              op: operation(),
+              chat: ctx.threadId,
+            }),
+            { missing: agent.missing(from), exists: agent.notMoved(from) },
+          );
+          return { exitCode: 0, stdout: agent.moved(from, to) };
+        },
+      }),
+      undo: cliCommand({
+        summary: agent.undo,
+        options: {
+          since: { type: "string", description: agent.since },
+          run: { ...NUMBER, description: agent.run },
+          skipped: { ...NUMBER, description: agent.skipped },
+          page: { ...NUMBER, description: agent.page },
+        },
+        constraints: [
+          { kind: "exactly-one", options: ["since", "run", "skipped"] },
+          { kind: "requires", option: "page", needs: ["skipped"] },
+        ],
+        async run({ options: { since, run, skipped, page } }, ctx) {
+          if (skipped) {
+            const list = service.ask<Undone>("GET", "/undo", { run: skipped.toString() });
+            const shown = await told(list, { run: agent.noUndo });
+            return { exitCode: 0, stdout: agent.undone(shown, page ?? 1) };
+          }
+          const again = command("undo", ...(run ? ["--run", run] : ["--since", since!]));
+          const query = { since, run: run?.toString(), op: operation(), chat: ctx.threadId };
+          let done: Undone | undefined;
+          // Each call makes a stretch of the changes; the same call goes on with the rest.
+          while (!done?.finished) {
+            try {
+              done = await service.ask<Undone>("POST", "/undo", query);
+            } catch (error) {
+              if (!(error instanceof Refused)) throw error;
+              const { code, facts } = error;
+              const why = { time: agent.noTime, run: agent.noRun }[code] ?? refusal(code);
+              const lost = code === "unavailable";
+              const left = lost ? undefined : ((facts.left as number | undefined) ?? done?.left);
+              throw new PluginCliError(
+                lost || left !== undefined ? agent.unfinished(why, left, again) : why,
+                { code },
+              );
+            }
+          }
+          return { exitCode: 0, stdout: agent.undone(done) };
         },
       }),
     },

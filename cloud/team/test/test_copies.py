@@ -253,39 +253,71 @@ class Queue(Base):
         self.assertEqual(self.states(store), {"a.docx": ("ended", 2)})
         self.agree(store)
 
-    def test_replaced_deleted_or_moved_while_it_is_read(self):
-        def replace(store, path, version):
-            self.save(store, path, b"two", version, MAX)
+    def test_changed_while_it_is_read(self):
+        """The answer that arrives late is written only beside the file that was read."""
+        path = "Folder/a.docx"
 
-        def delete(store, path, version):
+        def trash(store):
+            return store.trash()["items"][0]["item"]
+
+        def both(store):
             store.delete(ANNA, "Folder")
+            store.untrash(MAX, trash(store))
 
-        def move(store, path, version):
-            os.rename(store.files / path, store.files / "Folder/b.docx")
-            store.db.execute("UPDATE item SET name = 'b.docx', folded = 'b.docx' WHERE name = 'a.docx'")
+        def elsewhere(store):
+            store.delete(ANNA, path)
+            store.delete(ANNA, "Folder")
+            store.untrash(ANNA, next(row["item"] for row in store.trash()["items"] if not row["folder"]))
 
-        for change in (replace, delete, move):
-            with self.subTest(change.__name__):
-                store, left = self.make(change.__name__), [change]
-                version = self.save(store, "Folder/a.docx", b"one")
+        # The change, where the file is then, and how many documents are read until all is ready.
+        for name, change, where, reads in (
+            ("replace", lambda store: self.save(store, path, b"three", self.now(store, path), MAX), path, 2),
+            ("restore", lambda store: store.restore(ANNA, path, self.first, self.now(store, path)), path, 2),
+            ("delete", lambda store: store.delete(ANNA, "Folder"), None, 1),
+            ("rename", lambda store: store.move(ANNA, path, "Folder/b.docx"), "Folder/b.docx", 2),
+            ("move", lambda store: store.move(ANNA, path, "New/deep/a.docx"), "New/deep/a.docx", 2),
+            ("another ending", lambda store: store.move(ANNA, path, "Folder/a.pdf"), "Folder/a.pdf", 2),
+            ("no copy any more", lambda store: store.move(ANNA, path, "Folder/a.txt"), None, 1),
+            ("the folder", lambda store: store.move(ANNA, "Folder", "Other"), "Other/a.docx", 2),
+            ("deleted and back", both, path, 1),
+            ("back elsewhere", elsewhere, "a.docx", 2),
+        ):
+            with self.subTest(name):
+                store, left = self.make(name), [change]
+                self.first = self.save(store, path, b"one")
+                self.save(store, path, b"two", self.first)
 
                 def answer(kind, data):
                     if left:
-                        left.pop()(store, "Folder/a.docx", version)
-                    return b"+" + said(({}, data))
+                        left.pop()(store)
+                    return b"+" + (said(({}, data)) if kind == "docx" else said(page(1)))
 
                 reader = self.reader(answer)
                 self.assertIs(self.one(store), True)
-                self.assertNotIn("one", "".join(p.read_text() for p in store.text.rglob("text.txt")))
-                if change is not move:
-                    self.agree(store)
-                self.assertIs(self.one(store), None if change is delete else True)
+                self.agree(store)
+                while self.one(store):
+                    pass
+                text = {"replace": "three", "restore": "one", "another ending": "== Page 1 =="}.get(name, "two")
                 self.assertEqual(
-                    {str(p.relative_to(store.text)): p.read_text().split("\n")[1] for p in store.text.rglob("text.txt")},
-                    {replace: {"Folder/a.docx/text.txt": "two"}, delete: {}, move: {
-                        "Folder/a.docx/text.txt": "!! not ready yet", "Folder/b.docx/text.txt": "one"}}[change],
+                    {str(p.parent.relative_to(store.text)): p.read_text().split("\n")[1] for p in store.text.rglob("text.txt")},
+                    {where: text} if where else {},
                 )
-                self.assertEqual(len(reader.kinds), 1 if change is delete else 2)
+                self.assertEqual(len(reader.kinds), reads)
+
+    def now(self, store, path):
+        return store.versions_of(path)["versions"][0]["version"]
+
+    def test_a_moved_document_is_not_read_again(self):
+        store, reader = self.make(), self.reader()
+        self.save(store, "A/B/a.docx")
+        self.save(store, "A/photo.jpg")
+        self.one(store)
+        for path, to in (("A/B/a.docx", "A/b.docx"), ("A", "C"), ("C/b.docx", "b.docx"), ("C/photo.jpg", "photo.jpg")):
+            store.move(ANNA, path, to)
+            self.agree(store)
+        self.assertEqual((self.copy(store, "b.docx"), self.copy(store, "photo.jpg")), ("one\n", "!! Text not readable\n"))
+        self.assertIsNone(self.one(store))
+        self.assertEqual(reader.kinds, ["docx"])
 
     def test_everything_in_text_can_be_deleted(self):
         store, place = self.make(), None
