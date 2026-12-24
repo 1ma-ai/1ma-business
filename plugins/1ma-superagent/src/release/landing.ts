@@ -864,13 +864,7 @@ class Pass {
           kind: report.tell,
           text:
             report.tell === "on_server"
-              ? messages.onServer(
-                  language,
-                  author.pr,
-                  author.commit,
-                  entry.commit,
-                  entry.plugins,
-                )
+              ? messages.onServer(language, author.pr, author.commit, entry.commit, entry.plugins)
               : messages.failed(
                   language,
                   author.pr,
