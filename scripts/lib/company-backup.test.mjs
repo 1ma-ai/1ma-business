@@ -743,6 +743,37 @@ test("an update and a rollback each restart the pages' service", (t) => {
   assert.deepEqual(pages(run), ["b"]);
 });
 
+const files = ({ units }) =>
+  units.filter((args) => args.includes("1ma-team.service")).map(([action]) => action);
+const asked = ({ checks }) =>
+  checks.filter(([, action]) => action === "files").map(([build]) => build);
+const again = ["reset-failed", "restart"];
+
+test("a candidate whose company files do not answer is refused, and the old release is not judged by them", (t) => {
+  const run = applyFixture(t, "files");
+  assert.equal(run.result, "update_failed");
+  assert.equal(run.running, true);
+  assert.equal(run.current, "a".repeat(64));
+  assert.ok(!existsSync(join(run.root, state, "blocked")));
+  assert.deepEqual(asked(run), ["b"]);
+  // On the way back both steps fail as well, and that changes nothing.
+  assert.deepEqual(files(run), [...again, ...again]);
+});
+
+test("every start restarts the company files, and only a candidate is asked", (t) => {
+  for (const [scenario, result, starts] of [
+    ["retention", "updated", 1],
+    ["pages", "update_failed", 2],
+    ["rollback", "rolled_back", 2],
+    ["failed-rollback", "rollback_failed", 2],
+  ]) {
+    const run = applyFixture(t, scenario);
+    assert.equal(run.result, result);
+    assert.deepEqual(files(run), Array(starts).fill(again).flat(), scenario);
+    assert.deepEqual(asked(run), ["b"], scenario);
+  }
+});
+
 test("successful update keeps only current and rollback builds", (t) => {
   const run = applyFixture(t, "retention");
   assert.equal(run.result, "updated");

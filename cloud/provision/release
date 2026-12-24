@@ -18,6 +18,7 @@ PREVIOUS = STATE / "rollback.json"
 BLOCKED = STATE / "blocked"
 SERVICES = ("company.service", "1ma-proxy.service")
 HEALTH = "1ma-health.timer"
+FILES = "1ma-team.service"
 HOME = "/var/lib/1ma"
 SILENT = dict(stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
 
@@ -74,8 +75,18 @@ def start(paused, *, candidate=False):
     run("systemctl", "start", *reversed(SERVICES))
     # The pages are read once, when their service starts. The next visitor starts it again.
     run("systemctl", "stop", "1ma-entry.service")
+    # The company files run from the selected release, also when they had failed or stood still.
+    for action in ("reset-failed", "restart"):
+        try:
+            run("systemctl", action, FILES)
+        except subprocess.SubprocessError:
+            if candidate:
+                raise
     check("ready")
-    # Only a candidate is judged by its pages.
+    # Only a candidate is judged by its files, any answer will do, and by its pages.
+    if candidate:
+        run("curl", "-qs", "--retry", "10", "--retry-delay", "1", "--retry-all-errors", "--max-time", "5",
+            "-o", "/dev/null", "--unix-socket", "/run/1ma-team/sock", "http://localhost/")
     if candidate and run("curl", "-qs", "--max-time", "60", "-o", "/dev/null", "-w", "%{http_code}",
                          "--unix-socket", "/run/1ma-entry.sock", "http://localhost/join",
                          capture=True) != b"200":

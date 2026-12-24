@@ -7,6 +7,8 @@ After=1ma-read.socket
 [Service]
 User=1ma-team
 Group=1ma-people
+# So that the process shows which release it runs from.
+WorkingDirectory=/opt/company/service/team
 ExecStart=/usr/bin/python3 -I -B /opt/company/service/team/team.py
 Restart=always
 RestartSec=1
@@ -26,7 +28,7 @@ PrivateDevices=yes
 PrivateNetwork=yes
 PrivateIPC=yes
 ProtectProc=invisible
-InaccessiblePaths=-/etc/1ma-proxy.json -/etc/1ma-setup -/var/lib/1ma-homes
+InaccessiblePaths=-/etc/1ma-proxy.json -/var/lib/1ma-homes
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 RestrictSUIDSGID=yes

@@ -59,13 +59,16 @@ export async function exerciseUpdates(controller, request, telegram, first, next
     assert.equal(health.checks.telegram.code, state);
     assert.equal(system("is-active", "company.service"), "active");
   };
-  // The pages come from the release that is selected, not from the one before it.
+  // The pages and the company files come from the release that is selected, not from the one before it.
   const pages = () => {
     const curl = "curl -qsS --max-time 60 -o /dev/null -w %{http_code}".split(" ");
     const page = ["--unix-socket", "/run/1ma-entry.sock", "http://localhost/join"];
     assert.equal(sudo(...curl, ...page), "200");
     const pid = system("show", "-p", "MainPID", "--value", "1ma-entry.service");
     assert.equal(sudo("readlink", "-f", "/proc/" + pid + "/exe"), selected() + "/service/bin/node");
+    assert.equal(system("is-active", "1ma-team.service"), "active");
+    const files = system("show", "-p", "MainPID", "--value", "1ma-team.service");
+    assert.equal(sudo("readlink", "-f", "/proc/" + files + "/cwd"), selected() + "/service/team");
   };
   let active = 0,
     peak = 0;
@@ -77,6 +80,7 @@ export async function exerciseUpdates(controller, request, telegram, first, next
   const events = channel("http.server.request.start");
   events.subscribe(observe);
   try {
+    pages();
     assert.equal(record("before"), "before");
     sudo("-u", "1ma-worker", "touch", "/var/lib/1ma-worker/update-retained");
     const order = controller.get("lipa");
@@ -110,6 +114,7 @@ export async function exerciseUpdates(controller, request, telegram, first, next
       sudo("mv", entry + ".held", entry);
     }
     assert.equal(record(), "later");
+    system("stop", "1ma-team.service");
     const rollback = await request("rollback");
     assert.equal(rollback.result, "rolled_back", JSON.stringify(rollback));
     await check("paused");
@@ -136,6 +141,14 @@ export async function exerciseUpdates(controller, request, telegram, first, next
     console.log(
       "Without its pages a server is not ready and a candidate returns to the old release",
     );
+    sudo("bash", "cloud/provision/update-fixture", "files");
+    assert.equal((await request("update")).reason, "update_failed");
+    sudo("bash", "cloud/provision/update-fixture", "files-back");
+    await check();
+    assert.equal(selected(), old);
+    assert.equal(record(), "last");
+    pages();
+    console.log("So does a candidate whose company files do not answer, and the old ones do");
     sudo("bash", "cloud/provision/update-fixture", "fail");
     controller.db.prepare("insert into orders values(?,?,?)").run(
       "other",

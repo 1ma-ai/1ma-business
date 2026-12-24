@@ -19,6 +19,7 @@ sudo apt-get install -y --no-install-recommends nftables quota dnsmasq-base
 sudo systemctl enable --now nftables
 sudo sed -i '/^mib=\$(( mib/c mib=8192' "$root/cloud/people/install"
 sudo "$root/cloud/people/install"
+sudo "$root/team/install"
 # No company and no bots share this machine, so the people get their memory.
 sudo systemctl set-property --runtime 1ma-people.slice MemoryMax=6G
 npm install --prefix "$TMPDIR" --no-audit --no-fund playwright@1.55.0

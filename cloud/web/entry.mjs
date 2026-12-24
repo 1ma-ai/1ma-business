@@ -37,15 +37,15 @@ export function ask(req, sender, path = "/run/1ma-people.sock") {
 function shown({ admin, people }, now = Date.now()) {
   return people
     .filter(
-      ({ state, eraseAt }) =>
-        state !== "erasing" && state !== "erased" && !(state === "removed" && eraseAt <= now),
+      ({ state, standing, eraseAt }) =>
+        state !== "erasing" && state !== "erased" && !(standing === "removed" && eraseAt <= now),
     )
-    .map(({ slug, name, state, standing, eraseAt }) => ({
+    .map(({ slug, name, standing, eraseAt }) => ({
       slug,
       name,
       admin: slug === admin,
       standing,
-      ...(state === "removed" && { days: Math.ceil((eraseAt - now) / 86400000) }),
+      ...(standing === "removed" && { days: Math.ceil((eraseAt - now) / 86400000) }),
     }))
     .toSorted((a, b) => b.admin - a.admin || (a.days !== undefined) - (b.days !== undefined));
 }
