@@ -245,6 +245,7 @@ ENOUGH = {  # what a value must hold to be what the name says; the rest of a cel
 PAIR = rule(rf"""(?<![\w"])(?:"(?P<quoted>[^"]{{2,40}})"|(?P<bare>[^\W\d][\w\-.]{{1,39}}))\s*[:=]{GAPS}(?:\n(?!{GAPS}{NAME}){GAPS})?
   (?:"(?P<text>[^"]{{1,200}})"|(?P<number>[^\s"',;{{}}\[\]][^\s"',;{{}}\[\]|]{{0,60}}))""")
 NEXT_FIELD = rule(rf"{GAPS}(?P<name>{NAME})")
+NAMES = "PERSON", "ADDRESS"  # any words may be one
 SHORT_NAME = re.compile(r'[ "]*[A-Z][a-z]{2}[ "]*')  # `Pan`, a surname; `PAN` is the number of a card
 WORD_IN = re.compile(r"[^\W\d_]{3}")  # beside a number: the cell or the row is more than that
 CELLS = {
@@ -278,7 +279,7 @@ def is_number(row, kind):
     one only if it is long: `150000` may be a sum."""
     if any(form.fullmatch(row) for form in IN_FIELD.values()):
         return True
-    return not WORD_IN.search(row) and sum(map(str.isdigit, row)) >= (8 if kind in ("PERSON", "ADDRESS") else 6)
+    return not WORD_IN.search(row) and sum(map(str.isdigit, row)) >= (8 if kind in NAMES else 6)
 
 
 def named(kind, value, at=0):
@@ -314,7 +315,7 @@ def pairs(text):
     while m:
         kind = field(m["quoted"] or m["bare"])
         value = "text" if m["text"] else "number"
-        if kind and (m["text"] or kind not in ("PERSON", "ADDRESS")):
+        if kind and (m["text"] or kind not in NAMES):
             yield from named(kind, m[value], m.start(value))
         # What is quoted over a line end may be no value but what stands between two of them.
         m = PAIR.search(text, m.start(value) if "\n" in m[value] else m.end())
@@ -856,7 +857,7 @@ def tables(view):
         columns = Columns()
         yield from _table(text, a, b, start, columns)
         if alone or columns.found:
-            hidden += text[at:a], re.sub(r"[^\n]", " ", text[a:b]).replace("\n", "\0")
+            hidden += text[at:a], re.sub(r"[^\n]", ".", text[a:b]).replace("\n", "\0")
             at = b
     yield from _table("".join([*hidden, text[at:]]), 0, len(text), start, Columns())
 
@@ -969,10 +970,10 @@ def _all_cells(line):
 def _row(line, at, cells, columns):
     """The values of a line under the headings above it.
 
-    A line with a listed word may be a heading or a row: `карта` names a column and a way to pay. It is a row if a column
-    holds a number as its heading says, and nothing beside it. Else it is read as both: what is found in it counts, and it
-    names columns, which go on together with those above. If a listed word stands where a name should, or it names a
-    column of names elsewhere, it takes their place, and these are read again in a row that shows they still hold."""
+    A line with a listed word may be a heading or a row: `карта` names a column and a way to pay. It is a row only if a
+    column holds a number as its heading says, and nothing beside it. Else it is read as both: what is found in it counts,
+    and it names columns, which go on together with those above. If a listed word stands where a name should, those above
+    are older: their names still count, and their numbers in a row that has none by the new ones."""
     if not line.strip() and not ("\t" in line and "\t" in columns.width):
         columns.clear()
         return
@@ -993,32 +994,22 @@ def _row(line, at, cells, columns):
                         yield sign, i, kinds[i][0], value, line[a:b]
 
     found = [*values(columns.now)]
-    if not any(kind not in ("PERSON", "ADDRESS") and not WORD_IN.search(cell) for *_, kind, _, cell in found):
-        for sign, heads in listed.items():
-            if not heads or len(cells[sign]) < 2:
-                continue
+    is_row = any(kind not in NAMES and not WORD_IN.search(cell) for *_, kind, _, cell in found)
+    for sign, heads in listed.items():
+        if heads and len(cells[sign]) > 1 and not is_row:
             key = sign, len(cells[sign]) if sign == "  " else 0
-            old = columns.now.get(key, {})
-            people = [i for i, kinds in old.items() if "PERSON" in kinds]
-            elsewhere = any(kind == "PERSON" and i not in people for i, kind in heads.items()) and not heads.keys() & {*people}
-            if people and elsewhere:
-                found = []
-            if elsewhere and people or heads.keys() & {*people}:
-                columns.above = _joined(columns.now, columns.above)
-                columns.now = {}
+            if any("PERSON" in columns.now.get(key, {}).get(i, ()) for i in heads):
+                columns.above, columns.now = _joined(columns.now, columns.above), {}
             columns.now = _joined({key: {i: [kind] for i, kind in heads.items()}}, columns.now)
             columns.width[sign], columns.found = len(cells[sign]), True
             break
-    for *_, value, _ in found:
+    rest = [*values(columns.above)]
+    numbers = [one for one in rest if one[2] not in NAMES]
+    named_now = {(sign, i) for (sign, _), kinds in columns.now.items() for i in kinds}
+    if found and (any(one[2] not in NAMES for one in found) or not any(one[:2] not in named_now for one in numbers)):
+        rest = [one for one in rest if one[2] in NAMES]
+    for *_, value, _ in found + rest:
         yield from value
-    if columns.above and not any(listed.values()):
-        filled = {(sign, i) for sign, i, *_ in found}
-        rest = [*values(columns.above)]
-        named_now = {(sign, i) for (sign, _), kinds in columns.now.items() for i in kinds}
-        numbers = any(kind not in ("PERSON", "ADDRESS") for _, _, kind, *_ in found)
-        if not filled or not numbers and any((sign, i) not in named_now and kind not in ("PERSON", "ADDRESS") for sign, i, kind, *_ in rest):
-            for *_, value, _ in rest:
-                yield from value
 
 
 def _joined(first, second):
