@@ -225,7 +225,7 @@ BESIDE = re.compile(r"[^\w\n]{0,8}|.*:[ ]{0,2}[+(]{0,3}")  # right behind the wo
 BORN_AFTER = rule(rf"{START}(?P<value>{DATE}){GAP}{{0,2}},?{GAP}?\(?(?:г\.?{GAP}?р\b|г(?:ода?|\.)?{GAP}?рожд|рожд)")
 AND = r"(?:[,;/]|(?:и|или|or|and)(?![^\W_]))"  # the word counts for the phone behind it too
 NEXT_ROW = rule(
-    rf"""[ ]{{0,2}}(?P<sign>{AND}|[.)])?(?P<words>[^\d\n]{{1,60}}?)??[ ]*\n{GAP}*(?P<and>{AND}[ ]{{0,2}})?[^\w\n$€£₽+(]{{0,4}}[+(]{{0,2}}(?=\d)"""
+    rf"""(?:[ ]\d{{1,3}}(?:[ ]\d{{3}})*(?=[ ][^\W\d]))?[ ]{{0,2}}(?P<sign>{AND}|[.)])?(?P<words>[^\d\n]{{1,60}}?)??[ ]*\n{GAP}*(?P<and>{AND}[ ]{{0,2}})?[^\w\n$€£₽+(]{{0,4}}[+(]{{0,2}}(?=\d)"""
 )
 DIGIT = re.compile(r"\d")
 
@@ -367,8 +367,8 @@ CODE = re.compile(rf"(?:80?|0|(?:00)?375)?{MOBILE}\d{{7}}")
 # What stands right behind the last group: a word, a sign with more digits. Before the first one: its number in a list.
 WORD_BEHIND = re.compile(r" {0,2}[^\W\d_]")
 CUT = re.compile(r"[.-]\d")
-DIALLED = re.compile(r"810|00|011")  # as one dials abroad: from here, from most countries and from America
-LIST_NUMBER = re.compile(r"(?:\d\d?[.)]?\t|(?<!\()\d\d?(?:\) ?|\. (?!\d+\. ))|(?<=- ))[+(]{0,2}(?=\d(?:[^\w\n]{0,3}\d){4})")
+DIALLED = re.compile(r"(?:810|00|011)(?=[1-9])")  # as one dials abroad: from here, from most countries and from America
+LIST_NUMBER = re.compile(rf"(?:\d\d?[.)]?\t|(?<!\()(?!8[.)] ?0|{MOBILE}[.)] ?\d(?:\D?\d){{6}}(?!\D?\d))\d\d?(?:\) ?|\. (?!\d+\. ))|(?<=- ))[+(]{{0,2}}(?=\d(?:[^\w\n]{{0,3}}\d){{4}})")
 
 
 class Phone(tuple):
@@ -608,9 +608,8 @@ def row(text, at, beside=True):
     """The phones of a row of numbers with signs of a list between them."""
     out = []
     while True:
-        if m := LIST_NUMBER.match(text, at):  # its number in a list
-            at = m.end()
-        phones, stop = _part(text, at, beside)
+        begins = [m.end() for m in [LIST_NUMBER.match(text, at)] if m] + [at]  # its number in a list is none of it, if there is a phone behind it
+        phones, stop = next((read for begin in begins if (read := _part(text, begin, beside))[0]), ([], at))
         out += phones
         m = LIST.match(text, stop) or GO_ON.match(text, stop) if phones else None
         if not m:
