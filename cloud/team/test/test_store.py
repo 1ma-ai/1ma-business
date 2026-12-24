@@ -891,7 +891,7 @@ class Room(Base):
                 store.spare_files, store.spare_bytes = (200, 0) if limit == "files" else (0, 200 << 12)
                 with patch.object(module.os, "statvfs", left):
                     repeat(lambda number: self.save(store, f"New {number}/b.docx"), 200)
-                    self.refused("full", store.make_folder, ANNA, "One/more")
+                    self.refused("full", store.make_folder, ANNA, "One/more/deep")
                     store.restore(ANNA, "a.docx", first, store.versions_of("a.docx")["versions"][0]["version"])
                     self.assertEqual(store.undo(ANNA, since)["skipped"], [])
                     self.assertEqual(on_disk(store)["a.docx"], b"two")
