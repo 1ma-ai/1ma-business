@@ -190,7 +190,7 @@ in 21 calls on a GitHub runner, the longest 0.8.
 ## Tests
 
 `pnpm run test:scripts` runs the tests in `test/`; they kill the store at every step of every change.
-`test/drill.sh` needs a disposable VM: the units, a
-disk with quotas, employees as OS users, an invented company of a hundred documents (`test/company.py`),
-Word's numbers (`test/word_numbers.py`: made-up contracts, and files of Word itself in
-`test/word-numbers/`), and the page in a real 1ma. The job `company-files` of `ci.yml` runs it.
+`test/drill.sh` needs a disposable VM: the units, a disk with quotas, employees as OS users, an invented
+company of a hundred documents (`test/company.py`), Word's numbers (`test/word_numbers.py`: made-up
+contracts, and files of Word itself in `test/word-numbers/`), and the page in a real 1ma. The job
+`company-files` of `ci.yml` runs it.

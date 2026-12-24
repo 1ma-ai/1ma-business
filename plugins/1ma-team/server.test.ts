@@ -233,7 +233,7 @@ describe("the agents' way back", () => {
     );
     expect(said(await run("mv", "A", "B", "--from", "3"))).toBe("/company/A is now /company/B");
     expect(asked[0]).toMatchObject({ call: "POST /move" });
-    expect(asked.map(({ query: { op, ...query } }) => query)).toEqual([
+    expect(asked.map(({ query: { op: _op, ...query } }) => query)).toEqual([
       { path: "A/a.md", to: "B/b.md", chat: "thr_1" },
       { path: "A", to: "B", from: "3", chat: "thr_1" },
     ]);
