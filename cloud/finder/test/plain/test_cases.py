@@ -327,6 +327,8 @@ class Cases(unittest.TestCase):
 
     def test_a_foreign_phone_without_its_plus_beside_the_word(self):
         self.check(r"""
+            тел. ‹0151 - 92451959›
+            тел. ‹8 10 49 865 119 1727› (офис)
             тел. ‹48601234567›
             Phone: ‹14155552671›
             Phone: ‹447700900123›
@@ -366,6 +368,12 @@ class Cases(unittest.TestCase):
             тел. ‹+49 30 123456› (24 hours)
             Заказ 48601234567
             Сумма 48 601 234 567 руб.
+            Тел.: ‹33 5979622› 24 часа
+            Телефоны: каб. 12 ‹495 352 60 74›
+            моб. каб. 12 ‹415 482 9417›
+            Greta ‹+49 30 66 64 06 78› 1024
+            Greta ‹+49 30 40 08 16 28› 12 34
+            Greta ‹+49 (30) 88 55 34-65› 12 34
         """)
 
     def test_two_short_phones_are_no_foreign_one(self):

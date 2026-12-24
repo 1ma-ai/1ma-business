@@ -437,8 +437,7 @@ def _is_abroad(digits, form, joints, home):
     signs = [joint.strip(" ()[]") for joint in joints[2:]]  # behind the code any may stand
     if any(sign and not after for sign, after in pairwise(signs)) or form[1:3] == (2, 2) and sum(form[3:]) > 4:
         return False  # two phones, `20-20-45 39-56-93`
-    sizes = {len(digits), len(digits) - home}
-    return any(sizes.intersection(ABROAD.get(digits[:k], ())) for k in (form[:1] if len(form) > 1 else (1, 2, 3)))
+    return any({len(digits), len(digits) - home}.intersection(ABROAD.get(digits[:k], ())) for k in (form[:1] if len(form) > 1 else (1, 2, 3)))
 
 
 def _phone(digits, form, joints, plus, near):
@@ -577,6 +576,7 @@ def _part(text, at, beside, only=False):
                 if j < size and "-" in groups[j][2].strip("-") and "-" in "".join(one.strip("-") for one in joints[1:]):
                     cost += 0 if CODE.fullmatch(value) else 0.3  # the same sign goes on
                 cost += 0.5 if len(value) == 5 and form != (1, 2, 2) and j == size - 1 and len(digits[j]) == 2 else 0  # `21616 80`, `435-49 32`
+                cost += 0.7 if i and not beside and not plus and len(value) < 9 else 0
                 take(i, j, cost, (begin, groups[j - 1][1], form, plus))
     phones, j = [], size
     _, i, phone = best[size]
