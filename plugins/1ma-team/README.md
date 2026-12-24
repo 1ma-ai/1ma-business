@@ -4,16 +4,21 @@ The page **Company files** and the command `1ma files` for the service in
 [`cloud/team`](../../cloud/team/README.md). The plugin decides nothing: every rule and right is
 checked by the service. It is useful only on a company server.
 
-| Command                                          | What it does                                              |
-| ------------------------------------------------ | --------------------------------------------------------- |
-| `1ma files get <path>`                           | copies a file into the current folder, prints its version |
-| `1ma files put <copy> <path> [--from <version>]` | saves; replacing needs the version `get` printed          |
-| `1ma files rm <path>`                            | moves a file or folder to the trash                       |
+| Command                                             | What it does                                                        |
+| --------------------------------------------------- | ------------------------------------------------------------------- |
+| `1ma files get <path>`                              | copies a file into the current folder, prints its version           |
+| `1ma files put <copy> <path> [--from <version>]`    | saves; replacing needs the version `get` printed                    |
+| `1ma files rm <path>`                               | moves a file or folder to the trash                                 |
+| `1ma files mv <path> <new path> [--from <version>]` | renames or moves; with `--from` only that version                   |
+| `1ma files undo --since <time>`                     | takes back all that this person and their agents changed since then |
 
 The command reads and writes files where the person's 1ma server runs, not on another machine
 connected to it. `get` copies under a name of its own, `.company-file-…`, and puts the whole copy in
 place with a hard link, so it never replaces or removes a file it did not make. In a folder whose
 disk has no hard links it copies nothing and answers with the system's error, such as `EPERM`.
+
+`undo` asks the service until everything is done, lists what was not taken back and why, and prints the
+command that takes the undo itself back. If it is cut off, the same command goes on.
 
 Agents get one instruction about the folder and the text of its documents (`strings.ts`).
 

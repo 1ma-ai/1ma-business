@@ -316,6 +316,23 @@ class Saves(Base):
         self.assertEqual(on_disk(store), {"a.docx": b"one", "New": None})
         self.agree(store)
 
+    def test_a_copy_that_fails_behind_its_file(self):
+        """The file is at its new place, so the move counts, and its copy follows."""
+        store = self.make()
+        self.save(store, "a.docx")
+        self.fill(store)
+        put, times = store.put, itertools.count()
+
+        def fails_once(*args):
+            if not next(times):
+                raise OSError(28, "full")
+            put(*args)
+
+        with patch.object(store, "put", fails_once):
+            store.move(ANNA, "a.docx", "b.docx")
+        self.assertEqual(on_disk(store), {"b.docx": b"one"})
+        self.agree(store)
+
 
 class Back(Base):
     """One thing at a time: an earlier version, another place, back from the trash."""
@@ -455,6 +472,12 @@ class Back(Base):
         self.refused("missing", store.move, ANNA, "A/B", "B")
         self.refused("missing", store.untrash, ANNA, key)
         self.assertEqual(store.trash()["items"], [])
+        # Also when the folder itself is in the trash, and the way back would end at the top.
+        store.db.execute("INSERT INTO rights VALUES (?, 'everyone')", (a,))
+        store.delete(ANNA, "A")
+        store.db.execute("DELETE FROM rights WHERE unit = ?", (a,))
+        self.refused("missing", store.untrash, ANNA, key)
+        self.refused("missing", store.untrash, ANNA, a)
 
     def test_from_the_trash(self):
         store = self.make()
@@ -703,12 +726,16 @@ class Undo(Base):
 
     def test_colleagues_work_in_folders(self):
         store = self.make()
-        for path in ("Back/a.txt", "Edited/a.txt", "Trashed/a.txt", "Deep/er/a.txt", "Named/er/a.txt", "Plain/a.txt", "b.txt"):
+        for path in ("Again/a.txt", "Back/a.txt", "Edited/a.txt", "Trashed/a.txt", "Deep/er/a.txt", "Named/er/a.txt", "Plain/a.txt", "b.txt"):
             self.save(store, path)
         store.delete(ANNA, "Back")
         since = self.now()
         store.untrash(ANNA, store.trash()["items"][0]["item"])
         self.save(store, "Back/max.txt", b"max", caller=MAX)
+        store.move(ANNA, "Again", "Again 2")
+        self.save(store, "Again 2/max.txt", b"max", caller=MAX)
+        store.move(ANNA, "Again 2", "Again")
+        store.delete(ANNA, "Again")
         store.move(ANNA, "Edited", "Edited 2")
         self.replace(store, "Edited 2/a.txt", b"max", MAX)
         store.move(ANNA, "Trashed", "Trashed 2")
@@ -728,7 +755,9 @@ class Undo(Base):
             "Back": "changed", "Edited": "changed", "Trashed": "changed", "Deep/er/a.txt": "gone", "New": "changed",
             "Plain/a.txt": "gone", "b.txt": "changed",
         })
-        self.assertEqual(on_disk(store), before | {"Renamed/er/a.txt": b"one"})
+        self.assertEqual(on_disk(store), before | {
+            "Renamed/er/a.txt": b"one", "Again": None, "Again/a.txt": b"one", "Again/max.txt": b"max",
+        })
 
     def test_what_happens_between_two_calls(self):
         """Another task of the same person and a colleague go on working; what is taken back was fixed at the start."""
@@ -782,6 +811,7 @@ class Undo(Base):
                 self.assertGreater(result["time"], since)
                 again = self.undo(store, result["time"])
                 self.assertEqual((again["skipped"], on_disk(store)), ([], {"a.txt": b"new", "b.txt": b"one", "c.txt": b"3"}))
+                self.assertEqual(self.undo(store, again["finished"])["undone"], 0)
 
     def test_when(self):
         store = self.make()
@@ -856,6 +886,7 @@ class Room(Base):
                     self.assertGreater(number, 5)
                     free = left().f_favail if limit == "files" else left().f_bavail
                     self.assertTrue(reserve <= free < reserve + 40, free)
+                    return number
 
                 store.spare_files, store.spare_bytes = (200, 0) if limit == "files" else (0, 200 << 12)
                 with patch.object(module.os, "statvfs", left):
@@ -868,7 +899,8 @@ class Room(Base):
                     now = Undo.now(self)
                     store.move(ANNA, "a.docx", "One/more/a.docx")
                     places = ["One/more/a.docx"] + [f"{number}/x/y/a.docx" for number in range(400)]
-                    repeat(lambda number: store.move(ANNA, places[number], places[number + 1]), 100)
+                    last = repeat(lambda number: store.move(ANNA, places[number], places[number + 1]), 100)
+                    self.assertNotIn(str(last), [row["name"] for row in store.list()["items"]])
                     path = store.place_of(store.db.execute("SELECT * FROM item WHERE name = 'a.docx'").fetchone())
                     store.spare_files, store.spare_bytes = 2 * store.spare_files, 2 * store.spare_bytes
                     self.refused("full", store.restore, ANNA, path, first, store.versions_of(path)["versions"][0]["version"])

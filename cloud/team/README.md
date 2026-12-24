@@ -21,16 +21,33 @@ next change.
 | `journal.sqlite` | files, versions, rights and one journal row for every change            |
 
 A change is made under one lock, after the last check of the person, the folder's rights and the
-version. Its rows are kept as `pending` before the first visible step. The visible step is one
-rename. After a crash that rename decides: visible is completed, anything else is undone.
+version. Its rows are kept as `pending` before the first visible step, with where something leaves
+and where it appears. The visible step is one rename. After a crash that rename decides: visible is
+completed, anything else is taken back. That removes an entry in `versions/` only if this very change
+made it (`made`): the entry of a moved file was there before.
 
 The rights unit is a top folder. It stands on every file, folder and journal row in it. A top
 folder without a row in `rights` is closed: its directories become `0700` at the next start.
 Files directly in the company folder belong to the unit `root`, which is always open. All of this
 holds for `text/` too.
 
-Deleting frees nothing: the trash and old versions stay. A save is refused while less than 1 GB
-or 1,000 files would be left, so deleting always works.
+Deleting frees nothing: the trash and old versions stay. So there is a reserve of 1 GB and 1,000
+files (directories and copies count too):
+
+| Change                                              | Must leave of it |
+| --------------------------------------------------- | ---------------- |
+| a save, a new folder                                | all              |
+| an earlier version, a move, from the trash, an undo | half             |
+| a delete                                            | nothing          |
+
+A full folder that refuses saves can still be put in order, and that never takes the room a delete
+needs.
+
+A move is one rename, id and versions stay, and what is in a folder goes with it, also what is in
+the trash there. The text copy leaves first and arrives last, so it is missing for a moment and
+never wrong; only another ending is read again. What returns from the trash is built aside from
+links to its versions and appears by one rename. A folder that becomes a top folder is open to the
+same people as the one it leaves.
 
 ## The text of documents
 
@@ -110,14 +127,20 @@ The lock file is never replaced.
 HTTP on the socket. A request has one minute. A person has two at work and 14 waiting, counted from
 the moment they connect.
 
-| Call                           | Answer                                                         |
-| ------------------------------ | -------------------------------------------------------------- |
-| `GET /list?path&after`         | `items`, and `next` for the following page of 1,000            |
-| `GET /file?path`               | the bytes, with the header `version`                           |
-| `POST /check` `[{path, size}]` | `files`: for each `{}` or the refusal that saving it would get |
-| `PUT /file?path&from&op&chat`  | `version`; `from` is the version it replaces                   |
-| `POST /folder?path&op&chat`    | `{}`                                                           |
-| `DELETE /item?path&op&chat`    | `{}`; the file or folder is in the trash                       |
+| Call                                      | Answer                                                         |
+| ----------------------------------------- | -------------------------------------------------------------- |
+| `GET /list?path&after`                    | `items`, and `next` for the following page of 1,000            |
+| `GET /file?path`                          | the bytes, with the header `version`                           |
+| `POST /check` `[{path, size}]`            | `files`: for each `{}` or the refusal that saving it would get |
+| `PUT /file?path&from&op&chat`             | `version`; `from` is the version it replaces                   |
+| `POST /folder?path&op&chat`               | `{}`                                                           |
+| `DELETE /item?path&op&chat`               | `{}`; the file or folder is in the trash                       |
+| `GET /versions?path`                      | `versions` of a file, the newest first                         |
+| `POST /restore?path&version&from&op&chat` | `version`: the old content is the next version                 |
+| `POST /move?path&to&from&op&chat`         | `{}`; `to` is the whole new path, missing folders are made     |
+| `GET /trash?after`                        | `items` of the last 30 days, the newest first, and `next`      |
+| `POST /untrash?item&op&chat`              | `path`, where it is now                                        |
+| `POST /undo?since&op&chat`                | how far the undo is, see below                                 |
 
 A check takes at most 100 files and 512 KB of list; more is refused with `size`. The page cuts a
 choice by the same two bounds (`limits.ts` there, `PIECE` in `team.py` here). Read into memory, the
@@ -127,7 +150,11 @@ MB.
 `op` is one id for everything a person does at once, `chat` is a note for the journal and decides
 nothing. A refusal is `409` with a `code`: `who`, `missing`, `exists` (with the present version, its
 size, time and author), `taken`, `name`, `type`, `archive`, `skipped`, `size`, `full`, `cut`, `op`,
-`call`. A fault is `503` with `unavailable`; the log names the place in the code, never a file.
+`time`, `call`. A fault is `503` with `unavailable`; the log names the place in the code, never a file.
+
+`from` is what the person saw at that place: the version of a file, or of a folder as `/list` gives
+it. A move without it takes what is there now. What comes back from the trash goes to its folder, or
+to the nearest one above that is still there.
 
 A row of `/list` has `text`: `waiting`, `unreadable`, or nothing for a file that has its text or
 needs none.
@@ -135,9 +162,35 @@ needs none.
 Names and types are closed by `names.py` and `refused.json`. Files that agents load by themselves
 are among them; check that list again whenever the version of an agent changes.
 
+## Undoing many changes
+
+`POST /undo` takes back what one person and their agents changed since a moment (with its time zone, at
+most 30 days ago), and nothing that anybody else did. The first call writes down what that is: every file
+and folder with a journal row of this person since then, and its state before the first of them. What
+happens after that call is not part of it. A call makes up to 200 changes and says how many files and
+folders are `left`; the same call goes on until there is a time in `finished`, and from then on answers
+the same. The answer's `time` as `since` takes the undo itself back; `finished` as `since` leaves it.
+
+Each file is brought to its state by the ordinary changes that are missing: its place, then its content,
+compared by SHA-256. An undo ends only when everything is at its state or named in `skipped`, with the
+path the person knew:
+
+| Code      | Why it was left                                                                       |
+| --------- | ------------------------------------------------------------------------------------- |
+| `changed` | somebody else changed it since, or something in the folder; or anybody after the call |
+| `gone`    | its folder was deleted by somebody else, or later                                     |
+| `taken`   | something else has its name                                                           |
+| `filled`  | a new folder that still has something in it                                           |
+| `missing` | not open to this person, or gone                                                      |
+
+Codes of `names.py` are possible too. An undo that was cut off or refused with `full` stays half done
+until the same call comes again. 3,000 files, all moved and a third of them overwritten, took 11 seconds
+in 21 calls on a GitHub runner, the longest 0.8.
+
 ## Tests
 
-`pnpm run test:scripts` runs the tests in `test/`. `test/drill.sh` needs a disposable VM: the units, a
+`pnpm run test:scripts` runs the tests in `test/`; they kill the store at every step of every change.
+`test/drill.sh` needs a disposable VM: the units, a
 disk with quotas, employees as OS users, an invented company of a hundred documents (`test/company.py`),
 Word's numbers (`test/word_numbers.py`: made-up contracts, and files of Word itself in
 `test/word-numbers/`), and the page in a real 1ma. The job `company-files` of `ci.yml` runs it.
