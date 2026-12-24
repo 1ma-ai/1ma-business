@@ -94,6 +94,7 @@ class Learned(unittest.TestCase):
     def test_a_whole_field_repeats_whatever_ends_its_lines(self):
         for label, rows, others in (
             ("address", ["22 Harbour Road", "Leeds", "United Kingdom"], [*MIXED, *SPACES]),
+            ("address", ["22 Harbour Road, Northern Shipping House", "Second Entrance, Fourth Floor, Room 415", "Leeds, United Kingdom"], MIXED),
             ("phone", ["44 910 00 97", "881 799 433", "+375 25 418-27-83"], MIXED),
             ("ФИО", ["барсук ада", "Tom O'Lynx", "Greta Lynx"], MIXED),
         ):
