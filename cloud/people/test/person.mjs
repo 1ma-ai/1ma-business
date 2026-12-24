@@ -500,6 +500,9 @@ async function companyFiles({ boss, bossCookie, id, slug, cookie, page }) {
   });
 
   await proof("a file goes up and comes down in the browser", async () => {
+    // Their new link has signed this browser out.
+    const [session, value] = cookie.split("=");
+    await page.context().addCookies([{ name: session, value, url: addressOf(slug), secure: true }]);
     await page.goto(addressOf(slug) + "/plugins/1ma-team/files");
     const row = (name) => page.locator("[data-resource-row]").filter({ hasText: name });
     await row("Offers").waitFor({ timeout: 30000 });
@@ -911,8 +914,6 @@ async function twoPeople() {
     assert.equal(model.output, "hello from the model");
   });
 
-  await companyFiles({ boss, bossCookie, id: bossChat.id, slug, cookie, page });
-
   await proof("an answer reaches the open page piece by piece", async () => {
     // The page shows an unfinished answer up to its last complete line.
     pieces = ["The first piece\n\n", "The second piece\n\n"].map((text) => ({
@@ -1081,14 +1082,14 @@ async function twoPeople() {
     );
   });
 
+  const copies = () =>
+    [boss, slug].map((who) => {
+      const folder = homeOf(who) + "/data/1ma-plugins/";
+      return readdirSync(folder).map((name) => [name, statSync(folder + name).mtimeMs]);
+    });
+  const delivered = copies();
   await proof("a crash of the entrance and a boot lose nothing", async () => {
     const before = certificates();
-    const copies = () =>
-      [boss, slug].map((who) => {
-        const folder = homeOf(who) + "/data/1ma-plugins/";
-        return readdirSync(folder).map((name) => [name, statSync(folder + name).mtimeMs]);
-      });
-    const delivered = copies();
     const process = () => systemctl("show", "-p", "MainPID", "--value", "1ma-web.service");
     const crashed = process();
     systemctl("kill", "-s", "KILL", "1ma-web.service");
@@ -1108,8 +1109,14 @@ async function twoPeople() {
     ])
       await until("complete start", 90000, () => answers(who, their));
     assert.deepEqual(certificates(), before);
-    assert.deepEqual(copies(), delivered);
   });
+
+  // An open chat keeps its memory for five minutes. Here nobody has one.
+  await companyFiles({ boss, bossCookie, id: bossChat.id, slug, cookie, page });
+
+  await proof("a start brings nothing it has brought before", () =>
+    assert.deepEqual(copies(), delivered),
+  );
 
   await proof("a broken entry of one person takes nobody else offline", async () => {
     const good = readFileSync(registry);
