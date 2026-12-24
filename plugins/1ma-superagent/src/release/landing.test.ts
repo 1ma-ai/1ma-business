@@ -512,9 +512,9 @@ describe("the full path", () => {
         kind: "on_server",
         thread: "author-7",
         text:
-          `The release with #7 (merged as ${x.slice(0, 7)}) is on the server since ${x.slice(0, 7)}. ` +
-          "Updated plugins: one, two. Check the result on your side. " +
-          "A plugin built into the app changes only with an update of the app.",
+          `#7 is merged as ${x.slice(0, 7)}. Its release (${x.slice(0, 7)}) updated these plugins on the server: one, two. ` +
+          "Check your change there if it is in one of them. " +
+          "A change to a plugin built into the app works only after the next update of the app.",
       },
     ]);
     expect(f.line()).toBe(text.upToDate(x));
@@ -1358,9 +1358,9 @@ describe("reporting attempts", () => {
         pr: 7,
         kind: "on_server",
         text:
-          `The release with #7 (merged as ${sha}) is on the server since ${sha}, ` +
-          "but it updated no plugin there. " +
-          "A plugin built into the app changes only with an update of the app.",
+          `#7 is merged as ${sha}. Its release (${sha}) is finished, but it updated no plugin on the server. ` +
+          "A change to a plugin built into the app works only after the next update of the app; " +
+          "until then there is nothing to check on the server.",
       }),
     ]);
   });

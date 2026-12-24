@@ -516,15 +516,18 @@ export const landingMessages = {
   ) => {
     const ru = language === "ru";
     const merged = ru
-      ? `Выпуск с #${pr} (влит как ${sha7(merge)}) на сервере с ${sha7(commit)}`
-      : `The release with #${pr} (merged as ${sha7(merge)}) is on the server since ${sha7(commit)}`;
+      ? `#${pr} влит как ${sha7(merge)}. Его выпуск (${sha7(commit)})`
+      : `#${pr} is merged as ${sha7(merge)}. Its release (${sha7(commit)})`;
+    const builtIn = ru
+      ? "Изменение встроенного в приложение плагина заработает только после следующего обновления приложения"
+      : "A change to a plugin built into the app works only after the next update of the app";
     if (updated.length === 0)
       return ru
-        ? `${merged}, но ни один плагин он там не обновил. Встроенный в приложение плагин изменится только с обновлением приложения.`
-        : `${merged}, but it updated no plugin there. A plugin built into the app changes only with an update of the app.`;
+        ? `${merged} завершён, но ни один плагин на сервере он не обновил. ${builtIn}; до этого проверять на сервере нечего.`
+        : `${merged} is finished, but it updated no plugin on the server. ${builtIn}; until then there is nothing to check on the server.`;
     return ru
-      ? `${merged}. Обновлены плагины: ${updated.join(", ")}. Проверь результат у себя. Встроенный в приложение плагин изменится только с обновлением приложения.`
-      : `${merged}. Updated plugins: ${updated.join(", ")}. Check the result on your side. A plugin built into the app changes only with an update of the app.`;
+      ? `${merged} обновил на сервере плагины: ${updated.join(", ")}. Проверь там своё изменение, если оно в одном из них. ${builtIn}.`
+      : `${merged} updated these plugins on the server: ${updated.join(", ")}. Check your change there if it is in one of them. ${builtIn}.`;
   },
   failed: (
     language: CardLanguage,
