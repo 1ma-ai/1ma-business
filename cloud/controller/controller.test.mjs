@@ -11,11 +11,10 @@ const day = 86400000;
 const minute = 60000;
 function setup(t, cap) {
   const fake = new FakeHosting();
-  t.mock.method(globalThis, "fetch", async (url, { method, body }) => {
-    const path = url.slice("https://api.hetzner.cloud/v1".length);
-    if (path === "/servers" && method === "POST" && fake.refusal)
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    if (url.endsWith("/v1/servers") && init.method === "POST" && fake.refusal)
       return Response.json({ error: "HOSTING_SENTINEL" }, { status: fake.refusal });
-    return Response.json(await fake.call(path, body && JSON.parse(body), method));
+    return fake.fetch(url, init);
   });
   let now = 100;
   const options = {

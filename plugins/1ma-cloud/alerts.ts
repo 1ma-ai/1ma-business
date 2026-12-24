@@ -7,7 +7,7 @@ const addressPattern = /^https:\/\/hooks\.1ma\.ai\/h\/(rtn_[a-f0-9]{16})\/[\w-]{
 const check = z
   .string()
   .regex(
-    /^(?:(?:server|proxy|telegram|disk|memory|backup|key|budget|health)\.unavailable|(?:server|proxy)\.(?:down|restart-loop|restart-failed)|telegram\.(?:stopped|network|stale)|disk\.low|memory\.oom-kill|backup\.stale|key\.key-refused|budget\.exhausted|health\.(?:red|stale)|server\.(?:deleting|removing)|provision\.(?:failed|unconfirmed)|admin-link\.(?:unsent|unknown))$/,
+    /^(?:(?:server|proxy|telegram|disk|memory|backup|key|budget|health)\.unavailable|(?:server|proxy)\.(?:down|restart-loop|restart-failed)|telegram\.(?:stopped|network|stale)|disk\.low|memory\.oom-kill|backup\.stale|key\.key-refused|budget\.exhausted|health\.(?:red|stale)|server\.(?:deleting|removing|missing)|provision\.(?:failed|unconfirmed)|admin-link\.(?:unsent|unknown))$/,
   );
 const count = z.int().nonnegative();
 const feed = z.object({

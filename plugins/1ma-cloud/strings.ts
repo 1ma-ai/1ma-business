@@ -138,6 +138,8 @@ export const notices = {
           return "Server deletion requested. It can be restored until " + deadline(since) + ".";
         case "server.removing":
           return "Permanent removal of the server and backups has started.";
+        case "server.missing":
+          return "The provider no longer has this server. Its names are deleted, the backups are kept. Follow the runbook page Lost server. Running delete removes the backups after seven days.";
         case "provision.failed":
           return "Server setup failed. Check the company status. Billing may continue.";
         case "provision.unconfirmed":
@@ -163,6 +165,8 @@ export const notices = {
           return "Запрошено удаление сервера. Его можно восстановить до " + deadline(since) + ".";
         case "server.removing":
           return "Началось окончательное удаление сервера и резервных копий.";
+        case "server.missing":
+          return "У хостера больше нет этого сервера. Его имена удалены, копии сохранены. Действуйте по странице инструкции «Lost server». Команда delete удалит копии через семь дней.";
         case "provision.failed":
           return "Не удалось настроить сервер. Проверьте состояние компании. Плата за сервер может начисляться дальше.";
         case "provision.unconfirmed":

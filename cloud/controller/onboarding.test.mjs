@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { statSync } from "node:fs";
+import { setImmediate } from "node:timers/promises";
 import { Controller, operation } from "./controller.mjs";
 import { Hetzner, PurchaseRefused } from "../provision/hetzner.mjs";
 import { FakeHosting, config, desired, botToken, getMe } from "../provision/fake.mjs";
@@ -12,7 +13,8 @@ const phone = "+10000000000";
 const company = "lipa";
 function setup(t) {
   const fake = new FakeHosting();
-  const hosting = new Hetzner(config, fake.call.bind(fake));
+  t.mock.method(globalThis, "fetch", (url, init) => fake.fetch(url, init));
+  const hosting = new Hetzner(config);
   const calls = [],
     profiles = [];
   let now = 1000,
@@ -62,7 +64,10 @@ function setup(t) {
       controller = new Controller(options);
     },
     tick: () => controller.tick(),
+    watch: () => controller.watch(),
     db: () => controller.db,
+    order: () => controller.get(company),
+    save: (fields) => controller.save({ ...controller.get(company), ...fields }),
     codes: () => controller.watcher.alerts(0).flatMap((a) => a.checks),
     add: (token = botToken()) => controller.request({ op: "add_token", token }),
     list: () => controller.request({ op: "list" }),
@@ -212,72 +217,454 @@ test("pairing ends and one link is asked for after enrolment", async (t) => {
   assert.equal(links(), 2);
   assert.equal((await s.request("admin_link")).ok, true);
 });
-for (const state of ["installing", "provisioning", "stopping", "off", "restoring", "removing"])
+for (const state of [
+  "installing",
+  "provisioning",
+  "active",
+  "failed",
+  "stopping",
+  "off",
+  "restoring",
+  "removing",
+])
   test("a server that is gone in the state " + state + " leaves no name behind", async (t) => {
     const s = setup(t);
     await s.add();
     await s.create();
     await s.tick();
     assert.equal(s.fake.dns.size, 2);
-    const order = () => JSON.parse(s.db().prepare("select record from orders").get().record);
-    const save = (fields) =>
-      s
-        .db()
-        .prepare("update orders set record=?")
-        .run(JSON.stringify({ ...order(), ...fields }));
     const past = 8 * 86400000;
     s.advance(past);
-    save({ state, beforeStop: "active", removeAt: past });
+    s.save({ state, beforeStop: "active", removeAt: state === "off" ? 2 * past : past });
+    s.options.execute = async () => {
+      throw Error();
+    };
+    s.restart();
+    const look = ["active", "failed"].includes(state) ? s.watch : s.tick;
     const asked = () => s.fake.calls.filter((c) => /^\/(zones|servers\/)/.test(c.path)).length;
+    // Only the third time without an answer the server is looked for.
+    if (state === "active") {
+      const calls = s.fake.calls.length;
+      await look();
+      await look();
+      assert.equal(s.fake.calls.length, calls);
+    }
     // A label can be missing while the server is still there.
     const [server] = s.fake.servers;
     const { labels } = server;
     server.labels = {};
-    await s.tick();
+    await look();
     assert.equal(s.fake.dns.size, 2);
+    assert.equal(s.order().state, state);
     server.labels = labels;
     s.fake.servers = [];
     // Cut off between the two names.
     const drop = s.fake.call.bind(s.fake);
     let cut = false;
-    s.hosting.call = async (path, body, method) => {
+    s.fake.call = async (path, body, method) => {
       if (method === "DELETE" && path.includes("*.") && !cut) {
         cut = true;
         throw Error();
       }
       return drop(path, body, method);
     };
-    await s.tick();
+    await look();
     assert.equal(s.fake.dns.size, 1);
+    assert.equal(s.order().state, state);
     s.restart();
-    await s.tick();
+    await look();
     assert.equal(s.fake.dns.size, 0);
     const before = asked();
     s.restart();
-    await s.tick();
-    await s.tick();
+    for (let n = 0; n < 10; n++) {
+      await s.tick();
+      await s.watch();
+    }
     assert.equal(asked(), before);
-    assert.equal(order().state, state === "removing" ? "deleted" : state);
+    const last = { off: "off", removing: "deleted" }[state] ?? "gone";
+    assert.equal(s.order().state, last);
+    assert.equal((await s.request("status")).state, last);
+    assert.equal(s.codes().filter((c) => c === "server.missing").length, last === "gone" ? 1 : 0);
   });
-test("a restore that is asked for while the names go is kept", async (t) => {
+test("a restore that is asked for while the names go is kept, the next look finds no server", async (t) => {
   const s = setup(t);
   await s.add();
   await s.create();
   await s.tick();
   await s.request("delete");
-  s.fake.servers[0].status = "running";
+  await s.tick();
+  assert.equal(s.order().state, "off");
   s.fake.servers = [];
   const call = s.fake.call.bind(s.fake);
-  s.hosting.call = async (path, body, method) => {
+  s.fake.call = async (path, body, method) => {
     if (method === "DELETE" && path.includes("*.")) await s.request("restore");
     return call(path, body, method);
   };
   await s.tick();
   assert.equal(s.fake.dns.size, 0);
-  assert.equal(
-    JSON.parse(s.db().prepare("select record from orders").get().record).restoreRequested,
-    true,
-  );
+  assert.equal(s.order().state, "restoring");
+  await s.tick();
+  assert.equal(s.order().state, "gone");
+  assert.deepEqual(s.codes(), ["server.deleting", "server.missing"]);
+});
+test("a deletion that is asked for while the names go is kept", async (t) => {
+  const s = setup(t);
+  await s.add();
+  await s.create();
+  await s.tick();
+  s.save({ state: "failed" });
+  s.fake.servers = [];
+  const call = s.fake.call.bind(s.fake);
+  s.fake.call = async (path, body, method) => {
+    if (method === "DELETE" && path.includes("*.")) await s.request("delete");
+    return call(path, body, method);
+  };
+  await s.watch();
+  assert.equal(s.fake.dns.size, 0);
+  assert.equal(s.order().state, "stopping");
+  assert.deepEqual(s.codes(), ["server.deleting"]);
+});
+test("a server that is gone can be deleted, restore changes nothing before", async (t) => {
+  const s = setup(t);
+  await s.add();
+  await s.create();
+  await s.tick();
+  s.save({ state: "failed" });
+  s.fake.servers = [];
+  await s.watch();
+  assert.equal((await s.request("restore")).state, "gone");
+  assert.equal((await s.create()).state, "gone");
+  const { state, removeAt } = await s.request("delete");
+  assert.deepEqual([state, removeAt], ["off", 1000 + 7 * 86400000]);
+  s.advance(7 * 86400000 - 1);
+  await s.tick();
+  assert.equal((await s.request("status")).state, "off");
+  s.advance(1);
+  await s.tick();
+  assert.equal((await s.request("status")).state, "deleted");
+  assert.deepEqual(s.codes(), ["server.missing", "server.deleting", "server.removing"]);
+});
+for (const elsewhere of ["", "*."])
+  test(`a name that points elsewhere stays, the other goes (${elsewhere || "own"})`, async (t) => {
+    const s = setup(t);
+    await s.add();
+    await s.create();
+    await s.tick();
+    const { host } = s.profiles[0];
+    const kept = elsewhere + host;
+    const lost = (elsewhere ? "" : "*.") + host;
+    s.fake.dns.set(kept, "127.0.0.2");
+    s.save({ state: "failed" });
+    s.fake.servers = [];
+    // An error of the provider at either name leaves the order as it is.
+    const call = s.fake.call.bind(s.fake);
+    for (const name of [kept, lost]) {
+      s.fake.call = async (path, ...rest) => {
+        if (path.endsWith("/" + name.split(".setup")[0] + "/A")) throw Error();
+        return call(path, ...rest);
+      };
+      await s.watch();
+      assert.equal(s.order().state, "failed");
+      assert.deepEqual(s.codes(), []);
+    }
+    s.fake.call = call;
+    await s.watch();
+    assert.deepEqual([...s.fake.dns], [[kept, "127.0.0.2"]]);
+    assert.equal(s.order().state, "gone");
+  });
+for (const [made, state] of [
+  [1, "installing"],
+  [2, "active"],
+])
+  test(`names that were made again go with the server that has them (${made} of 2)`, async (t) => {
+    const s = setup(t);
+    await s.add();
+    await s.create();
+    const { servers } = s.fake;
+    s.fake.servers = [];
+    // Cut off between the names and the new state.
+    s.db().exec("CREATE TRIGGER cut BEFORE INSERT ON alerts BEGIN SELECT RAISE(ABORT,'cut'); END");
+    await s.tick();
+    assert.equal(s.order().state, "installing");
+    s.db().exec("DROP TRIGGER cut");
+    s.options.execute = unanswered(s, "status");
+    s.restart();
+    s.fake.servers = servers;
+    const call = s.fake.call.bind(s.fake);
+    s.fake.call = async (path, body, method) => {
+      if (body && s.fake.dns.size === made) throw Error();
+      return call(path, body, method);
+    };
+    await s.tick();
+    assert.equal(s.order().state, state);
+    assert.equal(s.fake.dns.size, made);
+    s.fake.servers = [];
+    for (let n = 0; n < 3; n++) await s.watch();
+    await s.tick();
+    assert.equal(s.order().state, "gone");
+    assert.equal(s.fake.dns.size, 0);
+  });
+for (const state of [
+  "provisioning",
+  "active",
+  "failed",
+  "stopping",
+  "off",
+  "restoring",
+  "removing",
+])
+  test("the names are looked at whatever an older record says in the state " + state, async (t) => {
+    const s = setup(t);
+    await s.add();
+    await s.create();
+    await s.tick();
+    s.options.execute = unanswered(s, "status");
+    s.restart();
+    s.save({ state, beforeStop: "active", removeAt: 8 * 86400000, namesUntil: 1000 });
+    s.fake.servers = [];
+    await s.tick();
+    for (let n = 0; n < 3; n++) await s.watch();
+    assert.equal(s.fake.dns.size, 0);
+  });
+const more = { meta: { pagination: { next_page: 2 } } };
+const sets = [
+  null,
+  {},
+  { rrset: null },
+  { rrset: {} },
+  { rrset: { records: [] } },
+  { rrset: { records: [{}] } },
+];
+for (const [what, at, ...answers] of [
+  [
+    "the number",
+    /^\/servers\/\d+$/,
+    null,
+    {},
+    { server: null },
+    { server: {} },
+    { server: { id: 1 } },
+  ],
+  ["the label", /^\/servers\?label/, {}, { servers: [], ...more }],
+  ["the zone", /\/actions\?/, {}, { actions: [], ...more }, { actions: [{ id: 17 }] }],
+  ["the own name", /\/rrsets\/\w/, ...sets],
+  ["the other name", /\/rrsets\/\*/, ...sets],
+])
+  for (const [state, last] of [
+    ["failed", "gone"],
+    ["removing", "deleted"],
+  ])
+    test(`an incomplete answer about ${what} changes nothing in the state ${state}`, async (t) => {
+      const s = setup(t);
+      await s.add();
+      await s.create();
+      await s.tick();
+      let backups = 1;
+      s.options.storage = { remove: async () => backups-- };
+      s.restart();
+      s.save({ state, removeAt: 1000, backup: {} });
+      s.fake.servers = [];
+      const look = state === "failed" ? s.watch : s.tick;
+      const before = s.order();
+      const call = s.fake.call.bind(s.fake);
+      for (const answer of answers) {
+        s.fake.call = async (path, ...rest) => (at.test(path) ? answer : call(path, ...rest));
+        await look();
+        assert.deepEqual(s.order(), before);
+        assert.deepEqual(s.codes(), []);
+        assert.ok(s.fake.dns.has("*." + s.profiles[0].host));
+        assert.equal(backups, 1);
+      }
+      s.fake.call = call;
+      await look();
+      assert.equal(s.order().state, last);
+      assert.equal(s.fake.dns.size, 0);
+      assert.equal(backups, state === "failed" ? 1 : 0);
+    });
+for (const shared of ["", "*."])
+  test(`a name that has another address besides stays whole (${shared || "own"})`, async (t) => {
+    const s = setup(t);
+    await s.add();
+    await s.create();
+    await s.tick();
+    const name = shared + s.profiles[0].host;
+    const both = ["127.0.0.1", "127.0.0.2"];
+    s.fake.dns.set(name, both);
+    const { servers } = s.fake;
+    servers[0].status = "off";
+    s.save({ state: "removing", removeAt: 1000 });
+    await s.tick();
+    s.advance(60000);
+    await s.tick();
+    assert.equal(s.fake.servers.length, 1);
+    s.save({ state: "failed" });
+    s.fake.servers = [];
+    await s.watch();
+    assert.equal(s.order().state, "failed");
+    assert.deepEqual(s.codes(), []);
+    assert.equal(s.fake.dns.get(name), both);
+    s.fake.dns.set(name, "127.0.0.1");
+    await s.watch();
+    assert.equal(s.order().state, "gone");
+    assert.equal(s.fake.dns.size, 0);
+  });
+test("a name is made only where there is none, and kept only with one address", async () => {
+  const ip = "127.0.0.1";
+  const order = { generation: "a".repeat(32), zone: desired.zone, ip };
+  const records = (...values) => ({ rrset: { records: values.map((value) => ({ value })) } });
+  const made = [];
+  let answer;
+  const h = new Hetzner(config, async (path, body) => {
+    if (body) made.push(body.name);
+    return body ? { action: { status: "success" } } : answer;
+  });
+  for (answer of [
+    null,
+    {},
+    { rrset: null },
+    { rrset: {} },
+    records(),
+    records(ip, ip),
+    records("127.0.0.2"),
+  ])
+    await assert.rejects(h.dns(order, true));
+  answer = records(ip);
+  await h.dns(order, true);
+  assert.deepEqual(made, []);
+  answer = undefined;
+  await h.dns(order, true);
+  assert.equal(made.length, 2);
+});
+test("a name that is still being made is waited for", async (t) => {
+  const s = setup(t);
+  await s.add();
+  await s.create();
+  const call = s.fake.call.bind(s.fake);
+  let finish;
+  s.fake.call = async (path, body, method) => {
+    if (!path.endsWith("/rrsets")) return call(path, body, method);
+    s.fake.running = [{ id: 17, status: "running" }];
+    finish = () => call(path, body, method);
+    throw Error();
+  };
+  await s.tick();
+  s.fake.servers = [];
+  await s.tick();
+  assert.equal(s.order().state, "installing");
+  assert.deepEqual(s.codes(), []);
+  await finish();
+  s.fake.running = [];
+  assert.equal(s.fake.dns.size, 1);
+  await s.tick();
+  assert.equal(s.order().state, "gone");
+  assert.equal(s.fake.dns.size, 0);
+});
+// The server stops answering one operation.
+function unanswered({ options: { execute } }, op) {
+  return async (order, body) => {
+    if (body.op === op) throw Error();
+    return execute(order, body);
+  };
+}
+test("an enrolment that is under way each minute does not hide that the server is gone", async (t) => {
+  const s = setup(t);
+  await s.add();
+  await s.create();
+  await s.tick();
+  s.options.execute = unanswered(s, "status");
+  s.restart();
+  s.fake.servers = [];
+  const call = s.fake.call.bind(s.fake);
+  for (let n = 0; n < 4; n++) {
+    s.advance(60000);
+    const gate = Promise.withResolvers();
+    let held = false;
+    s.fake.call = async (path, ...rest) => {
+      if (path.startsWith("/servers?") && !held) {
+        held = true;
+        await gate.promise;
+      }
+      return call(path, ...rest);
+    };
+    // Both timers fire at once. The enrolment is still looking when the reading has failed.
+    const watch = s.watch();
+    const tick = s.tick();
+    await watch;
+    gate.resolve();
+    await tick;
+    assert.equal(s.order().state, n < 2 ? "active" : "gone");
+  }
+  assert.equal(s.fake.dns.size, 0);
+  assert.deepEqual(s.codes(), ["health.unavailable", "server.missing"]);
+});
+for (const at of ["find", "enrollment", "admin_link"])
+  test("an enrolment that ends later leaves the server gone: " + at, async (t) => {
+    const s = setup(t);
+    await s.add();
+    await s.create();
+    await s.tick();
+    s.enroll();
+    const gate = Promise.withResolvers();
+    const execute = unanswered(s, "status");
+    s.options.execute = async (order, body) => {
+      const answer = await execute(order, body);
+      if (body.op !== at) return answer;
+      await gate.promise;
+      if (at === "admin_link") throw Error();
+      return answer;
+    };
+    s.restart();
+    for (let n = 0; n < 2; n++) await s.watch();
+    const call = s.fake.call.bind(s.fake);
+    let held = at !== "find";
+    s.fake.call = async (path, ...rest) => {
+      const answer = await call(path, ...rest);
+      if (!held) {
+        held = true;
+        await gate.promise;
+      }
+      return answer;
+    };
+    s.advance(60000);
+    const tick = s.tick();
+    await setImmediate();
+    s.fake.servers = [];
+    await s.watch();
+    assert.equal(s.order().state, "gone");
+    const before = s.order();
+    gate.resolve();
+    await tick;
+    s.restart();
+    assert.deepEqual(s.order(), before);
+    assert.deepEqual(s.codes(), ["health.unavailable", "server.missing"]);
+  });
+test("an owner command that is still running keeps the order as it is", async (t) => {
+  const s = setup(t);
+  await s.add();
+  await s.create();
+  await s.tick();
+  s.options.execute = unanswered(s, "status");
+  s.restart();
+  for (let n = 0; n < 2; n++) await s.watch();
+  s.fake.servers = [];
+  const call = s.fake.call.bind(s.fake);
+  const gate = Promise.withResolvers();
+  let held = false;
+  let answer;
+  s.fake.call = async (path, ...rest) => {
+    if (path.startsWith("/servers?") && held) await gate.promise;
+    if (path.startsWith("/zones/") && !held) {
+      held = true;
+      answer = s.request("restart");
+    }
+    return call(path, ...rest);
+  };
+  await s.watch();
+  assert.equal(s.order().state, "active");
+  gate.resolve();
+  assert.equal((await answer).reason, "unavailable");
+  await s.watch();
+  assert.equal(s.order().state, "gone");
 });
 test("a company that has left active and failed alone asks the provider for nothing", async (t) => {
   const s = setup(t);
@@ -378,7 +765,7 @@ test("the first DNS and firewall action must finish before the VM uses the route
     calls.push(path);
     if (path.includes("/actions/17")) return { action: { status: "success" } };
     if (path.includes("/rrsets"))
-      return body ? { action: { status: "running", id: 17 } } : { rrset: null };
+      return body ? { action: { status: "running", id: 17 } } : undefined;
     if (path.startsWith("/firewalls?")) return { firewalls: [] };
     if (path === "/firewalls")
       return {
