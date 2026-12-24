@@ -19,17 +19,12 @@ sudo install -d /var/lib/1ma-names /opt/company/service/team "$disk" /srv/compan
 sudo touch /var/lib/1ma-names/lock
 sudo cp cloud/team/*.py cloud/team/refused.json /opt/company/service/team/
 
-# What reads documents. On a server pandoc and calamine come with the bundle.
+# What reads documents. On a server papers has put its part into the bundle.
 sudo apt-get install -y -qq --no-install-recommends catdoc poppler-utils fonts-dejavu-core >/dev/null
 dpkg-query -W catdoc poppler-utils
 python3 -m venv "$RUNNER_TEMP/papers"
 "$RUNNER_TEMP/papers/bin/pip" install -q --require-hashes --only-binary :all: -r cloud/team/test/requirements.txt
-curl -fsSL -o "$RUNNER_TEMP/pandoc.tar.gz" \
-  https://github.com/jgm/pandoc/releases/download/3.15/pandoc-3.15-linux-amd64.tar.gz
-echo "b1b952cf00581713d9141f571b1855bc40fc766061ea97e51bba6f48efa0ddac  $RUNNER_TEMP/pandoc.tar.gz" | sha256sum -c -
-sudo install -d /opt/company/service/reader
-sudo tar -xzf "$RUNNER_TEMP/pandoc.tar.gz" -C /opt/company/service/reader --strip-components=2 --no-same-owner pandoc-3.15/bin/pandoc
-sudo cp -r "$RUNNER_TEMP"/papers/lib/python3*/site-packages/python_calamine /opt/company/service/reader/
+sudo cloud/team/papers /opt/company/service/reader
 du -sh /opt/company/service/reader/*
 "$RUNNER_TEMP/papers/bin/python" cloud/team/test/company.py "$RUNNER_TEMP/made-up"
 "$RUNNER_TEMP/papers/bin/python" cloud/team/test/word_numbers.py /opt/company/service/reader

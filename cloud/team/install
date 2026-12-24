@@ -1,0 +1,25 @@
+#!/bin/bash
+# Run as root after cloud/people/install, which makes the disk, the names and who may read them.
+set -euo pipefail
+cd "$(dirname "$0")"
+umask 022
+export DEBIAN_FRONTEND=noninteractive
+apt-get -o DPkg::Lock::Timeout=600 install -y --no-install-recommends catdoc poppler-utils </dev/null
+useradd --system --user-group --no-create-home --shell /usr/sbin/nologin 1ma-read
+homes=/var/lib/1ma-homes
+company=$homes/company
+# On the disk of the homes, up to a quarter of it. A home is named by eight characters, so none has this name.
+install -d -m 750 -o 1ma-team -g 1ma-people "$company" "$company"/{files,text}
+size=$(($(stat -f -c %a "$homes") * $(stat -f -c %S "$homes") / 1024 / 4))
+count=$(($(stat -f -c %d "$homes") / 4))
+xfs_quota -x -c "project -s -p $company 1" \
+  -c "limit -p bhard=${size}k ihard=$((count > 1000000 ? 1000000 : count)) 1" "$homes" >/dev/null
+install -d /srv/company
+echo "$company /srv/company none bind,noexec,nosuid,nodev 0 0" >>/etc/fstab
+mount /srv/company
+# There before the service first runs, and kept over its restarts.
+echo 'd /run/1ma-team 0750 1ma-team 1ma-people -' >/etc/tmpfiles.d/1ma-team.conf
+systemd-tmpfiles --create /etc/tmpfiles.d/1ma-team.conf
+install -m 644 *.socket *.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now 1ma-read.socket 1ma-team.service
