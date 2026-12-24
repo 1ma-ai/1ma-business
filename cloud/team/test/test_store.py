@@ -125,6 +125,53 @@ class Base(unittest.TestCase):
         # A folder whose last document left may still have its own here, empty.
         self.assertLessEqual({str(p.relative_to(store.text)) for p in there - places}, {k for k, v in on_disk(store).items() if v is None})
 
+    def now(self):
+        time.sleep(0.002)
+        return module.moment(module.datetime.now(module.timezone.utc))
+
+    def dies(self, step, work):
+        """Runs `work` in a child that stops at `step`, counted from `arm()`. True when it died, False when it got through."""
+        child = os.fork()
+        if not child:
+            code = 1
+            try:
+                left, armed = [step], []
+
+                def count():
+                    if armed:
+                        left[0] -= 1
+                        if not left[0]:
+                            os._exit(9)
+
+                def counted(real):
+                    def call(*args, **more):
+                        count()
+                        return real(*args, **more)
+                    return call
+
+                class Counting(sqlite3.Connection):
+                    def execute(self, sql, *args):
+                        if sql == "COMMIT" or WRITES.search(sql) and not self.in_transaction:
+                            count()
+                        return super().execute(sql, *args)
+
+                    def executemany(self, *args):
+                        if not self.in_transaction:
+                            count()
+                        return super().executemany(*args)
+
+                for name in STEPS:
+                    setattr(os, name, counted(getattr(os, name)))
+                connect = sqlite3.connect
+                module.sqlite3.connect = lambda *a, **m: connect(*a, factory=Counting, **m)
+                work(lambda: armed.append(1))
+                code = 0
+            finally:
+                os._exit(code)
+        code = os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
+        self.assertIn(code, (0, 9))
+        return code == 9
+
 
 class Saves(Base):
     def test_a_colleague_sees_who_saved_it(self):
@@ -544,10 +591,6 @@ class Undo(Base):
     """What one person changed since a moment, and nothing of anybody else."""
 
     OTHER = ANNA._replace(op="op-anna-2", chat="thr_b")
-
-    def now(self):
-        time.sleep(0.002)
-        return module.moment(module.datetime.now(module.timezone.utc))
 
     def undo(self, store, since=None, number=None):
         """As the command does it. One that never ends fails here."""
@@ -1320,49 +1363,6 @@ class Kill(Base):
 
     def untrash(self, store, name):
         return store.untrash(ANNA, next(row["item"] for row in store.trash()["items"] if row["name"] == name))
-
-    def dies(self, step, work):
-        """Runs `work` in a child that stops at `step`, counted from `arm()`. True when it died, False when it got through."""
-        child = os.fork()
-        if not child:
-            code = 1
-            try:
-                left, armed = [step], []
-
-                def count():
-                    if armed:
-                        left[0] -= 1
-                        if not left[0]:
-                            os._exit(9)
-
-                def counted(real):
-                    def call(*args, **more):
-                        count()
-                        return real(*args, **more)
-                    return call
-
-                class Counting(sqlite3.Connection):
-                    def execute(self, sql, *args):
-                        if sql == "COMMIT" or WRITES.search(sql) and not self.in_transaction:
-                            count()
-                        return super().execute(sql, *args)
-
-                    def executemany(self, *args):
-                        if not self.in_transaction:
-                            count()
-                        return super().executemany(*args)
-
-                for name in STEPS:
-                    setattr(os, name, counted(getattr(os, name)))
-                connect = sqlite3.connect
-                module.sqlite3.connect = lambda *a, **m: connect(*a, factory=Counting, **m)
-                work(lambda: armed.append(1))
-                code = 0
-            finally:
-                os._exit(code)
-        code = os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
-        self.assertIn(code, (0, 9))
-        return code == 9
 
     def start(self):
         """One store that every kill gets a copy of, with the hard links between its files and versions."""

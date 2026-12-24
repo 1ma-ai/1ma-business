@@ -19,7 +19,7 @@ import sys
 import threading
 import unicodedata
 from collections import namedtuple
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -39,7 +39,8 @@ CREATE INDEX IF NOT EXISTS item_parent ON item (parent);
 CREATE INDEX IF NOT EXISTS item_trashed ON item (trashed, id) WHERE trashed IS NOT NULL;
 CREATE TABLE IF NOT EXISTS version (
   item TEXT NOT NULL, number INTEGER NOT NULL, sha256 TEXT NOT NULL, size INTEGER NOT NULL,
-  time TEXT NOT NULL, actor TEXT NOT NULL, PRIMARY KEY (item, number));
+  time TEXT NOT NULL, actor TEXT NOT NULL, cited INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (item, number));
+CREATE TABLE IF NOT EXISTS gone (item TEXT NOT NULL, number INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS rights (unit TEXT PRIMARY KEY, who TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS journal (
   number INTEGER PRIMARY KEY AUTOINCREMENT, time TEXT NOT NULL, op TEXT NOT NULL,
@@ -262,8 +263,8 @@ class Store:
         # every reader. Nothing in it waits for a caller or a network.
         self.turn = threading.RLock()
         self.coming = [0, 0]
-        # Set when a file may wait for its copy.
-        self.news = threading.Event()
+        # Set when a file may wait for its copy, and when something found no room.
+        self.news, self.tight = threading.Event(), threading.Event()
         trees = ((self.files, 0o750), (self.text, 0o750), (self.versions, 0o700), (self.incoming, 0o700))
         # Before anything is changed: what is read, cleaned, written or closed below lies in its own tree.
         for folder, _ in trees:
@@ -272,12 +273,14 @@ class Store:
         for folder, mode in trees:
             folder.mkdir(exist_ok=True)
             folder.chmod(mode)
-        self.db = sqlite3.connect(root / "journal.sqlite", isolation_level=None, check_same_thread=False)
+        self.file = root / "journal.sqlite"
+        self.db = sqlite3.connect(self.file, isolation_level=None, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode = WAL")
         self.db.execute("PRAGMA synchronous = FULL")
         self.db.executescript(SCHEMA)
         self.settle()
+        self.sweep()
         for left in self.incoming.iterdir():
             shutil.rmtree(left)
         # A document that was being read when the service ended, twice, is not tried a third time.
@@ -463,6 +466,7 @@ class Store:
                 left.f_bavail * left.f_frsize - self.coming[0] - size < self.spare_bytes * share
                 or left.f_favail - self.coming[1] - files < self.spare_files * share
             ):
+                self.tight.set()
                 raise Refused("full")
             self.coming = [self.coming[0] + size, self.coming[1] + files]
         try:
@@ -520,7 +524,7 @@ class Store:
         old = (path, item["version"], item["parent"]) if item["version"] else (None, None, None)
         change.add("UPDATE item SET version = ? WHERE id = ?", number, key)
         change.add(
-            "INSERT INTO version VALUES (?, ?, ?, ?, ?, ?)", key, number, sha256, size, change.time, change.actor
+            "INSERT INTO version VALUES (?, ?, ?, ?, ?, ?, 0)", key, number, sha256, size, change.time, change.actor
         )
         change.journal(action, key, item["unit"], old, (path, number))
         words = self.queue(change, key, number, item["unit"], parts[-1], sha256, change.time)
@@ -811,6 +815,37 @@ class Store:
             if self.db.in_transaction:
                 self.db.execute("ROLLBACK")
             raise
+
+    @contextmanager
+    def alone(self):
+        """The database for the clean-up, after any change that was cut off."""
+        with self.turn:
+            self.settle()
+            with self.together():
+                yield self.db
+
+    @contextmanager
+    def beside(self):
+        """The database as it is now, for a long look that keeps nobody waiting."""
+        with closing(sqlite3.connect(self.file)) as db:
+            yield db
+
+    def sweep(self):
+        """Unlinks the versions whose rows the clean-up took out. After a cut the next start does it."""
+        with self.turn:
+            files = [self.versions / row["item"] / str(row["number"]) for row in self.db.execute("SELECT * FROM gone")]
+        if not files:
+            return
+        for file in files:
+            file.unlink(missing_ok=True)
+        for folder in {file.parent for file in files if file.parent.exists()}:
+            if any(folder.iterdir()):
+                sync(folder)
+            else:
+                folder.rmdir()
+        sync(self.versions)
+        with self.turn:
+            self.db.execute("DELETE FROM gone")
 
     def finish(self, plan):
         with self.together():
