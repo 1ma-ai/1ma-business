@@ -210,6 +210,9 @@ export async function fixtures() {
     openTeam,
     async stop() {
       model.close();
+      // Also those that nobody has opened: a run can end before.
+      const sent = JSON.stringify(telegram.sent());
+      for (const [link] of sent.matchAll(/(?<=\/join#)[a-f0-9]{64}/g)) keep(link);
       await telegram.stop();
     },
     async create(controller) {

@@ -43,7 +43,8 @@ async function until(check) {
 export async function exerciseBackup(controller, fake, request, { telegram, enroll, openTeam }) {
   assert.equal(process.env.GITHUB_ACTIONS, "true");
   const host = controller.get("lipa").generation + ".setup.example";
-  const successor = { id: 5008, is_bot: false, first_name: "Successor", language_code: "en" };
+  // Of the same name as the person before.
+  const successor = { id: 5008, is_bot: false, first_name: "Owner", language_code: "en" };
   const number = "+10000000002";
   const change = () =>
     controller.request({ op: "change_responsible", company: "lipa", phone: number });
@@ -64,7 +65,7 @@ export async function exerciseBackup(controller, fake, request, { telegram, enro
     assert.deepEqual(people.map(({ name, admin }) => [name, admin]).toSorted(), [
       ["Employee", false],
       ["Owner", false],
-      ["Successor", true],
+      ["Owner", true],
     ]);
     return people.find(({ admin }) => admin).slug;
   };
