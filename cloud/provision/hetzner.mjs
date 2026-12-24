@@ -39,8 +39,9 @@ export class Hetzner {
           redirect: "error",
           signal: AbortSignal.timeout(20000),
         });
-        if (response.status === 404 && method === "GET" && /^\/servers\/\d+$/.test(path))
-          return { server: null };
+        // Only a 404 says that a server or a name is not there: no body can be undefined.
+        if (response.status === 404 && method === "GET" && /^\/(servers\/\d+$|zones\/)/.test(path))
+          return undefined;
         if (
           method === "POST" &&
           path === "/servers" &&
@@ -49,8 +50,6 @@ export class Hetzner {
           response.status < 500
         )
           throw new PurchaseRefused();
-        if (response.status === 404 && method === "GET" && path.startsWith("/zones/"))
-          return { rrset: null };
         if (!response.ok) throw Error("Hosting request failed");
         return response.json();
       });
@@ -64,14 +63,30 @@ export class Hetzner {
     }
     throw Error("Provider action timed out");
   }
+  // Only a whole list says that something is not there.
+  async list(path, field) {
+    const { [field]: items, meta } = await this.call(path);
+    if (!Array.isArray(items) || meta?.pagination?.next_page) throw Error("Incomplete answer");
+    return items;
+  }
   async dns({ generation, zone, ip }, create) {
     const base = "/zones/" + zone + "/rrsets";
+    // A name that is still being made is not there yet.
+    if (
+      !create &&
+      (await this.list("/zones/" + zone + "/actions?status=running", "actions")).length
+    )
+      throw Error("Zone is changing");
     for (const name of [generation, "*." + generation]) {
       const path = base + "/" + name + "/A";
-      const { rrset } = await this.call(path);
-      if (rrset && (rrset.records.length !== 1 || rrset.records[0].value !== ip))
-        throw Error("Unexpected DNS target");
-      if (!!rrset === create) continue;
+      const answer = await this.call(path);
+      const targets =
+        answer === undefined ? [] : answer.rrset.records.map((record) => record.value);
+      if (answer && !(targets.length && targets.every(isIPv4))) throw Error("Incomplete answer");
+      const ours = targets.length === 1 && targets[0] === ip;
+      if (!ours && (create ? answer : targets.includes(ip))) throw Error("Unexpected DNS target");
+      // Each name is judged by itself: one that points elsewhere now is not deleted.
+      if (ours === create) continue;
       const { action } = create
         ? await this.call(base, { name, type: "A", ttl, records: [{ value: ip }] })
         : await this.call(path, undefined, "DELETE");
@@ -89,21 +104,22 @@ export class Hetzner {
     return quote;
   }
   async find({ generation }) {
-    const { servers } = await this.call("/servers?label_selector=generation%3D" + generation);
+    const servers = await this.list(
+      "/servers?label_selector=generation%3D" + generation,
+      "servers",
+    );
     if (servers.length === 0) return null;
     if (servers.length !== 1 || servers[0].labels.generation !== generation) throw Error();
     return identity(servers[0]);
   }
   async inventory() {
-    const { servers, meta } = await this.call("/servers?per_page=50");
-    if (meta?.pagination?.next_page) throw Error("Inventory incomplete");
-    return new Set(servers.map((s) => s.id));
+    return new Set((await this.list("/servers?per_page=50", "servers")).map((s) => s.id));
   }
   async power({ vm }, on) {
     await this.call("/servers/" + vm + "/actions/" + (on ? "poweron" : "poweroff"), {});
   }
   async exists({ vm }) {
-    return !!(await this.call("/servers/" + vm)).server;
+    return (await this.call("/servers/" + vm)) !== undefined;
   }
   async remove({ vm }) {
     await this.call("/servers/" + vm, undefined, "DELETE");
