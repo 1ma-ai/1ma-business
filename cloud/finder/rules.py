@@ -806,7 +806,7 @@ def _is_complete(phone):
     form, number = tuple(map(len, groups)), "".join(groups)
     if phone[0] == "+":
         return sum(form) >= (_length(number) or 12)
-    return sum(form) > 6 and form in WHOLE
+    return sum(form) > (9 if number[0] == "0" else 6) and form in WHOLE
 
 
 def _is_empty(flat, word, end):
