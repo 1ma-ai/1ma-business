@@ -242,7 +242,7 @@ ENOUGH = {  # what a value must hold to be what the name says; the rest of a cel
     "IBAN": rule(r"[A-Z]{2}\d\d.{8}"),
     None: rule(r"\d(?:\D?\d){6}"),
 }
-PAIR = rule(rf"""(?<![\w"])(?:"(?P<quoted>[^"]{{2,40}})"|(?P<bare>[^\W\d][\w\-.]{{1,39}}))\s*[:=]{GAPS}(?:\n(?!{GAPS}{NAME}){GAPS})?
+PAIR = rule(rf"""(?<![\w"])(?:"(?P<quoted>[^"]{{2,40}})"|(?P<bare>[^\W\d][\w\-.]{{1,39}})){GAPS}(?:\n{GAPS})?[:=]{GAPS}(?:\n(?!{GAPS}{NAME}){GAPS})?
   (?:"(?P<text>[^"]{{1,200}})"|(?P<number>[^\s"',;{{}}\[\]][^\s"',;{{}}\[\]|]{{0,60}}))""")
 NEXT_FIELD = rule(rf"{GAPS}(?P<name>{NAME})")
 NAMES = "PERSON", "ADDRESS"  # any words may be one

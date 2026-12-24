@@ -692,6 +692,17 @@ class Crossed(unittest.TestCase):
                     wrong.append((text, "".join(text[i] for i in sorted(inside))))
         self.none(wrong)
 
+    def test_one_line_end_between_a_name_and_its_sign_and_no_empty_line(self):
+        wrong = []
+        for (name, value), sign, blank, end in product(LABELLED[:2], ":=", ("", " ", "\t"), BREAKS):
+            for quote, many in product(("", '"'), (0, 1, 2, 3)):
+                text = f'{quote}{name}{quote}{blank}{(end + blank) * many}{sign} "{value}"'
+                _, inside = read(text)
+                a = text.index(value)
+                if inside != (set(range(a, a + len(value))) if many < 2 else set()):
+                    wrong.append((text, "".join(text[i] for i in sorted(inside))))
+        self.none(wrong)
+
     def test_a_line_end_anywhere_in_a_value_with_its_name(self):
         wrong = []
         for (name, value), end in product(LABELLED, ("\n", "\r\n", " \n", r"\n")):
