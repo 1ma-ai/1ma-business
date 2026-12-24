@@ -522,7 +522,7 @@ class End(unittest.TestCase):
             raise MemoryError
 
     def test_a_text_that_cannot_be_read_breaks_only_its_own_request(self):
-        for where in ("View", "named", "steps", "a step", "a place of a step", "final", "find", "place"):
+        for where in ("View", "named", "steps", "a step", "a place of a step", "a later place of a step", "final", "find", "place"):
             with self.subTest(where), Running(names=["Лось"], fails_in=where, seconds=0.05) as f:
                 planted = [{"text": "Лось Planted", "label": "phone"}]
                 before, asked, after = (f.connect(r) for r in ([{"text": "Лось 1"}], planted, [{"text": "Лось 2"}]))

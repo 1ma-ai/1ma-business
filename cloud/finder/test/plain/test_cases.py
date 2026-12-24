@@ -2,8 +2,11 @@
 
 ⏎ is a line end and ⇥ a tab, each written as itself and as an escape, ␊ a line end that is one; ~ is a hyphen, tried with every sign for one."""
 
+import random
+import re
 import sys
 import unittest
+from itertools import product
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[2]))
@@ -25,6 +28,26 @@ def marked(text):
     for a, b, *_ in reversed([view.place(a, b, "") for a, b in places]):
         text = f"{text[:a]}‹{text[a:b]}›{text[b:]}"
     return text
+
+
+def read(text):
+    """Every range of every rule as it reads in the text, and which characters are in one. No range holds a tab or the end
+    of a line, or begins or ends with a blank: that holds for every text, so it is looked at here."""
+    view, ranges, inside = View(text), set(), set()
+    for step in rules.steps(view):
+        for a, b, *_ in step():
+            piece = rules.clean(view)[a:b]
+            if not piece or piece != piece.strip() or "\t" in piece or "\n" in piece:
+                raise AssertionError(f"{piece!r} is a range in {text!r}")
+            a, b, *_ = view.place(a, b, "")
+            ranges.add((a, b))
+            inside.update(range(a, b))
+    return ranges, inside
+
+
+def written(text, a=0, b=None):
+    """Where the letters and digits stand from a to b."""
+    return {i for i in range(a, len(text) if b is None else b) if text[i].isalnum()}
 
 
 def spellings(line):
@@ -497,6 +520,155 @@ class Cases(unittest.TestCase):
             Телефоны ‹(25) 586-65-51›⏎‹446111222›
             Дата рождения: ‹12 июля 1993›⏎года
         """)
+
+
+PHONES = """234-56-78|234 56 78|2345678|234 - 56 - 78|29 123 45 67|29 123-45-67|291234567|29 1234567|(029) 123-45-67|029 123 45 67
+    |8 029 123-45-67|8 029 123 45 67|8 (029) 123 45 67|+375 29 123-45-67|+375 (29) 123 45 67|+375291234567|375 29 123 45 67|0212 12-34-56
+    |8 0212 12 34 56|601 234 567|601-234-567|+48 601 234 567|020 7946 0958|+44 20 7946 0958|07700 900123|(212) 555-0143|+1 212 555 0143
+    |8 10 375 29 123 45 67|8 10 48 601 234 567|011 44 20 7946 0958"""
+PHONES = [phone.strip() for phone in PHONES.split("|")]
+BEHIND = {
+    "a sum": " 500 руб.| 150 USD| 45 BYN| 12 500 руб.| - 500 руб.| - 12 500 руб.| (500 руб.)| €20| 20 EUR| 5 руб.|, 500 руб.| 24 шт.",
+    "a currency alone": " руб.| BYN| USD| €| zł",
+    "a count": " 24 часа| (24 часа)| - 24 часа| 3 этаж| 12 мест| 2 человека| (24 hours)| 5 дней| 15 мин.",
+    "hours": " 9:00-18:00| 17:00| (9:00-18:00)| - 17:00| - 17:00 BYN 150| 17:00 150 руб.",
+    "a date": " 12.03.2026| 12-03-2026| - 12.03.2026| 2026| 15 мая",
+    "a name": " Анна| - Анна| (Анна)|, Анна",
+    "words": " часы работы 9:00-18:00| часто занят| days only| места есть| Мин. заказ 500 руб.| этаж 3| дни приёма: пн| min. 2 os.",
+}
+
+LABELLED = [
+    *(("fio", "Лось Демид"), ("address", "ул. Садовая, 12"), ("phone", "29 555 11 22"), ("card", "4111 1111 1111 1112")),
+    *(("passport", "4510 123456"), ("birth_date", "27.04.1990"), ("iban", "GB82 WEST 1234 5698 7654 33"), ("inn", "770708389312")),
+    *(("snils", "112-233-445 96"), ("account_number", "40817810099910004312"), ("personal_number", "3270490A015PB7")),
+    *(("email", "petrov@example.com"),),
+]
+
+
+class Crossed(unittest.TestCase):
+    """Not single lines but every spelling with everything that may stand beside it. A table lists what it may not find."""
+
+    maxDiff = None
+
+    def none(self, wrong):
+        self.assertEqual((len(wrong), wrong[:25]), (0, []))
+
+    def test_what_stands_behind_a_phone_is_no_part_of_it(self):
+        wrong = []
+        for word, phone, (what, ones) in product(("Тел. ", "Phone: "), PHONES, BEHIND.items()):
+            for behind in ones.split("|"):
+                text = f"{word}{phone}{behind}"
+                a, b = len(word), len(word) + len(phone)
+                ranges, inside = read(text)
+                if not any(text[x:y].strip("()") == phone.strip("()") for x, y in ranges) or inside & written(text, b) or written(text, a, b) - inside:
+                    wrong.append((what, text, [text[x:y] for x, y in sorted(ranges)]))
+        self.none(wrong)
+
+    def test_the_place_in_a_list_is_no_part_of_a_phone(self):
+        """In lists of two spellings, whichever comes first. What is glued to the phone or stands before a hyphen may be its code."""
+        wrong = []
+        for sign, (one, two) in product(("{}. ", "{}) ", "{})", "{}\t", "{}.\t", "- ", ""), product(PHONES, PHONES[::3])):
+            for tail, (one, two) in (("", (one, two)), (" Анна", (two, one))):
+                rows = [f"{sign.format(i)}{phone}{tail}" for i, phone in enumerate((one, two), 1)]
+                text = "Телефоны:\n" + "\n".join(rows)
+                _, inside = read(text)
+                phones, at = set(), 0
+                for phone in (one, two):
+                    at = text.index(phone, at)
+                    phones |= written(text, at, at + len(phone))
+                    at += len(phone)
+                if phones - inside or inside & (written(text) - phones):
+                    wrong.append((text, "visible" if phones - inside else "more"))
+        self.none(wrong)
+
+    def test_a_line_end_in_a_phone_hides_what_a_blank_does(self):
+        wrong = []
+        for word, phone, end in product(("Тел. ", "Phone: ", "Телефон "), PHONES, ("\n", "\r\n", " \n", r"\n")):
+            for m in re.finditer(r"(?<=\d)[ )-]+(?=[(]?\d)", phone):
+                for sign in {" ", m.group().rstrip(" ") or " "}:
+                    twin, text = (f"{word}{phone[: m.start()]}{sign}{by}{phone[m.end() :]}, Анна" for by in (" ", end))
+                    count = [sum(text[i].isdigit() for i in read(text)[1]) for text in (twin, text)]
+                    if count[1] < count[0]:
+                        wrong.append((text, *count))
+        self.none(wrong)
+
+    def test_a_blank_a_tab_and_a_line_end_anywhere_in_a_phone(self):
+        """No range begins or ends with one, and none begins with a digit whose plus or bracket is left outside on its line."""
+        wrong = []
+        for word, phone, sign in product(("Тел.:", "Phone: ", ""), (one for one in PHONES if one[0] in "+("), (" ", "\t", "\n", "\r\n", r"\t", r"\n")):
+            for i in range(len(phone) + 1):
+                text = f"{word}{phone[:i]}{sign}{phone[i:]}"
+                for a, b in read(text)[0]:
+                    if a and text[a].isdigit() and text[a - 1] in "+(" and (text[a - 1] == "+" or ")" in text[a:b]):
+                        wrong.append((text, text[a:b]))
+        self.none(wrong)
+
+    def test_the_blanks_between_a_name_and_its_value(self):
+        """None, one or more of them, also a tab, are the same; so is a line end in front of a value between quotes."""
+        wrong = []
+        for (name, value), before, after in product(LABELLED, ("", " ", "  ", "\t"), ("", " ", "  ", "    ", "\t", " \t ")):
+            texts = [f'{{"n": 5, "{name}"{before}:{after}"{value}", "status": "ok"}}', f'{name}{before}={after}"{value}"\nstatus = "ok"']
+            texts += [f'"{name}"{before}:{after}\n{after}"{value}"\n']
+            if before or after:
+                texts += [f'{{"n": 5, "id": 17, "{name}"{before}:{after}{empty}, "id": 1712345678}}' for empty in ("null", '""', "[]", "{}", "false")]
+            if name not in ("fio", "address"):
+                texts += [f"{name}{before}:{after}{value}\nstatus: ok"]
+            for text in texts:
+                _, inside = read(text)
+                a = text.find(value) if value in text else len(text)
+                if inside != set(range(a, min(a + len(value), len(text)))):
+                    wrong.append((text, "".join(text[i] for i in sorted(inside))))
+        self.none(wrong)
+
+    def test_a_line_end_anywhere_in_a_value_with_its_name(self):
+        wrong = []
+        for (name, value), end in product(LABELLED, ("\n", "\r\n", " \n", r"\n")):
+            for i in range(1, len(value)):
+                text = f'{{"n":17,"{name}":"{value[:i]}{end}{value[i:]}","status":"ok"}}'
+                a = text.index(value[:i] + end)
+                b = a + len(value) + len(end)
+                all_of_it = written(text, a, b) - ({b - len(value) + i - 1} if end[0] == "\\" else set())
+                _, inside = read(text)
+                if all_of_it - inside or inside - set(range(a, b)):
+                    wrong.append((text, "".join(text[i] for i in sorted(all_of_it - inside))))
+        self.none(wrong)
+
+    def test_a_listed_word_in_any_cell_of_a_table(self):
+        """It may make the row a heading, a row or both: the names and phones of every row stay found."""
+        wrong = []
+        heads, people = ("ФИО", "Телефон", "Комментарий", "Город"), ("Лось Демид", "Рысь Ада", "Сыч Лукьян")
+        for sign, columns, listed in product(";\t|", (heads, heads[::2], heads[::3], heads[::-1]), ("ФИО", "Телефон", "Оплата", "Адрес", "Карта", "Паспорт")):
+            free = [i for i, head in enumerate(columns) if head in heads[2:]]
+            for at, where in product(free, range(3)):
+                rows = []
+                for i, name in enumerate(people):
+                    row = [{"ФИО": name, "Телефон": f"29555112{i}", "Комментарий": "обычный текст", "Город": "Минск"}[head] for head in columns]
+                    if i == where:
+                        row[at] = listed
+                    rows.append(sign.join(row))
+                text = "\n".join([sign.join(columns), *rows])
+                _, inside = read(text)
+                values = [text.index(value) for value in (*people, "295551120", "295551121", "295551122") if value in text]
+                if any(not written(text, a, a + 9) <= inside for a in values):
+                    wrong.append(text)
+        self.none(wrong)
+
+    def test_a_long_row_of_phones(self):
+        """However many there are, all of them are found."""
+        for phone, many in product(("234 56 78", "29 123 45 67", "2345678", "601 234 567", "8 029 123-45-67"), (14, 15, 16, 20, 29, 30, 31, 59, 60, 61, 300)):
+            text = "Телефоны: " + " ".join([phone] * many)
+            self.assertEqual(len(read(text)[0]), many, (phone, many))
+
+    def test_texts_put_together_at_random(self):
+        """Nothing raises, and no range is one that `read` refuses."""
+        rng = random.Random(24)
+        words = ["Тел. ", "Phone: ", "Паспорт", "ФИО", '"card":', "IBAN ", "Сумма", "Дата рождения ", "phone=", "Анна", "Телефон", "Адрес", "null", "17:00", " - 17:00 BYN ", "руб.", "BYN", "24 часа"]
+        signs = [" ", " ", "\n", "\t", "; ", ";", " - ", "-", "+", "(", ") ", ", ", '"', ":", "1. ", "2) ", "|", "  ", ".", "\r\n", r"\n", r"\t"]
+        values = [*PHONES, *(value for _, value in LABELLED), "150", "12 500", "8 10", "00", "5", "31", "2026"]
+        for _ in range(4000):
+            text = "".join(rng.choice(rng.choice((words, signs, signs, values))) for _ in range(rng.randint(2, 14)))
+            with self.subTest(text=ascii(text)):
+                read(text)
 
 
 if __name__ == "__main__":
