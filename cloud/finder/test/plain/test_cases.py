@@ -513,6 +513,7 @@ class Cases(unittest.TestCase):
             Паспорт⏎‹4510 123456› Анна⏎‹4511 234567› Олег⏎
             Личный номер⏎‹3010185A001PB5›⏎‹4010185A001PB5›⏎
             Телефоны:⏎1⇥‹446111222›⏎2⇥‹447222333›
+            Phones:⏎‹500 216 758› 150 руб.⏎‹370 263 - 147 - 63› Анна⏎
         """)
 
     def test_a_list_ends_with_a_line_that_is_no_number_of_its_kind(self):
@@ -662,6 +663,19 @@ class Crossed(unittest.TestCase):
                 text = f"{word}{number} - 24 {behind}"
                 if len(written(text) & read(text)[1]) != hidden:
                     wrong.append(text)
+        self.none(wrong)
+
+    def test_a_line_that_holds_only_a_phone_below_a_phone(self):
+        alone = "508-890-917", "508 890 917", "508890917", "495 123 45 67", "(495) 123-45-67", "234-56-78", "287033", "508-890-000", "508-890-917.", "2) 508-890-917"
+        others = "150 000 шт.", "508 890 917 кг", "508 890 917 руб.", "4111 1111 1111 1112", "2026", "12.03.2026"  # more than a number, or no phone
+        wrong = []
+        for word, first, end, more in product(("Phones: ", "Тел. ", "Телефоны:\n"), ("8 950 347 00 42", "+375 29 123 45 67", "123-45-67"), ("\n", "\r\n", r"\n"), (False, True)):
+            for below in alone + others:
+                text = f"{word}{first}{end}{below}" + f"{end}8 950 347 00 44" * more
+                at = len(word) + len(first) + len(end)
+                here, inside = written(text, at + 2 * below.startswith("2) "), at + len(below)), read(text)[1]
+                if here - inside if below in alone else here & inside:
+                    wrong.append((text, below in alone))
         self.none(wrong)
 
     def test_a_blank_a_tab_and_a_line_end_anywhere_in_a_phone(self):
