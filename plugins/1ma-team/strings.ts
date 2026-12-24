@@ -52,6 +52,13 @@ const SKIPPED: Record<string, string> = {
   missing: "not open to this person, or gone",
 };
 
+/** A command as a shell reads it. Every command that an answer prints is built here. */
+export const command = (...words: (string | number)[]) =>
+  ["1ma", "files", ...words]
+    .map(String)
+    .map((word) => (/^[\w./:+-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`))
+    .join(" ");
+
 export const agent = {
   instruction:
     "Company folder: /company, everyone in the company sees it. Read files there directly. " +
@@ -95,27 +102,27 @@ export const agent = {
   noUndo: "This person has no undo with this number.",
   left: (left: number) => `The undo is not finished: ${left} files and folders are left.`,
   /** `left` is not known when an answer was lost. */
-  unfinished: (why: string, left: number | undefined, command: string) =>
+  unfinished: (why: string, left: number | undefined, again: string) =>
     `${why}\n` +
     (left === undefined ? "A part of the undo may be done." : agent.left(left)) +
-    ` Run the same command again: ${command}`,
+    ` Run the same command again: ${again}`,
   /** The answer of an undo, or, with a `page`, what `--skipped` shows of it. */
   undone: ({ run, finished, left, undone, skipped }: Undone, page?: number) => {
-    const later = `To undo what was changed after this undo ended: 1ma files undo --since ${finished}`;
+    const later = `To undo what was changed after this undo ended: ${command("undo", "--since", String(finished))}`;
     if (!page && undone + skipped.length === 0) return `Nothing was changed since then.\n${later}`;
     const end = (page ?? 1) * CLI_ROWS_MAX;
     return [
       ...(left ? [agent.left(left)] : []),
       `Files and folders that are as they were: ${undone}`,
       `Not taken back: ${skipped.length}`,
-      `To take this undo back: 1ma files undo --run ${run}`,
+      `To take this undo back: ${command("undo", "--run", run)}`,
       ...(page ? [] : [later]),
       ...skipped
         .slice(end - CLI_ROWS_MAX, end)
         .map(({ path, code }) => `/company/${path}: ${SKIPPED[code] ?? refusal(code)}`),
       ...(skipped.length > end
         ? [
-            `${skipped.length - end} more are not shown: 1ma files undo --skipped ${run} --page ${(page ?? 1) + 1}`,
+            `${skipped.length - end} more are not shown: ${command("undo", "--skipped", run, "--page", (page ?? 1) + 1)}`,
           ]
         : []),
     ].join("\n");
@@ -124,7 +131,7 @@ export const agent = {
   noCopy: (name: string) => `There is no file ${name} here.`,
   missing: (path: string) => `There is no /company/${path}.`,
   getFirst: (path: string) =>
-    `/company/${path} exists already. To replace it, get it first: 1ma files get "${path}"`,
+    `/company/${path} exists already. To replace it, get it first: ${command("get", path)}`,
   stale: (path: string) =>
     `/company/${path} was changed or deleted since that version. Nothing was saved. Get it again and repeat your change.`,
 };

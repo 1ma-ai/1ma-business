@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import { tmpdir } from "node:os";
@@ -208,7 +209,7 @@ describe("the agents' command", () => {
     writeFileSync(path.join(folder, "plan.md"), "new");
     answer = () => ({ status: 409, json: { code: "exists", version: "4" } });
     expect(said(await run("put", "plan.md", "plan.md"))).toContain(
-      'To replace it, get it first: 1ma files get "plan.md"',
+      "To replace it, get it first: 1ma files get plan.md",
     );
     expect(asked[0]!.query).not.toHaveProperty("from");
     expect(said(await run("put", "plan.md", "plan.md", "--from", "3"))).toContain(
@@ -332,6 +333,21 @@ describe("the agents' way back", () => {
     expect(seen.map((line) => line.split(":")[0])).toEqual(
       skipped.map((one) => `/company/${one.path}`),
     );
+  });
+
+  it("prints commands whose arguments a shell gives back unchanged", async () => {
+    const words = (result: { stdout?: string; stderr?: string }) => {
+      const command = /1ma files (.*)\n?$/.exec(said(result))![1];
+      const back = execFileSync("sh", ["-c", `printf '%s\\n' ${command}`]).toString();
+      return back.trimEnd().split("\n");
+    };
+    const spaced = "2026-12-24 10:00:00+00:00";
+    answer = () => ({ status: 409, json: { code: "full", left: 3 } });
+    expect(words(await run("undo", "--since", spaced))).toEqual(["undo", "--since", spaced]);
+    const name = "A b/$HOME `id` $(id) it's.md";
+    answer = refused("exists");
+    writeFileSync(path.join(folder, "copy.md"), "x");
+    expect(words(await run("put", "copy.md", name))).toEqual(["get", name]);
   });
 
   it("needs a moment or a number, and says when there is nothing to take back", async () => {

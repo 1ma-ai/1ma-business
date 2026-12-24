@@ -2,7 +2,7 @@ import { constants } from "node:fs";
 import { link, lstat, open, rm } from "node:fs/promises";
 import path from "node:path";
 import { cliCommand, defineCli, PluginCliError, type PluginCliContext } from "@get-bb/plugin-sdk";
-import { agent, refusal } from "../strings.js";
+import { agent, command, refusal } from "../strings.js";
 import { LIMIT, operation } from "./limits.js";
 import { Refused, type Service } from "./service.js";
 
@@ -162,7 +162,7 @@ export const filesCommands = (service: Service) =>
             );
             return { exitCode: 0, stdout: agent.undone(shown, page ?? 1) };
           }
-          const command = `1ma files undo ${run ? `--run ${run}` : `--since ${since}`}`;
+          const given = run ? ["--run", run] : ["--since", since!];
           const query = { since, run: run?.toString(), op: operation(), chat: ctx.threadId };
           let done: Undone | undefined;
           // Each call makes a stretch of the changes; the same call goes on with the rest.
@@ -176,7 +176,9 @@ export const filesCommands = (service: Service) =>
               const lost = code === "unavailable";
               const left = lost ? undefined : ((facts.left as number | undefined) ?? done?.left);
               throw new PluginCliError(
-                lost || left !== undefined ? agent.unfinished(why, left, command) : why,
+                lost || left !== undefined
+                  ? agent.unfinished(why, left, command("undo", ...given))
+                  : why,
                 { code },
               );
             }
