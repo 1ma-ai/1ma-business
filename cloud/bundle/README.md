@@ -11,7 +11,7 @@ bash cloud/bundle/install.sh worker "$artifact" "$worker_release" "$commit" "$op
 
 The service archive includes its manifest. The external copy must match byte for byte. The executable for OpenCode 2.6.4 is a second subject of the same attestation. Its digest is `opencodeSha256` in the verified manifest. Only the worker gets that binary. For staging, set XDG_CONFIG_HOME to the worker release’s config directory. The CLI updater reads the global opencode/opencode.json there. In production WP2 mounts the binary read-only and sets OPENCODE_DISABLE_AUTOUPDATE=1 in its private environment. WP4 owns accounts, immutable release directories, firewall and supervision.
 
-`team/` holds the service of the [company files](../team/README.md) and `reader/` the programs that open Word, PowerPoint and Excel files for it. Their versions and checksums are pinned in `cloud/team/papers` and `cloud/team/requirements.txt`, and the manifest covers every file of both.
+`team/` holds the service of the [company files](../team/README.md) and `reader/` the programs that open Word, PowerPoint and Excel files for it. Their versions and checksums are pinned in `cloud/team/papers` and `cloud/team/requirements.txt`, and the manifest covers every file of both. `plugins/1ma-team` is the plugin of the company files with its production packages from the lockfile. Every person's 1ma [copies and builds it](../people/README.md#the-persons-1ma) without npm, so the runtime also has the tools bb builds plugins with, in the versions of `PLUGIN_TOOLS` in `ci.yml`.
 
 ## First start
 
