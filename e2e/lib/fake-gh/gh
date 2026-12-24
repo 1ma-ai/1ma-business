@@ -19,6 +19,8 @@ function readOnlyPath(call) {
     if (arg === "--include" && !include) include = true;
     else if (arg === "--method" && value === "GET") at += 1;
     else if (arg === "-H" && value?.startsWith("Accept: ")) at += 1;
+    // The fixture already holds what the filter leaves.
+    else if (arg === "--jq" && value !== undefined) at += 1;
     else if (arg.startsWith("-") || path !== null) return null;
     else path = arg;
   }

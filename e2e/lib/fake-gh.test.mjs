@@ -54,6 +54,12 @@ describe("fake gh", () => {
     assert.equal(splitIncluded(missing.stdout)?.httpStatus, 404);
   });
 
+  it("answers a filtered read with the fixture as it is", () => {
+    const result = call("api", "--include", "--method", "GET", PULL, "--jq", "{number}");
+    assert.equal(result.status, 0);
+    assert.deepEqual(JSON.parse(splitIncluded(result.stdout).body), { number: 7 });
+  });
+
   it("refuses --include given twice", () => {
     assert.equal(call("api", "--include", "--include", PULL).status, 2);
   });
