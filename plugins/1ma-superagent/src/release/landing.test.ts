@@ -495,7 +495,7 @@ describe("the full path", () => {
     await f.pass();
     expect(f.calls).toEqual(["host:record", "host:status"]);
 
-    f.finish("done");
+    f.finish("done", { plugins: ["one", "two"] });
     f.clear();
     await f.pass();
     expect(f.calls).toEqual([
@@ -511,7 +511,10 @@ describe("the full path", () => {
         pr: 7,
         kind: "on_server",
         thread: "author-7",
-        text: landingMessages.onServer("en", 7, x, x),
+        text:
+          `The release with #7 (merged as ${x.slice(0, 7)}) is on the server since ${x.slice(0, 7)}. ` +
+          "Updated plugins: one, two. Check the result on your side. " +
+          "A plugin built into the app changes only with an update of the app.",
       },
     ]);
     expect(f.line()).toBe(text.upToDate(x));
@@ -1339,7 +1342,26 @@ describe("reporting attempts", () => {
     f.finish("done");
     await f.pass();
     expect(f.messages()).toEqual([
-      expect.objectContaining({ pr: 7, text: landingMessages.onServer("en", 7, x, y) }),
+      expect.objectContaining({ pr: 7, text: landingMessages.onServer("en", 7, x, y, []) }),
+    ]);
+  });
+
+  it("a release that updated no plugin says so instead of asking to check the result", async () => {
+    const f = fixture();
+    const x = await mergeSeven(f);
+    await f.pass();
+    f.finish("done", { plugins: [] });
+    await f.pass();
+    const sha = x.slice(0, 7);
+    expect(f.messages()).toEqual([
+      expect.objectContaining({
+        pr: 7,
+        kind: "on_server",
+        text:
+          `The release with #7 (merged as ${sha}) is on the server since ${sha}, ` +
+          "but it updated no plugin there. " +
+          "A plugin built into the app changes only with an update of the app.",
+      }),
     ]);
   });
 

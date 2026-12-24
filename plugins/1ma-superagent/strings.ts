@@ -505,10 +505,27 @@ export const incidentStrings = {
 } as const;
 
 export const landingMessages = {
-  onServer: (language: CardLanguage, pr: number, merge: string, commit: string) =>
-    language === "ru"
-      ? `#${pr} (влит как ${sha7(merge)}) на сервере с ${sha7(commit)}. Проверь результат у себя.`
-      : `#${pr} (merged as ${sha7(merge)}) is on the server since ${sha7(commit)}. Check the result on your side.`,
+  // A release updates only the plugins installed on their own; a plugin built into the app
+  // comes with the app, so the message says what the release itself changed.
+  onServer: (
+    language: CardLanguage,
+    pr: number,
+    merge: string,
+    commit: string,
+    updated: readonly string[],
+  ) => {
+    const ru = language === "ru";
+    const merged = ru
+      ? `Выпуск с #${pr} (влит как ${sha7(merge)}) на сервере с ${sha7(commit)}`
+      : `The release with #${pr} (merged as ${sha7(merge)}) is on the server since ${sha7(commit)}`;
+    if (updated.length === 0)
+      return ru
+        ? `${merged}, но ни один плагин он там не обновил. Встроенный в приложение плагин изменится только с обновлением приложения.`
+        : `${merged}, but it updated no plugin there. A plugin built into the app changes only with an update of the app.`;
+    return ru
+      ? `${merged}. Обновлены плагины: ${updated.join(", ")}. Проверь результат у себя. Встроенный в приложение плагин изменится только с обновлением приложения.`
+      : `${merged}. Updated plugins: ${updated.join(", ")}. Check the result on your side. A plugin built into the app changes only with an update of the app.`;
+  },
   failed: (
     language: CardLanguage,
     pr: number,
