@@ -283,7 +283,8 @@ def is_number(row, kind):
 
 def named(kind, value, at=0):
     """The value of a field that says what it is, without its quotes and spaces; `at` is where it begins."""
-    if not ENOUGH.get(kind, ENOUGH[None]).search(" ".join(value.split()) if "\n" in value else value):
+    ways = (sign.join(value.split()) for sign in (" ", "")) if "\n" in value else [value]  # a line end is a blank or nothing
+    if not any(map(ENOUGH.get(kind, ENOUGH[None]).search, ways)):
         return
     rows = []
     for m in ROWS.finditer(value):

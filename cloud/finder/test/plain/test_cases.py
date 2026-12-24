@@ -624,7 +624,7 @@ class Crossed(unittest.TestCase):
         wrong = []
         for (name, value), end in product(LABELLED, ("\n", "\r\n", " \n", r"\n")):
             for i in range(1, len(value)):
-                text = f'{{"n":17,"{name}":"{value[:i]}{end}{value[i:]}","status":"ok"}}'
+                text = f'{{"n":17,"{name}":"{value[:i]}{end}{value[i:]}","status":1}}'
                 a = text.index(value[:i] + end)
                 b = a + len(value) + len(end)
                 all_of_it = written(text, a, b) - ({b - len(value) + i - 1} if end[0] == "\\" else set())
