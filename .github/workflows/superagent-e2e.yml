@@ -1,11 +1,13 @@
 name: Superagent end-to-end
 
-# By hand, and before each release of Superagent.
+# CI runs it on main when Superagent changed; by hand it checks a branch.
 on:
+  workflow_call:
   workflow_dispatch:
 
+# Called by CI, `github.workflow` is CI, so a run by hand never cancels that one.
 concurrency:
-  group: superagent-e2e-${{ github.ref }}
+  group: superagent-e2e-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
