@@ -395,7 +395,7 @@ export const livePluginSchema = z
   .strict() satisfies z.ZodType<LivePlugin>;
 
 export const releaseInstalledInput = z
-  .object({ installRecord: absolutePath, plugins: z.boolean() })
+  .object({ repo: repoName, installRecord: absolutePath, plugins: z.boolean() })
   .strict();
 export const releaseInstalledOutput = z
   .object({

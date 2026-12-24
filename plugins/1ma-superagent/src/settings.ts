@@ -270,9 +270,13 @@ export function toConfig(
     mainCheckEnabled: boolean;
     passEnabled: boolean;
   },
-  local: { usedLandings: UsedLandings; usedRepos?: UsedRepos; recordPath: string | null } = {
+  local: {
+    usedLandings: UsedLandings;
+    usedRepos?: UsedRepos;
+    recordPath: (repo: string) => string | null;
+  } = {
     usedLandings: new Map(),
-    recordPath: null,
+    recordPath: () => null,
   },
 ): Config {
   const repos = parseReposSetting(values.repos);
@@ -322,7 +326,7 @@ export function toConfig(
       releaseTargets.flatMap((target): [string, TargetRefusal][] => {
         if (repoChanged(target, local.usedRepos ?? new Map())) return [[target.id, "repo_changed"]];
         if (landingChanged(target, local.usedLandings)) return [[target.id, "landing_changed"]];
-        if (target.landing === "github" && target.installRecord !== local.recordPath)
+        if (target.landing === "github" && target.installRecord !== local.recordPath(target.repo))
           return [[target.id, "install_record"]];
         return [];
       }),

@@ -493,14 +493,14 @@ describe("the full path", () => {
 
     f.clear();
     await f.pass();
-    expect(f.calls).toEqual(["host:record", "host:status"]);
+    expect(f.calls).toEqual(["host:status", "host:record"]);
 
     f.finish("done", { plugins: ["one", "two"] });
     f.clear();
     await f.pass();
     expect(f.calls).toEqual([
-      "host:record",
       "host:status",
+      "host:record",
       "host:cleanup",
       "host:range",
       "gh:main",
@@ -1130,6 +1130,29 @@ describe("recognising a deploy (§4.1)", () => {
       detail: "interrupted before any change",
     });
     expect(f.hold()).toBeNull();
+  });
+
+  it("a deploy that ends while the pass looks at it is judged by the record it ended with", async () => {
+    const f = fixture();
+    const x = await deployHead(f);
+    const before = must(f.world.record);
+    f.world.record = {
+      ...before,
+      attempts: [
+        ...before.attempts,
+        entry(f.lastDeploy().attemptId, x, null, { phase: "installing", plugins: ["one"] }),
+      ],
+    };
+    f.world.before = (name) => {
+      if (name !== "host:status") return;
+      f.world.before = null;
+      f.world.record = before;
+      f.finish("done", { plugins: ["one"] });
+    };
+    await f.pass();
+    expect(f.lastDeploy()).toMatchObject({ state: "done" });
+    expect(f.hold()).toBeNull();
+    expect(f.incidents()).toEqual([]);
   });
 
   it("45: lost exit over a failed restore still stops", async () => {
@@ -2066,7 +2089,7 @@ describe("57: the cost of a pass (§14)", () => {
     await deployHead(f);
     f.clear();
     await f.pass();
-    expect(f.calls).toEqual(["host:record", "host:status"]);
+    expect(f.calls).toEqual(["host:status", "host:record"]);
   });
 
   it("merge sent, recognising: the PR and its merge commit, then the decision of the same pass", async () => {
@@ -2098,7 +2121,7 @@ describe("57: the cost of a pass (§14)", () => {
     f.finish("not_run", { cause: "busy" });
     f.clear();
     await f.pass();
-    expect(f.calls).toEqual(["host:record", "host:status", "host:cleanup"]);
+    expect(f.calls).toEqual(["host:status", "host:record", "host:cleanup"]);
     expect(f.line()).toBe(text.deployNotRun("busy", f.now() + RETRY_AFTER_NOT_RUN_MS));
   });
 

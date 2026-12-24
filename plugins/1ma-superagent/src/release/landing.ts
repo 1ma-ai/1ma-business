@@ -502,10 +502,12 @@ class Pass {
   }
 
   async run(): Promise<void> {
-    const read = await this.installed(false);
     const live = this.store.liveLanding(this.id);
+    // The command before the record: a deploy that ends in between is judged by its last word.
+    const command = live?.kind === "deploy" ? await this.deployCommand(live) : null;
+    const read = await this.installed(false);
     if (live !== null) {
-      await this.recognise(live, read);
+      await this.recognise(live, command, read);
       if (!this.alive()) return;
     }
     const record = read.ok ? read.record : null;
@@ -547,7 +549,11 @@ class Pass {
     const path = this.target.installRecord;
     if (path === undefined) return { ok: false, fact: RECORD_FACT };
     try {
-      const read = await this.deps.io.host.releaseInstalled({ installRecord: path, plugins });
+      const read = await this.deps.io.host.releaseInstalled({
+        repo: this.target.repo,
+        installRecord: path,
+        plugins,
+      });
       return { ok: true, record: read.record, plugins: read.plugins ?? null };
     } catch (error) {
       this.deps.io.warn(`${this.id}: install record: ${brief(error)}`);
@@ -652,9 +658,27 @@ class Pass {
     };
   }
 
-  private async recognise(landing: LandingRow, read: Installed): Promise<void> {
+  private async recognise(
+    landing: LandingRow,
+    command: ReleaseCommandState | null,
+    read: Installed,
+  ): Promise<void> {
     if (landing.kind === "merge") await this.recogniseMerge(landing);
-    else await this.recogniseDeploy(landing, read);
+    else if (command !== null) await this.recogniseDeploy(landing, command, read);
+  }
+
+  private async deployCommand(landing: DeployLanding): Promise<ReleaseCommandState | null> {
+    try {
+      return await this.deps.io.host.releaseCommandStatus({
+        targetId: this.id,
+        attemptId: landing.attemptId,
+        step: DEPLOY_STEP,
+        run: 0,
+      });
+    } catch (error) {
+      this.deps.io.warn(`${this.id}: deploy ${landing.attemptId}: ${brief(error)}`);
+      return null;
+    }
   }
 
   private endMerge(landing: MergeLanding, end: MergeEnd): void {
@@ -715,19 +739,11 @@ class Pass {
     );
   }
 
-  private async recogniseDeploy(landing: DeployLanding, read: Installed): Promise<void> {
-    let status: ReleaseCommandState;
-    try {
-      status = await this.deps.io.host.releaseCommandStatus({
-        targetId: this.id,
-        attemptId: landing.attemptId,
-        step: DEPLOY_STEP,
-        run: 0,
-      });
-    } catch (error) {
-      this.deps.io.warn(`${this.id}: deploy ${landing.attemptId}: ${brief(error)}`);
-      return;
-    }
+  private async recogniseDeploy(
+    landing: DeployLanding,
+    status: ReleaseCommandState,
+    read: Installed,
+  ): Promise<void> {
     const now = this.now();
     if (status.status === "running") return;
     if (status.status === "absent" && now < landing.deadline + RECOGNISE_AFTER_MS) return;
