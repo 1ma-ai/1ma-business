@@ -571,7 +571,7 @@ def _part(text, at, beside, only=False):
             if cost is not None:
                 begin = a - len(joint) + joint.index("+") if plus else a
                 begin -= "(" in joint and text[begin - 1] == "(" and ")" in "".join(joints[1:])
-                if j == size and word and form[-1] < 3 and joints[-1] not in (" ", "-", ".") and form[:-1] in WHOLE:
+                if j == size and word and form[-1] < 3 and joints[-1] not in (" ", "-", ".") and form[:-1] in WHOLE and len(value) not in ABROAD.get(digits[i], ()):
                     cost += 0.8  # `- 24 часа`
                 if j < size and "-" in groups[j][2].strip("-") and "-" in "".join(one.strip("-") for one in joints[1:]):
                     cost += 0 if CODE.fullmatch(value) else 0.3  # the same sign goes on
@@ -585,7 +585,7 @@ def _part(text, at, beside, only=False):
         amounts = [k for k in range(1, size) if groups[k][2] not in ("-", ".") and (any(end == size for end, _ in sums(k)) if money else k == size - 1)]
         amounts = [k for k in amounts if best[k][1] == i or best[k][0] <= best[size][0]]
         if phone and not CODE.fullmatch("".join(digits[i:])) or not phone and i not in amounts:  # `212 34 56 78 дней нет`
-            j = next((k for k in amounts[::-1] if best[k][2] and _is_complete(text[slice(*best[k][2][:2])])), size)
+            j = next((k for k in amounts[::-1] if best[k][2] and _is_complete(text[slice(*best[k][2][:2])], text[slice(*phone[:2])] if phone else "")), size)
     while j:
         _, i, phone = best[j]
         if phone:
@@ -768,7 +768,7 @@ def over_breaks(rule, text, *lines):
                 continue
             else:
                 whole = a + first - begin, second + b - end - 1
-                if kind == "PHONE" and flat[end + 1].isdigit() and _is_complete(flat[a:end]):
+                if kind == "PHONE" and flat[end + 1].isdigit() and _is_complete(flat[a:end], flat[a:b]):
                     continue
                 if not _whole(rule, flat[start:end], kind, end - a):
                     yield Row(whole[0], end + first - begin, kind, whole)
@@ -812,8 +812,9 @@ def _whole(rule, line, kind, length):
     return any(b - a == length and b == len(line) for _, _, a, b, _ in rule(line))
 
 
-def _is_complete(phone):
-    """Whether nothing is missing behind these groups, as phones are written."""
+def _is_complete(phone, longer=""):
+    """Whether nothing is missing behind these groups, as phones are written.
+    `longer`: what it is part of, which may be a phone of the country whose code its first group is."""
     groups = re.findall(r"\d+", phone)
     form, number = tuple(map(len, groups)), "".join(groups)
     dialled = len(number) > 11 and DIALLED.match(number)
@@ -821,6 +822,9 @@ def _is_complete(phone):
         number = number[dialled.end() if dialled else 0 :]
         length = _length(number)
         return len(number) == length if length else len(number) >= 12
+    known = ABROAD.get(number[: form[0]], (0,)) if longer and (form[0] > 2 or not CODE.fullmatch(number)) else (0,)
+    if len(number) < min(known) and (len(number) > 8 or sum(map(str.isdigit, longer)) in known):
+        return False
     return sum(form) > (9 if number[0] == "0" else 6) and form in WHOLE
 
 

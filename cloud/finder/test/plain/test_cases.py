@@ -524,6 +524,7 @@ class Cases(unittest.TestCase):
             Тел. ‹295551122›⏎Сумма 7654321⏎
             Тел.: ‹7380549›⏎150000⏎
             Тел.: ‹7380549›⏎2 шт.⏎
+            Тел. ‹33 765 43 21›⏎24⏎
             Телефон ‹+49-30-6329-7915›⏎150
             Паспорт⏎150000⏎
             Дата рождения⏎‹12.03.1985›⏎Дата договора⏎01.02.2024⏎
@@ -558,6 +559,11 @@ PHONES = """234-56-78|234 56 78|2345678|234 - 56 - 78|29 123 45 67|29 123-45-67|
     |8 0212 12 34 56|601 234 567|601-234-567|+48 601 234 567|020 7946 0958|+44 20 7946 0958|07700 900123|(212) 555-0143|+1 212 555 0143
     |8 10 375 29 123 45 67|8 10 48 601 234 567|011 44 20 7946 0958"""
 PHONES = [phone.strip() for phone in PHONES.split("|")]
+# With the code of the country and no plus, in the groups that part of a phone of this country may have too.
+FOREIGN = """375 291 234 567|375-291-234-567|375 29 12 34 567|375 291 23 45 67|380 673 456 789|380 67 345 67 89|370 600 123 45|371 291 234 56
+    |351 912 345 678|359 888 123 456|420 601 234 567|30 691 234 5678|49 151 234 56789|90 532 123 45 67|20 100 12 34 567"""
+FOREIGN = [phone.strip() for phone in FOREIGN.split("|")]
+WHOLE = "234-56-78", "504 297 573", "601 234 567", "29 123 45 67", "44 123 45 67", "33 765 43 21", "029 123 45 67", "912 345 67 89", "8 029 123 45 67", "375 48 42"
 BEHIND = {
     "a sum": " 500 руб.| 150 USD| 45 BYN| 12 500 руб.| - 500 руб.| - 12 500 руб.| (500 руб.)| €20| 20 EUR| 5 руб.|, 500 руб.| 24 шт.",
     "a currency alone": " руб.| BYN| USD| €| zł",
@@ -625,13 +631,36 @@ class Crossed(unittest.TestCase):
 
     def test_a_line_end_in_a_phone_hides_what_a_blank_does(self):
         wrong = []
-        for word, phone, end in product(("Тел. ", "Phone: ", "Телефон "), PHONES, ("\n", "\r\n", " \n", r"\n")):
+        for word, phone, end in product(("Тел. ", "Phone: ", "Телефон "), PHONES + FOREIGN, ("\n", "\r\n", " \n", r"\n")):
             for m in re.finditer(r"(?<=\d)[ )-]+(?=[(]?\d)", phone):
                 for sign in {" ", m.group().rstrip(" ") or " "}:
                     twin, text = (f"{word}{phone[: m.start()]}{sign}{by}{phone[m.end() :]}, Анна" for by in (" ", end))
                     count = [sum(text[i].isdigit() for i in read(text)[1]) for text in (twin, text)]
                     if count[1] < count[0]:
                         wrong.append((text, *count))
+        self.none(wrong)
+
+    def test_what_stands_below_a_phone_that_is_whole_is_another_thing(self):
+        wrong = []
+        for word, phone, below, end in product(("Тел. ", "Phone: "), WHOLE, ("24 часа", "2026", "150 000 руб.", "40817810099910004312"), ("\n", r"\n")):
+            text = f"{word}{phone}{end}{below}"
+            _, inside = read(text)
+            digits = written(text, len(word), len(word) + len(phone))
+            if digits - inside or below[0] != "4" and inside & written(text, len(text) - len(below)):
+                wrong.append((text, "".join(text[i] for i in sorted(inside))))
+        self.none(wrong)
+
+    def test_a_row_of_numbers_before_a_sum_holds_a_phone(self):
+        wrong = []
+        for word, code, (rest, least) in product(("Тел. ", "Phone: ", "Phones:\n1. "), ("351", "375", "380"), (("150", 12), ("817 150", 9))):
+            text = f"{word}{code} 532 690 {rest} руб."
+            if len(written(text) & read(text)[1]) < least:
+                wrong.append(text)
+        for word, behind in product(("Тел. ", "Phone: "), ("Анна", "Минск", "часа", "кв.")):
+            for number, hidden in (("370 126 - 232", 11), ("371 234 - 567", 11), ("504 871 - 100", 9)):  # as long as a phone of that country, or a count
+                text = f"{word}{number} - 24 {behind}"
+                if len(written(text) & read(text)[1]) != hidden:
+                    wrong.append(text)
         self.none(wrong)
 
     def test_a_blank_a_tab_and_a_line_end_anywhere_in_a_phone(self):
