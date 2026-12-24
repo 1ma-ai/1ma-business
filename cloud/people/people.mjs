@@ -317,7 +317,7 @@ async function publish() {
       "1ma-web",
       "--regid",
       "1ma-web",
-      join(import.meta.dirname, "../setup/caddy"),
+      join(import.meta.dirname, "../web/caddy"),
       "validate",
       "--config",
       next,

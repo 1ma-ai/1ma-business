@@ -43,7 +43,7 @@ sudo systemd-run --quiet --unit drill-dns dnsmasq --keep-in-foreground --conf-fi
   --no-resolv --no-hosts --bind-interfaces --listen-address=127.0.0.99 --address=/drill.example/127.0.0.1
 sudo systemd-run --quiet --unit drill-authority --setenv=HOME=/var/lib/drill-authority \
   -p StateDirectory=drill-authority -p "BindReadOnlyPaths=$TMPDIR/resolv.conf:/etc/resolv.conf" \
-  "$root/cloud/setup/caddy" run --config "$TMPDIR/authority" --adapter caddyfile
+  "$root/cloud/web/caddy" run --config "$TMPDIR/authority" --adapter caddyfile
 certificate=/var/lib/drill-authority/.local/share/caddy/pki/authorities/local/root.crt
 timeout 30 bash -c "until sudo test -s $certificate; do sleep 0.5; done"
 sudo install -m 644 "$certificate" /etc/drill-root.crt

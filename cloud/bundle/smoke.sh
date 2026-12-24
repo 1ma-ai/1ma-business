@@ -61,7 +61,7 @@ if [[ -f cloud/worker/provider.json ]]; then
   sudo -Hu cloud-service test ! -x /opt/1ma-worker/opencode
   sudo install -m 0644 cloud/bundle/worker.mjs /opt/worker-smoke.mjs
   sudo -Hu cloud-service "$(command -v node)" /opt/worker-smoke.mjs
-  sudo bash cloud/setup/test/smoke.sh actions "$root/release"
+  sudo bash cloud/proxy/test/smoke.sh actions "$root/release"
 else
   echo '::notice::Real OpenCode startup requires the worker package from PR 171'
 fi

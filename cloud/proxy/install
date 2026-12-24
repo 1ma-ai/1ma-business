@@ -11,7 +11,7 @@ install -d /opt/1ma-model/{proxy,setup}
 install -m 0755 bin/node /opt/1ma-model/
 install -m 0644 cloud/proxy/*.mjs /opt/1ma-model/proxy/
 install -m 0644 cloud/setup/{*.mjs,Caddyfile} /opt/1ma-model/setup/
-install -m 0755 cloud/setup/{gate,caddy} /opt/1ma-model/setup/
+install -m 0755 cloud/setup/gate cloud/web/caddy /opt/1ma-model/setup/
 install -m 0644 cloud/{proxy,setup}/*.service cloud/setup/1ma-gate.socket /etc/systemd/system/
 umask 077
 bin/node cloud/proxy/provision.mjs
