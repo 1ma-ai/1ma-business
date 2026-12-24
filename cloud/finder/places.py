@@ -15,7 +15,7 @@ ROW = r"\n\r\t\f\v\x85\u2028\u2029"  # between two rows or two columns
 BREAK = r"\n\r\f\v\x85\u2028\u2029"  # between two rows
 BLANKS = re.compile(rf"[{BREAK}][ {BREAK}]*| (?=[ {BREAK}])[ {BREAK}]+")  # more than one space
 LONG = 100  # characters; a longer value is looked for by its beginning, not at each place of its first word
-LINE = re.compile(rf"[^{ROW} \u00a0](?:[^{ROW}]*[^{ROW} \u00a0])?")
+LINE = re.compile(rf"\S(?:[^{ROW}]*\S)?")  # what stands in a row, without the blanks of any kind around it
 # The models give a value in pieces; they may stand this far apart.
 PIECES = {"PERSON": re.compile(r"[ .\-–'’]{0,2}"), "ADDRESS": re.compile(r"[ ,.\-–/№#]{0,3}")}
 

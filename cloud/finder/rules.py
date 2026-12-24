@@ -31,7 +31,7 @@ HYPHENS = re.compile(
 GAP = r"[\t ]"  # around a word, and between the series and the number of a passport, which `_by_row` parts at a tab
 GAPS = rf"{GAP}*"  # between the name of a field, its sign and its value
 JOIN, DOT = "[ -]", "[ .-]"  # what stands between two groups of a number
-EDGE = " \t\r\n\ufeff\"'*"  # around a name or a value and no part of it; U+FEFF is what a file may begin with
+EDGE = " \t\r\n\x1c\x1d\x1e\x1f\ufeff\"'*"  # around a name or a value and no part of it; U+FEFF is what a file may begin with
 CLEAN = WeakKeyDictionary()  # every rule asks for it; it goes with its view
 ROWS = re.compile(r"[^\n\r\t\f\v\x85\u2028\u2029]+")
 

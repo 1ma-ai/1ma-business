@@ -4,7 +4,9 @@ In the lines below ⏎ is a line end, tried as itself and as an escape; what is 
 asked twice, the second time from the caches, and each repeat as a text and as an identifier, where only repeats are hidden."""
 
 import time
+import unicodedata
 import unittest
+from itertools import product
 
 from stand_in import StandIn, check, cut16, finder
 
@@ -13,6 +15,7 @@ from rules import steps
 from view import View
 
 ENDS = "\n", "\r\n", "\r", r"\n", r"\r\n", r"\u000d\u000a"
+BLANKS = *(sign for sign in map(chr, range(0x10000)) if unicodedata.category(sign) == "Zs"), r"\u202f", r"\u00a0"
 MIXED = ("\r\n", "\n"), ("\n", "\r\n"), ("\r", "\n"), (r"\r\n", r"\n"), ("\n  ", " \r\n"), ("\n\n", "\n")
 SPACES = (" ", "\n"), (" ", " ")
 
@@ -102,6 +105,19 @@ class Learned(unittest.TestCase):
             for one, two in (("\n", "\r\n"), ("\r\n", "\r\n"), (r"\n", r"\r\n")):
                 source = {"text": f"{rows[0]}{one}{rows[1]}{two}{rows[2]}", "label": label}
                 self.shows([source], [text.replace("› ‹", " ") for text in shown])
+
+    def test_a_range_of_a_repeat_ends_without_its_blanks(self):
+        """Whatever sign of Unicode the blank beside the line end is, on either side of it."""
+        for label, first, second in (("address", "22 Harbour", "Road"), ("ФИО", "Лось", "Демид"), ("phone", "29 555", "11 22")):
+            shown = [f"‹{first}›{before}{end}{after}‹{second}›" for blank in BLANKS for end in ENDS for before, after in ((blank, ""), ("", blank), (blank, blank))]
+            self.shows([{"text": f"{first} {second}", "label": label}], shown)
+
+    def test_a_row_of_a_field_ends_without_its_blanks(self):
+        for blank, end in product((*BLANKS, *"\x1c\x1d\x1e\x1f"), ENDS):
+            for label, first, second in (("address", "22 Harbour Road", "Leeds"), ("ФИО", "Лось Демид", "Рысь Ада"), ("phone", "29 555 11 22", "33 555 11 22")):
+                item = {"text": f"{blank}{first}{blank}{end}{blank}{second}{blank}", "label": label}
+                shown = f"{blank}‹{first}›{blank}{end}{blank}‹{second}›{blank}"
+                self.assertEqual(ask(finder.Finder(StandIn()), item), [shown], ascii(item))
 
     def test_a_part_of_an_address_is_no_repeat(self):
         for source in self.fields("address", "22 Harbour Road⏎Leeds⏎United Kingdom"):

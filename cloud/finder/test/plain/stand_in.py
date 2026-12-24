@@ -148,6 +148,8 @@ def check(item, found):
         assert end <= start < stop <= len(finder.units(item["text"])) // 2, found
         cut = cut16(item["text"], start, stop)
         assert bool(reads) <= ("\\" in cut) and all(len(r) <= len(cut) for r in reads), found
+        piece = reads[0] if reads else cut
+        assert piece == piece.strip() and not re.search(r"[\t\n\r]", piece), ascii(cut)  # no blank of any kind at its ends
         end = stop
 
 
