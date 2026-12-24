@@ -718,8 +718,8 @@ def _by_cell(rows):
     """A tab is the border of a cell, so no number holds one: what stands on both sides of it are two places."""
 
     @wraps(rows)
-    def parts(rule, text):
-        for place in rows(rule, text):
+    def parts(rule, text, *lines):
+        for place in rows(rule, text, *lines):
             a, b, kind = place
             if kind != "PASSPORT" or text.find("\t", a, b) < 0:
                 yield place
@@ -741,10 +741,11 @@ def on_lines(rule, text):
 
 
 @_by_cell
-def over_breaks(rule, text):
+def over_breaks(rule, text, *lines):
     """A rule over one line end, which reads as a space there: a word and its number on the next line, a number that
-    goes on there. It only adds to what the lines give by themselves. An empty line is never looked over."""
-    for flat, rows in _two_lines(text):
+    goes on there. It only adds to what the lines give by themselves. An empty line is never looked over.
+    `lines`: where the lines to look at begin and end, one of `stretches`."""
+    for flat, rows in _two_lines(text, *lines):
         for start, stop, a, b, kind in rule(flat):
             begin, end, first, second = rows[bisect_right(rows, start, key=lambda row: row[0]) - 1]
             start = min(start, a)
@@ -774,20 +775,27 @@ def over_breaks(rule, text):
                 yield from ((*phone, kind) for phone in below(text, found))
 
 
-def _two_lines(text, size=50_000):
-    """Each line with the one below it, a space between them, many in one string; and for each where it begins in the
+def stretches(text, size=10_000):
+    """The text in stretches of whole lines. Each ends with the line the next one begins with, so every two lines that
+    follow each other are together in just one."""
+    at = 0
+    while (cut := text.find("\n", at + size) + 1) and (end := text.find("\n", cut)) >= 0:
+        yield at, end
+        at = cut
+    yield at, len(text)
+
+
+def _two_lines(text, at, end):
+    """Each line with the one below it, a space between them, all in one string; and for each where it begins in the
     string, where its line end is, and where the two lines begin in the text."""
-    parts, rows, length, before, at = [], [], 0, "", 0
-    for line in text.split("\n"):
+    parts, rows, length, before = [], [], 0, ""
+    for line in text[at:end].split("\n"):
         here = line.strip(" ") if line.strip() else ""
         there = at + len(line) - len(line.lstrip(" "))
         if before and here and (DIGIT.search(before) or DIGIT.search(here)):
             rows.append((length, length + len(before), above, there))
             parts.append(f"{before} {here}\n")
             length += len(parts[-1])
-            if length > size:
-                yield "".join(parts), rows
-                parts, rows, length = [], [], 0
         before, above, at = here, there, at + len(line) + 1
     if rows:
         yield "".join(parts), rows
@@ -1051,5 +1059,6 @@ def steps(view):
     """What there is to do for a text, piece by piece. Most texts of a request are one line, many without a digit."""
     text = clean(view)
     found = RULES if DIGIT.search(text) else [BY_SIGN]
-    passes = [on_lines, over_breaks] if "\n" in text else [on_lines]
-    return [*(partial(one, rule, text) for one in passes for rule in found), partial(pairs, text), partial(lists, text), partial(tables, view)]
+    breaks = [*stretches(text)] if "\n" in text else []
+    over = (partial(over_breaks, rule, text, *lines) for rule in found for lines in breaks)
+    return [*(partial(on_lines, rule, text) for rule in found), *over, partial(pairs, text), partial(lists, text), partial(tables, view)]

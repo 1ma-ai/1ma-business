@@ -12,6 +12,7 @@ import threading
 import time
 from collections import OrderedDict
 from contextlib import contextmanager
+from itertools import islice
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -24,6 +25,7 @@ from view import View  # noqa: E402
 KNOWN = json.loads((HERE / "known.json").read_text("utf-8"))
 WINDOW, SHARED = 1200, 120  # characters
 STRETCH = 100_000  # characters of the repeat pass that take about as long as a window
+PLACES = 1000  # of one rule; to find them takes about as long as a window or two
 HELD = 1_600_000  # characters of requests in memory at once; with it reached the finder stays under its 0.9 GB
 ITEM = 50  # an item takes as much memory as this many characters, before its text and its label
 LINE = 8 * 1024 * 1024  # bytes of one request
@@ -216,8 +218,11 @@ class Finder:
                     todo = steps(item.view)
                 for step in todo:
                     with reading():
-                        item.numbers += step()
-                    yield
+                        places = some = iter(step())
+                    while some:
+                        with reading():
+                            item.numbers += (some := [*islice(places, PLACES)])
+                        yield
                 if not item.fresh:
                     self.rules.put(name, item.numbers)
         for item in plain:

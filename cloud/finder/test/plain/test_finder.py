@@ -26,6 +26,25 @@ class Asks(unittest.TestCase):
         return [[cut16(item["text"], *place[:2]) for place in places] for item, places in zip(items, found)]
 
 
+class Pieces(unittest.TestCase):
+    def test_a_long_list_of_phones_is_read_in_pieces(self):
+        """Another request waits for one piece at most, so none may hold much of the work, whichever rule does it."""
+        text, read, pieces = "тел. 29 555 11 22, 33 555 33 44\n" * 4000, 0, []
+
+        def part(*given, by=rules._part):
+            nonlocal read
+            read += 1
+            return by(*given)
+
+        request = finder.Request([finder.Item({"text": text})], lambda answer: None, lambda: None)
+        with mock.patch.object(rules, "_part", part):
+            for _ in finder.Finder(StandIn())._work(request):
+                pieces.append(read)
+                read = 0
+        self.assertGreater(sum(pieces), 8000)
+        self.assertLess(max(pieces), sum(pieces) / 8)
+
+
 class Contract(Asks):
     names = ("Пётр Лось",)
 
