@@ -856,7 +856,10 @@ class Store:
                             self.db.execute("UPDATE undo SET finished = ? WHERE id = ?", (end, run["id"]))
                 run = self.fresh(run)
             if stopped:
-                raise Refused(stopped.code, left=self.result(run)["left"])
+                result = self.result(run)
+                if stopped.code == "full" and result["finished"]:
+                    return result  # by the same call, sent twice
+                raise Refused(stopped.code, left=result["left"])
             # The last round looks at every target again: what was at its state may have left it, as when
             # a folder came back from the trash with a new file in it.
             every = still
@@ -919,6 +922,7 @@ class Store:
 
     def result(self, run):
         with self.turn:
+            run = self.fresh(run)
             rows = self.db.execute("SELECT * FROM undo_item WHERE run = ? ORDER BY path", (run["id"],)).fetchall()
         return {
             "run": run["id"], "finished": run["finished"],

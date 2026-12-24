@@ -891,6 +891,46 @@ class Undo(Base):
             turns += 1
         self.assertGreater(turns, 4)
 
+    def test_a_late_call_that_is_refused(self):
+        """While it is, the same call ends the undo. For want of room is no answer then; to be removed still is."""
+        held = Store.held
+        for code in ("full", "who"):
+            store, inside, ends = self.make(code), [], []
+            self.save(store, "a.txt")
+            since = self.now()
+            store.move(ANNA, "a.txt", "b.txt")
+            with patch.object(module, "STRETCH", 0):
+                store.undo(ANNA, since)
+
+            def possible(yes):
+                store.spare_files = 0 if yes or code == "who" else 1 << 62
+                write_people(self.folder / "people", state="active" if yes or code == "full" else "removed")
+
+            @contextmanager
+            def pausing(store, caller):
+                inside.append(caller)
+                try:
+                    with held(store, caller):
+                        yield
+                finally:
+                    inside.pop()
+                    if not inside and not ends:
+                        if caller.op == ANNA.op:  # it has read the run
+                            possible(False)
+                        else:
+                            possible(True)
+                            ends.append(None)
+                            ends[:] = [self.undo(store, since)]
+                            possible(code == "full")
+
+            with self.subTest(code), patch.object(Store, "held", pausing):
+                if code == "full":
+                    self.assertEqual(store.undo(ANNA, since), ends[0])
+                else:
+                    self.assertEqual(self.refused(code, store.undo, ANNA, since), {"left": 0})
+            possible(True)
+            self.assertEqual((ends[0]["left"], on_disk(store)), (0, {"a.txt": b"one"}))
+
     def test_what_lay_in_the_trash(self):
         """It lies there again as it was: the bytes and the place, unless that went to the trash itself."""
         ways = {
