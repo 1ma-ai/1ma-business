@@ -532,9 +532,7 @@ def _part(text, at, beside, only=False):
         alone = 0.65 if i and word and long < 3 and i == size - 1 else 0.4 if years[i] or listed else 0.8 if long == 4 or i == size - 1 else 1
         if not i:
             behind = groups[1][2] if size > 1 else ""  # `1 - 29 611 22 33`; the same sign once more is one inside a number
-            if behind == ")":  # `1)29 611 22 33`
-                listed = long == 1 and "(" not in joint and digits[1][0] != "0"
-            elif behind.strip() in ("-", ".") and long < 3 and not (digits[0] == "8" and digits[1][0] == "0"):
+            if behind.strip() in ("-", ".") and long < 3 and not (digits[0] == "8" and digits[1][0] == "0"):
                 once = size == 2 or behind != groups[2][2]
                 listed = listed or once and (long == 1 or " " in behind)
             alone = 0.5 if years[0] or listed or not beside else 0.75 if long == 4 and digits[0][0] != "0" else 1.2
@@ -559,11 +557,8 @@ def _part(text, at, beside, only=False):
             date_end = next((j + 1 for j in range(i, size) if date and groups[j][1] == date.end()), None)
             if date_end and not (near and date["hyphens"]):
                 take(i, date_end, 0.1)
-            elif date_end and joint == " " and "+" in groups[0][2]:
-                take(i, date_end, 0.4)
             if i + 1 < size and long < 3 and groups[i + 1][2].strip() == "-" and digits[i + 1].isdigit() and int(digits[i]) < int(digits[i + 1]) < 32:
-                belarus = i + 2 < size and digits[i + 1] == "8" and digits[i + 2][0] == "0"  # `1 - 8 029 611 22 33`
-                if i + 2 == size or groups[i + 2][2] not in (groups[i + 1][2], "-", ".") and not belarus:
+                if i + 2 == size or groups[i + 2][2] not in (groups[i + 1][2], "-", "."):
                     take(i, i + 2, 0.7 if near else 0.5)
         for j in range(i + 1, min(size, i + 15) + 1):
             if j > i + 1 and NO_JOINT.search(groups[j - 1][2]) or ":" in digits[j - 1]:
@@ -581,7 +576,6 @@ def _part(text, at, beside, only=False):
                 if j < size and "-" in groups[j][2].strip("-") and "-" in "".join(one.strip("-") for one in joints[1:]):
                     cost += 0 if CODE.fullmatch(value) else 0.3  # the same sign goes on
                 cost += 0.5 if len(value) == 5 and form != (1, 2, 2) and j == size - 1 and len(digits[j]) == 2 else 0  # `21616 80`, `435-49 32`
-                cost += 0.7 if i and not beside and not plus and len(value) < 9 else 0
                 take(i, j, cost, (begin, groups[j - 1][1], form, plus))
     phones, j = [], size
     _, i, phone = best[size]
@@ -589,8 +583,7 @@ def _part(text, at, beside, only=False):
         # Where a sum or a count behind the row may begin: a phone that is whole before it does not go on in it.
         amounts = [k for k in range(1, size) if groups[k][2] not in ("-", ".") and (any(end == size for end, _ in sums(k)) if money else k == size - 1)]
         amounts = [k for k in amounts if best[k][1] == i or best[k][0] <= best[size][0]]
-        same = phone and phone[2] in WHOLE and size - i > 3 and groups[-1][2] in [joint for *_, joint in groups[i + 1 : -1]]
-        if phone and not same and not CODE.fullmatch("".join(digits[i:])) or not phone and i not in amounts:  # `212 34 56 78 дней нет`
+        if phone and not CODE.fullmatch("".join(digits[i:])) or not phone and i not in amounts:  # `212 34 56 78 дней нет`
             j = next((k for k in amounts[::-1] if best[k][2] and _is_complete(text[slice(*best[k][2][:2])])), size)
     while j:
         _, i, phone = best[j]
