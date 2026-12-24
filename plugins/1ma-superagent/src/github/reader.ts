@@ -93,6 +93,8 @@ const headRunsSchema = z.object({
       event: z.string(),
       status: z.string(),
       conclusion: z.string().nullable(),
+      run_attempt: z.number().int().positive(),
+      pull_requests: z.array(z.object({ number: z.number().int().positive() })),
     }),
   ),
 });
@@ -165,7 +167,13 @@ export interface GitHubReader {
 export interface LandingReads {
   // The checks of a pull request's head, by the same jobs that decide a build of main.
   headVerdict(
-    build: { repo: string; workflow: string; sha: string; buildJobs: readonly string[] },
+    build: {
+      repo: string;
+      number: number;
+      workflow: string;
+      sha: string;
+      buildJobs: readonly string[];
+    },
     signal: AbortSignal,
   ): Promise<BuildVerdict>;
   pullDetail(repo: string, number: number, signal: AbortSignal): Promise<PullDetail>;
@@ -230,23 +238,34 @@ export function createGitHubReader(gh: GhApi): GitHubReader & LandingReads {
         mergeCommitSha: raw.merge_commit_sha,
       };
     },
-    async headVerdict({ repo, workflow, sha, buildJobs }, signal) {
-      const runs = await getJson({ op: "headRuns", repo, workflow, sha }, headRunsSchema, signal);
-      if (runs.total_count > runs.workflow_runs.length)
-        throw new GitHubError(`checks of ${sha}: ${runs.total_count} runs, more than one page`);
-      const [run] = runs.workflow_runs
-        .filter(
-          (each) =>
-            each.head_sha === sha &&
-            each.event === "pull_request" &&
-            !(each.status === "completed" && each.conclusion === "cancelled"),
-        )
-        .toSorted((a, b) => b.id - a.id);
+    async headVerdict({ repo, number, workflow, sha, buildJobs }, signal) {
+      // Another PR can have the same head and a run against another base: only a run GitHub ties to
+      // this PR alone counts.
+      const newest = async () => {
+        const runs = await getJson({ op: "headRuns", repo, workflow, sha }, headRunsSchema, signal);
+        if (runs.total_count > runs.workflow_runs.length)
+          throw new GitHubError(`checks of ${sha}: ${runs.total_count} runs, more than one page`);
+        return runs.workflow_runs
+          .filter(
+            (each) =>
+              each.head_sha === sha &&
+              each.event === "pull_request" &&
+              each.pull_requests.length > 0 &&
+              each.pull_requests.every((pull) => pull.number === number),
+          )
+          .toSorted((a, b) => b.id - a.id)[0];
+      };
+      const run = await newest();
       if (run === undefined) return "none";
       const jobs = await getJson({ op: "runJobs", repo, runId: run.id }, headJobsSchema, signal);
       if (jobs.total_count > jobs.jobs.length)
         throw new GitHubError(`checks of ${sha}: ${jobs.total_count} jobs, more than one page`);
-      return runVerdict(run, jobs.jobs, buildJobs);
+      const verdict = runVerdict(run, jobs.jobs, buildJobs);
+      if (verdict !== "green") return verdict;
+      const now = await newest();
+      return now?.id === run.id && now.run_attempt === run.run_attempt && now.status === run.status
+        ? "green"
+        : "running";
     },
     async compareStatus(repo, base, head, signal) {
       return (await getJson({ op: "compare", repo, base, head }, compareSchema, signal)).status;

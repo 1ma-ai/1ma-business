@@ -1314,6 +1314,22 @@ describe("recognising a deploy (§4.1)", () => {
     expect(f.incidents()).toEqual([expect.objectContaining({ kind: "condition", detail: "busy" })]);
   });
 
+  it("a script that could not prepare itself is tried again in 30 minutes, with its reason", async () => {
+    const f = fixture();
+    await deployHead(f);
+    const reason = "core cannot be fetched: no route to host";
+    f.world.status = { status: "finished", exitCode: 12, signal: null, tail: `${reason}\n` };
+    await f.pass();
+    expect(f.lastDeploy()).toMatchObject({ state: "not_run", detail: reason });
+    expect(f.condition("deploy_not_run")).toMatchObject({
+      reason,
+      retryAt: f.now() + RETRY_AFTER_BLOCKED_MS,
+    });
+    f.tick(RETRY_AFTER_NOT_RUN_MS);
+    await f.pass();
+    expect(f.count("host:deploy")).toBe(1);
+  });
+
   it("67: manual not_run sets no retry time", async () => {
     const f = fixture();
     await f.pass();

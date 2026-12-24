@@ -145,7 +145,13 @@ describe("GitHub reads of the landing", () => {
   });
 
   describe("the checks of a head", () => {
-    const build = { repo: "example/app", workflow: "ci.yml", sha: H, buildJobs: ["All checks"] };
+    const build = {
+      repo: "example/app",
+      number: 7,
+      workflow: "ci.yml",
+      sha: H,
+      buildJobs: ["All checks"],
+    };
     const runs = `/repos/example/app/actions/workflows/ci.yml/runs?head_sha=${H}&event=pull_request&per_page=100`;
     const jobsOf = (id: number) =>
       `/repos/example/app/actions/runs/${id}/jobs?filter=latest&per_page=100`;
@@ -156,6 +162,8 @@ describe("GitHub reads of the landing", () => {
       event: "pull_request",
       status: "completed",
       conclusion: "success",
+      run_attempt: 1,
+      pull_requests: [{ number: 7 }],
       ...more,
     });
     const page = (...workflow_runs: unknown[]) => ({
@@ -189,8 +197,35 @@ describe("GitHub reads of the landing", () => {
         await verdict({
           [runs]: page(run(1), run(2, { conclusion: "cancelled" })),
           [jobsOf(1)]: jobs("success"),
+          [jobsOf(2)]: jobs("cancelled"),
         }),
-      ).toBe("green");
+      ).toBe("none");
+    });
+
+    it.each([
+      ["another PR", [{ number: 8 }]],
+      ["a fork, which GitHub names no PR for", []],
+      ["one of two PRs of the branch", [{ number: 7 }, { number: 8 }]],
+    ])("are not those of %s with the same head", async (_name, pull_requests) => {
+      const answers = { [jobsOf(1)]: jobs("failure"), [jobsOf(2)]: jobs("success") };
+      expect(await verdict({ ...answers, [runs]: page(run(2, { pull_requests })) })).toBe("none");
+      expect(await verdict({ ...answers, [runs]: page(run(1), run(2, { pull_requests })) })).toBe(
+        "red",
+      );
+    });
+
+    it.each([
+      ["a newer run", [run(1), run(2, { status: "queued", conclusion: null })]],
+      ["another attempt", [run(1, { run_attempt: 2 })]],
+      ["the same run at work again", [run(1, { status: "in_progress", conclusion: null })]],
+    ])("are not green when %s appears while its jobs are read", async (_name, later) => {
+      let reads = 0;
+      const reader = createGitHubReader(async (request) => {
+        const body =
+          request.op === "runJobs" ? jobs("success") : page(...(reads++ ? later : [run(1)]));
+        return { status: "ok", body: JSON.stringify(body) };
+      });
+      expect(await reader.headVerdict(build, signal)).toBe("running");
     });
 
     it("are missing without a run of this head or without a listed job", async () => {

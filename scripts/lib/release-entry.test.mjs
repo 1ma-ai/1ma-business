@@ -88,7 +88,7 @@ test("a core that cannot be fetched ends the release with the reason", () => {
   const { tree, core } = freshTree();
   rmSync(core, { recursive: true, force: true });
   const result = release(tree);
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 12);
   assert.match(result.stderr, /core cannot be fetched/);
   assert.equal(result.stdout, "");
 });

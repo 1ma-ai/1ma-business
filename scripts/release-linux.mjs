@@ -13,7 +13,7 @@ if (!existsSync(path.join(source, "core/scripts/release-linux.mjs"))) {
   });
   if (fetched.status !== 0) {
     console.error(`core cannot be fetched: ${fetched.error?.message ?? fetched.stderr.trim()}`);
-    process.exit(1);
+    process.exit(12);
   }
 }
 

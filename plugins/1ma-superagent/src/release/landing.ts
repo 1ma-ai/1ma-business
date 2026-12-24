@@ -38,6 +38,7 @@ import {
   type Read,
   type Reads,
   type ReadyPr,
+  RETRY_AFTER_BLOCKED_MS,
   RETRY_AFTER_NOT_RUN_MS,
   type Retryable,
   type StatusPart,
@@ -158,9 +159,14 @@ function stopText(stop: StopReason): string {
     : text.endedWithoutResult(stop.commit);
 }
 
+// The script's exit when it could not prepare the release: nothing changed on the server.
+const NOT_PREPARED = 12;
+
 function exitReason(status: ReleaseCommandState): string {
   switch (status.status) {
     case "finished":
+      if (status.exitCode === NOT_PREPARED && status.tail.trim() !== "")
+        return status.tail.trim().slice(-300);
       return status.exitCode === null
         ? `signal ${status.signal ?? "?"}`
         : `exit ${status.exitCode}`;
@@ -656,7 +662,7 @@ class Pass {
           };
           if (!detail.open || detail.draft || !MERGEABLE_STATES.includes(detail.mergeable))
             return detail;
-          const checks = await github.headVerdict({ ...builds, sha: detail.head }, signal);
+          const checks = await github.headVerdict({ ...builds, number, sha: detail.head }, signal);
           return { ...detail, mergeable: withChecks(detail.mergeable, checks) };
         }),
       contains: (head, main) =>
@@ -794,8 +800,14 @@ class Pass {
             : entry.phase === "preparing"
               ? "interrupted before any change"
               : (entry.cause ?? "not run");
+        const unprepared =
+          entry === undefined && status.status === "finished" && status.exitCode === NOT_PREPARED;
         await this.endDeploy(landing, "not_run", reason);
-        this.notRun(outcome.blocked ? (entry?.plugins ?? []) : null, reason, outcome.retryAfterMs);
+        this.notRun(
+          outcome.blocked ? (entry?.plugins ?? []) : null,
+          reason,
+          unprepared ? RETRY_AFTER_BLOCKED_MS : outcome.retryAfterMs,
+        );
         return;
       }
     }
