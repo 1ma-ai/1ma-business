@@ -122,7 +122,7 @@ function answer(req, res) {
       .join("\n");
     const command = /run: (.+)/.exec(said)?.[1];
     const [, tool, input] = command
-      ? [, "shell", JSON.stringify({ command, description: "Run the command" })]
+      ? [command, "shell", JSON.stringify({ command, description: "Run the command" })]
       : (/use: (\w+) (\{.+\})/.exec(said) ?? []);
     const call = last.role === "user" && body.tools?.some((t) => t.function.name === tool);
     const message = {
