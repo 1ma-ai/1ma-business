@@ -3,6 +3,7 @@ import { writeFileSync, existsSync } from "node:fs";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { afterEach, expect, it, vi } from "vitest";
 import plugin from "./server.js";
+import { strings } from "./strings.js";
 
 function ownerHost({
   pluginId,
@@ -180,6 +181,52 @@ it("routes the fleet commands and tools with typed arguments, stripping unexpect
         expect(JSON.parse(String(init.body))).toEqual({ op, ...args });
     }
     expect(send).toHaveBeenCalledTimes(16);
+  } finally {
+    await harness.lifecycle.dispose();
+  }
+});
+it("says that nobody knows whether the link arrived when its answer was lost", async () => {
+  const { bb, harness } = ownerHost({
+    pluginId: "1ma-cloud",
+    settings: { url: "http://127.0.0.1:18442", token: "scope" },
+  });
+  const send = vi.fn();
+  vi.stubGlobal("fetch", send);
+  plugin(bb);
+  const both = async (name: string) => {
+    const cli = await harness.behavior.runCli([name.replaceAll("_", "-"), "lipa"]);
+    const tool = await harness.behavior.callAgentTool("cloud_" + name, { company: "lipa" });
+    expect(cli.exitCode).toBe(1);
+    expect(tool).toMatchObject({ isError: true });
+    expect(JSON.stringify([cli, tool])).not.toContain("SENTINEL");
+    return [cli.stderr, JSON.stringify(tool)];
+  };
+  try {
+    const lost = [
+      async () => Promise.reject(Error("SENTINEL")),
+      async () => new Response("  "),
+      async () => new Response("{}"),
+    ];
+    for (const answer of lost) {
+      send.mockImplementation(answer);
+      for (const text of await both("admin_link")) expect(text).toContain(strings.reasons.unknown);
+      for (const text of await both("resume")) expect(text).toContain(strings.unavailable);
+    }
+    // The controller took nothing.
+    send.mockImplementation(async () => new Response("{}", { status: 403 }));
+    for (const text of await both("admin_link")) expect(text).toContain(strings.unavailable);
+    send.mockImplementation(async () =>
+      Response.json({
+        company: "lipa",
+        size: "CX33",
+        state: "active",
+        reason: "other_person",
+        slug: "SENTINEL",
+        invite: "SENTINEL",
+      }),
+    );
+    for (const text of await both("admin_link"))
+      expect(text).toContain(strings.reasons.other_person);
   } finally {
     await harness.lifecycle.dispose();
   }

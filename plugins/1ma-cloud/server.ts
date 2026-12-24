@@ -293,6 +293,8 @@ export default function plugin(bb: BbPluginApi) {
       }
       if (bot && !onCall.has(op)) return { text: strings.ownerOnly, error: true };
     }
+    // The administrator link may have been sent although nobody could read the answer.
+    let unclear = false;
     try {
       if (op === "token_prepare" || op === "connector_prepare") {
         operations[op].parse(input);
@@ -328,6 +330,12 @@ export default function plugin(bb: BbPluginApi) {
         payload = { op: "add_token", token: take(bb.storage.experimental_directory(), ticket) };
       } else payload = { op, ...operations[op].parse(input) };
       const { url, token } = await settings.get();
+      const send: typeof fetch = async (...request) => {
+        unclear = op === "admin_link";
+        const response = await fetch(...request);
+        unclear &&= response.ok;
+        return response;
+      };
       const data = await query(
         { url, token },
         payload,
@@ -335,6 +343,7 @@ export default function plugin(bb: BbPluginApi) {
           ...(signal ? [signal] : []),
           AbortSignal.timeout(deadlines[op] ?? 90_000),
         ]),
+        send,
       );
       if (op === "promote") {
         const result = z
@@ -437,7 +446,7 @@ export default function plugin(bb: BbPluginApi) {
         ? { text: strings.reasons[result.reason], error: true }
         : { text: JSON.stringify(result), error: false };
     } catch {
-      return { text: strings.unavailable, error: true };
+      return { text: unclear ? strings.reasons.unknown : strings.unavailable, error: true };
     }
   }
   bb.cli.register({
