@@ -246,6 +246,7 @@ export async function exerciseBackup(controller, fake, request, { telegram, enro
       assert.ok(["inactive", "failed"].includes(state));
       console.log("Before deleting the disposable data", unit, state);
     }
+    execFileSync("bash", ["cloud/provision/search-run"], { stdio: "inherit" });
     sudo("rm", "-rf", "/var/lib/1ma", "/var/lib/1ma-proxy", "/var/lib/1ma-worker");
     const polls = () => telegram.sent("getUpdates").length;
     const before = polls();

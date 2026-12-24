@@ -18,7 +18,7 @@ const cert = () => readFileSync("/opt/cert.pem");
 export const telegramRequest = (url, init) =>
   fetch(url.replace("https://api.telegram.org/", TELEGRAM_API_BASE + "/"), init);
 
-// Every link and session of this run, for the search of smoke.sh. One in a line.
+// Every link and session of this run, for search-run. One in a line.
 const keep = (secret) =>
   appendFileSync(process.env.TMPDIR + "/links", secret + "\n", { mode: 0o600 });
 

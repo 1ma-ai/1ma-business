@@ -9,28 +9,6 @@ verify_host() {
 }
 if verify_host; then exit 1; fi
 bash cloud/provision/fixtures.sh
-# Every place that a link or session of this run could have got to, each as one file.
-links_absent() {
-  local places=$TMPDIR/places
-  mkdir "$places"
-  cp "$TMPDIR/output" "$places/output"
-  cp "$TMPDIR/company.db" "$places/controller-database"
-  sudo journalctl -b --no-pager -o export >"$places/journal"
-  sudo cat /var/log/company-install.log >"$places/install-log"
-  sudo cat /opt/1ma-control/controller.log >"$places/controller-log"
-  # The homes are read where they are mounted, not as the image of their disk.
-  # 1: a file changed or went while it was read.
-  sudo tar -C /var/lib --exclude=homes.img -c 1ma 1ma-people 1ma-homes 1ma-proxy >"$places/state" || (($? == 1))
-  sudo python3 -I -c '
-import sqlite3, sys
-for path in sys.argv[1:]:
-    for line in sqlite3.connect("file:" + path + "?mode=ro", uri=True).iterdump(): print(line)
-' "$TMPDIR/company.db" /var/lib/1ma/data/{bb,plugins/1ma-bots/data}.db /var/lib/1ma-proxy/usage.db >"$places/tables"
-  # By name, so one that was not collected is missed.
-  bash cloud/provision/links-absent "$TMPDIR/links" \
-    "$places"/{output,controller-database,journal,install-log,controller-log,state,tables}
-  rm -r "$places"
-}
 if ! node cloud/provision/simulation.mjs 2>&1 | tee "$TMPDIR/output"; then
   sudo journalctl -u 1ma-proxy --no-pager -o cat | grep -E '^Model response [0-9]{3}$' || true
   # The fixture contains private credentials. Only emit fixed labels and counts.
@@ -54,10 +32,10 @@ with sqlite3.connect("file:/var/lib/1ma/data/bb.db?mode=ro", uri=True) as db:
         if db.execute("select 1 from events where data like ? limit 1", ("%" + flag + "%",)).fetchone():
             print("event contains", flag)
 PY
-  if [[ -s $TMPDIR/links ]]; then links_absent; fi
+  if [[ -s $TMPDIR/links ]]; then bash cloud/provision/search-run; fi
   exit 1
 fi
-links_absent
+bash cloud/provision/search-run
 sudo journalctl -u company -u 1ma-proxy -u ssh --no-pager >"$TMPDIR/journal"
 grep -q 'Model response 200$' "$TMPDIR/journal"
 if grep -E 'Model response [0-9]{3}$' "$TMPDIR/journal" | grep -v 'Model response 200$'; then exit 1; fi
