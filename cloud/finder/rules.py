@@ -5,7 +5,7 @@ import json
 import re
 import unicodedata
 from bisect import bisect_left, bisect_right
-from functools import partial, wraps
+from functools import partial
 from itertools import accumulate, pairwise
 from pathlib import Path
 from weakref import WeakKeyDictionary
@@ -28,7 +28,7 @@ SPACES = re.compile(rf"[{''.join(_signs('Zs'))}]|\r(?=\r?\n)")
 HYPHENS = re.compile(
     rf"[\u2212{''.join(c for c in _signs('Pd') if c not in '-\u2015' and 'EM DASH' not in unicodedata.name(c))}]"
 )
-GAP = r"[\t ]"  # around a word, and between the series and the number of a passport, which `_by_cell` parts at a tab
+GAP = r"[\t ]"  # around a word, and between the series and the number of a passport, which `_by_row` parts at a tab
 JOIN, DOT = "[ -]", "[ .-]"  # what stands between two groups of a number
 EDGE = " \t\r\n\ufeff\"'*"  # around a name or a value and no part of it; U+FEFF is what a file may begin with
 CLEAN = WeakKeyDictionary()  # every rule asks for it; it goes with its view
@@ -713,26 +713,17 @@ RULES = [
 BY_SIGN = partial(forms, "EMAIL")  # the only one that needs no digit
 
 
-CELL = re.compile(r"[^\t ](?:[^\t]*[^\t ])?")
+def _by_row(text, step):
+    """The places of a step. None holds a tab or a line end, or begins or ends with a blank: what stands on both sides of
+    one are two."""
+    for place in step():
+        a, b, kind = place
+        rows = [(m.end() - len(m.group().lstrip()), m.start() + len(m.group().rstrip())) for m in ROWS.finditer(text, a, b)]
+        rows = [row for row in rows if any(map(str.isalnum, text[slice(*row)]))]
+        whole = getattr(place, "whole", (a, b) if len(rows) > 1 else None)
+        yield from (Row(*row, kind, whole) if whole else (*row, kind) for row in rows)
 
 
-def _by_cell(rows):
-    """A tab is the border of a cell, so no number holds one: what stands on both sides of it are two places."""
-
-    @wraps(rows)
-    def parts(rule, text, *lines):
-        for place in rows(rule, text, *lines):
-            a, b, kind = place
-            if kind != "PASSPORT" or text.find("\t", a, b) < 0:
-                yield place
-                continue
-            for m in CELL.finditer(text[a:b]):
-                yield Row(a + m.start(), a + m.end(), kind, getattr(place, "whole", (a, b)))
-
-    return parts
-
-
-@_by_cell
 def on_lines(rule, text):
     if rule is by_word:
         for _, found in beside_words(text):
@@ -742,7 +733,6 @@ def on_lines(rule, text):
         yield a, b, kind
 
 
-@_by_cell
 def over_breaks(rule, text, *lines):
     """A rule over one line end, which reads as a space there: a word and its number on the next line, a number that
     goes on there. It only adds to what the lines give by themselves. An empty line is never looked over.
@@ -1063,4 +1053,5 @@ def steps(view):
     found = RULES if DIGIT.search(text) else [BY_SIGN]
     breaks = [*stretches(text)] if "\n" in text else []
     over = (partial(over_breaks, rule, text, *lines) for rule in found for lines in breaks)
-    return [*(partial(on_lines, rule, text) for rule in found), *over, partial(pairs, text), partial(lists, text), partial(tables, view)]
+    todo = [*(partial(on_lines, rule, text) for rule in found), *over, partial(pairs, text), partial(lists, text), partial(tables, view)]
+    return [partial(_by_row, text, step) for step in todo]
