@@ -153,6 +153,25 @@ try {
       encoding: "utf8",
     }).trim();
   assert.equal((await request("pause")).ok, true);
+  // The question to the bot's own server does nothing unless its command is there.
+  const service = (args, input) =>
+    spawnSync(
+      "sudo",
+      [
+        ..."setpriv --reuid=cloud-service --regid=cloud-service --clear-groups".split(" "),
+        ..."env -i -C /var/lib/1ma PATH=/usr/bin:/bin HOME=/var/lib/1ma".split(" "),
+        ..."BB_SERVER_URL=http://127.0.0.1:38886 BB_DATA_DIR=/var/lib/1ma/data".split(" "),
+        "/opt/company/service/bin/node",
+        ...args,
+      ],
+      { encoding: "utf8", input },
+    );
+  const code = service(
+    ["/opt/company/vm.mjs", "service"],
+    JSON.stringify({ input: { op: "resume" }, parent: 1 }),
+  ).status;
+  const intake = service(["/opt/company/release-check.mjs", "state"]).stdout.trim();
+  assert.deepEqual([code, intake], [64, "paused"]);
   // A command that is killed while the bot's server is slow leaves nobody behind who
   // could still change the bot.
   const waiting = () =>

@@ -301,7 +301,8 @@ function service(input, token) {
     execFileSync(
       "setpriv",
       [
-        // It ends with this process, which holds the locks that it works under.
+        // It ends with this process, which holds the locks that it works under, and does
+        // nothing if this process has ended before.
         "--pdeathsig=KILL",
         "--reuid=cloud-service",
         "--regid=cloud-service",
@@ -314,7 +315,7 @@ function service(input, token) {
         ...options,
         env: { ...options.env, HOME: home, BB_SERVER_URL: url, BB_DATA_DIR: home + "/data" },
         timeout: parts.service * 1000,
-        input: JSON.stringify({ input, token }),
+        input: JSON.stringify({ input, token, parent: process.pid }),
       },
     ),
   );
@@ -507,6 +508,7 @@ if (import.meta.main) {
     const data = JSON.parse(Buffer.concat(chunks).toString());
     let answer;
     if (process.argv[2] === "service" && process.getuid() !== 0) {
+      if (data.parent !== process.ppid) throw Error();
       const { BBSdk } = await import("bb-app");
       const agents = json(root + "service/cloud/worker/provider.json");
       // Root reads this answer. Only root's own one leaves the server.
