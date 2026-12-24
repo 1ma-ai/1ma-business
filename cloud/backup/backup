@@ -141,6 +141,9 @@ def mark(path, value):
             file.flush()
             os.fsync(file.fileno())
             os.replace(file.name, path)
+            folder = os.open(path.parent, os.O_DIRECTORY)
+            os.fsync(folder)
+            os.close(folder)
         finally:
             Path(file.name).unlink(missing_ok=True)
 
@@ -233,9 +236,8 @@ def require_stopped():
                 sys.exit("services-not-stopped")
 
 
-def stop_writers(*extra):
+def stop_writers():
     system("stop", *SERVICES)
-    system("stop", "1ma-gate@*.service", *extra)
     # A stop job on a failed unit leaves its recorded failure in place.
     # Only clear it after stop, then require both writers to be inactive.
     for unit in SERVICES:
@@ -297,7 +299,7 @@ def keep_ledger(source, target):
             os.chown(dest, info.st_uid, info.st_gid)
 
 
-def restore(env, roots, state, requested, tag=TAG, *, live_proxy=None):
+def restore(env, roots, state, requested, tag=TAG, *, live_proxy=None, proven=False):
     for dest in roots.values():
         if dest.resolve() != dest or dest.is_symlink() or (dest.exists() and any(dest.iterdir())):
             sys.exit("target-not-empty")
@@ -319,6 +321,11 @@ def restore(env, roots, state, requested, tag=TAG, *, live_proxy=None):
         require_stopped()
         if live_proxy is not None:
             keep_ledger(live_proxy, Path(folder) / "proxy")
+        if not proven:
+            # The copy says who was responsible then. Messages wait, and the file stays,
+            # until that is found to be so now: see ../provision/vm.mjs.
+            hold(Path(folder) / "service")
+            mark(state / "unproven", 1)
         for name, dest in roots.items():
             ensure_parent(dest)
             (Path(folder) / name).rename(dest)
@@ -347,10 +354,10 @@ def save_trees(roots, previous):
             path.rename(previous / name)
 
 
-def restore_saved(env, roots, state, requested, tag=TAG, *, can_revert):
+def restore_saved(env, roots, state, requested, tag=TAG, *, can_revert, proven=False):
     previous = state / "previous"
     try:
-        restore(env, roots, state, requested, tag, live_proxy=previous / "proxy")
+        restore(env, roots, state, requested, tag, live_proxy=previous / "proxy", proven=proven)
     except (Exception, SystemExit):
         # Only undo this attempt's moves, and only before the first publication.
         # A failed candidate may have migrated its data beyond the old release.
@@ -380,8 +387,6 @@ def recover(env, roots, state, requested):
         if not retry:
             save_trees(roots, previous)
         restored = restore_saved(env, roots, state, requested, can_revert=not retry)
-        if restored:
-            hold(roots["service"])
         blocked.unlink()
         system("start", *reversed(SERVICES))
         system("is-active", "--quiet", "company.service")

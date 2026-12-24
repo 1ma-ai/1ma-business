@@ -103,6 +103,8 @@ test("power restore keeps the repository, final removal checks its generation an
   assert.deepEqual(removed, []);
   account.home_directory = name;
   await c.tick();
+  c.now = () => Date.now() + 8 * 86400000 + 60000;
+  await c.tick();
   await c.tick();
   assert.equal(fake.accounts.size, 0);
   assert.equal(removed.length, 1);

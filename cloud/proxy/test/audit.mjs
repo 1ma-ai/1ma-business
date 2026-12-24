@@ -15,7 +15,7 @@ const rows = () => db.prepare("SELECT * FROM usage").all();
 const clean = (value) => assert.ok(!value.includes(vendor), "vendor credential escaped");
 assert.throws(() => clean(vendor), /credential escaped/u);
 assert.ok(readFileSync(base + "tool", "utf8").includes("read"));
-assert.ok(calls() >= 4, "expected setup and both turns");
+assert.ok(calls() >= 4, "expected the key check and both turns");
 assert.equal(rows().length, calls());
 const ask = async () => {
   const response = await fetch("http://127.0.0.1:" + worker.port + "/v1/chat/completions", {
@@ -52,15 +52,5 @@ db.close();
 const ledger = readFileSync(base + "usage.db");
 clean(ledger);
 assert.ok(!ledger.includes("fixture-private-text"));
-clean(
-  execFileSync("journalctl", [
-    "--no-pager",
-    "-u",
-    "1ma-proxy",
-    "-u",
-    "1ma-setup",
-    "-u",
-    "1ma-gate@*",
-  ]),
-);
+clean(execFileSync("journalctl", ["--no-pager", "-u", "1ma-proxy"]));
 console.log("Matched provider and ledger counts. Over-budget call refused before dispatch.");

@@ -29,10 +29,6 @@ if (import.meta.main) {
   try {
     const { worker, config } = provision(JSON.parse(readFileSync(0, "utf8")));
     writeFileSync("/etc/1ma-proxy.json", JSON.stringify(config), { flag: "wx", mode: 0o600 });
-    writeFileSync("/etc/1ma-setup", "SETUP_HOST=" + config.host + "\n", {
-      flag: "wx",
-      mode: 0o600,
-    });
     writeFileSync("/opt/1ma-worker/proxy.json", JSON.stringify(worker));
   } catch {
     console.error("Model provisioning failed");

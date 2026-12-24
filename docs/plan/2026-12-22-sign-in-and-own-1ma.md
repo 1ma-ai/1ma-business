@@ -131,10 +131,12 @@ a link there. bb's code is minted with bb's own local token read as that person 
 leaves it.
 
 **C. The entrance.** `1ma-web`: the bundled Caddy, always on, port 443 only, TLS-ALPN certificates, its admin API on a
-unix socket. Company host `<generation>.<zone>`: `/join` and `/team` go to `1ma-entry`, all else is 404. Person host
-`<slug>.<generation>.<zone>` goes to that person's door; the `Authorization` header is dropped (a leaked local token
-must be useless from outside), `/internal*` and `/install.sh` are 404. The Caddyfile is written whole by the helper
-from the registry, validated, reloaded. DNS: the company record and a wildcard under it.
+unix socket. Company host `<generation>.<zone>`: `/join`, `/team` and the page files (`/_pages/`) go to `1ma-entry`, all
+else is 404. Person host `<slug>.<generation>.<zone>` goes to that person's door; the `Authorization` header is dropped
+(a leaked local token must be useless from outside), `/internal*` and `/install.sh` are 404. The address of a removed
+person passes a known page file, answers 404 to any other name under `/_pages/`, and shows one page for everything else.
+The Caddyfile is written whole by the helper from the registry, validated, reloaded. DNS: the company record and a
+wildcard under it.
 
 `1ma-entry`: a small Node service without dependencies and without storage, on a unix socket; it draws pages and calls
 the helper.
@@ -145,7 +147,8 @@ the helper.
 - `/team`: people and the company's AI key. One administrator, no roles. The key goes to the gateway over a unix
   socket, is checked and saved there, and is never shown again.
 - Every POST needs the exact `Origin`; the Team cookie is `__Host-`, Secure, HttpOnly, SameSite=Strict; no scripts
-  from elsewhere; no caching.
+  from elsewhere; no caching of pages and answers. The page files hold nothing about a person or a company and are
+  cached by the hash in their name.
 
 **The administrator.** The Team page replaces block 1's key page in Telegram; `cloud/setup`'s page, links, lease, gate
 and their units are deleted, port 443 is simply open. `1ma cloud key-link` becomes `admin-link`: the company bot sends

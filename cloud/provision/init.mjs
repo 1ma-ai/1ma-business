@@ -1,17 +1,28 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { isIPv4 } from "node:net";
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
-const write = (name, body, mode = "755") =>
-  "base64 -d > " +
-  name +
-  " <<< " +
-  Buffer.from(body).toString("base64") +
-  "\nchmod " +
-  mode +
-  " " +
-  name;
+const write = (name, body, mode) =>
+  `base64 -d <<< ${gzipSync(body).toString("base64")} | gzip -d > ${name}\nchmod ${mode} ${name}`;
+// Every file of the first boot: its text, its name on the server and its mode.
+const files = [
+  ["../bundle/install.sh", "install.sh", 644],
+  ["bootstrap", "bootstrap", 755],
+  ["stage.sh", "stage.sh", 755],
+  ["limits", "limits", 755],
+  ["launcher", "launcher", 755],
+  ["start", "start", 755],
+  ["company.service", "/etc/systemd/system/company.service", 644],
+  ["company.service", "company.service", 644],
+  ["operations.mjs", "operations.mjs", 644],
+  ["vm.mjs", "vm.mjs", 644],
+].map(([source, ...place]) => [read(source), ...place]);
+// A build carries the same digest. A server is ordered only when both are equal.
+export const firstBoot = createHash("sha256")
+  .update(JSON.stringify([read("init.mjs"), ...files.map(([text]) => text)]))
+  .digest("hex");
 
 export function cloudInit(
   { address, key, ghDigest },
@@ -42,12 +53,10 @@ apt-get -o DPkg::Lock::Timeout=600 update -qq
 apt-get -o DPkg::Lock::Timeout=600 install -y --no-install-recommends nftables openssh-server restic sudo curl ca-certificates openssl git iproute2 apparmor bubblewrap socat python3-seccomp unattended-upgrades poppler-utils python3-docx python3-openpyxl
 cat >/etc/nftables.conf <<'NFT'
 table inet company {
- set setup_ports { type inet_service; flags timeout; }
  chain input {
   type filter hook input priority filter; policy drop;
   iifname lo accept
-  tcp dport @setup_ports accept
-  tcp dport 443 ct direction original drop
+  tcp dport 443 accept
   ct state established,related accept
   ip saddr ${address} tcp dport 22 accept
  }
@@ -61,12 +70,8 @@ useradd --system --user-group --home-dir /opt/company/stage --no-create-home --s
 useradd --system --user-group --home-dir /var/lib/cloud-operator --no-create-home --shell /bin/sh cloud-operator
 install -d -m 0755 /var/lib/cloud-operator/.ssh /opt/company
 cd /opt/company
-${write("pins", pins, "644")}
-${write("install.sh", read("../bundle/install.sh"), "644")}
-${["bootstrap", "stage.sh", "limits", "launcher", "start"].map((name) => write(name, read(name))).join("\n")}
-${write("/etc/systemd/system/company.service", read("company.service"), "644")}
-${write("company.service", read("company.service"), "644")}
-${["operations.mjs", "vm.mjs"].map((name) => "base64 -d <<< " + gzipSync(read(name)).toString("base64") + " | gzip -d > " + name + "\nchmod 644 " + name).join("\n")}
+${write("pins", pins, 644)}
+${files.map(([text, name, mode]) => write(name, text, mode)).join("\n")}
 ln -s service/node_modules node_modules
 echo 'cloud-operator ALL=(root) NOPASSWD: /opt/company/bootstrap "", /opt/company/release "", /opt/company/service/bin/node /opt/company/vm.mjs'  >/etc/sudoers.d/company
 chmod 440 /etc/sudoers.d/company

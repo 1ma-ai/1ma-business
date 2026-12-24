@@ -42,7 +42,7 @@ echo 'include "/etc/1ma-people/people.nft"' >>/etc/nftables.conf
 printf '[Service]\nExecStop=\n' >/etc/systemd/system/nftables.service.d/people.conf
 nft -f /etc/1ma-people/people.nft
 # Everybody's own 1ma reads these two. The files they come from are private.
-sed -n 's/^SETUP_HOST=//p' /etc/1ma-setup >/etc/1ma-people/host
+python3 -I -c 'import json; print(json.load(open("/etc/1ma-proxy.json"))["host"])' >/etc/1ma-people/host
 grep -qxE '[a-z0-9-]+(\.[a-z0-9-]+)+' /etc/1ma-people/host
 python3 -I -c 'import json; print(json.dumps(json.load(open("/opt/1ma-worker/proxy.json"))["limit"]))' >/etc/1ma-people/limit.json
 echo 'net.ipv4.ip_forward=1' >/etc/sysctl.d/80-1ma-people.conf

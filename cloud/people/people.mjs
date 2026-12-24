@@ -191,9 +191,9 @@ export function everybody(people) {
   );
 }
 const unused = (people) => Object.keys(people).length - everybody(people).length;
-function lookup(db, slug) {
+function lookup(db, slug, message) {
   const found = everybody(db.people).find(([known]) => known === slug);
-  requireThat(found);
+  requireThat(found, message);
   return found[1];
 }
 export function allowed(person, gate) {
@@ -230,12 +230,11 @@ function revoke(auth, slug) {
   delete auth.invites[slug];
   if (auth.team?.slug === slug) delete auth.team;
 }
+const room = (db) => everybody(db.people).filter(([, p]) => allowed(p, "run")).length < 15;
+const place = (db) => requireThat(room(db) && db.next < 16384, "Full");
 export function allocate(db, name) {
   requireThat(typeof name === "string" && name.trim() && name.length <= 100);
-  requireThat(
-    everybody(db.people).filter(([, p]) => allowed(p, "run")).length < 15 && db.next < 16384,
-    "Full",
-  );
+  place(db);
   let slug;
   do {
     slug = Array.from(
@@ -256,7 +255,8 @@ export function caddyfile(host, people) {
     .map(([slug, person]) =>
       person.state === "removed"
         ? `https://${slug}.${host} {
- rewrite * /ended
+ @page not path /_pages/*
+ rewrite @page /ended
  reverse_proxy unix//run/1ma-entry.sock
 }
 `
@@ -292,7 +292,7 @@ export function caddyfile(host, people) {
  }
 }
 https://${host} {
- @other not path /join /team
+ @other not path /join /team /_pages/*
  respond @other 404
  reverse_proxy unix//run/1ma-entry.sock
 }
@@ -316,7 +316,7 @@ async function publish() {
       "1ma-web",
       "--regid",
       "1ma-web",
-      join(import.meta.dirname, "../setup/caddy"),
+      join(import.meta.dirname, "../web/caddy"),
       "validate",
       "--config",
       next,
@@ -541,35 +541,57 @@ function standing(auth, slug, person) {
   const joined = person.state === "active" && person.signedInAt && !(slug in auth.invites);
   return joined ? "joined" : "invited";
 }
+// Ends the administrator's place, and settles in the same change whose it can become:
+// `to`, or a new person. Who had it stays an ordinary employee.
+export function clear(db, auth, to) {
+  if (to === undefined) place(db);
+  else requireThat(allowed(lookup(db, to, "Unknown person"), "run"), "Unknown person");
+  // A handover that is repeated half-way keeps the one who had the place at first.
+  const from = db.admin ? { slug: db.admin, account: db.account } : db.handover?.from;
+  if (db.admin) revoke(auth, db.admin);
+  db.admin = null;
+  delete db.account;
+  db.handover = { from, to };
+}
+// The 1ma of whoever had the place goes with their own account and with no other.
+function heir({ from, to } = {}, user) {
+  const same = from?.account === user;
+  requireThat(!from || !to || same === (to === from.slug), "Another person");
+  return same ? from.slug : to;
+}
+// The place belongs to a Telegram account. Nobody but root is told which one.
+export function appoint(db, name, user) {
+  requireThat(Number.isSafeInteger(user));
+  requireThat(!db.admin || db.account === user, "Another person");
+  const slug = db.admin ?? heir(db.handover, user) ?? allocate(db, name);
+  requireThat(allowed(lookup(db, slug, "Unknown person"), "run"), "Unknown person");
+  Object.assign(db, { admin: slug, account: user });
+  delete db.handover;
+  return slug;
+}
+function choose(db, auth, req) {
+  if (req.verb === "admin") return appoint(db, req.name, req.user);
+  team(db, auth, req.session);
+  if (req.verb === "add") return allocate(db, req.name);
+  requireThat(typeof req.slug === "string");
+  const person = lookup(db, req.slug);
+  requireThat(req.standing === standing(auth, req.slug, person), "Changed");
+  requireThat(
+    allowed(person, "run") ||
+      (person.state === "removed" && Date.now() < person.eraseAt && person.stopped),
+  );
+  if (person.state === "removed") requireThat(room(db), "Full");
+  return req.slug;
+}
 function begin(req) {
-  const admin = req.verb === "admin";
   return change((db, auth) => {
-    if (!admin) team(db, auth, req.session);
-    if (req.verb === "link") requireThat(typeof req.slug === "string");
-    if (admin && req.clear === true) {
-      if (db.admin) revoke(auth, db.admin);
-      db.admin = null;
-      return null;
-    }
-    const adding = req.verb === "add" || (admin && !req.slug && !db.admin);
-    if (admin && db.admin) requireThat(!req.slug || req.slug === db.admin);
-    const target = adding ? allocate(db, req.name) : (req.slug ?? db.admin);
-    const person = lookup(db, target);
-    if (req.verb === "link")
-      requireThat(req.standing === standing(auth, target, person), "Changed");
-    if (!adding) {
-      requireThat(
-        allowed(person, "run") ||
-          (person.state === "removed" && Date.now() < person.eraseAt && person.stopped),
-      );
-      if (person.state === "removed")
-        requireThat(everybody(db.people).filter(([, p]) => allowed(p, "run")).length < 15, "Full");
-      // Nobody has been in a 1ma that is still being added: its start is repeated.
-      if (person.state !== "adding") person.state = "resetting";
-      delete person.stopped;
-    }
-    if (admin) db.admin = target;
-    return target;
+    if (req.verb === "admin" && req.clear === true) return void clear(db, auth, req.slug);
+    const slug = choose(db, auth, req);
+    const person = lookup(db, slug);
+    // Nobody has been in a 1ma that is still being added: its start is repeated.
+    if (person.state !== "adding") person.state = "resetting";
+    delete person.stopped;
+    return slug;
   });
 }
 async function link(req) {
@@ -642,13 +664,18 @@ function ask(method, path, body, limit) {
     req.end(body);
   });
 }
-// The vendor may take minutes to check a key, so nothing is locked meanwhile.
+// The vendor may take minutes to check a key, so nothing is locked meanwhile. The
+// gateway saves it afterwards, under the lock, if the session is still good then.
 async function setKey(req) {
-  await change((db, auth) => team(db, auth, req.session));
-  const { status } = await ask("POST", "/key", JSON.stringify({ key: req.key }), 285000);
+  const body = JSON.stringify({ key: req.key });
+  const { status } = await ask("POST", "/check", body, 280000);
   requireThat(status !== 422, "Key refused");
   requireThat(status !== 429, "Limit reached");
-  if (status !== 204) throw new Error();
+  requireThat(status === 204, "Unavailable");
+  await locked(state, [], async () => {
+    team(read(registry), read(links), req.session);
+    requireThat((await ask("POST", "/key", body, 5000)).status === 204, "Unavailable");
+  });
   return {};
 }
 async function list(req) {

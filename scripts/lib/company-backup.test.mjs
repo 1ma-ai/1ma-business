@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  closeSync,
   existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
   readdirSync,
   readlinkSync,
@@ -107,6 +109,13 @@ AWS_SECRET_ACCESS_KEY=${sentinel}
   writeFileSync(join(dir, "systemctl"), systemctl, { mode: 0o700 });
   writeFileSync(join(root, proxy, "vendor"), sentinel, { mode: 0o600 });
   writeFileSync(join(root, service, "data/company-ready"), "configured\n", { mode: 0o640 });
+  const bots = join(root, service, "data/plugins/1ma-bots");
+  mkdirSync(bots, { recursive: true });
+  const db = new DatabaseSync(join(bots, "data.db"));
+  db.exec(
+    "create table company_intake(paused integer); insert into company_intake values(0); create table outward_cards(status text,dirty integer); insert into outward_cards values('pending',0),('sent',0),('pending',0)",
+  );
+  db.close();
   const calls = () =>
     existsSync(join(dir, "calls"))
       ? readFileSync(join(dir, "calls"), "utf8")
@@ -232,6 +241,9 @@ test("excludes releases, worker payloads, caches, temporary writes and sockets",
     "daily-journal",
     "data",
     "data/company-ready",
+    "data/plugins",
+    "data/plugins/1ma-bots",
+    "data/plugins/1ma-bots/data.db",
   ]);
   assert.deepEqual(readdirSync(join(dir, "store/proxy")), ["vendor"]);
 });
@@ -367,20 +379,24 @@ test("worker files and nested data named cache survive while private worker stat
   run("backup", [], "stage-failed");
 });
 
-function intake(root) {
-  const folder = join(root, service, "data/plugins/1ma-bots");
-  mkdirSync(folder, { recursive: true });
-  const db = new DatabaseSync(join(folder, "data.db"));
-  db.exec(
-    "create table company_intake(paused integer); insert into company_intake values(0); create table outward_cards(status text,dirty integer); insert into outward_cards values('pending',0),('sent',0),('pending',0)",
-  );
-  db.close();
-  return folder;
+// What a restored bot is allowed: messages wait, and no card is pending any more.
+function held(root) {
+  const file = join(root, service, "data/plugins/1ma-bots/data.db");
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    const { paused } = db.prepare("select paused from company_intake").get();
+    const cards = db.prepare("select status,dirty from outward_cards").all();
+    return [paused, ...cards.map((card) => card.status + card.dirty)];
+  } finally {
+    db.close();
+  }
 }
+const live = [0, "pending0", "sent0", "pending0"];
+const waiting = [1, "expired1", "sent0", "expired1"];
+const unproven = (root) => existsSync(join(root, state, "unproven"));
 
 test("a failed verification restores live trees, restarts services and allows retry", (t) => {
   const { root, dir, run } = fixture(t);
-  intake(root);
   run("backup");
   writeFileSync(join(root, proxy, "vendor"), "new");
   rmSync(join(dir, "store/proxy/vendor"));
@@ -401,7 +417,6 @@ test("a failed verification restores live trees, restarts services and allows re
 
 test("recovery keeps post-snapshot spend including the live WAL", (t) => {
   const { root, run } = fixture(t);
-  intake(root);
   const file = join(root, proxy, "usage.db");
   const ledger = new DatabaseSync(file);
   t.after(() => ledger.close());
@@ -423,7 +438,6 @@ test("recovery keeps post-snapshot spend including the live WAL", (t) => {
 
 test("failed restic restore returns to live data and a retry succeeds", (t) => {
   const { root, dir, run } = fixture(t);
-  intake(root);
   run("backup");
   writeFileSync(join(root, proxy, "vendor"), "new");
   writeFileSync(join(dir, "fail-restore"), "");
@@ -438,7 +452,6 @@ test("failed restic restore returns to live data and a retry succeeds", (t) => {
 
 test("retry into empty roots keeps migrated candidate data private", (t) => {
   const { root, dir, run } = fixture(t);
-  intake(root);
   run("backup");
   const saved = join(root, state, "previous");
   mkdirSync(saved);
@@ -460,25 +473,12 @@ test("retry into empty roots keeps migrated candidate data private", (t) => {
 
 test("before the first service start a restored database is held and all pending actions have expired", (t) => {
   const { root, dir, run } = fixture(t);
-  const folder = intake(root);
   run("backup");
   writeFileSync(join(dir, "company.service"), "failed");
   run("recover", ["latest"]);
   assert.equal(readFileSync(join(dir, "company.service"), "utf8"), "inactive");
-  const copy = new DatabaseSync(join(folder, "data.db"), { readOnly: true });
-  assert.equal(copy.prepare("select * from company_intake").get().paused, 1);
-  assert.deepEqual(
-    copy
-      .prepare("select * from outward_cards")
-      .all()
-      .map((row) => [row.status, row.dirty]),
-    [
-      ["expired", 1],
-      ["sent", 0],
-      ["expired", 1],
-    ],
-  );
-  copy.close();
+  assert.deepEqual(held(root), waiting);
+  assert.ok(unproven(root));
   assert.ok(!existsSync(join(root, state, "previous")));
   assert.ok(!existsSync(join(root, state, "blocked")));
   assert.match(readFileSync(join(dir, "units"), "utf8"), /start 1ma-proxy.service company.service/);
@@ -677,7 +677,6 @@ with patch.dict(stop.__globals__, run=command, BLOCKED=base/"blocked"):
 
 function applyFixture(t, scenario) {
   const { root, dir, calls, run } = fixture(t);
-  intake(root);
   const processResult = spawnSync(
     "python3",
     ["-IB", "cloud/provision/release_test.py", root, process.execPath, scenario],
@@ -711,6 +710,8 @@ test("persistent Telegram outage rejects the candidate but leaves the old server
   assert.ok(!existsSync(join(run.root, state, "previous")));
   assert.ok(run.calls.some(([op]) => op === "restore"));
   assert.equal(readFileSync(join(run.root, "opt/company/current/intake"), "utf8"), "false");
+  assert.deepEqual(held(run.root), live);
+  assert.ok(!unproven(run.root));
   assert.deepEqual(run.units.at(-1), ["start", "1ma-health.timer"]);
 });
 
@@ -719,6 +720,27 @@ test("candidate waits through a Telegram network retry and keeps a bounded deadl
   assert.equal(run.result, "updated");
   const timeout = run.checks.find(([, action]) => action === "resume")[2];
   assert.ok(timeout > 150 && timeout <= 200);
+});
+
+const restarts = ({ units }) => units.filter((args) => args.includes("1ma-entry.service"));
+const pages = ({ checks }) =>
+  checks.filter(([, action]) => action === "page").map(([build]) => build);
+
+test("a candidate whose pages do not open is refused, and the old release is not judged by them", (t) => {
+  const run = applyFixture(t, "pages");
+  assert.equal(run.result, "update_failed");
+  assert.equal(run.running, true);
+  assert.equal(run.current, "a".repeat(64));
+  assert.ok(!existsSync(join(run.root, state, "blocked")));
+  assert.deepEqual(pages(run), ["b"]);
+  // It has ended before the release is judged and before the transaction is over.
+  assert.deepEqual(restarts(run), Array(2).fill(["stop", "1ma-entry.service"]));
+});
+
+test("an update and a rollback each restart the pages' service", (t) => {
+  const run = applyFixture(t, "rollback");
+  assert.equal(restarts(run).length, 2);
+  assert.deepEqual(pages(run), ["b"]);
 });
 
 test("successful update keeps only current and rollback builds", (t) => {
@@ -743,6 +765,8 @@ test("checkpoint cleanup retains the exact rollback snapshot even with a newer o
 test("rollback keeps spend recorded after the matching checkpoint", (t) => {
   const result = applyFixture(t, "rollback");
   assert.equal(result.result, "rolled_back");
+  assert.deepEqual(held(result.root), waiting);
+  assert.ok(unproven(result.root));
   const ledger = new DatabaseSync(join(result.root, proxy, "usage.db"), { readOnly: true });
   t.after(() => ledger.close());
   assert.equal(ledger.prepare("select sum(cost) as total from usage").get().total, 42);
@@ -769,16 +793,79 @@ test("failed update fallback fences candidate data and allows a nightly recovery
   assert.ok(!existsSync(join(result.root, service, "migrated")));
 });
 
-test("failed hold after publication stays fenced, even on a retry", (t) => {
-  const { root, dir, run } = fixture(t);
+test("a restore into a fresh server waits for the proof as a recovery does", (t) => {
+  const { root, target, run } = fixture(t);
   run("backup");
+  run("restore", ["latest", target]);
+  assert.deepEqual(held(target), waiting);
+  assert.ok(unproven(target));
+  assert.deepEqual(held(root), live);
+  assert.ok(!unproven(root));
+});
+
+test("a copy whose messages cannot be held is not published", (t) => {
+  const { root, dir, target, run } = fixture(t);
+  run("backup");
+  const db = new DatabaseSync(join(dir, "store/service/data/plugins/1ma-bots/data.db"));
+  db.exec("delete from company_intake");
+  db.close();
   writeFileSync(join(root, proxy, "vendor"), "new");
   run("recover", ["latest"], "recovery-failed");
-  run("recover", ["latest"], "recovery-failed");
-  assert.equal(readFileSync(join(root, state, "previous/proxy/vendor"), "utf8"), "new");
-  assert.equal(readFileSync(join(root, proxy, "vendor"), "utf8"), sentinel);
+  assert.equal(readFileSync(join(root, proxy, "vendor"), "utf8"), "new");
+  assert.deepEqual(held(root), live);
+  assert.ok(!unproven(root));
+  assert.ok(!existsSync(join(root, state, "blocked")));
+  assert.match(readFileSync(join(dir, "units"), "utf8"), /start 1ma-proxy.service company.service/);
+  run("restore", ["latest", target], "restore-failed");
+  assert.ok(!existsSync(join(target, service)));
+  assert.ok(!unproven(target));
+});
+
+// Python that recovers with the real script, cut as its first directory is published.
+const cut = `
+import runpy, sys
+from pathlib import Path
+from unittest.mock import patch
+script = runpy.run_path("cloud/backup/backup")
+root = Path(sys.argv[1])
+rename = Path.rename
+def stopped(source, target):
+    if source.name == "service" and target == root / "var/lib/1ma" and source.parent.name != "previous":
+        assert (root / script["STATE"] / "unproven").exists()
+        raise KeyboardInterrupt()
+    return rename(source, target)
+with patch.object(Path, "rename", stopped):
+    try:
+        script["run"]("recover", ["latest"], root)
+    except KeyboardInterrupt:
+        print("cut")
+`;
+test("a recovery that is cut as it publishes has already asked for the proof", (t) => {
+  const { root, dir, run } = fixture(t);
+  run("backup");
+  const env = { PATH: dir + ":/usr/bin:/bin" };
+  const result = spawnSync("python3", ["-IB", "-c", cut, root], { encoding: "utf8", env });
+  assert.equal(result.stdout, "cut\n", result.stderr);
+  assert.ok(unproven(root));
   assert.ok(existsSync(join(root, state, "blocked")));
-  assert.doesNotMatch(readFileSync(join(dir, "units"), "utf8"), /start 1ma-proxy.service/);
+});
+
+test("nothing is recovered while a handover holds the data", (t) => {
+  const { root, dir, run } = fixture(t);
+  run("backup");
+  const fd = openSync(join(root, state), "r");
+  t.after(() => closeSync(fd));
+  const lock = (...how) =>
+    spawnSync("flock", [...how, "3"], { stdio: ["ignore", "ignore", "ignore", fd] }).status;
+  assert.equal(lock("-s", "-n"), 0);
+  writeFileSync(join(root, proxy, "vendor"), "new");
+  run("recover", ["latest"], "operation-failed");
+  assert.equal(readFileSync(join(root, proxy, "vendor"), "utf8"), "new");
+  assert.ok(!unproven(root));
+  assert.ok(!existsSync(join(dir, "units")));
+  assert.equal(lock("-u"), 0);
+  run("recover", ["latest"]);
+  assert.ok(unproven(root));
 });
 
 for (const available of [true, false]) {

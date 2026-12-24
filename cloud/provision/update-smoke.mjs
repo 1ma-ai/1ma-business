@@ -59,6 +59,14 @@ export async function exerciseUpdates(controller, request, telegram, first, next
     assert.equal(health.checks.telegram.code, state);
     assert.equal(system("is-active", "company.service"), "active");
   };
+  // The pages come from the release that is selected, not from the one before it.
+  const pages = () => {
+    const curl = "curl -qsS --max-time 60 -o /dev/null -w %{http_code}".split(" ");
+    const page = ["--unix-socket", "/run/1ma-entry.sock", "http://localhost/join"];
+    assert.equal(sudo(...curl, ...page), "200");
+    const pid = system("show", "-p", "MainPID", "--value", "1ma-entry.service");
+    assert.equal(sudo("readlink", "-f", "/proc/" + pid + "/exe"), selected() + "/service/bin/node");
+  };
   let active = 0,
     peak = 0;
   const observe = ({ request, response }) => {
@@ -83,6 +91,7 @@ export async function exerciseUpdates(controller, request, telegram, first, next
     assert.equal(update.result, "updated", JSON.stringify(update));
     await check();
     assert.equal(selected(), root + "releases/" + target.serviceDigest);
+    pages();
     sudo("test", "-d", old);
     sudo("test", "-f", "/var/lib/1ma-worker/update-retained");
     assert.equal(record(), "before");
@@ -105,12 +114,28 @@ export async function exerciseUpdates(controller, request, telegram, first, next
     assert.equal(rollback.result, "rolled_back", JSON.stringify(rollback));
     await check("paused");
     assert.equal(selected(), old);
+    pages();
     assert.equal(record(), "before");
+    // The administrator is the same as in the copy, which `resume` finds out by itself.
+    sudo("test", "-f", "/var/lib/1ma-backup/unproven");
     assert.equal((await request("resume")).ok, true);
+    sudo("test", "!", "-e", "/var/lib/1ma-backup/unproven");
     console.log(
       "Rejected missing promotion and tampering, restored previous release and data on hold",
     );
     record("last");
+    sudo("bash", "cloud/provision/update-fixture", "entrance");
+    assert.throws(() => sudo("/opt/company/bootstrap"));
+    assert.equal((await request("update")).reason, "update_failed");
+    await check();
+    assert.equal(selected(), old);
+    assert.equal(record(), "last");
+    sudo("bash", "cloud/provision/update-fixture", "entrance-back");
+    sudo("/opt/company/bootstrap");
+    pages();
+    console.log(
+      "Without its pages a server is not ready and a candidate returns to the old release",
+    );
     sudo("bash", "cloud/provision/update-fixture", "fail");
     controller.db.prepare("insert into orders values(?,?,?)").run(
       "other",
@@ -130,7 +155,9 @@ export async function exerciseUpdates(controller, request, telegram, first, next
     controller.db.prepare("delete from orders where id='other'").run();
     await check();
     assert.equal(selected(), old);
+    pages();
     assert.equal(record(), "last");
+    sudo("test", "!", "-e", "/var/lib/1ma-backup/unproven");
     sudo("bash", "cloud/provision/update-fixture", "verify");
     const replies = () =>
       telegram

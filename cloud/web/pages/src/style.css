@@ -1,0 +1,18 @@
+/* The app's style files, as build.mjs takes them from the prepared tree of the pinned core. */
+@import "../made/font.css";
+@import "tailwindcss" source(none);
+@import "../made/activity-motion.css";
+@import "tw-animate-css";
+@import "../made/theme.css";
+@import "../made/app.css";
+@import "../made/1ma.css";
+@source "../src";
+@source "../parts";
+
+/* A phone's sheet can be dragged away by its handle, and a one-time link with it. The
+   title then stands as far from the top as from the sides. Goes when the ready sheet has
+   an option of its own. */
+[data-persistent-drawer-handle] {
+  visibility: hidden;
+  height: 0.5rem;
+}

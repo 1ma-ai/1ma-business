@@ -64,6 +64,10 @@ def command(*args, **options):
         if "company.service" in args:
             running = args[1] == "start"
         return
+    if args[0] == "curl":
+        assert args[-1] == "http://localhost/join"
+        checks.append((current.resolve().name[0], "page", options.get("timeout")))
+        return b"204" if scenario == "pages" else b"200"
     assert args[0] == "setpriv"
     action = args[-1]
     checks.append((current.resolve().name[0], action, options["timeout"]))
@@ -76,7 +80,7 @@ def command(*args, **options):
             raise ValueError()
         status = "paused"
     else:
-        status = "polling" if scenario in ("retention", "rollback", "failed-rollback") else "network"
+        status = "polling" if scenario in ("retention", "rollback", "failed-rollback", "pages") else "network"
     later = "polling" if scenario == "retry" else status
     return subprocess.run([node, base / "release-check.mjs", action, status, later],
                           check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,

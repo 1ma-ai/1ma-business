@@ -4,6 +4,8 @@
   "ignorePatterns": [
     "**/dist/**",
     "**/node_modules/**",
+    "cloud/web/pages/made/**",
+    "cloud/web/pages/parts/**",
     "core/**",
     "pnpm-lock.yaml",
     "design/plugins.json",

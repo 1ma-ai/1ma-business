@@ -17,7 +17,9 @@ import { join } from "node:path";
 import {
   allocate,
   allowed,
+  appoint,
   caddyfile,
+  clear,
   completes,
   dropTokens,
   ensureAccount,
@@ -101,10 +103,13 @@ test("exactly the people who may run or were removed have an address, and a brok
   const block = (name) => file.split(`https://${name} {\n`)[1].split("\n}")[0];
   // The entrance's own process never stands behind the address of somebody who may run.
   const entry = " reverse_proxy unix//run/1ma-entry.sock";
-  assert.equal(block("removed0.team.example"), " rewrite * /ended\n" + entry);
+  assert.equal(
+    block("removed0.team.example"),
+    " @page not path /_pages/*\n rewrite @page /ended\n" + entry,
+  );
   assert.equal(
     block("team.example"),
-    " @other not path /join /team\n respond @other 404\n" + entry,
+    " @other not path /join /team /_pages/*\n respond @other 404\n" + entry,
   );
   for (const slug of ["adding00", "active00", "renewed0"])
     assert.ok(!block(slug + ".team.example").includes("1ma-entry"));
@@ -192,6 +197,74 @@ test("a broken entry stops nobody from being added and takes no place", () => {
   for (let n = 0; n < 15; n++) allocate(db, "Example");
   assert.throws(() => allocate(db, "Example"), /Full/);
   assert.deepEqual(db.people["*"], made("active", 99));
+});
+
+const company = () => {
+  const people = {
+    boss0000: made("active"),
+    anna0000: made("active", 2),
+    gone0000: made("removed", 3),
+  };
+  const auth = { invites: { boss0000: 1, anna0000: 1 }, team: { slug: "boss0000" } };
+  return { db: { next: 4, people, admin: "boss0000", account: 1 }, auth };
+};
+const crowd = (db) => {
+  while (db.next < 17) allocate(db, "Example");
+};
+
+test("a handover takes the place away and names who can have it, in one change", () => {
+  const { db, auth } = company();
+  clear(db, auth, "anna0000");
+  assert.equal(db.admin, null);
+  assert.ok(!("account" in db));
+  assert.deepEqual(db.handover, { from: { slug: "boss0000", account: 1 }, to: "anna0000" });
+  assert.deepEqual(auth, { invites: { anna0000: 1 } });
+  assert.deepEqual(db.people, company().db.people);
+  assert.equal(appoint(db, "Anna", 2), "anna0000");
+  assert.deepEqual(db, { ...company().db, admin: "anna0000", account: 2 });
+});
+
+test("a handover to nobody who can have the place changes nothing", () => {
+  for (const [to, error, fill] of [
+    ["gone0000", /Unknown person/],
+    ["nobody00", /Unknown person/],
+    [undefined, /Full/, crowd],
+    [undefined, /Full/, (db) => (db.next = 16384)],
+  ]) {
+    const { db, auth } = company();
+    fill?.(db);
+    const before = structuredClone({ db, auth });
+    assert.throws(() => clear(db, auth, to), error);
+    assert.deepEqual({ db, auth }, before);
+  }
+});
+
+test("the 1ma of whoever had the place goes with their own account and no other", () => {
+  for (const [to, user, slug] of [
+    [undefined, 1, "boss0000"],
+    ["boss0000", 1, "boss0000"],
+    ["boss0000", 2],
+    ["anna0000", 1],
+    ["anna0000", 2, "anna0000"],
+  ]) {
+    const { db, auth } = company();
+    if (to) crowd(db);
+    clear(db, auth, to);
+    // Half-way, a repeated handover still knows who had the place at first.
+    clear(db, auth, to);
+    if (slug) assert.equal(appoint(db, "Example", user), slug);
+    else assert.throws(() => appoint(db, "Example", user), /Another person/);
+  }
+  const { db, auth } = company();
+  clear(db, auth);
+  assert.ok(!(appoint(db, "Example", 2) in company().db.people));
+});
+
+test("with an administrator present the place is only for their account", () => {
+  const { db } = company();
+  for (const user of [2, undefined, "1"]) assert.throws(() => appoint(db, "Example", user));
+  assert.deepEqual(db, company().db);
+  assert.equal(appoint(db, "Example", 1), "boss0000");
 });
 
 const newHome = () => mkdtempSync(join(tmpdir(), "people-"));

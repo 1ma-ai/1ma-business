@@ -2,33 +2,33 @@
 
 Install only on the owner's server. The [controller installer](../../cloud/controller/README.md) sets the URL and scoped token. Never enter hosting, DNS, backup or SSH credentials in this plugin.
 
-| Command                                          | Agent tool                 |
-| ------------------------------------------------ | -------------------------- |
-| `1ma cloud promote <run-id>`                     | `cloud_promote`            |
-| `1ma cloud connector-prepare`                    | `cloud_connector_prepare`  |
-| `1ma cloud connector-add lipa <kind> <ticket>`   | `cloud_connector_add`      |
-| `1ma cloud token-prepare`                        | `cloud_token_prepare`      |
-| `1ma cloud token-add <ticket>`                   | `cloud_token_add`          |
-| `1ma cloud ai-key lipa`                          | `cloud_ai_key`             |
-| `1ma cloud key-link lipa`                        | `cloud_key_link`           |
-| `1ma cloud list`                                 | `cloud_list`               |
-| `1ma cloud status lipa`                          | `cloud_status`             |
-| `1ma cloud create x req-1234 899 <phone> [zone]` | `cloud_create`             |
-| `1ma cloud delete lipa`                          | `cloud_delete`             |
-| `1ma cloud restore lipa`                         | `cloud_restore`            |
-| `1ma cloud backup-now lipa`                      | `cloud_backup_now`         |
-| `1ma cloud snapshots lipa`                       | `cloud_snapshots`          |
-| `1ma cloud recover-data lipa [snapshot]`         | `cloud_recover_data`       |
-| `1ma cloud update lipa`                          | `cloud_update`             |
-| `1ma cloud rollback lipa`                        | `cloud_rollback`           |
-| `1ma cloud rollout`                              | `cloud_rollout`            |
-| `1ma cloud diagnostics lipa [lines]`             | `cloud_diagnostics`        |
-| `1ma cloud restart lipa`                         | `cloud_restart`            |
-| `1ma cloud pause lipa`                           | `cloud_pause`              |
-| `1ma cloud resume lipa`                          | `cloud_resume`             |
-| `1ma cloud restore-settings lipa`                | `cloud_restore_settings`   |
-| `1ma cloud change-responsible lipa <phone>`      | `cloud_change_responsible` |
-| `1ma cloud access lipa`                          | `cloud_access`             |
+| Command                                               | Agent tool                 |
+| ----------------------------------------------------- | -------------------------- |
+| `1ma cloud promote <run-id>`                          | `cloud_promote`            |
+| `1ma cloud connector-prepare`                         | `cloud_connector_prepare`  |
+| `1ma cloud connector-add lipa <kind> <ticket>`        | `cloud_connector_add`      |
+| `1ma cloud token-prepare`                             | `cloud_token_prepare`      |
+| `1ma cloud token-add <ticket>`                        | `cloud_token_add`          |
+| `1ma cloud ai-key lipa`                               | `cloud_ai_key`             |
+| `1ma cloud admin-link lipa`                           | `cloud_admin_link`         |
+| `1ma cloud list`                                      | `cloud_list`               |
+| `1ma cloud status lipa`                               | `cloud_status`             |
+| `1ma cloud create x req-1234 899 <phone> [zone]`      | `cloud_create`             |
+| `1ma cloud delete lipa`                               | `cloud_delete`             |
+| `1ma cloud restore lipa`                              | `cloud_restore`            |
+| `1ma cloud backup-now lipa`                           | `cloud_backup_now`         |
+| `1ma cloud snapshots lipa`                            | `cloud_snapshots`          |
+| `1ma cloud recover-data lipa [snapshot]`              | `cloud_recover_data`       |
+| `1ma cloud update lipa`                               | `cloud_update`             |
+| `1ma cloud rollback lipa`                             | `cloud_rollback`           |
+| `1ma cloud rollout`                                   | `cloud_rollout`            |
+| `1ma cloud diagnostics lipa [lines]`                  | `cloud_diagnostics`        |
+| `1ma cloud restart lipa`                              | `cloud_restart`            |
+| `1ma cloud pause lipa`                                | `cloud_pause`              |
+| `1ma cloud resume lipa`                               | `cloud_resume`             |
+| `1ma cloud restore-settings lipa`                     | `cloud_restore_settings`   |
+| `1ma cloud change-responsible lipa <phone> [address]` | `cloud_change_responsible` |
+| `1ma cloud access lipa`                               | `cloud_access`             |
 
 At creation, pass the company's IANA time zone after the phone number or as `timezone` in `cloud_create` (for example, `America/New_York`). Scheduled tasks use that zone through daylight saving changes and template upgrades. The default is `Europe/Berlin`.
 
@@ -42,9 +42,11 @@ Bot tasks may only list, check status (without pairing codes), read diagnostics,
 
 Agents on this host may have the same OS identity as the plugin. The controller enforces the cap and restore window independently. The owner's question is a conversation step. Anyone with the scoped token can request these operations.
 
-Use `cloud_change_responsible` or `1ma cloud change-responsible` only if the owner explicitly requested the change in this conversation and specified both the company and the new phone number. The change revokes the current responsible person's approvals and issues a fresh pairing code bound to the new number. Give the pairing code only to the owner. Keep the number private. Command arguments may appear in shell history.
+Use `cloud_change_responsible` or `1ma cloud change-responsible` only if the owner explicitly requested the change in this conversation and specified both the company and the new phone number. The change revokes the current responsible person's approvals, ends their place on the Team page and issues a fresh pairing code bound to the new number. They stay an ordinary employee with their own 1ma. If the new responsible person already works in the company, pass the address of their own 1ma as the third argument, and only of this same person's. Without it they get a new one, for which one of the 15 places must be free. After enrollment the bot sends them the link to the Team page. After `unavailable` run the same command again, even when status shows a code. Give the pairing code only to the owner. Keep the number private. Command arguments may appear in shell history.
 
-After creation, check status for the bot username and current pairing code. Give the code only to the owner to pass to the responsible person. They send the code privately to the bot and share their own Telegram contact. The bot sends them a private model setup link. If it expires, key-link requests another one. The responsible person enters their own key on that page.
+After creation, check status for the bot username and current pairing code. Give the code only to the owner to pass to the responsible person. They send the code privately to the bot and share their own Telegram contact. The bot then sends them a private link to the Team page, where they add the company's AI key and invite people. The link works once within seven days. `admin-link` sends a new one, which ends the previous link and signs out a responsible person who has already joined. No command, alert or log shows the link.
+
+If `admin-link` answers `not_sent`, no message left: check the server and run it again. On `unknown`, or after a lost connection, ask the responsible person first whether the message arrived. On `name_missing`, ask them to write to the bot once. `other_person` means that somebody else is the administrator: run `change-responsible`. On `paused`, run `resume` first. `confirm_responsible` is explained under [recovery](#backup-and-recovery). `change-responsible` answers `unknown_person` for an address where nobody of this company works, `full` without a free place, and `bot_stopped` when the bot is not connected. After each of these nothing has changed.
 
 For a company without its own key, ask the owner first. Run `1ma cloud ai-key lipa` in an owner task on the Linux server. The owner enters the key for the configured provider in the Secrets form. The plugin consumes the single-use form file in private RAM before sending the request. The gateway verifies usage in a one-token stream before replacing the key. The command reports `ok`, `key_refused`, `limit_reached` or `unavailable`. Never request a key in chat or pass it as an argument.
 
@@ -56,9 +58,11 @@ Use `backup-now` for an extra nightly copy and `snapshots` for full IDs and Unix
 
 Tell the owner when recovery completes and that intake is paused. Pending approvals in the copy have expired. Reconcile later spending and external actions.
 
-1. If the responsible person changed since the copy, get the owner's instruction and current number, then run `change-responsible` while paused. This immediately revokes the former person's authority. Give the new code only to the owner.
-2. Get the owner's approval and run `resume`.
+1. Get the owner's approval and run `resume`. It goes through if the person enrolled with the bot in the copy is still the administrator. During a copy, a recovery or an update it answers `busy`: run it again later.
+2. On `confirm_responsible`, ask the company who is responsible. Get the owner's instruction and that person's number, run `change-responsible` and then `resume` again. If all 15 places are taken, add the address of their own 1ma. Give the new code only to the owner.
 3. Have the current responsible person pair again if needed, check `/people`, remove former staff, add missing staff with `/add` and check group membership.
+
+A link to the Team page that was still to be sent is not sent by itself after a recovery: run `admin-link` after `resume`. A recovery that failed and put the live data back can also want the check of step 1; the bot goes on answering meanwhile.
 
 If recovery reports `recovery_failed` or the connection is lost, check status and follow the [recovery instructions](../../cloud/backup/README.md) before any restart or retry.
 
@@ -72,7 +76,7 @@ An update requires the bot to be polling or intentionally paused. For `telegram_
 
 A failed candidate returns `update_failed` after the old release and its matched data are back. A busy company or active turn can delay the operation. For `release_invalid`, have the administrator check the promotion, retained artifacts and local release files. For `recovery_failed`, keep intake blocked and preserve both copies for manual repair. On an uncertain transport result, inspect status on the VM before requesting any other change.
 
-For `1ma cloud rollback <company>`, first ask the owner in 1ma to approve discarding **all** data written since the previous update. The previous release starts from its matched pre-update snapshot, with intake paused and pending outward approvals expired. Follow the [recovery steps](#backup-and-recovery) in order. If the responsible person changed since that snapshot, run `change-responsible` before the owner-approved `resume`. Then have the current responsible person check staff and groups.
+For `1ma cloud rollback <company>`, first ask the owner in 1ma to approve discarding **all** data written since the previous update. The previous release starts from its matched pre-update snapshot, with intake paused and pending outward approvals expired. Follow the [recovery steps](#backup-and-recovery) in order.
 
 ## Watch and repair
 

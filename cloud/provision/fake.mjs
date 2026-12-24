@@ -1,3 +1,5 @@
+import { firstBoot } from "./init.mjs";
+
 // The same HTTP contract feeds the adapter tests, controller and CI VM.
 export class FakeHosting {
   accounts = new Map();
@@ -38,14 +40,13 @@ export class FakeHosting {
   }
   calls = [];
   dns = new Map();
-  open = new Set();
   servers = [];
   cents = 899;
   visible = true;
   loseResponse = false;
   async call(path, body, method = body ? "POST" : "GET") {
     this.calls.push({ path, body, method });
-    const zone = /^\/zones\/([\w.-]+)\/rrsets(?:\/([a-f0-9]{32})\/A)?$/.exec(path);
+    const zone = /^\/zones\/([\w.-]+)\/rrsets(?:\/((?:\*\.)?[a-f0-9]{32})\/A)?$/.exec(path);
     const action = { status: "success" };
     if (zone) {
       const host = (zone[2] ?? body.name) + "." + zone[1];
@@ -55,20 +56,6 @@ export class FakeHosting {
       else if (body.type === "A") this.dns.set(host, body.records[0].value);
       else throw Error();
       return { action };
-    }
-    if (path === "/firewalls?name=1ma-setup") return { firewalls: this.setup ? [this.setup] : [] };
-    if (path === "/firewalls" && body.name === "1ma-setup") {
-      this.setup = { ...body, id: 3, applied_to: [] };
-      return { firewall: this.setup, actions: [action] };
-    }
-    if (
-      path === "/firewalls/3/actions/apply_to_resources" ||
-      path === "/firewalls/3/actions/remove_from_resources"
-    ) {
-      if (body.apply_to) this.open.add(body.apply_to[0].server.id);
-      else this.open.delete(body.remove_from[0].server.id);
-      this.setup.applied_to = Array.from(this.open, (id) => ({ type: "server", server: { id } }));
-      return { actions: [action] };
     }
     switch (path.split("?")[0]) {
       case "/pricing": {
@@ -85,7 +72,7 @@ export class FakeHosting {
       case "/ssh_keys":
         return body ? { ssh_key: { id: 1 } } : { ssh_keys: [] };
       case "/firewalls":
-        return body ? { firewall: { id: 2 } } : { firewalls: [] };
+        return body ? { firewall: { id: 2 }, actions: [action] } : { firewalls: [] };
       case "/servers": {
         if (method === "GET") {
           if (!this.visible) return { servers: [] };
@@ -150,6 +137,7 @@ export const desired = {
   release: "b".repeat(40),
   settings: {},
   template: "v1",
+  firstBoot,
 };
 
 export const botToken = (id = 12345678) => id + ":BOT_SENTINEL_abcdefghijklmnopqrstu";

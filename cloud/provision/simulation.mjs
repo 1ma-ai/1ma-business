@@ -1,10 +1,12 @@
 import { exerciseBackup } from "./backup-smoke.mjs";
 import { exerciseUpdates } from "./update-smoke.mjs";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 import { fixtures, telegramRequest, clean } from "./onboarding.mjs";
 import { exerciseWatch } from "./watch-smoke.mjs";
@@ -95,6 +97,7 @@ const controller = new Controller({
       limit: 100000000,
     },
     ...first,
+    firstBoot: JSON.parse(readFileSync(join(artifact, "manifest.json"))).firstBoot,
     template: "v1",
     settings: { chainLetters: 17 },
   },
@@ -110,7 +113,7 @@ try {
   // As in WP1's smoke, test the attestation on the current PR ref only on the runner.
   assert.match(ref, /^refs\/[a-zA-Z0-9_./-]+$/);
   const installer = readFileSync("cloud/bundle/install.sh", "utf8");
-  const encode = (text) => Buffer.from(text).toString("base64");
+  const encode = (text) => gzipSync(text).toString("base64");
   script = script.replace(encode(installer), encode(installer.replace("refs/heads/main", ref)));
   writeFileSync(join(dir, "init"), script);
   const init = spawn("sudo", ["bash", join(dir, "init")], {
@@ -150,13 +153,48 @@ try {
       encoding: "utf8",
     }).trim();
   assert.equal((await request("pause")).ok, true);
+  // The question to the bot's own server does nothing unless its command is there.
+  const service = (args, input) =>
+    spawnSync(
+      "sudo",
+      [
+        ..."setpriv --reuid=cloud-service --regid=cloud-service --clear-groups".split(" "),
+        ..."env -i -C /var/lib/1ma PATH=/usr/bin:/bin HOME=/var/lib/1ma".split(" "),
+        ..."BB_SERVER_URL=http://127.0.0.1:38886 BB_DATA_DIR=/var/lib/1ma/data".split(" "),
+        "/opt/company/service/bin/node",
+        ...args,
+      ],
+      { encoding: "utf8", input },
+    );
+  const code = service(
+    ["/opt/company/vm.mjs", "service"],
+    JSON.stringify({ input: { op: "resume" }, parent: 1 }),
+  ).status;
+  const intake = service(["/opt/company/release-check.mjs", "state"]).stdout.trim();
+  assert.deepEqual([code, intake], [64, "paused"]);
+  // A command that is killed while the bot's server is slow leaves nobody behind who
+  // could still change the bot.
+  const waiting = () =>
+    spawnSync("pgrep", ["-u", "cloud-service", "-f", "vm.mjs service"]).status === 0;
+  execFileSync("sudo", ["systemctl", "kill", "--signal=SIGSTOP", "company"]);
+  try {
+    const lost = request("resume");
+    for (let n = 0; n < 100 && !waiting(); n++) await sleep(100);
+    assert.ok(waiting());
+    execFileSync("sudo", ["pkill", "-KILL", "-u", "root", "-f", "^/opt/company/.*/vm.mjs$"]);
+    await sleep(1000);
+    assert.equal(waiting(), false);
+    assert.equal((await lost).reason, "unavailable");
+  } finally {
+    execFileSync("sudo", ["systemctl", "kill", "--signal=SIGCONT", "company"]);
+  }
   const before = pid();
   assert.equal((await request("restart")).ok, true);
   assert.notEqual(before, pid());
   assert.equal((await request("resume")).ok, true);
   assert.equal((await request("diagnostics")).units[0].state, "active");
   await exerciseUpdates(controller, request, test.telegram, artifact, next, second);
-  await exerciseBackup(controller, fake, request, test.telegram);
+  await exerciseBackup(controller, fake, request, test);
 } finally {
   controller.close();
   await test.stop();

@@ -197,9 +197,6 @@ export class Gateway {
     // Anything but these three says nothing about the key.
     return { 200: 204, 402: 429, 424: 422 }[result.status] ?? 503;
   }
-  async verify(key) {
-    return (await this.probe(key)) === 204;
-  }
   identify(authorization) {
     if (!authorization?.startsWith("Bearer ")) return;
     const auth = Buffer.from(authorization);

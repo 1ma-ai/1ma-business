@@ -166,23 +166,24 @@ it.each(["en", "ru"])(
       "server.removing",
       "provision.failed",
       "provision.unconfirmed",
-      "setup.unavailable",
+      "admin-link.unsent",
+      "admin-link.unknown",
     ];
     f.feed.splice(
       0,
       1,
       ...codes.map((code, i) => ({ ...alert, since: 1767225600, id: i + 1, checks: [code] })),
-      { ...alert, id: 6 },
+      { ...alert, id: 7 },
     );
     await f.poll();
     await f.poll();
-    expect(f.pushes).toHaveLength(6);
+    expect(f.pushes).toHaveLength(7);
     expect(f.pushes[0]).toMatchObject({
       body: expect.stringMatching(
         lang === "en" ? /restored until 2026-01-08/ : /восстановить до 2026-01-08/,
       ),
     });
-    expect(JSON.stringify(f.pushes)).not.toMatch(/provision\.|setup\.|server\./);
-    expect(f.hooks).toHaveLength(6);
+    expect(JSON.stringify(f.pushes)).not.toMatch(/provision\.|admin-link\.|server\./);
+    expect(f.hooks).toHaveLength(7);
   },
 );

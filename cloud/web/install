@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run as root after cloud/people/install, once port 443 is free.
+# Run as root after cloud/people/install.
 set -euo pipefail
 cd "$(dirname "$0")"
 umask 022

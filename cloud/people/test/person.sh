@@ -13,8 +13,7 @@ sudo install -d -m 750 -g 1ma-worker /opt/company/worker
 sudo install -m 755 "$artifact/opencode" /opt/company/worker/opencode
 echo '{"key":"key-of-the-bots","limit":{"context":32768,"output":8192}}' |
   sudo install -m 600 /dev/stdin /opt/1ma-worker/proxy.json
-echo '{"company":"Acme"}' | sudo install -m 600 /dev/stdin /etc/1ma-proxy.json
-echo 'SETUP_HOST=drill.example' | sudo install -m 600 /dev/stdin /etc/1ma-setup
+echo '{"company":"Acme","host":"drill.example"}' | sudo install -m 600 /dev/stdin /etc/1ma-proxy.json
 sudo apt-get update -qq
 sudo apt-get install -y --no-install-recommends nftables quota dnsmasq-base
 sudo systemctl enable --now nftables
@@ -43,7 +42,7 @@ sudo systemd-run --quiet --unit drill-dns dnsmasq --keep-in-foreground --conf-fi
   --no-resolv --no-hosts --bind-interfaces --listen-address=127.0.0.99 --address=/drill.example/127.0.0.1
 sudo systemd-run --quiet --unit drill-authority --setenv=HOME=/var/lib/drill-authority \
   -p StateDirectory=drill-authority -p "BindReadOnlyPaths=$TMPDIR/resolv.conf:/etc/resolv.conf" \
-  "$root/cloud/setup/caddy" run --config "$TMPDIR/authority" --adapter caddyfile
+  "$root/cloud/web/caddy" run --config "$TMPDIR/authority" --adapter caddyfile
 certificate=/var/lib/drill-authority/.local/share/caddy/pki/authorities/local/root.crt
 timeout 30 bash -c "until sudo test -s $certificate; do sleep 0.5; done"
 sudo install -m 644 "$certificate" /etc/drill-root.crt
@@ -62,8 +61,13 @@ exec ip netns exec browser "$(echo "$HOME"/.cache/ms-playwright/chromium_headles
 END
 chmod 755 "$TMPDIR/browser"
 # The runner's own proxy can hold port 443 of another loopback address.
-sudo sed -i 's|^  disable_http_challenge$|&\n  dir https://127.0.0.1:9443/acme/local/directory\n  trusted_roots /etc/drill-root.crt|
-  s|^ persist_config off$|&\n default_bind 127.0.0.1 192.0.2.1|' "$root/cloud/people/people.mjs"
+replace() {
+  sudo grep -qx -- "$1" "$root/cloud/people/people.mjs"
+  sudo sed -i "s|^$1\$|&\n$2|" "$root/cloud/people/people.mjs"
+}
+replace '  disable_http_challenge' \
+  '  dir https://127.0.0.1:9443/acme/local/directory\n  trusted_roots /etc/drill-root.crt'
+replace ' persist_config off' ' default_bind 127.0.0.1 192.0.2.1'
 sudo "$root/cloud/web/install"
 mkdir -p "$RUNNER_TEMP/screens"
 drill() {

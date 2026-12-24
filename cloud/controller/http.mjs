@@ -1,6 +1,19 @@
 import { createServer } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 
+// The loopback fetch client times out after five silent minutes, even with a
+// longer abort deadline. Whitespace keeps one JSON response open for these.
+export const slow = [
+  "promote",
+  "update",
+  "rollback",
+  "rollout",
+  "backup_now",
+  "recover_data",
+  "admin_link",
+  "change_responsible",
+];
+
 export function api(token, controller) {
   if (!token) throw Error("Missing controller token");
   const expected = Buffer.from("Bearer " + token);
@@ -22,16 +35,7 @@ export function api(token, controller) {
       }
       const input = JSON.parse(Buffer.concat(chunks).toString());
       if (size > 1024 && !["connector_add", "ai_key"].includes(input?.op)) throw Error();
-      // The loopback fetch client times out after five silent minutes, even
-      // with a longer abort deadline. Whitespace keeps one JSON response open.
-      const heartbeat = [
-        "promote",
-        "update",
-        "rollback",
-        "rollout",
-        "backup_now",
-        "recover_data",
-      ].includes(input?.op)
+      const heartbeat = slow.includes(input?.op)
         ? setInterval(() => res.write(" "), 60000)
         : undefined;
       try {

@@ -14,23 +14,27 @@ tar -xzf "$archive" -O opencode > "$out/opencode"
 chmod 755 "$out/opencode"
 install -m755 "$(command -v node)" "$root/bin/"
 cp manifest.mjs person.mjs policy.mjs provider.mjs service.mjs "$root/"
-mkdir -p "$root/cloud/"{proxy,setup,health,backup,provision}
+mkdir -p "$root/cloud/"{proxy,health,backup,provision,web}
 cp ../provision/{release,release-check.mjs} "$root/cloud/provision/"
 cp -a ../backup/{backup,restore,askpass,install,paths.json,restore.conf,*.service,*.timer} "$root/cloud/backup/"
 # Same Caddy build as core/plugins/1ma-gateway/src/binaries.ts.
 caddy=$RUNNER_TEMP/caddy.tar.gz
 curl -fsSL "https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_linux_amd64.tar.gz" -o "$caddy"
 echo "5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6175e5d22bbd997cc5177fb  $caddy" | sha256sum -c -
-tar -xzf "$caddy" -O caddy > "$root/cloud/setup/caddy"
-echo "a563843e11cbce39c557bd429ebb787d56f49d51d9bbb3292cd9b36b37a60cdf  $root/cloud/setup/caddy" | sha256sum -c -
-chmod 755 "$root/cloud/setup/caddy"
+tar -xzf "$caddy" -O caddy > "$root/cloud/web/caddy"
+echo "a563843e11cbce39c557bd429ebb787d56f49d51d9bbb3292cd9b36b37a60cdf  $root/cloud/web/caddy" | sha256sum -c -
+chmod 755 "$root/cloud/web/caddy"
 mkdir "$root/cloud/people"
 cp ../people/{agent,install,limits,network,*.nft,*.socket,*.service,*.timer,*.mjs} "$root/cloud/people/"
-mkdir "$root/cloud/web"
 cp ../web/{install,*.service,*.socket,*.mjs} "$root/cloud/web/"
+mkdir "$root/cloud/web/pages"
+cp -r ../web/pages/dist "$root/cloud/web/pages/"
+# The service reads them all when it starts, or does not start.
+node --input-type=module -e '
+  const { load } = await import(process.argv[1] + "page.mjs");
+  load(new URL(process.argv[1] + "pages/dist/"));' "file://$root/cloud/web/"
 cp ../health/{*.mjs,*.json,*.service,*.timer} "$root/cloud/health/"
 cp ../proxy/{*.mjs,*.service,install} "$root/cloud/proxy/"
-cp ../setup/{*.mjs,*.service,*.socket,*.nft,gate,Caddyfile} "$root/cloud/setup/"
 if [[ -f ../worker/provider.json ]]; then
   mkdir -p "$root/cloud/worker"
   cp ../worker/{install,refresh-bwrap,*.py,provider.json,proxy.json,1ma-worker.apparmor} "$root/cloud/worker/"
