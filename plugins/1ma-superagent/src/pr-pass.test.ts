@@ -797,8 +797,8 @@ describe("a second claim on a linked PR", () => {
   });
 
   describe("by the task the service started in place of a silent author", () => {
-    const takenOver = async (helper = "thr_new") => {
-      const t = contested(["thr_new"], false, "linux");
+    const takenOver = async (helper = "thr_new", before: Record<string, unknown> = {}) => {
+      const t = contested(["thr_new", "thr_third"], false, "linux");
       await t.pass(10_000);
       t.db
         .prepare(
@@ -806,6 +806,14 @@ describe("a second claim on a linked PR", () => {
            VALUES('example/app', 7, 'sha7', ?, 15000)`,
         )
         .run(helper);
+      t.db
+        .prepare(
+          `INSERT INTO release_messages(message_id, attempt_id, server_id, thread_id, repo, pr, head_sha, kind,
+             text, state, next_at, created_at, updated_at)
+           VALUES('m', 'r', 'linux', 'thr_old', 'example/app', 7, 'sha7', 'blockers', '', 'sent', 0, 1, 1)`,
+        )
+        .run();
+      Object.assign(t.metadata, before);
       t.metadata.thr_new = claimsOf(7, "feature/7", 16_000);
       await t.pass(20_000);
       const link = () => {
@@ -833,6 +841,35 @@ describe("a second claim on a linked PR", () => {
       t.metadata.thr_old = claimsOf(7, "feature/7", 25_000);
       await t.pass(30_000);
       expect(t.link()).toEqual({ deliveryThreadId: "thr_new", conflictChat: "linux:thr_old" });
+      expect(t.conflicts()).toHaveLength(1);
+    });
+
+    it.each(["thr_old", "thr_new"])(
+      "keeps asking while %s cannot be read, and when the started task claims again",
+      async (unread) => {
+        const t = await takenOver();
+        t.metadata.thr_old = claimsOf(7, "feature/7", 25_000);
+        await t.pass(30_000);
+        const asked = { deliveryThreadId: "thr_new", conflictChat: "linux:thr_old" };
+        const claim = t.metadata[unread];
+        t.unreadIds.add(unread);
+        delete t.metadata[unread];
+        await t.pass(40_000);
+        expect(t.link()).toEqual(asked);
+        t.unreadIds.delete(unread);
+        t.metadata[unread] = claim;
+        t.metadata.thr_new = claimsOf(7, "feature/7", 45_000);
+        await t.pass(50_000);
+        expect(t.link()).toEqual(asked);
+      },
+    );
+
+    it("asks about a third task that claimed before it", async () => {
+      const t = await takenOver("thr_new", { thr_third: claimsOf(7, "feature/7", 15_500) });
+      expect(t.link()).toEqual({
+        deliveryThreadId: "thr_old",
+        conflictChat: "linux:thr_new,linux:thr_third",
+      });
       expect(t.conflicts()).toHaveLength(1);
     });
 

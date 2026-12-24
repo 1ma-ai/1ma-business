@@ -131,6 +131,19 @@ export interface QueuedWait {
   readonly waitingOn: { readonly kind: string; readonly pluginId?: string } | null;
 }
 
+// bb keeps a retry that a newer turn overtook, or that failed for good, in the queue; neither runs.
+export function isLiveRetry(row: {
+  payload: { kind: string };
+  state: string;
+  waitingOn: { kind: string } | null;
+}): boolean {
+  return (
+    row.payload.kind === "retry" &&
+    row.state !== "failed_exhausted" &&
+    row.waitingOn?.kind !== "superseded"
+  );
+}
+
 export type WaitingReason = "owner" | "limit" | "machine";
 
 export function waitingReasonOf(

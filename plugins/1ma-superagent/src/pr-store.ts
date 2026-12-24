@@ -288,15 +288,24 @@ export class PrStore {
       });
   }
 
-  // The task the service last started to fix this PR's findings in place of its silent author.
-  helper(repo: string, number: number): string | null {
+  // The task the service last started to fix this PR's findings, and the chats that were sent those
+  // findings and did not answer.
+  helper(repo: string, number: number): { threadId: string; replaces: string[] } | null {
     const row = this.#db
-      .prepare<[string, number], { thread_id: string }>(
-        `SELECT thread_id FROM release_helpers WHERE repo = ? AND pr = ? AND thread_id IS NOT NULL
-         ORDER BY created_at DESC LIMIT 1`,
+      .prepare<[string, number], { thread_id: string; head_sha: string }>(
+        `SELECT thread_id, head_sha FROM release_helpers
+         WHERE repo = ? AND pr = ? AND thread_id IS NOT NULL ORDER BY created_at DESC LIMIT 1`,
       )
       .get(repo, number);
-    return row?.thread_id ?? null;
+    if (row === undefined) return null;
+    const replaces = this.#db
+      .prepare<[string, number, string], { chat: string }>(
+        `SELECT DISTINCT server_id || ':' || thread_id AS chat FROM release_messages
+         WHERE repo = ? AND pr = ? AND head_sha = ? AND kind = 'blockers'`,
+      )
+      .all(repo, number, row.head_sha)
+      .map(({ chat }) => chat);
+    return { threadId: row.thread_id, replaces };
   }
 
   choice(repo: string, number: number): ClaimChoice | null {

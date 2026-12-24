@@ -834,8 +834,8 @@ export class Reviews {
   // An author is silent when its task could work for an hour after the findings came and did not.
   private async markSilent(admitted: () => boolean) {
     const unanswered = this.db
-      .prepare<[number], Review & Address & { message_id: string }>(
-        `SELECT r.*, m.message_id, m.server_id, m.thread_id FROM release_reviews r JOIN release_messages m ON m.attempt_id=r.attempt_id
+      .prepare<[number], Review & { message_id: string }>(
+        `SELECT r.*, m.message_id FROM release_reviews r JOIN release_messages m ON m.attempt_id=r.attempt_id
          WHERE r.state='done' AND r.owner_attention IS NULL AND m.state IN ('sent','queued') AND m.updated_at<=?
            AND NOT EXISTS (SELECT 1 FROM release_reviews newer WHERE newer.repo=r.repo AND newer.pr=r.pr AND newer.head_sha=r.head_sha AND newer.attempt>r.attempt)
            AND EXISTS (SELECT 1 FROM pr_links p WHERE p.repo=r.repo AND p.number=r.pr AND p.head_sha=r.head_sha AND p.pr_state='open')`,
@@ -843,7 +843,8 @@ export class Reviews {
       .all(this.now() - SILENCE);
     for (const row of unanswered) {
       if (!admitted()) return;
-      const author = this.current(row) ?? { server_id: row.server_id, thread_id: row.thread_id };
+      const author = this.current(row);
+      if (!author) continue;
       let activity: TaskActivity | null;
       try {
         activity = await this.io.activity(author);

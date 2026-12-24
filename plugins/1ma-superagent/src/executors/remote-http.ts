@@ -9,6 +9,7 @@ import {
   type ThreadSummary,
   RESULT_TEXT_LIMIT,
   activityOf,
+  isLiveRetry,
   outcomeFromTurn,
 } from "../observation.js";
 import { type PagingLimits, DEFAULT_LIMITS, collectOnce, collectPages } from "./paging.js";
@@ -46,6 +47,7 @@ const queuedSchema = z.array(z.object({ id: z.string() }));
 const queuedWaitsSchema = z.array(
   z.object({
     payload: z.object({ kind: z.string() }),
+    state: z.string(),
     waitingOn: z.object({ kind: z.string(), pluginId: z.string().optional() }).nullable(),
   }),
 );
@@ -310,7 +312,7 @@ export function createRemoteHttpExecutor(options: RemoteHttpOptions): Executor {
         signal,
       );
       return rows.map((row) => ({
-        retry: row.payload.kind === "retry",
+        retry: isLiveRetry(row),
         waitingOn:
           row.waitingOn === null
             ? null

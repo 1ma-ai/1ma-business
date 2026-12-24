@@ -393,6 +393,14 @@ describe("an author who has not answered for an hour", () => {
     expect(attention()).toBe("author_silent");
   });
 
+  it("is not asked about while several tasks claim the pull request", async () => {
+    const { f, attention } = await unanswered();
+    f.conflict();
+    await f.pass();
+    expect(f.io.activity).not.toHaveBeenCalled();
+    expect(attention()).toBeNull();
+  });
+
   it("marks nothing once the pass lost its admission", async () => {
     const { f, attention } = await unanswered();
     let admitted = true;

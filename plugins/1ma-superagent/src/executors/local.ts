@@ -8,7 +8,7 @@ import type {
   ServerSnapshot,
   ThreadSummary,
 } from "../observation.js";
-import { RESULT_TEXT_LIMIT, activityOf, outcomeFromTurn } from "../observation.js";
+import { RESULT_TEXT_LIMIT, activityOf, isLiveRetry, outcomeFromTurn } from "../observation.js";
 import { type PagingLimits, DEFAULT_LIMITS, collectOnce, collectPages } from "./paging.js";
 import { METADATA_BATCH, chunks, combineSnapshot, toThreadSummary } from "./snapshot.js";
 import { PLUGIN_ID } from "./remote-http.js";
@@ -153,7 +153,7 @@ export function createLocalExecutor(
     async queuedWaits(threadId, signal) {
       const rows = await sdk.threads.queuedMessages.list({ threadId, signal });
       return rows.map((row) => ({
-        retry: row.payload.kind === "retry",
+        retry: isLiveRetry(row),
         waitingOn:
           row.waitingOn === null
             ? null

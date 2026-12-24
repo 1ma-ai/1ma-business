@@ -140,8 +140,20 @@ describe("local executor", () => {
     ["active", [], [], true],
     ["idle", ["pending"], [], true],
     ["idle", ["resolved"], [], false],
-    ["error", [], [{ payload: { kind: "retry" }, waitingOn: null }], true],
-    ["idle", [], [{ payload: { kind: "inline" }, waitingOn: null }], false],
+    ["error", [], [{ payload: { kind: "retry" }, state: "waiting", waitingOn: null }], true],
+    ["idle", [], [{ payload: { kind: "inline" }, state: "waiting", waitingOn: null }], false],
+    [
+      "error",
+      [],
+      [{ payload: { kind: "retry" }, state: "waiting", waitingOn: { kind: "superseded" } }],
+      false,
+    ],
+    [
+      "error",
+      [],
+      [{ payload: { kind: "retry" }, state: "failed_exhausted", waitingOn: null }],
+      false,
+    ],
   ])("reads what a chat does (%s, questions %j, queue %j)", async (status, asked, queued, busy) => {
     const { sdk } = createFakeSdk({
       pluginId: "1ma-superagent",
