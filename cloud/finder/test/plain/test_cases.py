@@ -303,6 +303,8 @@ class Cases(unittest.TestCase):
             тел. ‹380 65 085 09 35›
             тел. ‹38 067 123 45 67›
             тел. ‹995 599 12 34 56›
+            тел. ‹90-532 123 4567›
+            тел. ‹380-20 035 90 81›
             Phone: ‹44 20 7946 0958›
             Phone: ‹44 (0) 20 7946 0958›
             Phone: ‹49 (0) 30 1234567›
@@ -319,14 +321,28 @@ class Cases(unittest.TestCase):
             Name⇥Phone⏎Greta Lynx⇥‹44 20 7946 0958›⏎Ada Webb⇥‹1 415 555 2671›
         """)
 
-    def test_a_number_behind_a_phone_makes_it_no_foreign_one(self):
+    def test_a_number_behind_a_phone_makes_it_no_other_one(self):
         self.check(r"""
             тел. ‹29 123 45 67› 24 часа
             тел. ‹44 123 45 67› 24 часа
             тел. ‹44 123 45 67› 150 руб.
+            моб. ‹415 360 - 0015› – 24 hours
+            факс ‹2 - 25 - 13 - 73› 9-18
+            Phone ‹4 - 29 - 31 - 24› - 9-18
             тел. ‹+49 30 123456› (24 hours)
             Заказ 48601234567
             Сумма 48 601 234 567 руб.
+        """)
+
+    def test_two_short_phones_are_no_foreign_one(self):
+        self.check(r"""
+            тел. ‹20-20-45› - ‹39-56-93›
+            Phone: ‹62-90-79› ‹42-91-67›
+            моб. ‹44-07-12› (‹35-37-31›)
+            (тел. ‹32-320›) ‹455669›
+            тел. ‹60-79-021› ‹35638›
+            Phone: ‹57 99 30› ‹253628›
+            тел. ‹81 05 52› ‹02-17-38›
         """)
 
     def test_rows_that_begin_with_a_bracket(self):

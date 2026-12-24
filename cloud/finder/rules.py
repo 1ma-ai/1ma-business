@@ -6,7 +6,7 @@ import re
 import unicodedata
 from bisect import bisect_left, bisect_right
 from functools import partial, wraps
-from itertools import accumulate
+from itertools import accumulate, pairwise
 from pathlib import Path
 from weakref import WeakKeyDictionary
 
@@ -417,12 +417,15 @@ def _length(digits):
     return next((ABROAD[digits[:k]][0] for k in (3, 2, 1) if len(ABROAD.get(digits[:k], ())) == 1), None)
 
 
-def _is_abroad(digits, form, home):
-    """Whether a foreign number stands here with its country's code and no plus before it. `home`: with a zero in brackets."""
+def _is_abroad(digits, form, joints, home):
+    """Whether one foreign number stands here with its country's code and no plus before it. `home`: with a zero in brackets."""
     if len(digits) > 11 and digits.startswith("011"):  # as one dials abroad from America
-        digits, form = digits[3:], form[1:]
-    elif form[:3] == (3, 2, 2) or form[1:2] not in ((1,), (4,)) and 9 in accumulate(form) and CODE.fullmatch(digits[:9]):
+        digits, form, joints = digits[3:], form[1:], joints[1:]
+    elif form[1:2] not in ((1,), (4,)) and 9 in accumulate(form) and CODE.fullmatch(digits[:9]):
         return False  # a phone of this country and something behind it
+    signs = [joint.strip(" ()[]") for joint in joints[2:]]  # behind the code any may stand
+    if any(sign and not after for sign, after in pairwise(signs)) or form[1:3] == (2, 2) and sum(form[3:]) > 4:
+        return False  # two phones, `20-20-45 39-56-93`
     sizes = {len(digits), len(digits) - home}
     return any(sizes.intersection(ABROAD.get(digits[:k], ())) for k in (form[:1] if len(form) > 1 else (1, 2, 3)))
 
@@ -439,7 +442,7 @@ def _phone(digits, form, joints, plus, near):
         loose += bool(LOOSE.search(joint.strip("()[]")) or "(" in joint and i > 0 or ")" in joint and not opened)
         opened = opened or "(" in joint
     codes = {k: sum(form[:k]) for k in range(min(4, len(form)))}
-    exact = not plus and n > 8 and n - 7 in (*codes.values(), n) and CODE.fullmatch(digits)
+    exact = not plus and n > 8 and form[-2:] != (1, 2) and n - 7 in (*codes.values(), n) and CODE.fullmatch(digits)
     cost += 0.3 if loose == 1 and len(form) > 3 and not exact else (0.5 if set(form) == {3} or n < 6 else 0.05 if exact else 0.15) * loose
     home = any("(" in joint and digits[sum(form[: i + 1])] == "0" for i, joint in enumerate(joints[1:]))  # `+44 (0) 20`
     if plus:
@@ -460,7 +463,7 @@ def _phone(digits, form, joints, plus, near):
         return cost + size.get(n, 0 if first == "8" and form[0] == 1 else 0.2)
     if n == 9:
         return cost
-    if near and _is_abroad(digits, form, home):
+    if near and not (loose and not home) and _is_abroad(digits, form, joints, home):
         return min(cost, 0.45)
     if near and len(form) == 1:
         return min(cost + 0.8, 1)
@@ -545,7 +548,7 @@ def _part(text, at, beside, only=False):
                 take(i, date_end, 0.1)
             elif date_end and joint == " " and "+" in groups[0][2]:
                 take(i, date_end, 0.4)
-            if i + 1 < size and groups[i + 1][2].strip() == "-" and digits[i + 1].isdigit() and int(digits[i]) < int(digits[i + 1]) < 32:
+            if i + 1 < size and long < 3 and groups[i + 1][2].strip() == "-" and digits[i + 1].isdigit() and int(digits[i]) < int(digits[i + 1]) < 32:
                 belarus = i + 2 < size and digits[i + 1] == "8" and digits[i + 2][0] == "0"  # `1 - 8 029 611 22 33`
                 if i + 2 == size or groups[i + 2][2] not in (groups[i + 1][2], "-", ".") and not belarus:
                     take(i, i + 2, 0.7 if near else 0.5)
