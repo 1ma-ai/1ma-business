@@ -338,6 +338,7 @@ GROUP = re.compile(r"(?P<hours>\d?\d:\d\d(?: ?- ?\d?\d:\d\d)?(?!\d))|\d+")
 JOINT = re.compile(r"(?:[ ()\[\].-]{1,6}|[ ]?[\u2014\u2015][ ]?)?[+]?[(]?(?=\d)")
 LOOSE, NO_JOINT = re.compile(r"[ .-]{2}"), re.compile(r"[+\u2014\u2015]")
 FIRST_DIGIT = re.compile(r"(?<![^\W_])\d")
+WINDOW, GO_ON = 60, re.compile(r"[+(]{0,2}(?=\d)")  # groups read at once; a longer row is read on from its last phone
 IN_LIST = re.compile(r"[+(]{0,2}|\d\d?(?:[.)] *|[.)]?\t| ?- )[+(]{0,2}")  # what stands before the first phone of a row
 LIST = rule(rf"[)\]]?[ ]?{AND}[ ]{{0,2}}[+(\[]{{0,2}}(?=\d)")
 SHORT_DATE = re.compile(
@@ -382,7 +383,7 @@ class Phone(tuple):
 def _groups(text, at, only):
     """The groups of digits from `at` on with nothing but signs between them: (start, end, what stands before it)."""
     groups, joint = [], text[max(0, at - 2) : at]
-    while m := GROUP.match(text, at):
+    while len(groups) < WINDOW and (m := GROUP.match(text, at)):
         a, b = m.span()
         joined = b < len(text) and text[b].isalpha() and not MONEY.match(text, b)
         if joined and not groups:
@@ -598,6 +599,8 @@ def _part(text, at, beside, only=False):
             known = sum(form) > 8 if plus else bool(KNOWN.fullmatch(_plain(text[a:b])))
             phones.append(Phone(a, b, known, form))
         j = i
+    if size == WINDOW and phones and phones[0][0] > groups[0][1]:
+        stop = phones.pop(0)[0]
     return phones[::-1], stop
 
 
@@ -609,7 +612,7 @@ def row(text, at, beside=True):
             at = m.end()
         phones, stop = _part(text, at, beside)
         out += phones
-        m = LIST.match(text, stop) if phones else None
+        m = LIST.match(text, stop) or GO_ON.match(text, stop) if phones else None
         if not m:
             return out
         at, beside = m.end(), True

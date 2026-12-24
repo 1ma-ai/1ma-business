@@ -665,10 +665,13 @@ class Crossed(unittest.TestCase):
         self.none(wrong)
 
     def test_a_long_row_of_phones(self):
-        """However many there are, all of them are found."""
-        for phone, many in product(("234 56 78", "29 123 45 67", "2345678", "601 234 567", "8 029 123-45-67"), (14, 15, 16, 20, 29, 30, 31, 59, 60, 61, 300)):
+        """However many there are, each is found. Of `234 56 78 234 56 78` only all digits: it may be parted elsewhere too."""
+        for phone, many in product(("234 56 78", "29 123 45 67", "2345678", "601 234 567", "8 029 123-45-67", "+375 (29) 123-45-67"), (14, 15, 16, 20, 29, 30, 31, 59, 60, 61, 300)):
             text = "Телефоны: " + " ".join([phone] * many)
-            self.assertEqual(len(read(text)[0]), many, (phone, many))
+            ranges, inside = read(text)
+            self.assertEqual(written(text, 10) - inside, set(), (phone, many))
+            if phone != "234 56 78":
+                self.assertEqual(len(ranges), many, (phone, many))
 
     def test_texts_put_together_at_random(self):
         """Nothing raises, and no range is one that `read` refuses."""

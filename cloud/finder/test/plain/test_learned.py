@@ -193,6 +193,7 @@ class Growth(unittest.TestCase):
         for begin, line, size, times in (
             *(("\U0001f600 ", "тел. 291234567, ", 25_000, 16), ("", "тел. 291234567, ", 12_000, 8), ("", '\\n"', 12_000, 8)),
             *(("", "Имя;Телефон\n", 12_000, 8), ("", "тел. 1\n", 6_000, 8)),
+            *(("тел. ", "12 ", 2_000, 16), ("тел. ", "234-56-78 ", 2_000, 16)),
         ):
             with self.subTest(begin=begin, line=line):
                 short, long = (begin + line * (length // len(line)) for length in (size, times * size))
