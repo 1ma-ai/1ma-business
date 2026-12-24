@@ -33,7 +33,6 @@ files=(
   controller/{main,http,controller,health,pool,watch,storage}.mjs
   controller/promote
   proxy/{gateway,stream,provision}.mjs
-  setup/links.mjs
   provision/{init.mjs,hetzner.mjs,install.mjs,operations.mjs,transport.mjs,vm.mjs,bootstrap,stage.sh,limits,launcher,start,company.service}
   bundle/install.sh
 )
@@ -96,7 +95,7 @@ if [[ -x $root/start ]]; then
   trusted "$root/start"
   "$root/start" stop
 fi
-install -d -m 755 "$root/bin" "$root/cloud" "$root/cloud/"{controller,provision,bundle,setup,proxy}
+install -d -m 755 "$root/bin" "$root/cloud" "$root/cloud/"{controller,provision,bundle,proxy}
 install -m 755 "$work"/{node,gh} "$root/bin/"
 install -m 755 "$cloud/controller/start" "$root/start"
 for file in "${files[@]}"; do

@@ -63,9 +63,9 @@ async function configure() {
   };
   const releaseProfile = async (target) => {
     if (!storage) throw Error();
-    await promoted(releases, target);
+    const { firstBoot } = JSON.parse(read((await promoted(releases, target)) + "/manifest.json"));
     forced({ op: "restore_settings", settings, template });
-    const desired = { ...pins(target), settings, template, zone, policy };
+    const desired = { ...pins(target), settings, template, zone, policy, firstBoot };
     validateProfile(desired);
     cloudInit(provisioning, { ...desired, generation: "0".repeat(32) });
     return desired;

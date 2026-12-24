@@ -97,7 +97,7 @@ The journal of `1ma-person@<slug>` has only fixed lines that start with `1ma:`.
 The server's own output is dropped, because it can quote the person's chats.
 
 `install` writes two files that everybody's 1ma can read: `/etc/1ma-people/host`
-from `/etc/1ma-setup`, and `/etc/1ma-people/limit.json` with only the token
+from `/etc/1ma-proxy.json`, and `/etc/1ma-people/limit.json` with only the token
 limits of the bots' `proxy.json`.
 
 A new link (`link` or `admin`) shuts the door, stops the server, deletes its

@@ -7,7 +7,6 @@ import { statSync } from "node:fs";
 import { Controller, operation } from "./controller.mjs";
 import { Hetzner, PurchaseRefused } from "../provision/hetzner.mjs";
 import { FakeHosting, config, desired, botToken, getMe } from "../provision/fake.mjs";
-import { lifetime } from "../setup/links.mjs";
 
 const phone = "+10000000000";
 const company = "lipa";
@@ -67,6 +66,7 @@ function setup(t) {
     codes: () => controller.watcher.alerts(0).flatMap((a) => a.checks),
     add: (token = botToken()) => controller.request({ op: "add_token", token }),
     list: () => controller.request({ op: "list" }),
+    promote: () => controller.request({ op: "promote", runId: "1" }),
     create: (id = company) =>
       request("create", { company: id, requestId: "request-" + id, phone, cents: 899 }),
     request,
@@ -150,68 +150,158 @@ test("provider refusal releases the token atomically with the order", async (t) 
   s.hosting.create.mock.restore();
   assert.equal((await s.create("other")).state, "installing");
 });
-test("DNS and token survive restore, final removal drops DNS and retires the bot", async (t) => {
+test("both names and the token survive restore, final removal drops the names first and retires the bot", async (t) => {
   const s = setup(t);
   await s.add();
   await s.create();
   await s.tick();
   const host = s.profiles[0].host;
-  assert.equal(s.fake.dns.get(host), "127.0.0.1");
+  const names = [
+    [host, "127.0.0.1"],
+    ["*." + host, "127.0.0.1"],
+  ];
+  assert.deepEqual([...s.fake.dns], names);
   await s.request("delete");
   await s.tick();
   await s.request("restore");
   await s.tick();
-  assert.equal(s.fake.dns.get(host), "127.0.0.1");
+  assert.deepEqual([...s.fake.dns], names);
   assert.equal((await s.list()).freeTokens, 0);
   await s.request("delete");
   await s.tick();
   s.advance(7 * 86400000);
   await s.tick();
-  await s.tick();
   assert.equal(s.fake.dns.size, 0);
+  // Others may still keep the names, so the address is not given back yet.
+  s.advance(59999);
+  await s.tick();
+  assert.equal(s.fake.servers.length, 1);
+  s.advance(1);
+  s.restart();
+  await s.tick();
+  assert.equal(s.fake.servers.length, 0);
+  await s.tick();
   assert.equal((await s.list()).freeTokens, 0);
   await assert.rejects(s.add());
   assert.equal((await s.request("status")).state, "deleted");
 });
-for (const restart of [false, true])
-  test(
-    "pairing ends and only the enrolled VM gets temporary HTTPS" +
-      (restart ? " across restart" : ""),
-    async (t) => {
-      const s = setup(t);
-      await s.add();
-      await s.create();
-      await s.tick();
-      assert.equal((await s.request("status")).pairCode, "pair 123456");
-      assert.equal((await s.request("key_link")).reason, "not_enrolled");
-      s.advance(59999);
-      await s.tick();
-      assert.equal(s.calls.filter((c) => c.op === "enrollment").length, 0);
-      s.advance(1);
-      await s.tick();
-      assert.equal((await s.request("status")).pairCode, "pair 222222");
-      assert.equal(s.fake.open.size, 0);
-      s.enroll();
-      s.advance(60000);
-      await s.tick();
-      const result = await s.request("status");
-      assert.equal(result.pairCode, undefined);
-      assert.ok(!("user" in result || "language" in result));
-      assert.deepEqual([...s.fake.open], [s.fake.servers[0].id]);
-      assert.equal(s.calls.filter((c) => c.op === "key_link").length, 1);
-      s.advance(lifetime * 1000 - 1);
-      await s.tick();
-      assert.equal(s.fake.open.size, 1);
-      s.advance(1);
-      if (restart) s.restart();
-      await s.tick();
-      assert.equal(s.fake.open.size, 0);
-      assert.equal((await s.request("key_link")).ok, true);
-      assert.equal(s.fake.open.size, 1);
-      await s.request("delete");
-      assert.equal(s.fake.open.size, 0);
-    },
+test("pairing ends and one link is asked for after enrolment", async (t) => {
+  const s = setup(t);
+  await s.add();
+  await s.create();
+  await s.tick();
+  assert.equal((await s.request("status")).pairCode, "pair 123456");
+  assert.equal((await s.request("key_link")).reason, "not_enrolled");
+  s.advance(59999);
+  await s.tick();
+  assert.equal(s.calls.filter((c) => c.op === "enrollment").length, 0);
+  s.advance(1);
+  await s.tick();
+  assert.equal((await s.request("status")).pairCode, "pair 222222");
+  s.enroll();
+  s.advance(60000);
+  await s.tick();
+  const result = await s.request("status");
+  assert.equal(result.pairCode, undefined);
+  assert.ok(!("user" in result || "language" in result));
+  s.advance(3600000);
+  s.restart();
+  await s.tick();
+  assert.equal(s.calls.filter((c) => c.op === "key_link").length, 1);
+  assert.equal((await s.request("key_link")).ok, true);
+});
+for (const state of ["installing", "provisioning", "stopping", "off", "restoring", "removing"])
+  test("a server that is gone in the state " + state + " leaves no name behind", async (t) => {
+    const s = setup(t);
+    await s.add();
+    await s.create();
+    await s.tick();
+    assert.equal(s.fake.dns.size, 2);
+    const order = () => JSON.parse(s.db().prepare("select record from orders").get().record);
+    const save = (fields) =>
+      s
+        .db()
+        .prepare("update orders set record=?")
+        .run(JSON.stringify({ ...order(), ...fields }));
+    const past = 8 * 86400000;
+    s.advance(past);
+    save({ state, beforeStop: "active", removeAt: past });
+    const asked = () => s.fake.calls.filter((c) => /^\/(zones|servers\/)/.test(c.path)).length;
+    // A label can be missing while the server is still there.
+    const [server] = s.fake.servers;
+    const { labels } = server;
+    server.labels = {};
+    await s.tick();
+    assert.equal(s.fake.dns.size, 2);
+    server.labels = labels;
+    s.fake.servers = [];
+    // Cut off between the two names.
+    const drop = s.fake.call.bind(s.fake);
+    let cut = false;
+    s.hosting.call = async (path, body, method) => {
+      if (method === "DELETE" && path.includes("*.") && !cut) {
+        cut = true;
+        throw Error();
+      }
+      return drop(path, body, method);
+    };
+    await s.tick();
+    assert.equal(s.fake.dns.size, 1);
+    s.restart();
+    await s.tick();
+    assert.equal(s.fake.dns.size, 0);
+    const before = asked();
+    s.restart();
+    await s.tick();
+    await s.tick();
+    assert.equal(asked(), before);
+    assert.equal(order().state, state === "removing" ? "deleted" : state);
+  });
+test("a restore that is asked for while the names go is kept", async (t) => {
+  const s = setup(t);
+  await s.add();
+  await s.create();
+  await s.tick();
+  await s.request("delete");
+  s.fake.servers[0].status = "running";
+  s.fake.servers = [];
+  const call = s.fake.call.bind(s.fake);
+  s.hosting.call = async (path, body, method) => {
+    if (method === "DELETE" && path.includes("*.")) await s.request("restore");
+    return call(path, body, method);
+  };
+  await s.tick();
+  assert.equal(s.fake.dns.size, 0);
+  assert.equal(
+    JSON.parse(s.db().prepare("select record from orders").get().record).restoreRequested,
+    true,
   );
+});
+test("a company that has left active and failed alone asks the provider for nothing", async (t) => {
+  const s = setup(t);
+  await s.add();
+  await s.create();
+  await s.tick();
+  s.fake.servers = [];
+  const before = s.fake.calls.length;
+  await s.tick();
+  assert.equal(s.fake.calls.length, before);
+  assert.equal(s.fake.dns.size, 2);
+});
+test("only a release with the controller's own first boot is ordered", async (t) => {
+  const s = setup(t);
+  await s.add();
+  for (const digest of [undefined, "f".repeat(64)]) {
+    s.options.desired = { ...desired, firstBoot: digest };
+    s.restart();
+    assert.equal((await s.create()).reason, "no_release");
+  }
+  assert.equal(s.fake.calls.length, 0);
+  s.options.promote = async () => ({ ...desired, release: "c".repeat(40) });
+  s.restart();
+  assert.deepEqual(await s.promote(), { release: "c".repeat(40) });
+  assert.equal((await s.create()).state, "installing");
+});
 test("the public operation rejects private VM operations, malformed phones and credentials", () => {
   for (const args of [
     { op: "connect", phone },
@@ -234,39 +324,6 @@ test("a promoted release requires a proper proxy policy and DNS zone", (t) => {
     assert.throws(
       () => new Controller({ ...options, file: ":memory:", desired: { ...desired, ...override } }),
     );
-});
-test("an expired window closes even if the VM has gone offline", async (t) => {
-  const s = setup(t);
-  await s.add();
-  await s.create();
-  await s.tick();
-  s.enroll();
-  s.advance(60000);
-  await s.tick();
-  assert.equal(s.fake.open.size, 1);
-  s.fake.servers[0].status = "off";
-  s.advance(lifetime * 1000);
-  s.restart();
-  await s.tick();
-  assert.equal(s.fake.open.size, 0);
-});
-test("a lost firewall acknowledgment is recovered after a restart", async (t) => {
-  const s = setup(t);
-  await s.add();
-  await s.create();
-  await s.tick();
-  const apply = s.hosting.https.bind(s.hosting);
-  t.mock.method(s.hosting, "https", async (order, open) => {
-    await apply(order, open);
-    if (open) throw Error("SENTINEL");
-  });
-  s.enroll();
-  s.advance(60000);
-  await s.tick();
-  s.advance(lifetime * 1000);
-  s.restart();
-  await s.tick();
-  assert.equal(s.fake.open.size, 0);
 });
 test("the VM consumes the protected form locally and enrollment never returns the owner's identity", async () => {
   const { manage } = await import("../provision/vm.mjs");
@@ -326,13 +383,19 @@ test("the first DNS and firewall action must finish before the VM uses the route
         firewall: { ...body, id: 9, applied_to: [] },
         actions: [{ status: "running", id: 17 }],
       };
-    return { actions: [{ status: "success" }] };
+    if (path.startsWith("/ssh_keys")) return body ? { ssh_key: { id: 1 } } : { ssh_keys: [] };
+    throw Error(path);
   });
   await h.dns({ generation: "a".repeat(32), zone: desired.zone, ip: "127.0.0.1" }, true);
-  await h.https({ vm: 99 }, true);
+  assert.deepEqual(calls.slice(-3), [
+    "/zones/setup.example/rrsets/*." + "a".repeat(32) + "/A",
+    "/zones/setup.example/rrsets",
+    "/zones/actions/17",
+  ]);
+  const { firewalls } = await h.prepare({ ...desired, generation: "a".repeat(32) });
+  assert.deepEqual(firewalls, [{ firewall: 9 }]);
   assert.ok(calls.includes("/zones/actions/17"));
-  assert.ok(calls.includes("/firewalls/actions/17"));
-  assert.equal(calls.at(-1), "/firewalls/9/actions/apply_to_resources");
+  assert.equal(calls.at(-1), "/firewalls/actions/17");
 });
 
 test("failed installation alerts once across restarts", async (t) => {
@@ -390,7 +453,6 @@ test("three setup failures stop automatic link attempts until key_link", async (
     s.restart();
   }
   assert.equal(attempts, 3);
-  assert.equal(s.fake.open.size, 0);
   assert.deepEqual(s.codes(), ["setup.unavailable"]);
   assert.equal((await s.request("key_link")).ok, true);
   assert.equal(attempts, 4);

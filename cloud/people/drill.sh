@@ -19,7 +19,7 @@ sudo mv "$root/cloud/people/test/standin.mjs" "$root/cloud/people/access.mjs"
 sudo install -D /dev/null /opt/company/worker/opencode
 sudo install -d /opt/1ma-worker
 echo '{"limit":{}}' | sudo tee /opt/1ma-worker/proxy.json >/dev/null
-echo 'SETUP_HOST=drill.example' | sudo tee /etc/1ma-setup >/dev/null
+echo '{"host":"drill.example"}' | sudo install -m 600 /dev/stdin /etc/1ma-proxy.json
 sudo mkdir -p /run/systemd/system/1ma-person@.service.d
 sudo tee /run/systemd/system/1ma-person@.service.d/zz-drill.conf >/dev/null <<'UNIT'
 [Service]

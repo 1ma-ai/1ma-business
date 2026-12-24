@@ -268,6 +268,9 @@ export async function exerciseBackup(controller, fake, request, telegram) {
   assert.equal(fake.accounts.size, 1);
   controller.now = () => Date.now() + 8 * 86400000;
   await controller.tick();
+  assert.equal(fake.dns.size, 0);
+  controller.now = () => Date.now() + 8 * 86400000 + 60000;
+  await controller.tick();
   await controller.tick();
   assert.equal(controller.get("lipa").state, "deleted");
   assert.equal(fake.accounts.size, 0);

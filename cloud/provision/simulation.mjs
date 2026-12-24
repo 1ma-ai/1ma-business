@@ -5,6 +5,7 @@ import { once } from "node:events";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 import { fixtures, telegramRequest, clean } from "./onboarding.mjs";
 import { exerciseWatch } from "./watch-smoke.mjs";
@@ -95,6 +96,7 @@ const controller = new Controller({
       limit: 100000000,
     },
     ...first,
+    firstBoot: JSON.parse(readFileSync(join(artifact, "manifest.json"))).firstBoot,
     template: "v1",
     settings: { chainLetters: 17 },
   },
@@ -110,7 +112,7 @@ try {
   // As in WP1's smoke, test the attestation on the current PR ref only on the runner.
   assert.match(ref, /^refs\/[a-zA-Z0-9_./-]+$/);
   const installer = readFileSync("cloud/bundle/install.sh", "utf8");
-  const encode = (text) => Buffer.from(text).toString("base64");
+  const encode = (text) => gzipSync(text).toString("base64");
   script = script.replace(encode(installer), encode(installer.replace("refs/heads/main", ref)));
   writeFileSync(join(dir, "init"), script);
   const init = spawn("sudo", ["bash", join(dir, "init")], {

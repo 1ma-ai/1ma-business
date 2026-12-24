@@ -13,8 +13,7 @@ sudo install -d -m 750 -g 1ma-worker /opt/company/worker
 sudo install -m 755 "$artifact/opencode" /opt/company/worker/opencode
 echo '{"key":"key-of-the-bots","limit":{"context":32768,"output":8192}}' |
   sudo install -m 600 /dev/stdin /opt/1ma-worker/proxy.json
-echo '{"company":"Acme"}' | sudo install -m 600 /dev/stdin /etc/1ma-proxy.json
-echo 'SETUP_HOST=drill.example' | sudo install -m 600 /dev/stdin /etc/1ma-setup
+echo '{"company":"Acme","host":"drill.example"}' | sudo install -m 600 /dev/stdin /etc/1ma-proxy.json
 sudo apt-get update -qq
 sudo apt-get install -y --no-install-recommends nftables quota dnsmasq-base
 sudo systemctl enable --now nftables

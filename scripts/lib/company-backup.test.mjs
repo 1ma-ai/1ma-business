@@ -721,6 +721,29 @@ test("candidate waits through a Telegram network retry and keeps a bounded deadl
   assert.ok(timeout > 150 && timeout <= 200);
 });
 
+const restarts = ({ units }) => units.filter((args) => args.includes("try-restart"));
+const pages = ({ checks }) =>
+  checks.filter(([, action]) => action === "page").map(([build]) => build);
+
+test("a candidate whose pages do not open is refused, and the old release is not judged by them", (t) => {
+  const run = applyFixture(t, "pages");
+  assert.equal(run.result, "update_failed");
+  assert.equal(run.running, true);
+  assert.equal(run.current, "a".repeat(64));
+  assert.ok(!existsSync(join(run.root, state, "blocked")));
+  assert.deepEqual(pages(run), ["b"]);
+  assert.deepEqual(
+    restarts(run),
+    Array(2).fill(["--no-block", "try-restart", "1ma-entry.service"]),
+  );
+});
+
+test("an update and a rollback each restart the pages' service", (t) => {
+  const run = applyFixture(t, "rollback");
+  assert.equal(restarts(run).length, 2);
+  assert.deepEqual(pages(run), ["b"]);
+});
+
 test("successful update keeps only current and rollback builds", (t) => {
   const run = applyFixture(t, "retention");
   assert.equal(run.result, "updated");

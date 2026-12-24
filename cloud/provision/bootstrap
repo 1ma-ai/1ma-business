@@ -5,7 +5,12 @@ exec >>/var/log/company-install.log 2>&1
 cd /opt/company
 exec 9>/run/company-install.lock
 flock -n 9
-if [[ -f installed ]]; then systemctl is-active --quiet company; exit; fi
+# The certificate may come later: the name is not asked, only the pages are.
+ready() {
+  systemctl is-active --quiet company
+  curl -qfsS --max-time 60 -o /dev/null --unix-socket /run/1ma-entry.sock http://localhost/join
+}
+if [[ -f installed ]]; then ready; exit; fi
 mkdir incoming
 # Fixed filenames and lengths. No shell, paths or archive options from the caller.
 python3 -I -c '
@@ -43,6 +48,7 @@ for unit in company.service 1ma-proxy.service; do
 done
 service/cloud/proxy/install <incoming/proxy
 service/cloud/people/install
+service/cloud/web/install
 rm incoming/proxy
 chgrp 1ma-worker worker/ worker/opencode
 # The folder keeps everyone but the bots' account out. The file itself is
@@ -71,4 +77,5 @@ unshare --net -- bash -ec '
 install -m 644 service/cloud/health/1ma-health.{service,timer} /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now company.service 1ma-health.timer 1ma-backup.timer
+ready
 touch installed

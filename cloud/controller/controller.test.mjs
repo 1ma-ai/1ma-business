@@ -8,6 +8,7 @@ import { Hetzner } from "../provision/hetzner.mjs";
 import { FakeHosting, config, desired, seed } from "../provision/fake.mjs";
 
 const day = 86400000;
+const minute = 60000;
 function setup(t, cap) {
   const fake = new FakeHosting();
   t.mock.method(globalThis, "fetch", async (url, { method, body }) => {
@@ -121,6 +122,8 @@ test("delete shuts down for seven days, restore cancels removal, old requests ne
   assert.equal(s.fake.servers.length, 1);
   s.advance(1);
   await s.tick();
+  s.advance(minute);
+  await s.tick();
   assert.equal(s.fake.servers.length, 0);
   await s.create();
   assert.equal(s.purchases(), 1);
@@ -178,6 +181,8 @@ test("a transient provider refusal at removal is reconciled after restart", asyn
   await s.tick();
   s.advance(7 * day);
   s.fake.refuseDeletion = true;
+  await s.tick();
+  s.advance(minute);
   await s.tick();
   assert.equal(s.fake.servers.length, 1);
   s.fake.refuseDeletion = false;

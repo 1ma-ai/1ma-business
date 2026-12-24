@@ -101,7 +101,8 @@ export const strings = {
     provider_refused: `The provider refused the purchase. ${retryPurchase}`,
     request_conflict: "This request ID belongs to another order.",
     expired: "The 7-day restore window has closed.",
-    no_release: "No verified server release is configured.",
+    no_release:
+      "No verified server release matches this controller. Promote the build of the controller's own commit. If the promoted build is newer, update the controller.",
   },
   unavailable: "Cloud request failed. Check the controller settings and company ID.",
   usage:
