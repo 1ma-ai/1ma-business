@@ -50,6 +50,7 @@ def fail_at_planted(where):
         "place": (finder.View, "place"),
         "find": (finder.Repeats, "find"),
         "a step": (finder, "steps"),
+        "a place of a step": (finder, "steps"),
     }.get(where, (finder, where))
     real = getattr(owner, name)
 
@@ -57,9 +58,10 @@ def fail_at_planted(where):
         texts = [getattr(one, "seen", one) for one in given]
         if any("Planted" in text for text in texts if isinstance(text, str)):
             raise ValueError(*texts)
-        return () if where == "a step" else real(*given)
+        return () if name == "steps" and where != "steps" else real(*given)
 
-    setattr(owner, name, (lambda view: [lambda: fails(view)]) if where == "a step" else fails)
+    planted = {"a step": lambda view: [lambda: fails(view)], "a place of a step": lambda view: [lambda: (yield from fails(view))]}
+    setattr(owner, name, planted.get(where, fails))
 
 
 class Running:

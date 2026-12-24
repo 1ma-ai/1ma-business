@@ -4,7 +4,9 @@ import re
 import sys
 import unicodedata
 import unittest
+from functools import partial
 from pathlib import Path
+from unittest import mock
 
 import formats
 
@@ -298,6 +300,14 @@ class Rules(unittest.TestCase):
             self.assertEqual(cut(f'Имя;phone{end}"Лось; Анна";295551122{end}Рысь;337654321'), ["Лось; Анна", "295551122", "Рысь", "337654321"])
             text = f'Имя;phone{end}"Лось{end}Анна";295551122{end}Рысь;337654321'  # and one that holds a line end
             self.assertEqual(cut(text), ["Лось", "Анна", "295551122", "Рысь", "337654321"])
+
+    def test_it_does_not_matter_where_a_long_text_is_parted(self):
+        text = "Телефон:\n295551122\n\nДата рождения\n12.03.1985\nПаспорт: 4510\n123456\n4111 1111\n1111 1111\nзвоните +375 29 123\n45 67"
+        whole, by = found(text), rules.stretches
+        self.assertGreater(len(whole), 7)
+        for size in range(1, len(text)):
+            with mock.patch.object(rules, "stretches", partial(by, size=size)):
+                self.assertEqual(sorted(set(found(text))), whole, size)
 
     def test_a_line_end_reads_as_a_space(self):
         """What a space between two words or two groups finds, a line end finds too, each row's part by itself."""
