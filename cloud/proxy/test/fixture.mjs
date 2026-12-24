@@ -1,18 +1,11 @@
-// Loaded only in the isolated Actions network namespace. Telegram is a fake
-// transport. Model traffic still crosses a real HTTPS connection.
+// Loaded only in the isolated Actions network namespace. Model traffic crosses a
+// real HTTPS connection.
 import { appendFileSync, readFileSync } from "node:fs";
+import { createServer as plain } from "node:http";
 import { createServer } from "node:https";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const base = "/var/lib/1ma-proxy/";
-const fetchReal = globalThis.fetch;
-globalThis.fetch = async (url, options) => {
-  if (url === "https://api.telegram.org/bot42:fixture/sendMessage") {
-    appendFileSync(base + "sent", options.body + "\n");
-    return Response.json({ ok: true });
-  }
-  return fetchReal(url, options);
-};
 const read = (name) => readFileSync("/opt/" + name);
 createServer({ cert: read("cert.pem"), key: read("key.pem") }, async (req, res) => {
   let body = "";
@@ -79,3 +72,4 @@ createServer({ cert: read("cert.pem"), key: read("key.pem") }, async (req, res) 
       "\n\ndata: [DONE]\n\n",
   );
 }).listen(18444, "127.0.0.1");
+plain((_, res) => res.end()).listen(18445);

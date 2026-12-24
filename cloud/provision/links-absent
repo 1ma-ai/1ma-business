@@ -1,0 +1,19 @@
+#!/bin/bash
+# links-absent <links> <file>...  Ends with 0 when no file holds any of the links. Each
+# file is searched first with a link put into a copy of it, which has to be found.
+set -euo pipefail
+links=$1
+shift
+grep -qE '^[a-f0-9]{64}$' "$links"
+for place; do
+  cat "$place" "$links" | grep -aF -f "$links" >/dev/null || {
+    echo "$(basename "$place") was not searched"
+    exit 1
+  }
+  rc=0
+  grep -qaF -f "$links" "$place" || rc=$?
+  if ((rc != 1)); then
+    echo "$(basename "$place") holds a link of this run"
+    exit 1
+  fi
+done

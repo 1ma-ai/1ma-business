@@ -3,16 +3,17 @@ import assert from "node:assert/strict";
 export const units = [
   "company.service",
   "1ma-proxy.service",
-  "1ma-gate.socket",
-  "1ma-setup.service",
-  "1ma-gate@.service",
   "1ma-health.service",
   "1ma-health.timer",
   "1ma-backup.timer",
   "1ma-backup.service",
 ];
 export const assistantVersion = 3;
+// A company server runs these one at a time and in the order they were asked for.
+export const numbered = ["ai_key", "admin_link", "change_responsible", "resume"];
 export const managed = ["template", "1ma-bots", "1ma-auto-updates", "provider-acp", ...units];
+// Where one person of a company opens their own 1ma.
+const personAddress = /^https:\/\/[a-z][a-z0-9]{7}\.[a-f0-9]{32}\.[a-z0-9.-]{1,200}\/?$/;
 const count = (n) => Number.isSafeInteger(n) && n >= 0;
 const record = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const keys = (obj, ...names) =>
@@ -66,6 +67,11 @@ export function forced(input) {
       new Intl.DateTimeFormat("en", { timeZone: timezone });
       return { op, phone, timezone };
     }
+    if (op === "change_responsible" && Object.hasOwn(input, "address")) {
+      assert(keys(input, "op", "phone", "address") && typeof input.address === "string");
+      assert(personAddress.test(input.address));
+      return { op, phone, address: input.address };
+    }
     assert(keys(input, "op", "phone"));
     return { op, phone };
   }
@@ -96,7 +102,7 @@ export function forced(input) {
         "resume",
         "access",
         "enrollment",
-        "key_link",
+        "admin_link",
         "backup_now",
         "snapshots",
       ].includes(op),
@@ -152,13 +158,28 @@ export function projectHealth(value) {
   }
 }
 
+// Why a command was refused. Of "unknown" nobody can tell whether the link was sent.
+const refusals = {
+  ai_key: ["busy", "key_refused", "limit_reached"],
+  resume: ["busy", "confirm_responsible"],
+  change_responsible: ["busy", "bot_stopped", "unknown_person", "full"],
+  admin_link: [
+    "busy",
+    "paused",
+    "confirm_responsible",
+    "not_enrolled",
+    "name_missing",
+    "other_person",
+    "unknown_person",
+    "full",
+    "not_sent",
+    "unknown",
+  ],
+};
 export const priorities = ["emergency", "alert", "critical", "error"];
 export function receipt(input, value) {
+  if (refusals[input.op]?.includes(value.reason)) return { reason: value.reason };
   switch (input.op) {
-    case "ai_key":
-      if (["key_refused", "limit_reached"].includes(value.reason)) return { reason: value.reason };
-      assert(value.ok === true);
-      return { ok: true };
     case "snapshots":
       assert(Array.isArray(value.snapshots) && value.snapshots.length <= 100);
       return {

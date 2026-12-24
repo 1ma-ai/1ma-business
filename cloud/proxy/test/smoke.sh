@@ -2,7 +2,6 @@
 set -euo pipefail
 [[ $EUID = 0 && $1 = actions ]]
 release=$2
-host=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.setup.example
 base=/opt/1ma-model
 ip netns add company
 ip netns add outside
@@ -13,32 +12,21 @@ ip -n outside address add 192.0.2.2/30 dev client
 ip -n company link set lo up
 ip -n company link set inside up
 ip -n outside link set client up
-ip netns exec company nft -D controller=192.0.2.3 -f "$release/cloud/setup/company.nft"
-for unit in 1ma-gate@ 1ma-proxy 1ma-setup; do
- dir=/run/systemd/system/$unit.service.d
- mkdir -p "$dir"
- printf '[Service]\nNetworkNamespacePath=/run/netns/company\n' > "$dir/network.conf"
-done
-SETUP_HOST=$host "$release/cloud/setup/caddy" validate --config "$release/cloud/setup/Caddyfile" --adapter caddyfile
 # Local certificate for the offline namespace. No call to a public CA.
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=$host" \
- -addext "subjectAltName=DNS:$host,IP:127.0.0.1" -keyout /opt/key.pem -out /opt/cert.pem 2>/dev/null
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=model" \
+ -addext "subjectAltName=IP:127.0.0.1" -keyout /opt/key.pem -out /opt/cert.pem 2>/dev/null
 chmod 0644 /opt/key.pem
-install -m 0644 cloud/setup/test/fixture.mjs /opt/
-cat >> /run/systemd/system/1ma-proxy.service.d/network.conf <<'UNIT'
+install -m 0644 cloud/proxy/test/fixture.mjs /opt/
+mkdir -p /run/systemd/system/1ma-proxy.service.d
+cat > /run/systemd/system/1ma-proxy.service.d/network.conf <<'UNIT'
+[Service]
+NetworkNamespacePath=/run/netns/company
 Environment=NODE_OPTIONS=--import=/opt/fixture.mjs
 Environment=NODE_EXTRA_CA_CERTS=/opt/cert.pem
 UNIT
-sed '/^ tls {/,/^ }/c\ tls /opt/cert.pem /opt/key.pem' "$release/cloud/setup/Caddyfile" > /opt/Caddyfile
-cat >> /run/systemd/system/1ma-setup.service.d/network.conf <<'UNIT'
-ExecStart=
-ExecStart=/opt/1ma-model/setup/caddy run --config /opt/Caddyfile
-UNIT
-"$release/cloud/proxy/install" <<JSON
-{"company":"Lipa","host":"$host","bot":"42:fixture","policy":{"provider":"Example","endpoint":"https://127.0.0.1:18444/v1/chat/completions","model":"fixture","context":32768,"input":2,"output":6,"limit":99204}}
+"$release/cloud/proxy/install" <<'JSON'
+{"company":"Lipa","host":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.company.example","bot":"42:fixture","policy":{"provider":"Example","endpoint":"https://127.0.0.1:18444/v1/chat/completions","model":"fixture","context":32768,"input":2,"output":6,"limit":99204}}
 JSON
-chgrp 1ma-setup /opt/key.pem
-chmod 0640 /opt/key.pem
 runtime=/opt/turn-test
 home=/var/lib/turn-test
 install -d -m 0700 -o cloud-service -g cloud-service "$home"
@@ -63,10 +51,10 @@ done
 test -e "$home/ready"
 echo "Server started with installed worker profile"
 cd - >/dev/null
-"$base/node" cloud/setup/test/outside.mjs "$host"
+"$base/node" cloud/proxy/test/outside.mjs
 touch "$home/connected"
 if ! wait "$turn"; then
-  journalctl --no-pager -u 1ma-proxy -u '1ma-gate@*' -u 1ma-setup | grep -E 'Model service failure|Failed to start|Failed with result' || true
+  journalctl --no-pager -u 1ma-proxy | grep -E 'Model service failure|Failed to start|Failed with result' || true
   grep -E '^Error: Turn [12] failed\. Events ' /opt/turn.log || true
   grep -Eo 'Worker protocol or launch failed|[[:alpha:]]+Error:|session/[a-z_]+|401 Unauthorized|invalid model' /opt/turn.log | sort -u || true
   wc -l /var/lib/1ma-proxy/{calls,tool} || true

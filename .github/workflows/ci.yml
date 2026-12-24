@@ -390,8 +390,8 @@ jobs:
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache/CodeQL
       - name: Create a company, answer staff and exercise watch and repair
         run: node core/scripts/lib/test-temp-dir.mjs bash cloud/provision/smoke.sh
-      - name: Add one person to that server and let their agent answer
-        run: sudo env GITHUB_ACTIONS=true "$(command -v node)" cloud/people/test/person.mjs company
+      - name: Let the agent of the person added there answer
+        run: sudo env GITHUB_ACTIONS=true "$(command -v node)" cloud/people/test/person.mjs company "$RUNNER_TEMP/employee"
 
   cloud-worker:
     name: Cloud worker isolation

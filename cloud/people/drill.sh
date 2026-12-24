@@ -3,7 +3,7 @@ set -euo pipefail
 test "$GITHUB_ACTIONS" = true
 root=/opt/company/service
 sudo install -d "$root/bin" "$root/cloud" /var/lib/1ma-backup
-sudo cp -r cloud/{people,proxy,setup} "$root/cloud/"
+sudo cp -r cloud/{people,proxy} "$root/cloud/"
 sudo install -m755 "$(command -v node)" "$root/bin/"
 sudo install -m4755 /usr/bin/id "$root/test-id"
 sudo apt-get update -qq
@@ -19,7 +19,7 @@ sudo mv "$root/cloud/people/test/standin.mjs" "$root/cloud/people/access.mjs"
 sudo install -D /dev/null /opt/company/worker/opencode
 sudo install -d /opt/1ma-worker
 echo '{"limit":{}}' | sudo tee /opt/1ma-worker/proxy.json >/dev/null
-echo 'SETUP_HOST=drill.example' | sudo tee /etc/1ma-setup >/dev/null
+echo '{"host":"drill.example"}' | sudo install -m 600 /dev/stdin /etc/1ma-proxy.json
 sudo mkdir -p /run/systemd/system/1ma-person@.service.d
 sudo tee /run/systemd/system/1ma-person@.service.d/zz-drill.conf >/dev/null <<'UNIT'
 [Service]

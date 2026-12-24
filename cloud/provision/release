@@ -66,13 +66,20 @@ def check(action):
 
 def stop(backup):
     backup["mark"](BLOCKED, 1)
-    backup["stop_writers"]("1ma-setup.service")
+    backup["stop_writers"]()
 
 
 def start(paused, *, candidate=False):
     BLOCKED.unlink()
     run("systemctl", "start", *reversed(SERVICES))
+    # The pages are read once, when their service starts. The next visitor starts it again.
+    run("systemctl", "stop", "1ma-entry.service")
     check("ready")
+    # Only a candidate is judged by its pages.
+    if candidate and run("curl", "-qs", "--max-time", "60", "-o", "/dev/null", "-w", "%{http_code}",
+                         "--unix-socket", "/run/1ma-entry.sock", "http://localhost/join",
+                         capture=True) != b"200":
+        raise ValueError()
     if not paused:
         check("resume" if candidate else "reopen")
 
@@ -84,11 +91,12 @@ def recover(backup, env, roots, snapshot, path, manual, paused):
     if not manual:
         # A later nightly retry must boot the known-good release too.
         select(path)
+    # The copy of an update that has just failed is minutes old, so nobody else can be
+    # responsible since.
     if not backup["restore_saved"](env, roots, STATE, snapshot, backup["PRE_UPDATE"],
-                                   can_revert=manual):
+                                   can_revert=manual, proven=not manual):
         raise ValueError()
     if manual:
-        backup["hold"](roots["service"])
         select(path)
     start(manual or paused)
     shutil.rmtree(previous)

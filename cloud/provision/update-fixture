@@ -39,6 +39,17 @@ SH
   systemctl daemon-reload
   ;;
 fail) touch /run/fail-next ;;
+entrance)
+  install -d /run/systemd/system/1ma-entry.service.d
+  printf '[Service]\nExecStartPre=/usr/bin/false\n' >/run/systemd/system/1ma-entry.service.d/update.conf
+  systemctl daemon-reload
+  systemctl restart 1ma-entry.service || true
+  ;;
+entrance-back)
+  rm /run/systemd/system/1ma-entry.service.d/update.conf
+  systemctl daemon-reload
+  systemctl restart 1ma-entry.service
+  ;;
 verify)
   test "$(wc -l </run/update-snapshots)" -ge 2
   test "$(wc -l </run/update-starts)" -ge 4

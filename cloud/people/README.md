@@ -6,32 +6,44 @@ line (up to 4096 characters including newline) on stdin or the socket. Read one
 JSON line. A failure has an `error` field. Keep requests and replies out of
 command arguments and logs.
 
-| verb         | other fields                                                | reply fields                                   |
-| ------------ | ----------------------------------------------------------- | ---------------------------------------------- |
-| admin (root) | name for a new administrator or slug for an existing person | slug, invite                                   |
-| admin (root) | clear set to true before a handover                         | none                                           |
-| redeem       | invite                                                      | slug, code, session for the administrator only |
-| list         | session                                                     | admin, people, key                             |
-| add          | session, name                                               | slug, invite                                   |
-| link         | session, slug, standing                                     | slug, invite                                   |
-| remove       | session, slug                                               | none                                           |
-| open         | session                                                     | slug, code of the administrator                |
-| key          | session, key                                                | none                                           |
+| verb         | other fields                                | reply fields                                   |
+| ------------ | ------------------------------------------- | ---------------------------------------------- |
+| admin (root) | user, name                                  | slug, invite                                   |
+| admin (root) | clear set to true, and slug of the next one | none                                           |
+| redeem       | invite                                      | slug, code, session for the administrator only |
+| list         | session                                     | admin, people, key                             |
+| add          | session, name                               | slug, invite                                   |
+| link         | session, slug, standing                     | slug, invite                                   |
+| remove       | session, slug                               | none                                           |
+| open         | session                                     | slug, code of the administrator                |
+| key          | session, key                                | none                                           |
 
 In `list` a person is the registry's entry with `slug` and `standing`: `invited`
 (nobody has used their last link yet), `joined` or `removed`. `key` is the gateway's `/state`, or null while the
 gateway does not answer. The verb `key` hands a new AI key to the gateway, which
 checks it with the vendor for up to minutes; the helper holds no lock meanwhile
-and keeps nothing. Its own failures are `Key refused` and `Limit reached`.
+and keeps nothing. Then it locks the registry, reads the session again and only
+now lets the gateway save the key. Its own failures are `Key refused` and `Limit reached`.
 
 A link or session that is no good is denied before the helper takes a lock.
 `link` also finishes adding a person whose first start failed. It ends the
 person's sign-ins. `standing` is what the sender saw in the list: when it is no
 longer so, `link` refuses with `Changed` and changes nothing.
 
-Only one administrator can hold the Team session. Calling admin again for that
-person performs the same reset as link. The entrance must finish enrollment
-before calling admin after a handover. Dates are Unix milliseconds.
+Only one administrator can hold the Team session. `user` is their Telegram account,
+and the place belongs to it: calling admin again for that account performs the same
+reset as link, and for any other it is refused with `Another person`. The registry
+keeps the account beside `admin`; no answer has it. Dates are Unix milliseconds.
+
+A handover is `clear`, then the enrollment of the next one in Telegram, then admin
+with their account. `clear` ends the Team session and an unused link, and settles in
+the same change of the registry who comes next: the person `slug`, who has to have
+a 1ma (else `Unknown person`), or with no slug a new one, for whom there has to be
+room (else `Full`). Either refusal changes nothing. Whoever had the place stays an
+employee. Their 1ma goes with their own account and with no other: admin finds it by
+the account, and answers `Another person` when slug and account do not fit. After
+`clear` nobody has the place until admin; `clear` can be repeated meanwhile, with
+another slug too.
 
 The registry and link hashes in `/var/lib/1ma-people` survive in-place recovery.
 The helper takes a shared nonblocking lock on the backup directory, except for
@@ -97,7 +109,7 @@ The journal of `1ma-person@<slug>` has only fixed lines that start with `1ma:`.
 The server's own output is dropped, because it can quote the person's chats.
 
 `install` writes two files that everybody's 1ma can read: `/etc/1ma-people/host`
-from `/etc/1ma-setup`, and `/etc/1ma-people/limit.json` with only the token
+from `/etc/1ma-proxy.json`, and `/etc/1ma-people/limit.json` with only the token
 limits of the bots' `proxy.json`.
 
 A new link (`link` or `admin`) shuts the door, stops the server, deletes its
