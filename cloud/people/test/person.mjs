@@ -800,8 +800,8 @@ async function twoPeople() {
     thread = await chat(slug, cookie, 'run: echo mine > "$HOME/note" && echo written');
     assert.match(thread.output, /^done: [^]*written/);
     assert.equal(readFileSync(homeOf(slug) + "/note", "utf8"), "mine\n");
-    const payers = asked.slice(from);
-    assert.ok(payers.length > 1 && payers.every((who) => who === slug));
+    const paid = asked.slice(from);
+    assert.ok(paid.length > 1 && paid.every((who) => who === slug));
   });
 
   await proof("the other person sees none of it", async () => {
