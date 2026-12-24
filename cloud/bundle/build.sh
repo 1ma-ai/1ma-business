@@ -28,6 +28,12 @@ mkdir "$root/cloud/people"
 cp ../people/{agent,install,limits,network,*.nft,*.socket,*.service,*.timer,*.mjs} "$root/cloud/people/"
 mkdir "$root/cloud/web"
 cp ../web/{install,*.service,*.socket,*.mjs} "$root/cloud/web/"
+mkdir "$root/cloud/web/pages"
+cp -r ../web/pages/dist "$root/cloud/web/pages/"
+# The service reads them all when it starts, or does not start.
+node --input-type=module -e '
+  const { load } = await import(process.argv[1] + "page.mjs");
+  load(new URL(process.argv[1] + "pages/dist/"));' "file://$root/cloud/web/"
 cp ../health/{*.mjs,*.json,*.service,*.timer} "$root/cloud/health/"
 cp ../proxy/{*.mjs,*.service,install} "$root/cloud/proxy/"
 cp ../setup/{*.mjs,*.service,*.socket,*.nft,gate,Caddyfile} "$root/cloud/setup/"

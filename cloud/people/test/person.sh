@@ -62,8 +62,13 @@ exec ip netns exec browser "$(echo "$HOME"/.cache/ms-playwright/chromium_headles
 END
 chmod 755 "$TMPDIR/browser"
 # The runner's own proxy can hold port 443 of another loopback address.
-sudo sed -i 's|^  disable_http_challenge$|&\n  dir https://127.0.0.1:9443/acme/local/directory\n  trusted_roots /etc/drill-root.crt|
-  s|^ persist_config off$|&\n default_bind 127.0.0.1 192.0.2.1|' "$root/cloud/people/people.mjs"
+replace() {
+  sudo grep -qx -- "$1" "$root/cloud/people/people.mjs"
+  sudo sed -i "s|^$1\$|&\n$2|" "$root/cloud/people/people.mjs"
+}
+replace '  disable_http_challenge' \
+  '  dir https://127.0.0.1:9443/acme/local/directory\n  trusted_roots /etc/drill-root.crt'
+replace ' persist_config off' ' default_bind 127.0.0.1 192.0.2.1'
 sudo "$root/cloud/web/install"
 mkdir -p "$RUNNER_TEMP/screens"
 drill() {

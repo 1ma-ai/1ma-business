@@ -101,10 +101,13 @@ test("exactly the people who may run or were removed have an address, and a brok
   const block = (name) => file.split(`https://${name} {\n`)[1].split("\n}")[0];
   // The entrance's own process never stands behind the address of somebody who may run.
   const entry = " reverse_proxy unix//run/1ma-entry.sock";
-  assert.equal(block("removed0.team.example"), " rewrite * /ended\n" + entry);
+  assert.equal(
+    block("removed0.team.example"),
+    " @page not path /_pages/*\n rewrite @page /ended\n" + entry,
+  );
   assert.equal(
     block("team.example"),
-    " @other not path /join /team\n respond @other 404\n" + entry,
+    " @other not path /join /team /_pages/*\n respond @other 404\n" + entry,
   );
   for (const slug of ["adding00", "active00", "renewed0"])
     assert.ok(!block(slug + ".team.example").includes("1ma-entry"));

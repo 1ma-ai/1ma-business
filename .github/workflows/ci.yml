@@ -199,6 +199,21 @@ jobs:
           version="$(jq -r .version packages/bb-app/package.json)"
           mv "$RUNNER_TEMP/server/$packed" "$RUNNER_TEMP/server/1ma-server-${version}.tgz"
           cp 1ma-provenance.json "$RUNNER_TEMP/server/"
+      - name: Build the sign-in pages from the app's own parts
+        working-directory: ${{ github.workspace }}
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts --filter 1ma-web-pages
+          cd cloud/web/pages
+          node check-app.mjs "$GITHUB_WORKSPACE/bb-src"
+          node build.mjs "$GITHUB_WORKSPACE/bb-src"
+          mkdir "$RUNNER_TEMP/parts"
+          cp made/samples.js "$RUNNER_TEMP/parts/"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: page-parts
+          path: ${{ runner.temp }}/parts/
+          if-no-files-found: error
+          retention-days: 1
       - name: Assemble the company runtime
         working-directory: ${{ github.workspace }}
         run: bash cloud/bundle/build.sh
@@ -322,7 +337,18 @@ jobs:
         with:
           name: company-linux-x64
           path: ${{ runner.temp }}/company
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: page-parts
+          path: ${{ runner.temp }}/parts
       - run: node core/scripts/lib/test-temp-dir.mjs bash cloud/people/test/person.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: page-differences
+          path: ${{ runner.temp }}/differences.txt
+          if-no-files-found: ignore
+          retention-days: 1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: first-screen
@@ -467,7 +493,7 @@ jobs:
           KEEP_BUNDLE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         run: |
           set -euo pipefail
-          names=" company-unsigned next-unsigned company-upgrade-fixture "
+          names=" company-unsigned next-unsigned company-upgrade-fixture page-parts "
           [[ $KEEP_BUNDLE == true ]] || names+="company-linux-x64 "
           found=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
             --jq '.artifacts[] | select(.expired | not) | "\(.id) \(.name)"')

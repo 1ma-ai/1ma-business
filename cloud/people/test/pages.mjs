@@ -16,6 +16,7 @@ import {
 } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
+import { dialogs } from "./dialogs.mjs";
 import { screens } from "./screens.mjs";
 
 const run = promisify(execFile);
@@ -25,7 +26,7 @@ const links = files + "links.json";
 const backup = "/var/lib/1ma-backup";
 const token = () => randomBytes(32).toString("hex");
 const failed = "Couldn’t do that. Try again.";
-const ended = /<h1>Your access has ended<\/h1>/;
+const ended = /role="heading"[^>]*>Your access has ended</;
 
 export async function pages({
   proof: prove,
@@ -61,7 +62,7 @@ export async function pages({
   const press = (scope, name) => scope.getByRole("button", { name, exact: true }).click();
   const see = (scope, text) =>
     scope.getByText(text, { exact: true }).first().waitFor({ timeout: 60000 });
-  const row = (page, name) => page.locator("#people .row", { hasText: name });
+  const row = (page, name) => page.locator("#people [role=listitem]", { hasText: name });
   const site = (path, { headers, ...options } = {}) =>
     door(slug, path, { tls: host, ...options, headers: { host, origin, ...headers } });
   const ask = async (cookie, body, headers) => {
@@ -167,6 +168,11 @@ export async function pages({
     return page;
   }
   const dialogOf = (page) => page.getByRole("dialog");
+  // A closed dialog fades, and until then the page behind it cannot be reached.
+  const gone = (page) => dialogOf(page).waitFor({ state: "detached", timeout: 5000 });
+  // The team as the page shows it: the page's frame, and every row in the document.
+  const drawn = (page) =>
+    Promise.all(["#team", "[role=listitem]"].map((one) => page.locator(one).count()));
   // The link that the page shows once.
   async function shown(page, name) {
     await see(dialogOf(page), "Link for " + name);
@@ -212,7 +218,9 @@ export async function pages({
     const second = await people({ verb: "link", slug, session });
     edit(links, ({ invites }) => (invites[slug].until = Date.now() - 1));
     const texts = [used, await refused(second.invite), await refused(token())];
-    texts.push(await open("not-a-link", { press: false }).then((p) => p.innerText("body")));
+    const wrong = await open("not-a-link", { press: false });
+    await see(wrong, "This link doesn’t work");
+    texts.push(await wrong.innerText("body"));
     assert.deepEqual(new Set(texts).size, 1, texts.join("\n--\n"));
   });
 
@@ -310,9 +318,13 @@ export async function pages({
       const page = await team();
       const seen = [];
       const reading = [];
-      page.on("response", (res) =>
-        reading.push(res.text().then((text) => seen.push(text, JSON.stringify(res.headers())))),
-      );
+      const fonts = new Set();
+      page.on("response", (res) => {
+        seen.push(JSON.stringify(res.headers()));
+        // The browser gives no content for a font it has kept: it is asked for below.
+        if (res.request().resourceType() === "font") fonts.add(new URL(res.url()).pathname);
+        else reading.push(res.text().then((text) => seen.push(text)));
+      });
       const reload = async () => {
         await Promise.all(reading);
         await page.reload();
@@ -405,7 +417,7 @@ export async function pages({
       await reload();
       await see(saved, "Connected");
       assert.equal(
-        await saved.locator(".error").count(),
+        await saved.locator("[role=alert]").count(),
         0,
         "a refused new key marks the saved one",
       );
@@ -414,9 +426,12 @@ export async function pages({
       );
       await reload();
       await see(saved, "Key not accepted.");
+      assert.equal(await saved.locator("[role=alert]").count(), 1);
       await typed("");
 
       await Promise.all(reading);
+      assert.ok(fonts.size, "no font");
+      for (const path of fonts) seen.push((await site(path)).text);
       assert.ok(seen.length > 10);
       const secrets = Object.values(vendorKeys);
       if (secrets.some((key) => seen.some((text) => text.includes(key)))) places.push("an answer");
@@ -520,7 +535,7 @@ export async function pages({
       }
       await see(row(page, "Olga"), "Removed. Erased in 30 days");
       await see(row(page, "Olga"), failed);
-      assert.equal(await dialogOf(page).count(), 0);
+      await gone(page);
       await idle();
       assert.deepEqual([entries()[olga].state, holds(olga)], ["removed", false]);
     }
@@ -615,8 +630,6 @@ export async function pages({
     // A press that does not wait for the button, as a finger does not.
     const now = (target) => target.evaluate((node) => node.click());
     const linkOf = (name) => row(page, name).getByRole("button", { name: "New link", exact: true });
-    const closed = () =>
-      until("end of the dialog", 5000, async () => !(await dialogOf(page).count()));
 
     // While the list is read after Done, nothing starts.
     await press(row(page, "Olga"), "New link");
@@ -639,7 +652,7 @@ export async function pages({
     await press(row(page, "Boss"), "New link");
     await see(dialogOf(page), "New link for Boss?");
     await page.keyboard.press("Escape");
-    await closed();
+    await gone(page);
 
     // Escape closes a dialog the second time, even while its operation runs.
     await press(row(page, "Olga"), "New link");
@@ -655,7 +668,7 @@ export async function pages({
       await press(dialogOf(page), verb === "link" ? "New link" : "Remove");
       await running.arrived;
       for (let n = 0; n < 2; n++) await page.keyboard.press("Escape");
-      await closed();
+      await gone(page);
       running.open();
       if (verb === "remove") {
         await see(row(page, "Olga"), "Removed. Erased in 30 days");
@@ -668,7 +681,7 @@ export async function pages({
       await dialogOf(page).getByRole("button", { name: "Done", exact: true }).waitFor();
       asked.length = 0;
       await page.keyboard.press("Escape");
-      await closed();
+      await gone(page);
       await until("list", 10000, async () => !(await linkOf("Olga").isDisabled()));
       assert.deepEqual(asked, ["list"], "Escape is not Done");
     }
@@ -677,6 +690,7 @@ export async function pages({
     // The list after Done is refused: an Invite pressed meanwhile has not begun.
     await press(row(page, "Olga"), "New link");
     await shown(page, "Olga");
+    assert.ok((await drawn(page)).every(Boolean));
     list = await gate(page, "list");
     await press(dialogOf(page), "Done");
     await list.arrived;
@@ -686,7 +700,7 @@ export async function pages({
     await page.waitForTimeout(500);
     list.refuse();
     await see(page, failed);
-    assert.deepEqual([asked, await page.locator("#team, .row").count()], [[], 0]);
+    assert.deepEqual([asked, await drawn(page)], [[], [0, 0]]);
   });
 
   await proof("a list that cannot be read again is not shown", async () => {
@@ -699,10 +713,14 @@ export async function pages({
     const updating = async (page) => {
       await see(page, "1ma is updating");
       await see(page, "Try again in a few minutes.");
-      assert.equal(await page.locator("#team, .row").count(), 0);
+      assert.deepEqual(await drawn(page), [0, 0]);
     };
     delete gateway.key;
     const [removing, saving, failing] = [await team(), await team(), await team()];
+    for (const page of [removing, saving, failing]) {
+      await row(page, "Olga").waitFor();
+      assert.ok((await drawn(page)).every(Boolean));
+    }
     const release = await hold(backup);
     try {
       await remove(removing);
@@ -720,7 +738,7 @@ export async function pages({
     );
     await remove(failing);
     await see(failing, failed);
-    assert.equal(await failing.locator("#team, .row").count(), 0);
+    assert.deepEqual(await drawn(failing), [0, 0]);
   });
 
   await proof("a link opens while somebody else is being invited", async () => {
@@ -839,7 +857,7 @@ export async function pages({
     release = await hold(links + ".lock");
     try {
       await press(page, "Open");
-      await page.locator("#card[aria-busy=true] #open:disabled .spin").waitFor();
+      await page.locator("#card[aria-busy=true] #open:disabled [data-motion=spin]").waitFor();
       assert.ok(await page.locator("#error").isHidden());
     } finally {
       await release();
@@ -908,7 +926,7 @@ export async function pages({
     await joining(link, olga);
     const page = await team();
     const listed = Object.values(entries()).filter(({ name }) => name);
-    assert.equal(await page.locator("#people .row").count(), listed.length);
+    assert.equal(await page.locator("#people [role=listitem]").count(), listed.length);
     assert.equal(await row(page, "Olga").getByText("Invited").count(), 0);
     await renew(page, "Olga");
     await press(dialogOf(page), "New link");
@@ -950,6 +968,7 @@ export async function pages({
     );
     await press(dialogOf(page), "Remove");
     await see(row(page, "Olga"), "Removed. Erased in 30 days");
+    await gone(page);
     assert.equal(await row(page, "Olga").getByRole("button").count(), 1);
     for (const path of ["/", "/api/v1/threads", "/pair", "/team", "/join"]) {
       const res = await door(olga, path, { cookie });
@@ -972,7 +991,60 @@ export async function pages({
     await people({ verb: "remove", slug: olga, session });
   });
 
-  await proof("every screen, on a phone and a desktop, light and dark", () =>
-    screens(browser, host, addressOf(colleague()), process.env.RUNNER_TEMP + "/screens"),
+  await proof("the pages' files pass the entrance, on a removed person's address too", async () => {
+    const olga = colleague();
+    assert.equal(entries()[olga].state, "removed");
+    const theirs = (path, options) => door(olga, path, options);
+    const { text } = await site("/team");
+    const [style, script] = ["css", "js"].map(
+      (end) => new RegExp(`"(/_pages/[^"/]+[.]${end})"`).exec(text)[1],
+    );
+    const [font] = /\/_pages\/[^")]+[.]woff2/.exec((await site(style)).text);
+    const headers = { "accept-encoding": "br" };
+    for (const from of [site, theirs]) {
+      for (const [path, type, coding] of [
+        [style, "text/css; charset=utf-8", "br"],
+        [script, "text/javascript; charset=utf-8", "br"],
+        [font, "font/woff2", undefined],
+      ]) {
+        const res = await from(path, { headers });
+        assert.deepEqual(
+          [res.status, ...["type", "encoding"].map((name) => res.headers["content-" + name])],
+          [200, type, coding],
+          path,
+        );
+        assert.equal(res.headers["cache-control"], "public, max-age=31536000, immutable");
+      }
+      for (const path of ["/_pages/", "/_pages/another.js", script + "/more"])
+        assert.equal((await from(path)).status, 404, path);
+    }
+    for (const path of ["/", "/ended", "/_pages", "/api/v1/threads", "/team/more"])
+      assert.equal((await site(path)).status, 404, path);
+    for (const path of ["/join", "/team", "/api/v1/threads"]) {
+      const page = await (await newProfile()).newPage();
+      const files = [];
+      page.on("response", (res) => files.push([new URL(res.url()).pathname, res.status()]));
+      await page.goto(addressOf(olga) + path);
+      await see(page, "Your access has ended");
+      await page.evaluate(() => document.fonts.ready);
+      assert.deepEqual(files.slice(0, 2), [
+        [path, 403],
+        [style, 200],
+      ]);
+      const fonts = files.slice(2);
+      assert.ok(fonts.length, "no font");
+      for (const [name, status] of fonts) {
+        assert.match(name, /^\/_pages\/.+[.]woff2$/);
+        assert.equal(status, 200, name);
+      }
+      await page.context().close();
+    }
+  });
+
+  const web = `file://${root}/cloud/web/`;
+  await proof("every screen, in three sizes, light and dark", () =>
+    screens(browser, web, process.env.RUNNER_TEMP + "/screens"),
   );
+
+  await proof("what closes a dialog, and what is left of it", () => dialogs(browser, web));
 }

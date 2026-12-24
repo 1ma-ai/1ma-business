@@ -256,7 +256,8 @@ export function caddyfile(host, people) {
     .map(([slug, person]) =>
       person.state === "removed"
         ? `https://${slug}.${host} {
- rewrite * /ended
+ @page not path /_pages/*
+ rewrite @page /ended
  reverse_proxy unix//run/1ma-entry.sock
 }
 `
@@ -292,7 +293,7 @@ export function caddyfile(host, people) {
  }
 }
 https://${host} {
- @other not path /join /team
+ @other not path /join /team /_pages/*
  respond @other 404
  reverse_proxy unix//run/1ma-entry.sock
 }
