@@ -1,9 +1,10 @@
 import { exerciseBackup } from "./backup-smoke.mjs";
 import { exerciseUpdates } from "./update-smoke.mjs";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import assert from "node:assert/strict";
@@ -152,6 +153,22 @@ try {
       encoding: "utf8",
     }).trim();
   assert.equal((await request("pause")).ok, true);
+  // A command that is killed while the bot's server is slow leaves nobody behind who
+  // could still change the bot.
+  const waiting = () =>
+    spawnSync("pgrep", ["-u", "cloud-service", "-f", "vm.mjs service"]).status === 0;
+  execFileSync("sudo", ["systemctl", "kill", "--signal=SIGSTOP", "company"]);
+  try {
+    const lost = request("resume");
+    for (let n = 0; n < 100 && !waiting(); n++) await sleep(100);
+    assert.ok(waiting());
+    execFileSync("sudo", ["pkill", "-KILL", "-u", "root", "-f", "^/opt/company/.*/vm.mjs$"]);
+    await sleep(1000);
+    assert.equal(waiting(), false);
+    assert.equal((await lost).reason, "unavailable");
+  } finally {
+    execFileSync("sudo", ["systemctl", "kill", "--signal=SIGCONT", "company"]);
+  }
   const before = pid();
   assert.equal((await request("restart")).ok, true);
   assert.notEqual(before, pid());

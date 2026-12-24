@@ -237,7 +237,10 @@ export class Controller {
       ({ reason } = receipt(input, await this.execute(order, { ...input, request })));
     } catch {}
     delete order.sending;
-    if (!reason) delete order.linkFailures;
+    if (!reason) {
+      delete order.linkFailures;
+      delete order.pairCode;
+    }
     return reason;
   }
   async poll(order) {
@@ -328,7 +331,6 @@ export class Controller {
         state.vm = vm.status;
       if (vm.status !== "running") throw Error();
       if (input.op === "admin_link") {
-        if (order.pairCode) return status(order, "not_enrolled");
         const { pollAt } = order;
         const reason = await this.issue(order);
         // A pending try stays only if this one certainly sent nothing.

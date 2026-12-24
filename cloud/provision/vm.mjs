@@ -301,6 +301,8 @@ function service(input, token) {
     execFileSync(
       "setpriv",
       [
+        // It ends with this process, which holds the locks that it works under.
+        "--pdeathsig=KILL",
         "--reuid=cloud-service",
         "--regid=cloud-service",
         "--clear-groups",

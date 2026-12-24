@@ -37,7 +37,7 @@ function setup(t) {
             ? { enrolled: true, user: 42, name: "Anna", language: "ru" }
             : { enrolled: false, pairCode: "pair 222222" };
         case "admin_link":
-          return { ok: true };
+          return enrolled ? { ok: true } : { reason: "not_enrolled" };
         case "status":
           return { release: desired.release };
         default:
@@ -192,6 +192,8 @@ test("pairing ends and one link is asked for after enrolment", async (t) => {
   await s.tick();
   assert.equal((await s.request("status")).pairCode, "pair 123456");
   assert.equal((await s.request("admin_link")).reason, "not_enrolled");
+  const links = () => s.calls.filter((c) => c.op === "admin_link").length;
+  assert.equal(links(), 1);
   s.advance(59999);
   await s.tick();
   assert.equal(s.calls.filter((c) => c.op === "enrollment").length, 0);
@@ -207,7 +209,7 @@ test("pairing ends and one link is asked for after enrolment", async (t) => {
   s.advance(3600000);
   s.restart();
   await s.tick();
-  assert.equal(s.calls.filter((c) => c.op === "admin_link").length, 1);
+  assert.equal(links(), 2);
   assert.equal((await s.request("admin_link")).ok, true);
 });
 for (const state of ["installing", "provisioning", "stopping", "off", "restoring", "removing"])

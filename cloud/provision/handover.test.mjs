@@ -349,12 +349,15 @@ async function company(t) {
     register: async () => config.key,
     install: async () => {},
     now: () => now,
-    apply: async () => ({ result: "rolled_back" }),
+    apply: async () => s.rollback ?? { result: "rolled_back" },
     async execute(_order, line) {
       lines.push(line);
       const { request, ...body } = line;
       if (body.op === "connect") return { ...pairing, username: "team_bot" };
-      if (body.op === "recover_data") return s.recovery;
+      if (body.op === "recover_data") {
+        if (!s.recovery) throw Error();
+        return s.recovery;
+      }
       if (body.op === "enrollment")
         return s.bot.owner ? { enrolled: true } : { enrolled: false, ...pairing };
       const input = forced(body);
@@ -439,20 +442,49 @@ test("a pending link waits for the operator's resume and is then sent once", asy
   for (let n = 0; n < 3; n++) await s.minute();
   assert.deepEqual(s.links(), [anna.user]);
 });
-for (const [name, bring] of [
+test("a refused handover sends no link to the administrator who is there", async (t) => {
+  const s = await company(t);
+  s.write("says", "Full");
+  assert.equal(await reason(s.request("change_responsible", { phone })), "full");
+  s.drop("says");
+  for (let n = 0; n < 2; n++) await s.minute();
+  assert.deepEqual(s.links(), []);
+});
+test("a link that the operator asks for right after the pairing ends the code", async (t) => {
+  const s = await company(t);
+  s.save({ pairCode: "pair 000000", pollAt: 61000 });
+  assert.equal((await s.request("admin_link")).ok, true);
+  assert.equal(s.order().pairCode, undefined);
+  for (let n = 0; n < 2; n++) await s.minute();
+  assert.deepEqual(s.links(), [anna.user]);
+});
+const waiting = { owner: null, waiting: true };
+for (const [name, bring, enrolment] of [
   ["a recovery", async (s) => ((s.recovery = { ok: true }), s.request("recover_data"))],
   ["a rollback", async (s) => (s.save({ previous: { ...desired } }), s.request("rollback"))],
   [
     "a recovery with an unclear end",
     async (s) => ((s.recovery = { reason: "recovery_failed" }), s.request("recover_data")),
   ],
+  ["a recovery without an answer", async (s) => s.request("recover_data")],
+  [
+    "a rollback with an unclear end",
+    async (s) => {
+      s.rollback = { reason: "release_invalid" };
+      s.save({ previous: { ...desired } });
+      await s.request("rollback");
+    },
+  ],
   ["a recovery that the controller does not know of", async () => {}],
-])
+].flatMap(([name, bring]) => [
+  [name, bring, { owner: boris }],
+  [name + ", in a copy that waits for a pairing", bring, waiting],
+]))
   test("the server itself asks who is responsible after " + name, async (t) => {
     const s = await company(t);
     s.save({ pairCode: "pair 000000", pollAt: 0 });
     s.write("unproven", "");
-    s.bot.owner = boris;
+    Object.assign(s.bot, enrolment);
     await bring(s);
     for (let n = 0; n < 5; n++) await s.minute();
     assert.equal(await reason(s.request("resume")), "confirm_responsible");
