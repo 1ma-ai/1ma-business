@@ -1,0 +1,207 @@
+#!/usr/bin/python3 -I
+"""A person's home as one stream and back, run as that person.
+
+home save FOLDER            writes the stream while the person's server may run
+home save --stopped FOLDER  the same for a server that is stopped: nothing may move
+home restore FOLDER         unpacks the stream into the empty folder
+
+The answer is one word on the error channel, and nothing else is ever written there:
+`whole` as the very last act, otherwise `unreadable`, `database` or `usage`. A process
+that was ended writes no word, whatever its exit code says.
+"""
+import os
+import re
+import sqlite3
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.parse import quote
+
+SQLITE = b"SQLite format 3\0"
+ENV = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
+SAVE = ("tar", "-c", "--format=gnu", "--sparse", "--no-recursion", "--null", "-T", "-")
+# Without -p the umask takes rights away. Without the delay nothing goes into a folder
+# that its owner may not write to.
+RESTORE = ("tar", "-x", "-p", "--ignore-zeros", "--delay-directory-restore",
+           "--warning=no-timestamp")
+# What tar says of a file that vanished, was removed, changed or shrank while it was read.
+# It escapes a line break in a name, so each sentence is one line and ends with its reason.
+MOVED = re.compile(
+    rb"tar: (.+: (Cannot (stat|open): No such file or directory"
+    rb"|File removed before we read it|file changed as we read it"
+    rb"|File shrank by \d+ bytes?; padding with zeros)"
+    rb"|Exiting with failure status due to previous errors)")
+
+
+class Failed(Exception):
+    pass
+
+
+def tar(command, names=None, still=True):
+    # Its sentences go into a file, because it may say more than a pipe holds.
+    with tempfile.TemporaryFile() as said:
+        source = None if names is None else subprocess.PIPE
+        with subprocess.Popen(command, env=ENV, stdin=source, stderr=said) as child:
+            try:
+                for name in names or ():
+                    child.stdin.write(name + b"\0")
+                if names is not None:
+                    child.stdin.close()
+            except BrokenPipeError:
+                pass  # tar has ended; its exit code says how
+        said.seek(0)
+        lines = said.read().splitlines()
+    if child.returncode == 0 and not lines:
+        return
+    # One that a signal ended says nothing and has a negative code.
+    if still or child.returncode not in (0, 1, 2) or not lines or not all(map(MOVED.fullmatch, lines)):
+        raise Failed("unreadable")
+
+
+def walk(still, databases):
+    """Every name of the home in order, except databases with their logs, which it collects."""
+    found = set()
+    names = [b"."]
+    while names:
+        name = names.pop()
+        try:
+            info = os.lstat(name)
+            kind, mode = stat.S_IFMT(info.st_mode), stat.S_IMODE(info.st_mode)
+            needed = {stat.S_IFREG: 0o400, stat.S_IFDIR: 0o500}.get(kind, 0)
+            if mode & needed != needed:
+                os.chmod(name, mode | needed)
+            if kind == stat.S_IFSOCK:
+                continue
+            if kind == stat.S_IFREG:
+                base, _, log = name.rpartition(b"-")
+                if log in (b"wal", b"shm", b"journal") and base in found:
+                    continue
+                if sqlite(name):
+                    found.add(name)
+                    databases.setdefault((info.st_dev, info.st_ino), []).append(name)
+                    continue
+            children = sorted(os.listdir(name), reverse=True) if kind == stat.S_IFDIR else ()
+        except FileNotFoundError:
+            if still:
+                raise
+            continue
+        names.extend(name + b"/" + child for child in children)
+        yield name
+
+
+def sqlite(name):
+    with open(os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as file:
+        return file.read(len(SQLITE)) == SQLITE
+
+
+def existing(names):
+    return [name for name in names if os.path.lexists(name)]
+
+
+def logs(names, *kinds):
+    return existing(name + kind for name in names for kind in kinds)
+
+
+def heads(names):
+    """The first 32 bytes of each log. They change when SQLite starts the log anew."""
+    result = []
+    for name in logs(names, b"-wal"):
+        with open(name, "rb") as file:
+            result.append((name, file.read(32)))
+    return result
+
+
+def state(names):
+    result = []
+    for name in names + logs(names, b"-wal", b"-journal"):
+        info = os.lstat(name)
+        result.append((name, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns))
+    return result
+
+
+def database(names, still):
+    """One database, with all its names if it has several."""
+    if not still:
+        names = existing(names)
+        if not names:
+            return
+    # From here on this process must not open a database file itself: closing it would
+    # take away the locks that SQLite holds on it.
+    held = []
+    try:
+        try:
+            for name in names:
+                db = sqlite3.connect("file:" + quote(name) + "?mode=rw", uri=True,
+                                     timeout=10, isolation_level=None)
+                held.append(db)
+                db.execute("begin")
+                db.execute("select count(*) from sqlite_master").fetchone()
+        except sqlite3.Error:
+            for db in held:
+                db.close()
+            held.clear()
+            return at_rest(names)
+        before = heads(names)
+        tar(SAVE, names + logs(names, b"-wal", b"-journal"), still)
+        if heads(names) == before:
+            return
+        # The log had been written back whole when the transaction began, and the next
+        # commit started it anew. That cannot happen a second time while we hold it.
+        before = heads(names)
+        tar(SAVE, logs(names, b"-wal"), still)
+        if heads(names) != before:
+            raise Failed("database")
+    finally:
+        for db in held:
+            db.close()
+
+
+def at_rest(names):
+    """A database that cannot be held counts only if nobody touched it meanwhile."""
+    time.sleep(0.1)
+    now = time.time_ns()
+    before = state(names)
+    # A change within the same tick of the clock would leave the times as they are.
+    if any(now - entry[-1] < 50_000_000 for entry in before):
+        raise Failed("database")
+    try:
+        tar(SAVE, [entry[0] for entry in before])
+    finally:
+        if state(names) != before:
+            raise Failed("database")
+
+
+def save(still):
+    databases = {}
+    tar(SAVE, walk(still, databases), still)
+    for names in databases.values():
+        database(names, still)
+
+
+def main(args):
+    try:
+        match args:
+            case ["save", "--stopped", folder]:
+                os.chdir(folder)
+                save(True)
+            case ["save", folder]:
+                os.chdir(folder)
+                save(False)
+            case ["restore", folder]:
+                os.chdir(folder)
+                tar(RESTORE)
+            case _:
+                raise Failed("usage")
+        word = "whole"
+    except Failed as failure:
+        word = str(failure)
+    except Exception:
+        word = "unreadable"  # an exception's own text can hold a file name
+    sys.stderr.write(word + "\n")
+    return word != "whole"
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
