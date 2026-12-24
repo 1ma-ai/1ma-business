@@ -142,6 +142,11 @@ class Service(unittest.TestCase):
             status, shown, _ = self.ask("GET", "/undo", run=run)
             self.assertEqual((status, shown["run"], shown["left"], bool(shown["finished"])), (200, run, left, not left))
             self.assertEqual(everything(), before)
+        # A change that was cut off is left to the next one that writes.
+        plan = {"from": "a.txt", "to": None, "version": None, "made": False, "rows": [], "opens": None}
+        self.store.db.execute("INSERT INTO pending VALUES (1, ?)", (json.dumps(plan),))
+        self.assertEqual(self.ask("GET", "/undo", run=run)[1], shown)
+        self.assertEqual(self.store.db.execute("DELETE FROM pending").rowcount, 1)
         self.assertEqual(self.ask("POST", "/undo", since=since)[1], shown)
         for number in (run + 1, "", "x"):
             self.assertEqual(self.ask("GET", "/undo", run=number)[:2], (409, {"code": "run"}))

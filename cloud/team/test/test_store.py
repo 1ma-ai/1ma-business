@@ -1011,6 +1011,30 @@ class Undo(Base):
             possible(True)
             self.assertEqual((ends[0]["left"], on_disk(store)), (0, {"a.txt": b"one"}))
 
+    def test_ended_just_before_the_answer(self):
+        """The same call ends the undo while this one is about to answer: both say so."""
+        for full in (False, True):
+            store, real, ends = self.make(f"full {full}"), Store.result, []
+            for name in "ab":
+                self.save(store, f"{name}.txt")
+            since = self.now()
+            for name in "ab":
+                store.move(ANNA, f"{name}.txt", f"{name}-2.txt")
+            with patch.object(module, "STRETCH", 1):
+                store.undo(ANNA, since)
+            store.spare_files = 1 << 62 if full else 0
+
+            def result(store, run):
+                if not ends:
+                    ends.append(None)
+                    store.spare_files = 0
+                    with patch.object(module, "STRETCH", 200):
+                        ends[:] = [self.undo(store, since)]
+                return real(store, run)
+
+            with self.subTest(full=full), patch.object(Store, "result", result), patch.object(module, "STRETCH", 200 if full else 1):
+                self.assertEqual(store.undo(ANNA, since), ends[0])
+
     def test_what_lay_in_the_trash(self):
         """It lies there again as it was: the bytes and the place, unless that went to the trash itself."""
         ways = {
@@ -1177,6 +1201,18 @@ class Undo(Base):
             self.replace(store, "A/a.txt", data)
         store.delete(MAX, "A")
         self.assertEqual((self.skipped(self.undo(store, since)), on_disk(store)), ({"A/a.txt": "gone"}, {}))
+
+    def test_its_folder_could_not_come_back(self):
+        """The person deleted it, a colleague has its name now: the file in it is as it was, but not back."""
+        store = self.make()
+        self.save(store, "A/a.txt")
+        since = self.now()
+        for data in (b"new", b"one"):
+            self.replace(store, "A/a.txt", data)
+        store.delete(ANNA, "A")
+        store.make_folder(MAX, "A")
+        result = self.undo(store, since)
+        self.assertEqual((result["undone"], self.skipped(result)), (0, {"A": "taken", "A/a.txt": "gone"}))
 
     def test_a_colleague_was_faster(self):
         """What somebody else changed later is named, also when that made it as it was."""
