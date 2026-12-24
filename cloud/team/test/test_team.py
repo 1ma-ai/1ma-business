@@ -16,6 +16,7 @@ from unittest.mock import patch
 from urllib.parse import urlencode
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import store
 import team
 from store import People, Store
 
@@ -125,6 +126,29 @@ class Service(unittest.TestCase):
         self.assertEqual(self.ask("POST", "/undo", run="99")[:2], (409, {"code": "run"}))
         self.assertEqual(self.ask("GET", "/file", path="B/2.txt")[1], b"one")
 
+    def test_showing_an_undo_only_reads(self):
+        for name in ("a.txt", "b.txt"):
+            self.ask("PUT", "/file", b"one", path=name)
+        since = self.store.versions_of("a.txt")["versions"][0]["time"]
+
+        def everything():
+            return [[tuple(row) for row in self.store.db.execute(f"SELECT * FROM {table}")]
+                    for table in ("journal", "undo", "undo_item", "item")], self.ask("GET", "/list")[1]
+
+        for stretch, left in ((1, 1), (200, 0)):
+            with patch.object(store, "STRETCH", stretch):
+                run = self.ask("POST", "/undo", since=since)[1]["run"]
+            before = everything()
+            status, shown, _ = self.ask("GET", "/undo", run=run)
+            self.assertEqual((status, shown["run"], shown["left"], bool(shown["finished"])), (200, run, left, not left))
+            self.assertEqual(everything(), before)
+        self.assertEqual(self.ask("POST", "/undo", since=since)[1], shown)
+        for number in (run + 1, "", "x"):
+            self.assertEqual(self.ask("GET", "/undo", run=number)[:2], (409, {"code": "run"}))
+        self.server.first_uid -= 1  # this process is somebody else now
+        self.people(8, state="active")
+        self.assertEqual(self.ask("GET", "/undo", run=run)[:2], (409, {"code": "run"}))
+
     def test_the_caller_is_not_what_the_request_says(self):
         self.ask("PUT", "/file", b"one", path="a.txt", op="op1", chat="thr_1", actor="person:1", behalf="person:1")
         self.ask("PUT", "/file", b"one", path="b.txt", op="no such/form", chat="<b>")
@@ -142,7 +166,8 @@ class Service(unittest.TestCase):
             self.people(**person)
             for method, call in (("GET", "/list"), ("GET", "/file"), ("PUT", "/file"), ("DELETE", "/item"),
                                  ("POST", "/folder"), ("POST", "/check"), ("GET", "/versions"), ("GET", "/trash"),
-                                 ("POST", "/move"), ("POST", "/restore"), ("POST", "/untrash"), ("POST", "/undo"), ("GET", "/other")):
+                                 ("POST", "/move"), ("POST", "/restore"), ("POST", "/untrash"), ("POST", "/undo"), ("GET", "/undo"),
+                                 ("GET", "/other")):
                 self.assertEqual(self.ask(method, call, b"x", path="a.txt")[:2], nothing, person)
         self.people(state="active")
         self.assertEqual(len(self.ask("GET", "/list")[1]["items"]), 1)
@@ -163,7 +188,7 @@ class Service(unittest.TestCase):
         same = self.store.people.same
         for method, call, body in (("GET", "/list", None), ("GET", "/file", None), ("GET", "/versions", None),
                                    ("GET", "/trash", None), ("POST", "/move", None), ("POST", "/restore", None),
-                                   ("POST", "/untrash", None), ("POST", "/undo", None),
+                                   ("POST", "/untrash", None), ("POST", "/undo", None), ("GET", "/undo", None),
                                    ("POST", "/check", b'[{"path": "a.txt", "size": 1}]'), ("PUT", "/file", b"x")):
             with self.subTest(f"{method} {call}"):
                 self.people(state="active")

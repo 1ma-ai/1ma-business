@@ -865,6 +865,14 @@ class Store:
             every = still
         return self.result(run)
 
+    def undone(self, caller, number):
+        """How far this person's run with that number is."""
+        find = "SELECT * FROM undo WHERE id = ? AND actor = ?"
+        run = self.db.execute(find, (number, f"person:{caller.number}")).fetchone()
+        if not run:
+            raise Refused("run")
+        return self.result(run)
+
     def newest(self, op):
         return self.db.execute("SELECT max(number) FROM journal WHERE op = ?", (op,)).fetchone()[0]
 

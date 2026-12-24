@@ -12,6 +12,7 @@ checked by the service. It is useful only on a company server.
 | `1ma files mv <path> <new path> [--from <version>]` | renames or moves; with `--from` only that version                   |
 | `1ma files undo --since <time>`                     | takes back all that this person and their agents changed since then |
 | `1ma files undo --run <number>`                     | takes back one earlier undo and nothing else                        |
+| `1ma files undo --skipped <number> [--page <n>]`    | shows what that undo did not take back; changes nothing             |
 
 The command reads and writes files where the person's 1ma server runs, not on another machine
 connected to it. `get` copies under a name of its own, `.company-file-…`, and puts the whole copy in
@@ -19,8 +20,8 @@ place with a hard link, so it never replaces or removes a file it did not make. 
 disk has no hard links it copies nothing and answers with the system's error, such as `EPERM`.
 
 `undo` asks the service until everything is done, prints the command that takes the undo itself back and
-lists what was not taken back and why, 200 at a time; `--page <number>` shows the next ones. If it is cut
-off, the same command goes on.
+lists what was not taken back and why, 200 at a time; the last line is the command that shows the next ones.
+If it is cut off, the same command goes on.
 
 Agents get one instruction about the folder and the text of its documents (`strings.ts`).
 

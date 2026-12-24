@@ -102,7 +102,10 @@ class Handler(BaseHTTPRequestHandler):
         )
 
     def do_GET(self):
-        self.answer({"/list": self.list, "/file": self.file, "/versions": self.versions, "/trash": self.trash})
+        self.answer({
+            "/list": self.list, "/file": self.file, "/versions": self.versions, "/trash": self.trash,
+            "/undo": self.undone,
+        })
 
     def do_POST(self):
         self.answer({
@@ -176,6 +179,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def untrash(self):
         return {"path": self.server.store.untrash(self.caller(), self.asked.get("item", ""))}
+
+    def undone(self):
+        with self.server.store.held(self.caller()):
+            return self.server.store.undone(self.caller(), self.asked.get("run"))
 
     def undo(self):
         return self.server.store.undo(self.caller(), self.asked.get("since", ""), self.asked.get("run"))

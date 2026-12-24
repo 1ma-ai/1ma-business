@@ -80,7 +80,9 @@ export const agent = {
   fromSeen: "The version `1ma files get` printed; then only that version is moved",
   since: "The moment with its time zone, such as 2026-12-24T10:00:00Z; at most 30 days ago",
   run: "The number of an earlier undo, from its answer: takes back that undo and nothing else",
-  page: "The part of the list of what was not taken back",
+  skipped:
+    "The number of an undo, from its answer: lists what it did not take back, changes nothing",
+  page: "The part of that list",
   noFolder: "This command needs a current folder.",
   got: (name: string, version: string) => `Copied to ${name}\nVersion ${version}`,
   put_: (path: string, version: string) => `Saved to /company/${path}\nVersion ${version}`,
@@ -90,27 +92,31 @@ export const agent = {
     `/company/${path} was changed since that version. Nothing was moved. Get it again and look at it first.`,
   noTime: "Give a moment of the last 30 days with its time zone, such as 2026-12-24T10:00:00Z.",
   noRun: "This person has no finished undo with this number in the last 30 days.",
+  noUndo: "This person has no undo with this number.",
+  left: (left: number) => `The undo is not finished: ${left} files and folders are left.`,
   /** `left` is not known when an answer was lost. */
   unfinished: (why: string, left: number | undefined, command: string) =>
     `${why}\n` +
-    (left === undefined
-      ? "A part of the undo may be done. "
-      : `The undo is not finished: ${left} files and folders are left. `) +
-    `Run the same command again: ${command}`,
-  undone: ({ run, finished, undone, skipped }: Undone, command: string, page: number) => {
-    const later = `To undo only what is changed from now on: 1ma files undo --since ${finished}`;
-    if (undone + skipped.length === 0) return `Nothing was changed since then.\n${later}`;
-    const end = page * CLI_ROWS_MAX;
+    (left === undefined ? "A part of the undo may be done." : agent.left(left)) +
+    ` Run the same command again: ${command}`,
+  /** The answer of an undo, or, with a `page`, what `--skipped` shows of it. */
+  undone: ({ run, finished, left, undone, skipped }: Undone, page?: number) => {
+    const later = `To undo what was changed after this undo ended: 1ma files undo --since ${finished}`;
+    if (!page && undone + skipped.length === 0) return `Nothing was changed since then.\n${later}`;
+    const end = (page ?? 1) * CLI_ROWS_MAX;
     return [
+      ...(left ? [agent.left(left)] : []),
       `Files and folders that are as they were: ${undone}`,
       `Not taken back: ${skipped.length}`,
       `To take this undo back: 1ma files undo --run ${run}`,
-      later,
+      ...(page ? [] : [later]),
       ...skipped
         .slice(end - CLI_ROWS_MAX, end)
         .map(({ path, code }) => `/company/${path}: ${SKIPPED[code] ?? refusal(code)}`),
       ...(skipped.length > end
-        ? [`${skipped.length - end} more are not shown: ${command} --page ${page + 1}`]
+        ? [
+            `${skipped.length - end} more are not shown: 1ma files undo --skipped ${run} --page ${(page ?? 1) + 1}`,
+          ]
         : []),
     ].join("\n");
   },

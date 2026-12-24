@@ -142,16 +142,26 @@ export const filesCommands = (service: Service) =>
         options: {
           since: { type: "string", description: agent.since },
           run: { type: "integer", description: agent.run, placeholder: "number", ...COUNTED },
-          page: {
+          skipped: {
             type: "integer",
-            description: agent.page,
+            description: agent.skipped,
             placeholder: "number",
-            default: 1,
             ...COUNTED,
           },
+          page: { type: "integer", description: agent.page, placeholder: "number", ...COUNTED },
         },
-        constraints: [{ kind: "exactly-one", options: ["since", "run"] }],
-        async run({ options: { since, run, page } }, ctx) {
+        constraints: [
+          { kind: "exactly-one", options: ["since", "run", "skipped"] },
+          { kind: "requires", option: "page", needs: ["skipped"] },
+        ],
+        async run({ options: { since, run, skipped, page } }, ctx) {
+          if (skipped) {
+            const shown = await told(
+              service.ask<Undone>("GET", "/undo", { run: skipped.toString() }),
+              { run: agent.noUndo },
+            );
+            return { exitCode: 0, stdout: agent.undone(shown, page ?? 1) };
+          }
           const command = `1ma files undo ${run ? `--run ${run}` : `--since ${since}`}`;
           const query = { since, run: run?.toString(), op: operation(), chat: ctx.threadId };
           let done: Undone | undefined;
@@ -171,7 +181,7 @@ export const filesCommands = (service: Service) =>
               );
             }
           }
-          return { exitCode: 0, stdout: agent.undone(done, command, page) };
+          return { exitCode: 0, stdout: agent.undone(done) };
         },
       }),
     },

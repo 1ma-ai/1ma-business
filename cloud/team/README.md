@@ -142,6 +142,7 @@ the moment they connect.
 | `GET /trash?after`                        | `items` of the last 30 days, the newest first, and `next`      |
 | `POST /untrash?item&op&chat`              | `path`, where it is now                                        |
 | `POST /undo?since&run&op&chat`            | how far the undo is, see below; `since` or `run`, not both     |
+| `GET /undo?run`                           | the same for the undo with this number; it only reads          |
 
 A check takes at most 100 files and 512 KB of list; more is refused with `size`. The page cuts a
 choice by the same two bounds (`limits.ts` there, `PIECE` in `team.py` here). Read into memory, the
