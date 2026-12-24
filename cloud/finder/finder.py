@@ -245,11 +245,13 @@ class Finder:
             with reading():
                 item.places = final(item.view, item.names, item.numbers)
                 learned, rows = item.places, sorted(n for n in item.numbers if isinstance(n, Row))
+                numbers = [n for n in item.numbers if not isinstance(n, Row)]
                 if rows:  # hidden here; elsewhere they count together, or by what else was found in them
-                    learned = final(item.view, item.names, [n for n in item.numbers if not isinstance(n, Row)])
+                    learned = final(item.view, item.names, numbers)
                     repeats.learn(item.view, sorted({(*n.whole, n[2]) for n in rows}))
                     several.append((item.view, rows))
-                names.update(w for a, b, kind in learned if kind == "PERSON" for w in WORD.findall(item.view.rows, a, b) if len(w) > 1)
+                people = [(a, b) for a, b, kind in (*learned, *item.names, *numbers) if kind == "PERSON"]  # also inside a longer address
+                names.update(w for a, b in people for w in WORD.findall(item.view.rows, a, b) if len(w) > 1)
                 repeats.learn(item.view, learned)
             yield
         for view, rows in several:

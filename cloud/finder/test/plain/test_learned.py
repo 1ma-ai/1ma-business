@@ -185,6 +185,17 @@ class Learned(unittest.TestCase):
             for sources in ([source, "id lee today"], ["id lee today", source]):
                 self.shows(sources, ["‹Nina lee›"], names=["lee"])
 
+    def test_a_name_that_is_part_of_a_longer_address_counts_as_a_name(self):
+        """Whoever found the name, a model or a rule. The models find nothing in the field and in the repeat."""
+        blind = ["see Nina lee today", *("29 555 11 22%sNina lee" % View(end).rows for end in ENDS)]
+        for source in self.fields("phone", "29 555 11 22⏎Nina lee"):
+            for other, found in (
+                *(({"text": "lee 5", "label": "address"}, {"names": ["lee"]}), ("to lee 5 today", {"names": ["lee"], "streets": ["lee 5"]})),
+                ('fio="lee" 5, Leeds', {"streets": ['lee" 5, Leeds']}),
+            ):
+                for sources in ([source, other], [other, source]):
+                    self.shows(sources, ["‹Nina lee›"], blind=blind, **found)
+
     def test_what_a_model_finds_in_a_row_is_learned_from_there(self):
         """The others are texts in which the stand-in finds nothing by itself."""
         street, name = "ул. Кирова, д. 12", "Ковалёв"
