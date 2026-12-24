@@ -272,6 +272,7 @@ class Cases(unittest.TestCase):
     def test_nine_digits_in_threes_are_a_phone_beside_its_word(self):
         self.check(r"""
             тел. 505 141 412 руб.
+            тел. ‹291 234› 567 000 руб.
             Phone: ‹601 234 567› - Greta
             Phone: ‹601 234 567› - ‹602 345 678›
             Phone: ‹601 234 567›
@@ -444,6 +445,12 @@ class Cases(unittest.TestCase):
             Имя;Файл;Адрес␊‹Рысь Ада›;D:\reports\b.pdf;‹43 Mill Lane›
             Full name⇥"Файл"⇥Телефон⏎‹Moss Olaf›⇥"called⏎left"⇥‹296970064›⏎
             ФИО;Файл;Date of birth␊‹Лось Ада›;звонил␊‹не ответил›;‹10.10.2001›␊
+        """)
+
+    def test_a_number_of_an_older_heading_counts_only_in_a_row_without_one_of_the_newer(self):
+        self.check(r"""
+            ФИО;Паспорт⏎‹Лось Демид›;‹4510 123456›⏎Телефон;Комментарий⏎‹291234567›;4510 123457
+            ФИО;Паспорт⏎Телефон;Комментарий⏎;‹4510 123457›
         """)
 
     def test_a_second_heading_and_a_row_with_a_listed_word(self):
