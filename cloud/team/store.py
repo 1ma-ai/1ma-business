@@ -908,24 +908,21 @@ class Store:
         if start < days_ago(DAYS) or since and since > change.time:
             raise Refused("run" if takes else "time")
         what, values = ("op = ?", (takes,)) if takes else ("actor = ? AND time >= ?", (change.actor, since))
-        with self.together():
+        with self.room(0, 0, HALF), self.together():
             key = self.db.execute(
                 "INSERT INTO undo (actor, since, takes, bound, time, op)"
                 " VALUES (?, ?, ?, (SELECT coalesce(max(number), 0) FROM journal), ?, ?)",
                 (change.actor, since, takes, change.time, secrets.token_hex(16)),
             ).lastrowid
             # The state before is what the first of these rows says was there.
-            count = self.db.execute(
+            self.db.execute(
                 "INSERT INTO undo_item (run, item, first, was, parent, version, path)"
                 " SELECT ?, item, number, CASE WHEN action = 'untrash' THEN 'trash'"
                 " WHEN old_path IS NOT NULL THEN 'live' ELSE 'none' END,"
                 " old_parent, old_version, coalesce(old_path, new_path) FROM journal WHERE number IN"
                 f" (SELECT min(number) FROM journal WHERE {what} GROUP BY item)",
                 (key, *values),
-            ).rowcount
-            if count:  # a target and the row of its change take less than this
-                with self.room(count << 10, 0, HALF):
-                    pass
+            )
         return self.db.execute(find, (change.actor, since, takes)).fetchone()
 
     def result(self, run):

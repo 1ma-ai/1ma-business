@@ -41,7 +41,8 @@ files (directories and copies count too):
 | a delete                                            | nothing          |
 
 A full folder that refuses saves can still be put in order, and that never takes the room a delete
-needs. An undo that has something to take back needs half for its rows, also where it only deletes.
+needs. An undo needs half, also where it only deletes. What is announced is files, directories and
+copies, not rows of the journal: one change may pass the mark by those, and the next one is refused.
 
 A move is one rename, id and versions stay, and what is in a folder goes with it, also what is in
 the trash there. The text copy leaves first and arrives last, so it is missing for a moment and

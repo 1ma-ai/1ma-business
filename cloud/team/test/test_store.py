@@ -1291,7 +1291,7 @@ class Room(Base):
                 self.agree(store)
 
     def test_an_undo_that_only_deletes(self):
-        """Rows take room, too: with less than half of the reserve it makes none, and a delete by hand still works."""
+        """Its rows take room, too: with less than half of the reserve no undo begins, and a delete by hand still works."""
         store = self.make(spare_files=200)
         sinces = []
         for name in "ab":
@@ -1303,12 +1303,40 @@ class Room(Base):
         real, rows = os.statvfs(store.files), len(journal(store))
         with patch.object(module.os, "statvfs", lambda _: os.statvfs_result((*real[:6], 99, 99, *real[8:]))):
             self.assertEqual(self.refused("full", store.undo, ANNA, sinces[1]), {"left": 5})
-            self.assertEqual(self.refused("full", store.undo, ANNA, sinces[0]), {})
-            self.assertEqual((len(journal(store)), store.db.execute("SELECT count(*) FROM undo_item").fetchone()[0]), (rows, 5))
-            # One that finds nothing says so.
-            self.assertEqual(store.undo(ANNA, Undo.now(self))["skipped"], [])
+            for since in (sinces[0], Undo.now(self)):  # the second would find nothing
+                self.assertEqual(self.refused("full", store.undo, ANNA, since), {})
+            self.assertEqual([len(journal(store)), *self.runs(store)], [rows, 1, 5])
             store.delete(ANNA, "b0.txt")
         self.assertEqual((Undo.undo(self, store, sinces[0])["skipped"], on_disk(store)), ([], {}))
+
+    def runs(self, store):
+        return [store.db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] for table in ("undo", "undo_item")]
+
+    def test_the_rows_of_an_undo(self):
+        """At half of the reserve one may still begin, whatever it writes, and the next one may not."""
+        store = self.make("bytes")
+        store.spare_files, store.spare_bytes = 0, 200 << 12
+        folder = "/".join(["я" * 80] * 4)
+        since = self.save(store, f"{folder}/0.txt") and store.versions_of(f"{folder}/0.txt")["versions"][0]["time"]
+        for number in range(1, 100):
+            self.save(store, f"{folder}/{number}.txt")
+        store.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        real = os.statvfs(store.files)
+
+        def used():
+            return sum(one.stat().st_size for one in store.files.parent.glob("journal.sqlite*")) >> 12
+
+        def left(*_):
+            free = 101 + start - used()
+            return os.statvfs_result((4096, 4096, 10**9, free, free, *real[5:]))
+
+        start = used()
+        with patch.object(module.os, "statvfs", left), patch.object(module, "STRETCH", 0):
+            self.assertEqual(store.undo(ANNA, since)["left"], 104)
+            self.assertLess(left().f_bavail, 100)
+            self.refused("full", store.undo, ANNA, Undo.now(self))
+            self.assertEqual(self.runs(store), [1, 104])
+            store.delete(ANNA, folder)
 
 
 class Journal(Base):
