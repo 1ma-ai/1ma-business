@@ -90,6 +90,17 @@ const samples: Record<string, ReactNode> = {
       Text
     </Button>
   ),
+  "Button, as wide as the card, disabled": (
+    <Button size="lg" className="w-full" disabled>
+      Text
+    </Button>
+  ),
+  "Button, as wide as the card, working": (
+    <Button size="lg" className="w-full" disabled>
+      <Working />
+      Text
+    </Button>
+  ),
   "Button, destructive": <Button variant="destructive">Text</Button>,
   "Button, destructive, disabled": (
     <Button variant="destructive" disabled>
@@ -131,7 +142,7 @@ const samples: Record<string, ReactNode> = {
       <SettingsListItem title="Title" description="Description" control={<Small />} />
     </SettingsList>
   ),
-  CardTitle: <CardTitle>Text</CardTitle>,
+  CardTitle: <CardTitle role="heading">Text</CardTitle>,
   CardDescription: <CardDescription>Text</CardDescription>,
   ActivityMotion: <Working />,
   Dialog: (

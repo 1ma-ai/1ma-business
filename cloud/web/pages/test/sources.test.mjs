@@ -38,6 +38,8 @@ const looks = /class|style/i;
 const touches =
   /class|style|css|sheet|attribute|[a-z]HTML|createElement|cloneElement|animat|keyframe|^Reflect$/i;
 const isTag = (node) => ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node);
+// An element of HTML has one plain name with a small letter; every other tag is a part.
+const isHtml = ({ tagName }) => ts.isIdentifier(tagName) && /^[a-z]/.test(tagName.text);
 const isJsx = (node) =>
   ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node);
 const literal = (node) => {
@@ -105,7 +107,7 @@ function read(name, text) {
     if (ts.isJsxFragment(node)) return node.children.every(plain);
     const tag = ts.isJsxElement(node) ? node.openingElement : node;
     return (
-      /^[a-z]/.test(tag.tagName.getText()) &&
+      isHtml(tag) &&
       !tag.attributes.properties.some((one) => one.name?.getText() === "children") &&
       (node.children ?? []).every(plain)
     );
@@ -150,11 +152,12 @@ function read(name, text) {
     if (isTag(node)) {
       const tag = node.tagName.getText();
       const isReady = ready.has(tag);
+      if (!ts.isIdentifier(node.tagName)) wrong(`<${tag}> is not one plain name`);
       if (tag === "style") wrong("a style of its own");
       if (isReady) drawn.push(looksOf(node).map((look) => tag + look));
       for (const one of node.attributes.properties) {
         if (ts.isJsxSpreadAttribute(one)) {
-          if (isReady || /^[a-z]/.test(tag)) wrong(`<${tag} {...}> cannot be read`);
+          if (isReady || isHtml(node)) wrong(`<${tag} {...}> cannot be read`);
           continue;
         }
         const prop = one.name.getText();
@@ -172,7 +175,7 @@ function read(name, text) {
         if (prop.endsWith("HTML") && one.initializer.getText() !== "{{ __html: mark }}")
           wrong(`<${tag} ${prop}>`);
         if (!looks.test(prop)) continue;
-        if (prop === "className" && /^[a-z]/.test(tag)) classes(node, value);
+        if (prop === "className" && isHtml(node)) classes(node, value);
         else wrong(`<${tag} ${prop}>${value === undefined ? "" : " " + value}`);
       }
     }
@@ -185,28 +188,67 @@ function inClass(node) {
   const { parent } = node;
   return ts.isJsxAttribute(ts.isJsxExpression(parent) ? parent.parent : parent);
 }
-// Every look a tag of a ready part can have: the props that choose it, and the states it
-// can be in. A choice of two gives both; so does a state that comes and goes.
-const chosen = /^(variant|size|motion|icon|hideCloseButton)$/;
+// The props that cannot choose a look, each read in the source of its part. Every other
+// prop is a part of the look, so one that nobody has read yet is a look without a sample.
+const silent = new Set(
+  [
+    {
+      reason: "a text: it stands in the part, and no rule asks what it says",
+      props: ["Input.placeholder", "Input.defaultValue", "SettingsListItem.title"],
+    },
+    {
+      reason: "what a press or a key does",
+      props: ["Button.onClick", "Input.onFocus"],
+    },
+    {
+      reason: "what closes a dialog",
+      props: ["DialogContent.onEscapeKeyDown", "DialogContent.onInteractOutside"],
+    },
+    {
+      reason: "how the script finds the element: no rule of the style names one of these",
+      props: ["Button.id", "Button.ref", "Input.id", "Input.ref", "Input.data-link"],
+    },
+    {
+      reason: "what a screen reader says: no rule of the style names one of these",
+      props: ["Input.aria-label", "CardTitle.aria-level", "DialogContent.aria-busy"],
+    },
+    {
+      reason: "how a form takes it: the rules are the same for every type of a button",
+      props: ["Button.type", "Input.maxLength", "Input.autoCapitalize", "Input.spellCheck"],
+    },
+    {
+      reason: "a dialog that is not open draws nothing, so every one that is drawn is open",
+      props: ["Dialog.open"],
+    },
+  ].flatMap(({ props }) => props),
+);
+// What a part has or has not: it counts that it is there, not what it is.
 const states = /^(disabled|readOnly|description|error|control)$/;
+// Every look a tag of a ready part can have. A choice of two gives both; so does a state
+// that comes and goes. A value that cannot be read is a look that no sample can have.
+const unread = "{...}";
 function looksOf(tag) {
-  const isInput = tag.tagName.getText() === "Input";
   const props = tag.attributes.properties
-    .map((one) => [one.name?.getText(), one.initializer?.expression ?? one.initializer])
-    .filter(([name]) => chosen.test(name) || states.test(name) || (isInput && name === "type"))
+    .filter(ts.isJsxAttribute)
+    .map((one) => [one.name.getText(), one.initializer?.expression ?? one.initializer])
+    .filter(([name]) => !silent.has(`${tag.tagName.getText()}.${name}`))
     .toSorted(([a], [b]) => (a < b ? -1 : 1));
   let all = [""];
   const also = (choices) =>
     (all = all.flatMap((look) => choices.map((one) => (one ? `${look} ${one}` : look))));
   const there = (value) =>
     !value || literal(value) !== undefined || isJsx(value) || value.getText() === "true";
+  const textOf = (value) => {
+    const text = value ? value.getText() : "true";
+    return /^(true|false)$/.test(text) ? text : (literal(value) ?? unread);
+  };
   for (const [name, value] of props)
     if (states.test(name)) also(there(value) ? [name] : ["", name]);
     else {
       const both = value && ts.isConditionalExpression(value);
-      const values = both ? [value.whenTrue, value.whenFalse] : [value];
-      const texts = values.map((one) => (one ? (literal(one) ?? "{...}") : "true"));
-      also(texts.map((text) => (text === "default" ? "" : `${name}=${text}`)));
+      const texts = (both ? [value.whenTrue, value.whenFalse] : [value]).map(textOf);
+      const usual = (text) => /^(variant|size)$/.test(name) && text === "default";
+      also(texts.map((text) => (usual(text) ? "" : `${name}=${text}`)));
     }
   const children = ts.isJsxOpeningElement(tag) ? tag.parent.children : [];
   const turning = children.filter((one) => /<Working /.test(one.getText()));
@@ -345,6 +387,18 @@ test("every way of changing it is refused", () => {
       'function Box({ title }: { title: string }) { { const title = <Button />; return <div className="opacity-50">{title}</div>; } }',
       "opacity-50 on an element",
     ],
+    [
+      'const icons = { Working };\nconst busy = <span className="opacity-50"><icons.Working /></span>;',
+      "opacity-50 on an element",
+    ],
+    [
+      'import * as frame from "./frame";\nconst busy = <span className="opacity-50"><frame.Working /></span>;',
+      "opacity-50 on an element",
+    ],
+    ["<frame.Working />", "<frame.Working> is not one plain name"],
+    ['<frame.Working className="p-1" />', "<frame.Working className> p-1"],
+    ["<this.part>text</this.part>", "<this.part> is not one plain name"],
+    ["<svg:g>text</svg:g>", "<svg:g> is not one plain name"],
     ['import { Form } from "./more/form";', "a source from elsewhere"],
     ['import { Form } from "../test/form";', "a source from elsewhere"],
     ['const all = await import("../parts/components/ui/button");', "an import inside the script"],
@@ -371,7 +425,7 @@ test("every ready part of the pages is among the samples, in the same variants a
   const samples = readFileSync(new URL("samples.tsx", import.meta.url), "utf8");
   const missing = (files, text) => {
     const there = read("samples.tsx", text).drawn;
-    const unclear = there.filter((looks) => looks.length > 1).flat();
+    const unclear = there.filter((looks) => looks.length > 1 || looks[0].includes(unread)).flat();
     assert.deepEqual(unclear, [], "a sample shows one look");
     const all = Object.entries(files).flatMap(([name, text]) => read(name, text).drawn.flat());
     return [...new Set(all)].filter((one) => !there.flat().includes(one));
@@ -384,7 +438,7 @@ test("every ready part of the pages is among the samples, in the same variants a
   for (const [sample, looks] of [
     ['<Input type="password" defaultValue="Text" disabled />', ["Input disabled type=password"]],
     ['<Input readOnly defaultValue="Text" />', ["Input readOnly"]],
-    ["<CardTitle>Text</CardTitle>", ["CardTitle"]],
+    ['<CardTitle role="heading">Text</CardTitle>', ["CardTitle role=heading"]],
     [
       '<SettingsListItem title="Title" error="Error" control={<Small />} />',
       ["SettingsListItem control error"],
@@ -398,6 +452,14 @@ test("every ready part of the pages is among the samples, in the same variants a
     "Button disabled size={...} variant=outline",
     "Button disabled size={...} variant=outline working",
   ]);
+  // A prop that the check has no reason to leave out is a look of its own.
+  assert.deepEqual(more("<SettingsList>", "<SettingsList dividers={false}>"), [
+    "SettingsList dividers=false",
+  ]);
+  assert.deepEqual(
+    more('type="password"\n', 'type="password"\n              aria-invalid="true"\n'),
+    ["Input aria-invalid=true type=password", "Input aria-invalid=true disabled type=password"],
+  );
   assert.deepEqual(more("readOnly\n", "readOnly\n          disabled\n"), [
     "Input disabled readOnly",
   ]);
