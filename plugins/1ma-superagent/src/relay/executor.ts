@@ -171,7 +171,7 @@ export function createRelayedExecutor(
         throw new Unavailable(`activity of ${threadId}`);
       }
       const waits = last.waits[threadId];
-      if (waits === undefined && thread.queuedWork === "waiting")
+      if (waits === undefined && thread.queuedWork !== "none")
         throw new Unavailable(`queue of ${threadId}`);
       return activityOf(thread, waits ?? []);
     },

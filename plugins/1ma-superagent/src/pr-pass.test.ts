@@ -800,19 +800,22 @@ describe("a second claim on a linked PR", () => {
     const takenOver = async (helper = "thr_new", before: Record<string, unknown> = {}) => {
       const t = contested(["thr_new", "thr_third"], false, "linux");
       await t.pass(10_000);
-      t.db
-        .prepare(
-          `INSERT INTO release_helpers(repo, pr, head_sha, thread_id, created_at)
-           VALUES('example/app', 7, 'sha7', ?, 15000)`,
-        )
-        .run(helper);
-      t.db
-        .prepare(
-          `INSERT INTO release_messages(message_id, attempt_id, server_id, thread_id, repo, pr, head_sha, kind,
-             text, state, next_at, created_at, updated_at)
-           VALUES('m', 'r', 'linux', 'thr_old', 'example/app', 7, 'sha7', 'blockers', '', 'sent', 0, 1, 1)`,
-        )
-        .run();
+      const start = (thread: string, silent: string, head: string, at: number) => {
+        t.db
+          .prepare(
+            `INSERT INTO release_helpers(repo, pr, head_sha, thread_id, created_at)
+             VALUES('example/app', 7, ?, ?, ?)`,
+          )
+          .run(head, thread, at);
+        t.db
+          .prepare(
+            `INSERT INTO release_messages(message_id, attempt_id, server_id, thread_id, repo, pr, head_sha, kind,
+               text, state, next_at, created_at, updated_at)
+             VALUES(?, 'r', 'linux', ?, 'example/app', 7, ?, 'blockers', '', 'sent', 0, 1, 1)`,
+          )
+          .run(`m-${head}`, silent, head);
+      };
+      start(helper, "thr_old", "sha7", 15_000);
       Object.assign(t.metadata, before);
       t.metadata.thr_new = claimsOf(7, "feature/7", 16_000);
       await t.pass(20_000);
@@ -820,7 +823,7 @@ describe("a second claim on a linked PR", () => {
         const { deliveryThreadId, conflictChat } = t.prStore.get("example/app", 7)!;
         return { deliveryThreadId, conflictChat };
       };
-      return { ...t, link };
+      return { ...t, link, start };
     };
 
     it("moves the link to it without a question and keeps it there", async () => {
@@ -863,6 +866,42 @@ describe("a second claim on a linked PR", () => {
         expect(t.link()).toEqual(asked);
       },
     );
+
+    it("asks when the author claims again while the started task cannot be read", async () => {
+      const t = await takenOver();
+      const asked = { deliveryThreadId: "thr_new", conflictChat: "linux:thr_old" };
+      t.metadata.thr_old = claimsOf(7, "feature/7", 25_000);
+      t.unreadIds.add("thr_new");
+      delete t.metadata.thr_new;
+      await t.pass(30_000);
+      expect(t.link()).toEqual(asked);
+      t.unreadIds.delete("thr_new");
+      t.metadata.thr_new = claimsOf(7, "feature/7", 35_000);
+      await t.pass(40_000);
+      expect(t.link()).toEqual(asked);
+    });
+
+    it("has nothing to ask once a third task gives its claim up", async () => {
+      const t = await takenOver();
+      t.metadata.thr_third = claimsOf(7, "feature/7", 25_000);
+      await t.pass(30_000);
+      expect(t.link().conflictChat).toContain("linux:thr_third");
+      delete t.metadata.thr_third;
+      await t.pass(40_000);
+      expect(t.link()).toEqual({ deliveryThreadId: "thr_new", conflictChat: null });
+      expect(t.conflicts()).toEqual([]);
+    });
+
+    it("hands over to the next started task when it falls silent too", async () => {
+      const t = await takenOver();
+      t.pulls[0] = pull(7, { headSha: "fixed" });
+      await t.pass(30_000);
+      t.start("thr_third", "thr_new", "fixed", 35_000);
+      t.metadata.thr_third = claimsOf(7, "feature/7", 36_000);
+      await t.pass(40_000);
+      expect(t.link()).toEqual({ deliveryThreadId: "thr_third", conflictChat: null });
+      expect(t.conflicts()).toEqual([]);
+    });
 
     it("asks about a third task that claimed before it", async () => {
       const t = await takenOver("thr_new", { thr_third: claimsOf(7, "feature/7", 15_500) });

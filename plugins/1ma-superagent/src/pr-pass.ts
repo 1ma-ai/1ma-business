@@ -99,12 +99,14 @@ async function collectClaims(deps: PrPassDeps, threads: readonly ChatToRead[], p
 export interface CurrentLink {
   readonly chat: string;
   readonly observed: boolean;
-  readonly disputedBy: readonly string[];
+  // Every chat of the open conflict, the linked one included.
+  readonly contested: readonly string[];
 }
 
 export interface StartedHelper {
   readonly chat: string;
-  readonly replaces: readonly string[];
+  // The chats it stands in for, each with the time a task was last started in its place.
+  readonly replaced: ReadonlyMap<string, number>;
 }
 
 export interface ClaimChoice {
@@ -148,22 +150,22 @@ export function decideLink(
     if (current?.chat === choice.chosen && !current.observed)
       return { kind: "kept", conflict: null };
   }
-  // The task the service started takes the PR over from the silent author it replaces, whose claim
-  // is older. Any other claim, a later one of that author too, is a second claim until it is settled.
+  // The task the service started takes the PR over from the silent authors it stands in for. Such an
+  // author's claim counts again once it is newer than the start of the task that stood in for it;
+  // while it cannot be read, an open conflict with it stays open.
   if (helper !== null) {
     const claimedAt = (chat: string) =>
       valid.find(({ candidate }) => chatKey(candidate) === chat)?.candidate.claim.claimedAt;
-    const own = claimedAt(helper.chat);
-    const linked = current?.chat === helper.chat;
-    const undisputed = [...claimants].every(
-      (chat) =>
-        chat === helper.chat ||
-        (helper.replaces.includes(chat) &&
-          !(linked && current.disputedBy.includes(chat)) &&
-          (own === undefined || (claimedAt(chat) ?? 0) < own)),
-    );
-    if (undisputed && own !== undefined) return { kind: "claim", ...chatOf(helper.chat) };
-    if (undisputed && linked && !current.observed) return { kind: "kept", conflict: null };
+    const undisputed = [...claimants].every((chat) => {
+      if (chat === helper.chat) return true;
+      const startedAt = helper.replaced.get(chat);
+      if (startedAt === undefined) return false;
+      const at = claimedAt(chat);
+      return at === undefined ? !current?.contested.includes(chat) : at < startedAt;
+    });
+    if (undisputed && chats.has(helper.chat)) return { kind: "claim", ...chatOf(helper.chat) };
+    if (undisputed && current?.chat === helper.chat && !current.observed)
+      return { kind: "kept", conflict: null };
   }
   if (current !== null && (!current.observed || chats.has(current.chat))) {
     const others = [...claimants].filter((chat) => chat !== current.chat).toSorted();
@@ -297,13 +299,13 @@ function recordLink(
       : {
           chat: linked,
           observed: read.has(linked),
-          disputedBy: current?.conflictChat?.split(",") ?? [],
+          contested: current?.conflictChat ? [linked, ...current.conflictChat.split(",")] : [],
         },
     unread,
     choice,
     helper === null
       ? null
-      : { chat: `${deps.localServer}:${helper.threadId}`, replaces: helper.replaces },
+      : { chat: `${deps.localServer}:${helper.threadId}`, replaced: helper.replaced },
   );
   deps.prStore.record(pull, decision, branchHint(threads, pull), deps.now);
   deps.prStore.observeClaimants(

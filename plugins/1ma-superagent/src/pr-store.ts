@@ -288,24 +288,28 @@ export class PrStore {
       });
   }
 
-  // The task the service last started to fix this PR's findings, and the chats that were sent those
-  // findings and did not answer.
-  helper(repo: string, number: number): { threadId: string; replaces: string[] } | null {
+  // The task the service last started to fix this PR's findings, and every chat whose findings such a
+  // task was started for, with the time of the last start.
+  helper(repo: string, number: number): { threadId: string; replaced: Map<string, number> } | null {
     const row = this.#db
-      .prepare<[string, number], { thread_id: string; head_sha: string }>(
-        `SELECT thread_id, head_sha FROM release_helpers
+      .prepare<[string, number], { thread_id: string }>(
+        `SELECT thread_id FROM release_helpers
          WHERE repo = ? AND pr = ? AND thread_id IS NOT NULL ORDER BY created_at DESC LIMIT 1`,
       )
       .get(repo, number);
     if (row === undefined) return null;
-    const replaces = this.#db
-      .prepare<[string, number, string], { chat: string }>(
-        `SELECT DISTINCT server_id || ':' || thread_id AS chat FROM release_messages
-         WHERE repo = ? AND pr = ? AND head_sha = ? AND kind = 'blockers'`,
+    const replaced = this.#db
+      .prepare<[string, number], { chat: string; started_at: number }>(
+        `SELECT m.server_id || ':' || m.thread_id AS chat, MAX(h.created_at) AS started_at
+         FROM release_helpers h JOIN release_messages m
+           ON m.repo = h.repo AND m.pr = h.pr AND m.head_sha = h.head_sha AND m.kind = 'blockers'
+         WHERE h.repo = ? AND h.pr = ? AND h.thread_id IS NOT NULL GROUP BY chat`,
       )
-      .all(repo, number, row.head_sha)
-      .map(({ chat }) => chat);
-    return { threadId: row.thread_id, replaces };
+      .all(repo, number);
+    return {
+      threadId: row.thread_id,
+      replaced: new Map(replaced.map(({ chat, started_at }) => [chat, started_at])),
+    };
   }
 
   choice(repo: string, number: number): ClaimChoice | null {
