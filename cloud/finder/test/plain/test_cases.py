@@ -586,6 +586,7 @@ LABELLED = [
     *(("snils", "112-233-445 96"), ("account_number", "40817810099910004312"), ("personal_number", "3270490A015PB7")),
     *(("email", "petrov@example.com"),),
 ]
+LONG = "7" * 4301
 
 
 class Crossed(unittest.TestCase):
@@ -733,12 +734,20 @@ class Crossed(unittest.TestCase):
             if phone != "234 56 78":
                 self.assertEqual(len(ranges), many, (phone, many))
 
+    def test_a_run_of_digits_of_any_length(self):
+        """Python reads no number of more than 4,300 digits, and nothing in a text may ask it to."""
+        names = [f"{name}{sign}" for name, _ in LABELLED for sign in (": ", '="')]
+        for word, before, after in product(["", "Phone: ", "Телефоны:\n", "Паспорт ", "Sum: ", *names], ("", "1-", "1 - ", "5.", "31 ", "+", "(", "1. ", "12 500 - "), ("", "-5", " 000", " руб.", "\n567")):
+            text = f"{word}{before}{LONG}{after}"
+            with self.subTest(word=word, before=before, after=after):
+                read(text)
+
     def test_texts_put_together_at_random(self):
         """Nothing raises, and no range is one that `read` refuses."""
         rng = random.Random(24)
         words = ["Тел. ", "Phone: ", "Паспорт", "ФИО", '"card":', "IBAN ", "Сумма", "Дата рождения ", "phone=", "Анна", "Телефон", "Адрес", "null", "17:00", " - 17:00 BYN ", "руб.", "BYN", "24 часа"]
         signs = [" ", " ", "\n", "\t", "; ", ";", " - ", "-", "+", "(", ") ", ", ", '"', ":", "1. ", "2) ", "|", "  ", ".", "\r\n", r"\n", r"\t"]
-        values = [*PHONES, *(value for _, value in LABELLED), "150", "12 500", "8 10", "00", "5", "31", "2026"]
+        values = [*PHONES, *(value for _, value in LABELLED), "150", "12 500", "8 10", "00", "5", "31", "2026", LONG]
         for _ in range(4000):
             text = "".join(rng.choice(rng.choice((words, signs, signs, values))) for _ in range(rng.randint(2, 14)))
             with self.subTest(text=ascii(text)):

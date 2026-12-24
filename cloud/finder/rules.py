@@ -557,7 +557,7 @@ def _part(text, at, beside, only=False):
             date_end = next((j + 1 for j in range(i, size) if date and groups[j][1] == date.end()), None)
             if date_end and not (near and date["hyphens"]):
                 take(i, date_end, 0.1)
-            if i + 1 < size and long < 3 and groups[i + 1][2].strip() == "-" and digits[i + 1].isdigit() and int(digits[i]) < int(digits[i + 1]) < 32:
+            if i + 1 < size and long < 3 and groups[i + 1][2].strip() == "-" and digits[i + 1].isdigit() and len(digits[i + 1]) < 3 and int(digits[i]) < int(digits[i + 1]) < 32:
                 if i + 2 == size or groups[i + 2][2] not in (groups[i + 1][2], "-", "."):
                     take(i, i + 2, 0.7 if near else 0.5)
         for j in range(i + 1, min(size, i + 15) + 1):
