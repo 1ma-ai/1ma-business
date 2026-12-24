@@ -20,6 +20,7 @@ from urllib.parse import urlencode
 
 ROOT, NAMES = Path("/srv/company"), Path("/var/lib/1ma-names/names.json")
 ANNA, BORIS, UNKNOWN, BELOW, NO_GROUP = 20001, 20002, 20003, 19001, 20004
+CLOCK = Path("/run/systemd/timesync/synchronized")
 MB = 10**6
 
 
@@ -105,6 +106,17 @@ def service(verb):
     subprocess.run(["systemctl", verb, "1ma-team"], check=True)
     if verb != "stop":
         answers()
+
+
+def edit(sql):
+    """Changes the database while the service is down. How many rows it changed."""
+    service("stop")
+    with sqlite3.connect(ROOT / "journal.sqlite") as db:
+        count = db.execute(sql).rowcount
+    db.close()
+    subprocess.run(["chown", "-R", "1ma-team:1ma-people", ROOT / "journal.sqlite"], check=True)
+    service("start")
+    return count
 
 
 def answers():
@@ -207,13 +219,7 @@ def rights():
         for place, name in (("files/Board/2026/May", "offer.txt"), ("text/Board/2026/May/offer.docx", "text.txt"))
     ]
     assert [one.stdout.readline() for one in inside] == ["True\n"] * 2
-    service("stop")
-    with sqlite3.connect(ROOT / "journal.sqlite") as db:
-        gone = db.execute("DELETE FROM rights WHERE unit = (SELECT unit FROM item WHERE name = 'Board')")
-        assert gone.rowcount == 1
-    db.close()
-    subprocess.run(["chown", "-R", "1ma-team:1ma-people", ROOT / "journal.sqlite"], check=True)
-    service("start")
+    assert edit("DELETE FROM rights WHERE unit = (SELECT unit FROM item WHERE name = 'Board')") == 1
     assert [one.communicate("\n", timeout=20)[0] for one in inside] == ["closed\n"] * 2
     for tree in ("files", "text"):
         assert run(BORIS, "ls", ROOT / tree / "Board").returncode != 0, tree
@@ -309,6 +315,25 @@ def to_the_last(limit):
     shutil.rmtree(filler)
 
 
+def after_thirty_days(block, kept, count):
+    """Everything big lies in the trash and the folder is full. The first save that is refused makes the room."""
+    assert ask(ANNA, "PUT", "/file", block, path="new.bin") == {"code": "full"}
+    assert edit("UPDATE item SET trashed = '2020-01-01T00:00:00.000+00:00' WHERE name LIKE 'big %'") == count
+    # The time service of a company server makes this mark. The runner may keep its clock in another way.
+    CLOCK.parent.mkdir(exist_ok=True)
+    CLOCK.touch()
+    began = time.monotonic()
+    while ask(ANNA, "PUT", "/file", block, path="new.bin") == {"code": "full"}:
+        assert time.monotonic() - began < 30, "nothing left the full folder"
+        time.sleep(0.2)
+    print(f"a full folder took a save again after {time.monotonic() - began:.1f} s")
+    assert len(list((ROOT / "versions").glob("*/*"))) == kept - count + 1
+    assert [row["name"] for row in ask(ANNA, "GET", "/trash")["items"] if row["name"].startswith("big ")] == []
+    # The old version of a file is younger: it stays.
+    assert len(ask(ANNA, "GET", "/versions", path="twice.txt")["versions"]) == 3
+    assert ask(ANNA, "DELETE", "/item", path="new.bin") == {}
+
+
 def limits():
     # The person's own limit and the folder's hold side by side on one disk.
     own = run(ANNA, "dd", "if=/dev/zero", "of=/mnt/drill/anna/x", "bs=1M", "count=6")
@@ -352,6 +377,7 @@ def limits():
     for number in range(len(saved)):
         assert ask(ANNA, "DELETE", "/item", path=f"big {number}.bin") == {}
     assert len(list((ROOT / "versions").glob("*/*"))) == kept, "a delete removed a version"
+    after_thirty_days(block, kept, len(saved))
 
     # The trash keeps its bytes; more room by size leaves the number of files as the limit.
     quota("bhard=1500m ihard=350")

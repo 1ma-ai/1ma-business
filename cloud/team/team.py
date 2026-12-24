@@ -20,6 +20,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import clean
 import copies
 from names import Refused
 from store import Caller, People, Store
@@ -248,7 +249,8 @@ def main():
     given = options.parse_args()
     os.umask(0o077)
     store = Store(given.root, People(given.people), given.limit, given.spare_bytes, given.spare_files)
-    threading.Thread(target=copies.run, args=(store,), daemon=True).start()
+    for work in (copies.run, clean.run):
+        threading.Thread(target=work, args=(store,), daemon=True).start()
     with Server(given.socket, store, given.first_uid) as server:
         server.serve_forever()
 
