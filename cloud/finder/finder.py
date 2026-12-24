@@ -18,7 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))  # `python -I` leaves it out
 
-from places import Repeats, final, merge  # noqa: E402
+from places import WORD, Repeats, final, merge  # noqa: E402
 from rules import Row, clean, field, named, steps  # noqa: E402
 from view import View  # noqa: E402
 
@@ -240,7 +240,7 @@ class Finder:
                 item.names += [(start + a, start + b, kind) for a, b, kind in places]
         known = self.prove()
         yield
-        several = []  # the rows of fields that have more than one
+        several, names = [], set()  # the rows of fields that have more than one; the words of all names that were found
         for item in plain:
             with reading():
                 item.places = final(item.view, item.names, item.numbers)
@@ -249,11 +249,12 @@ class Finder:
                     learned = final(item.view, item.names, [n for n in item.numbers if not isinstance(n, Row)])
                     repeats.learn(item.view, sorted({(*n.whole, n[2]) for n in rows}))
                     several.append((item.view, rows))
+                names.update(w for a, b, kind in learned if kind == "PERSON" for w in WORD.findall(item.view.rows, a, b) if len(w) > 1)
                 repeats.learn(item.view, learned)
             yield
         for view, rows in several:
             with reading():
-                repeats.learn_rows(view, rows)
+                repeats.learn_rows(view, rows, names)
         for item in request.items:
             if item.fresh and item.text in known:
                 item.places = known[item.text]

@@ -157,12 +157,12 @@ class Repeats:
                     if (w[0].isupper() or not capital) and (len(w) >= 4 or (len(w) >= 2 and not w.islower())):
                         self._add(w, w, kind)
 
-    def learn_rows(self, view, rows):
-        """The rows of fields that repeat as a whole: a name of two or more words, by its label or by a word of it that is
-        known as a name."""
+    def learn_rows(self, view, rows, names):
+        """The rows of a field that repeat as a whole: a name of two or more words, by its label or by a word of a name that
+        was found in the request."""
         for a, b, kind in rows:
             words = WORD.findall(view.rows, a, b)
-            if len(words) > 1 and (kind == "PERSON" or any(self.kinds.get(word) == "PERSON" for word in words)):
+            if len(words) > 1 and (kind == "PERSON" or not names.isdisjoint(words)):
                 self.learn(view, [(a, b, "PERSON")], words=False)
 
     def _add(self, value, first, kind):

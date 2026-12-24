@@ -153,6 +153,17 @@ class Learned(unittest.TestCase):
                 self.shows([source], [name, name.split()[0]])  # no model found anything in it
         for source in self.fields("phone", "29 611 22 33⏎после обеда"):
             self.shows([source], ["после обеда"], joins=["Вера"])
+        for source in self.fields("Phone", "33 272 53 88⏎anna lee"):
+            self.shows([source], ["‹anna lee›"], joins=["lee"])  # small letters are enough inside the field
+
+    def test_a_name_row_by_a_word_found_as_a_name_anywhere_in_the_request(self):
+        """In whichever item, and whatever else the word is known as there."""
+        for source in self.fields("Phone", "33 272 53 88⏎Ada Lynx"):
+            for sources in ([source, "id Lynx today"], ["id Lynx today", source]):
+                self.shows(sources, ["‹Ada Lynx›"], names=["Lynx"])
+        for source in self.fields("Phone", "33 272 53 88⏎Ada Lynx"):
+            for sources in ([source, {"text": "Lynx 5", "label": "address"}], [{"text": "Lynx", "label": "email"}, source]):
+                self.shows(sources, ["‹Ada Lynx›"], joins=["Ada"])
 
     def test_what_a_model_finds_in_a_row_is_learned_from_there(self):
         """The others are texts in which the stand-in finds nothing by itself."""
