@@ -195,7 +195,14 @@ export type JournalTail = z.infer<typeof journalTailSchema>;
 
 const pathField = z.string().min(1).max(4096);
 const checkoutSchema = z
-  .object({ origin: z.string().max(8192), branch: z.string().nullable() })
+  .object({
+    origin: z.string().max(8192),
+    branch: z.string().nullable(),
+    head: z
+      .string()
+      .regex(/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/)
+      .nullable(),
+  })
   .strict();
 export type Checkout = z.infer<typeof checkoutSchema>;
 

@@ -262,8 +262,12 @@ export function createGitHubReader(gh: GhApi): GitHubReader & LandingReads {
         throw new GitHubError(`checks of ${sha}: ${jobs.total_count} jobs, more than one page`);
       const verdict = runVerdict(run, jobs.jobs, buildJobs);
       if (verdict !== "green") return verdict;
+      if (run.conclusion === "cancelled") return "none";
       const now = await newest();
-      return now?.id === run.id && now.run_attempt === run.run_attempt && now.status === run.status
+      return now?.id === run.id &&
+        now.run_attempt === run.run_attempt &&
+        now.status === run.status &&
+        now.conclusion === run.conclusion
         ? "green"
         : "running";
     },

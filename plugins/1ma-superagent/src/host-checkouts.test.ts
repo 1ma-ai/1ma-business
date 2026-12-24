@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { inspectCheckout, checkoutOrigins } from "./host-checkouts.js";
 
-let temp: string, root: string, app: string;
+let temp: string, root: string, app: string, head: string;
 const signal = new AbortController().signal;
 const origin = "https://github.com/example/app";
 beforeAll(async () => {
@@ -29,6 +29,7 @@ beforeAll(async () => {
     "initial",
     "--allow-empty",
   );
+  head = git("rev-parse", "HEAD").toString().trim();
   git("worktree", "add", "-qb", "feature", join(root, "feature"));
   git("worktree", "add", "-q", "--detach", join(root, "detached"));
   git("worktree", "add", "-qb", "outside", join(temp, "outside"));
@@ -40,10 +41,14 @@ it.each([
   ["feature", "feature"],
   ["detached", null],
 ])("reads %s at its top level", async (checkout, branch) => {
-  expect(await inspectCheckout(root, checkout!, signal)).toEqual({ origin, branch });
+  expect(await inspectCheckout(root, checkout!, signal)).toEqual({ origin, branch, head });
 });
 it.each(["../outside", "escape"])("reads %s, a worktree outside the folder", async (checkout) => {
-  expect(await inspectCheckout(root, checkout, signal)).toEqual({ origin, branch: "outside" });
+  expect(await inspectCheckout(root, checkout, signal)).toEqual({
+    origin,
+    branch: "outside",
+    head,
+  });
 });
 it.each([".", "app/src", "../gone"])("refuses %s", async (checkout) => {
   expect(await inspectCheckout(root, checkout, signal)).toBeNull();
@@ -93,6 +98,7 @@ it("reads a worktree outside the project's folder whose repository is the projec
   expect(await inspectCheckout(outside, ".", signal, [root])).toEqual({
     origin,
     branch: "outside",
+    head,
   });
 });
 
@@ -104,6 +110,7 @@ it("reads a worktree by its absolute path when neither it nor its repository is 
   expect(await inspectCheckout(environment, outside, signal, [root])).toEqual({
     origin,
     branch: "outside",
+    head,
   });
 });
 
@@ -127,6 +134,7 @@ it("reads a clone in the task's own storage, and no other task's", async () => {
   expect(await inspectCheckout(environment, join(own!, "repo"), signal, [own!])).toEqual({
     origin,
     branch: "fix",
+    head: null,
   });
   expect(await inspectCheckout(environment, join(other!, "repo"), signal, [own!])).toBeNull();
 });

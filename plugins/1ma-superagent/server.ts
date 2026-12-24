@@ -592,6 +592,13 @@ export function createPlugin(options: SuperagentOptions = {}) {
         if (isActive()) void runner.request(threadScope(localName(), threadId));
       },
       (hostId, input, signal) => host.call("inspectCheckout", input, { hostId, signal }),
+      async (hostId, { repo, number }, signal) =>
+        createGitHubReader((request) => host.call("gh", request, { hostId, signal }))
+          .pullDetail(repo, number, signal)
+          .then(
+            (pull) => pull.headSha,
+            () => null,
+          ),
       Date.now,
       marked,
     );

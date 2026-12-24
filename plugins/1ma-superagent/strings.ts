@@ -771,6 +771,10 @@ export const strings = {
     `The checkout must belong to the watched repository ${repo} to claim this PR.`,
   claimNeedsBranch:
     "That folder is on main or on no branch, not on the pull request’s branch; nothing was claimed. Pass checkout, the folder where the pull request’s branch is checked out.",
+  claimHeadUnread: (repo: string) =>
+    `GitHub did not answer about this pull request of ${repo}; nothing was claimed. Check the URL and try again.`,
+  claimHeadMismatch:
+    "That folder is not on the pull request's commit; nothing was claimed. Push your commits, or check out the pull request's branch in it, then claim again.",
   claimInstruction:
     "After you open a PR in a watched repository, call sa_claim_pr with its URL. Unless the task’s environment is itself on the PR’s branch, pass checkout: the folder where you worked on it, absolute or relative to the environment.",
   claimToolDescription:

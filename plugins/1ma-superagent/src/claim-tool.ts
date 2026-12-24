@@ -22,6 +22,11 @@ export function registerClaimTool(
     input: { environmentPath: string; checkout: string; projectPaths: string[] },
     signal: AbortSignal,
   ) => Promise<Checkout | null>,
+  pullHead: (
+    hostId: string,
+    pull: { repo: string; number: number },
+    signal: AbortSignal,
+  ) => Promise<string | null>,
   now: () => number = Date.now,
   marked: MarkedWrite = unmarked,
 ): void {
@@ -51,6 +56,7 @@ export function registerClaimTool(
       let projectRepo = repoFromRemoteUrl(project.gitRemoteUrl);
       let branch = environment?.branchName ?? null;
       let checkoutRepo = projectRepo;
+      let checkoutHead: string | null = null;
       const fromCheckout = project.gitRemoteUrl === null || checkout !== undefined;
       if (fromCheckout) {
         const storage = await bb.sdk.threads
@@ -77,6 +83,7 @@ export function registerClaimTool(
         checkoutRepo = repoFromRemoteUrl(confirmed.origin);
         if (project.gitRemoteUrl === null) projectRepo = checkoutRepo;
         branch = confirmed.branch;
+        checkoutHead = confirmed.head;
       }
       const current = policy();
       if (isExcludedRepo(current, projectRepo)) {
@@ -95,6 +102,13 @@ export function registerClaimTool(
       }
       // The pass drops a claim made off the pull request's branch, and none comes from `main`.
       if (!branch || branch === "main") return refuse(strings.claimNeedsBranch);
+      // The project says nothing about a chat's work in another repository, and a branch name alone
+      // may stand on no commit or on other work.
+      if (projectRepo !== ref.repo && environment) {
+        const head = await pullHead(environment.hostId, ref, ctx.signal);
+        if (head === null) return refuse(strings.claimHeadUnread(ref.repo));
+        if (checkoutHead !== head) return refuse(strings.claimHeadMismatch);
+      }
       const existing = readClaims(
         await bb.sdk.threads.getPluginMetadata({ threadId: ctx.threadId, signal: ctx.signal }),
       );

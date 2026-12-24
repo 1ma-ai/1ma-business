@@ -202,6 +202,17 @@ describe("GitHub reads of the landing", () => {
       ).toBe("none");
     });
 
+    it("give nothing when the run was cancelled after its listed job had passed", async () => {
+      const cancelled = run(1, { conclusion: "cancelled" });
+      expect(await verdict({ [runs]: page(cancelled), [jobsOf(1)]: jobs("success") })).toBe("none");
+      expect(
+        await verdict({
+          [runs]: page(run(1, { conclusion: "failure" })),
+          [jobsOf(1)]: jobs("success"),
+        }),
+      ).toBe("green");
+    });
+
     it.each([
       ["another PR", [{ number: 8 }]],
       ["a fork, which GitHub names no PR for", []],
@@ -218,6 +229,7 @@ describe("GitHub reads of the landing", () => {
       ["a newer run", [run(1), run(2, { status: "queued", conclusion: null })]],
       ["another attempt", [run(1, { run_attempt: 2 })]],
       ["the same run at work again", [run(1, { status: "in_progress", conclusion: null })]],
+      ["the same run, cancelled,", [run(1, { conclusion: "cancelled" })]],
     ])("are not green when %s appears while its jobs are read", async (_name, later) => {
       let reads = 0;
       const reader = createGitHubReader(async (request) => {
