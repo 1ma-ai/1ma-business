@@ -187,14 +187,16 @@ class Growth(unittest.TestCase):
         return min(spent)
 
     def test_a_row_is_given_once_however_many_repeats_it_is_in(self):
-        def repeats_in(column, learned):
-            repeats, field, view = Repeats(), View("Лось\n" * learned), View("Лось\n" * column)
+        def repeats_in(column, learned, row="Лось\n"):
+            repeats, field, view = Repeats(), View(row * learned), View(row * column)
             repeats.learn(field, [(0, len(field.rows) - 1, "PERSON")])
             return [place for at in range(0, len(view.rows), 4000) for place in repeats.find(view, at, at + 4000)]
 
         for learned in (1, 200):
             self.assertLessEqual(len(repeats_in(5000, learned)), 5000 + 5000 * 5 // 4000 + 1)  # and one for each piece
         self.assertLess(self.seconds(repeats_in, 5000, 200), 10 * self.seconds(repeats_in, 5000, 2))
+        few, many = (self.seconds(repeats_in, 30_000, learned, "Лось Демид Адамович\n") for learned in (200, 15_000))
+        self.assertLess(many, 3 * few)
 
     def test_the_rules_take_time_as_the_text_is_long(self):
         def read(text):

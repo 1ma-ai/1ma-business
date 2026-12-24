@@ -139,7 +139,8 @@ class Repeats:
     """What was found once is hidden everywhere it is written the same way, whatever blanks stand between its words."""
 
     def __init__(self):
-        self.kinds, self.lengths = {}, {}  # value -> kind; its first word, or its beginning if it is long -> lengths of such values
+        # value -> kind; its first word, or its beginning if it is long -> length -> the value, or None for several of this length
+        self.kinds, self.lengths = {}, {}
         self.last, self.stop, self.reach = None, None, {}  # the view looked at last, how far, up to where each kind is given
 
     def learn(self, view, places, words=True):
@@ -170,13 +171,15 @@ class Repeats:
             return
         self.kinds[value] = kind
         begin = value[:LONG] if len(value) > LONG else first
-        self.lengths[begin] = sorted({*self.lengths.get(begin, ()), len(value)}, reverse=True)
+        same = self.lengths.get(begin, {})
+        self.lengths[begin] = dict(sorted({**same, len(value): None if len(value) in same else value}.items(), reverse=True))
 
     def _beginning(self, rows, at, word):
         """The values that stand at this word, the longest first."""
-        for n in (*self.lengths.get(rows[at : at + LONG], ()), *self.lengths.get(word, ())):
-            if len(value := rows[at : at + n]) == n and value in self.kinds:
-                yield value
+        for begin in (rows[at : at + LONG], word):
+            for n, one in self.lengths.get(begin, {}).items():  # a long value is compared in its place, not copied from it
+                if rows.startswith(one, at) if one else len(one := rows[at : at + n]) == n and one in self.kinds:
+                    yield one
 
     def find(self, view, start, stop):
         """The repeats that begin between start and stop. One look at each word, also inside a repeat: another may begin
