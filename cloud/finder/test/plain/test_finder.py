@@ -242,11 +242,12 @@ class Rows(unittest.TestCase):
                         people = ["Лукьян Сыч", "ведущий бухгалтер"]
                         others = ["Пишет бухгалтер", "ведущий мастер", "Сыч уехал", "Лукьяну и Лукьян"]
                         self.assertEqual(self.hidden(field("фио", people), *others), [people, [], [], ["Сыч"], ["Лукьян"]])
-                        # What a model or a rule finds in a row is learned from there.
+                        # What a model or a rule finds in a row is learned from there: nothing else is hidden in an identifier.
                         rows = ["ул. Кирова, д. 12", "Минск"]
-                        self.assertEqual(self.hidden(field("адрес", rows), "см. ул. Кирова, д. 12", "Минск"), [rows, rows[:1], []])
-                        rows = ["Ковалёв Артём", "ведущий бухгалтер"]
-                        self.assertEqual(self.hidden(field("фио", rows), "Ковалёв, бухгалтер"), [rows, ["Ковалёв"]])
+                        others = [{"text": row, "identifier": True} for row in rows]
+                        self.assertEqual(self.hidden(field("адрес", rows), *others), [rows, rows[:1], []])
+                        rows, other = ["29 611 22 33", "Ковалёв"], {"text": "Ковалёв, бухгалтер", "identifier": True}
+                        self.assertEqual(self.hidden(field("phone", rows), other), [rows, rows[1:]])
                         phones = ["29 611 22 33", "29 700 11 22"]
                         self.assertEqual(self.hidden(field("phone", phones), *(f"id {p}" for p in phones)), [phones, phones[:1], phones[1:]])
 

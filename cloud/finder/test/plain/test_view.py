@@ -71,7 +71,7 @@ class Views(unittest.TestCase):
         """A name learned in one spelling is found in the others, and stands there where it is written."""
         def learned(text):
             repeats, view = Repeats(), View(text)
-            repeats.learn(view.rows, [(0, len(view.rows), "PERSON")])
+            repeats.learn(view, [(0, len(view.rows), "PERSON")])
             return repeats
 
         for before, after in (("Иван", "ов"), ("Андре", "ев"), ("Wern", "ow"), ("Mare", "k"), ("\u212bker", "man")):
