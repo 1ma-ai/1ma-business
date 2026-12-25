@@ -173,13 +173,13 @@ export class Store {
     const projects = new Map(snapshot.projects.map((project) => [project.projectId, project]));
     const upsertSeen = this.#db.prepare(
       `INSERT INTO threads_seen (server_id, thread_id, project_id, environment_id, branch, repo,
-         title, provider_id, status, updated_at, observed_at, listed)
+         title, provider_id, status, updated_at, observed_at, parent_thread_id, listed)
        VALUES (@server, @thread, @project, @environment, @branch, @repo, @title, @provider,
-         @status, @updatedAt, @observedAt, 1)
+         @status, @updatedAt, @observedAt, @parent, 1)
        ON CONFLICT (server_id, thread_id) DO UPDATE SET
          project_id = @project, environment_id = @environment, branch = @branch, repo = @repo,
          title = @title, provider_id = @provider, status = @status, updated_at = @updatedAt,
-         observed_at = @observedAt, listed = 1`,
+         observed_at = @observedAt, parent_thread_id = @parent, listed = 1`,
     );
     const selectWork = this.#db.prepare(
       `SELECT state FROM works WHERE server_id = ? AND thread_id = ?`,
@@ -214,6 +214,7 @@ export class Store {
           status: thread.status,
           updatedAt: thread.updatedAt,
           observedAt: now,
+          parent: thread.parentThreadId,
         });
         const sourceKind = workSourceOf(thread, mainBotThreadId);
         if (sourceKind === null) continue;
@@ -243,6 +244,29 @@ export class Store {
       }
     });
     apply();
+  }
+
+  // The top task of every known task that has a parent, however deep it sits. Tasks no longer listed
+  // count too: an archived one still ties its children to the rest.
+  topTasks(serverId: ServerId): Map<string, string> {
+    const rows = this.#db
+      .prepare<[ServerId], { thread_id: string; parent_thread_id: string }>(
+        `SELECT thread_id, parent_thread_id FROM threads_seen
+         WHERE server_id = ? AND parent_thread_id IS NOT NULL`,
+      )
+      .all(serverId);
+    const parents = new Map(rows.map((row) => [row.thread_id, row.parent_thread_id]));
+    const topOf = (threadId: string) => {
+      const passed = new Set([threadId]);
+      let top = threadId;
+      for (let next = parents.get(top); next !== undefined && !passed.has(next);) {
+        passed.add(next);
+        top = next;
+        next = parents.get(top);
+      }
+      return top;
+    };
+    return new Map([...parents.keys()].map((threadId) => [threadId, topOf(threadId)]));
   }
 
   // Every thread the server lists, also those that are no work of the owner's.

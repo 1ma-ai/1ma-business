@@ -542,4 +542,5 @@ export const MIGRATIONS: string[] = [
   `UPDATE threads_seen SET listed = 0 WHERE EXISTS (
      SELECT 1 FROM works w WHERE w.server_id = threads_seen.server_id
        AND w.thread_id = threads_seen.thread_id AND w.state = 'closed')`,
+  `ALTER TABLE threads_seen ADD COLUMN parent_thread_id TEXT`,
 ];

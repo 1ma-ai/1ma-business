@@ -268,12 +268,39 @@ async function pullsOfRepos(
   }));
 }
 
+// A task and those it started, at any depth, do one piece of work, so only the newest valid claim
+// among them counts. While the one that held the PR cannot be read, its claim may still be the
+// newest, so the others wait. `held`: the linked chat, which a read never takes out this way.
+function newestOfEachTree(
+  candidates: readonly Candidate[],
+  isValid: (candidate: Candidate) => boolean,
+  unreadHolders: readonly string[],
+  held: string | null,
+  treeOf: (chat: string) => string,
+): Candidate[] {
+  const waiting = new Set(unreadHolders.map(treeOf));
+  const newest = new Map<string, number>();
+  for (const candidate of candidates) {
+    if (!isValid(candidate)) continue;
+    const tree = treeOf(chatKey(candidate));
+    newest.set(tree, Math.max(newest.get(tree) ?? 0, candidate.claim.claimedAt));
+  }
+  return candidates.filter((candidate) => {
+    if (!isValid(candidate)) return true;
+    const chat = chatKey(candidate);
+    const tree = treeOf(chat);
+    if (waiting.has(tree)) return chat === held;
+    return candidate.claim.claimedAt === newest.get(tree);
+  });
+}
+
 function recordLink(
   deps: PrPassDeps,
   pull: PullRequest,
-  candidates: readonly Candidate[],
+  claims: readonly Candidate[],
   read: ReadonlySet<string>,
   threads: readonly ClaimThread[],
+  treeOf: (chat: string) => string,
 ): void {
   const current = deps.prStore.get(pull.repo, pull.number);
   const linked =
@@ -284,14 +311,19 @@ function recordLink(
       : null;
   const choice = deps.prStore.choice(pull.repo, pull.number);
   const helper = deps.prStore.helper(pull.repo, pull.number);
-  const valid = new Set(
-    candidates
-      .filter((candidate) => checkClaim(deps.policy, candidate.chat, candidate.claim, pull).ok)
-      .map(chatKey),
-  );
   // A chat last read holding a valid claim stays a claimant until a read shows it without one.
   const known = new Set(deps.prStore.claimants(pull.repo, pull.number));
   const unread = [...known].filter((chat) => !read.has(chat) && chat !== linked);
+  const isValid = (candidate: Candidate) =>
+    checkClaim(deps.policy, candidate.chat, candidate.claim, pull).ok;
+  const candidates = newestOfEachTree(
+    claims,
+    isValid,
+    linked === null || read.has(linked) ? unread : [...unread, linked],
+    linked,
+    treeOf,
+  );
+  const valid = new Set(candidates.filter(isValid).map(chatKey));
   const decision = decideLink(
     deps.policy,
     pull,
@@ -314,7 +346,7 @@ function recordLink(
     pull.repo,
     pull.number,
     [...valid],
-    [...known, ...candidates.map(chatKey)].filter((chat) => read.has(chat) && !valid.has(chat)),
+    [...known, ...claims.map(chatKey)].filter((chat) => read.has(chat) && !valid.has(chat)),
   );
   // The choice was made for one head, one set of claimants and a chat that claimed it; a new head,
   // a new claimant or a read withdrawal ends it, so nothing returning brings it back.
@@ -428,6 +460,13 @@ export async function runPrPass(
     problems,
   );
   if (!deps.admitted()) return { problems, remoteMetadata: new Map() };
+  const topTasks = new Map(
+    [...deps.executors.keys()].map((serverId) => [serverId, deps.store.topTasks(serverId)]),
+  );
+  const treeOf = (chat: string) => {
+    const { serverId, threadId } = chatOf(chat);
+    return `${serverId}:${topTasks.get(serverId)?.get(threadId) ?? threadId}`;
+  };
   const checkoutClaims: CheckoutClaimObservation[] = [];
   const modelReads = deps.prStore.batch(() => {
     for (const batch of batches)
@@ -446,7 +485,7 @@ export async function runPrPass(
     return batches.flatMap((batch) =>
       batch.pulls.flatMap((pull) => {
         const claims = candidates.get(key(pull.repo, pull.number)) ?? [];
-        recordLink(deps, pull, claims, read, threads);
+        recordLink(deps, pull, claims, read, threads, treeOf);
         if (pull.state === "open") {
           const folderClaims = claims.filter(
             ({ chat, claim }) => chat.projectRepo !== claim.repo && claim.checkoutConfirmed,

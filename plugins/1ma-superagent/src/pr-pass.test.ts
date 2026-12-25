@@ -773,6 +773,84 @@ describe("runPrPass", () => {
   });
 });
 
+describe("claims of a task and the tasks it started", () => {
+  const family = (claims: Record<string, number>) => {
+    const child = (id: string, parentThreadId: string | null) => ({
+      id,
+      branch: "feature/7",
+      summary: { parentThreadId },
+    });
+    const metadata: Record<string, unknown> = {};
+    const claim = (id: string, at: number) => (metadata[id] = claimsOf(7, "feature/7", at));
+    for (const [id, at] of Object.entries(claims)) claim(id, at);
+    const t = setup({
+      threads: {
+        mac: [],
+        linux: [
+          child("thr_grandchild", "thr_child"),
+          child("thr_child", "thr_top"),
+          child("thr_sibling", "thr_top"),
+          child("thr_top", null),
+          child("thr_stranger", null),
+        ],
+      },
+      metadata,
+      pulls: [pull(7)],
+    });
+    const link = () => {
+      const row = t.prStore.get("example/app", 7);
+      return [row?.deliveryThreadId, row?.conflictChat];
+    };
+    return { ...t, metadata, claim, link };
+  };
+
+  it.each([
+    ["the grandchild", { thr_top: 1, thr_grandchild: 2 }, "thr_grandchild"],
+    ["the top task", { thr_top: 2, thr_grandchild: 1 }, "thr_top"],
+    ["a sibling", { thr_child: 1, thr_sibling: 2, thr_top: 0 }, "thr_sibling"],
+  ])("follow the newest claim, %s's, without a question", async (_name, claims, chosen) => {
+    const t = family(claims);
+    await t.run(10_000);
+    expect(t.link()).toEqual([chosen, null]);
+    expect(t.prStore.claimants("example/app", 7)).toEqual([`linux:${chosen}`]);
+  });
+
+  it("hand the PR over with a newer claim and back when it is withdrawn", async () => {
+    const t = family({ thr_top: 1 });
+    await t.run(10_000);
+    expect(t.link()).toEqual(["thr_top", null]);
+    t.claim("thr_grandchild", 2);
+    await t.run(20_000);
+    expect(t.link()).toEqual(["thr_grandchild", null]);
+    t.metadata.thr_grandchild = { claims: [] };
+    await t.run(30_000);
+    expect(t.link()).toEqual(["thr_top", null]);
+  });
+
+  it("keep the link of a task that cannot be read this pass", async () => {
+    const t = family({ thr_top: 1, thr_grandchild: 2 });
+    await t.run(10_000);
+    t.unreadIds.add("thr_grandchild");
+    await t.run(20_000);
+    expect(t.link()).toEqual(["thr_grandchild", null]);
+  });
+
+  it("stay one tree when the task between them is archived", async () => {
+    const t = family({ thr_top: 1, thr_grandchild: 2 });
+    t.db.prepare(`UPDATE threads_seen SET listed = 0 WHERE thread_id = 'thr_child'`).run();
+    await t.run(10_000);
+    expect(t.link()).toEqual(["thr_grandchild", null]);
+  });
+
+  it("still conflict with a task outside the tree, once for the whole tree", async () => {
+    const t = family({ thr_top: 1, thr_grandchild: 2 });
+    await t.run(10_000);
+    t.claim("thr_stranger", 3);
+    await t.run(20_000);
+    expect(t.link()).toEqual(["thr_grandchild", "linux:thr_stranger"]);
+  });
+});
+
 describe("a second claim on a linked PR", () => {
   const folderClaim = { claims: [{ ...claimsOf(7).claims[0]!, checkoutConfirmed: true }] };
   const contested = (others: string[], folder = false, localServer: ServerId = "mac") => {
