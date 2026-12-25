@@ -312,6 +312,24 @@ export class PrStore {
     };
   }
 
+  // Whether this chat was sent the findings of the head's last review and has not answered them:
+  // only the chat that holds them can.
+  owesAnswer(pull: PullRequest, chat: { serverId: ServerId; threadId: string }): boolean {
+    return (
+      this.#db
+        .prepare(
+          `SELECT 1 FROM release_messages m JOIN release_reviews r ON r.attempt_id = m.attempt_id
+           WHERE r.repo = ? AND r.pr = ? AND r.head_sha = ? AND m.server_id = ? AND m.thread_id = ?
+             AND m.kind = 'blockers' AND m.attempts > 0
+             AND m.state NOT IN ('undeliverable', 'superseded')
+             AND r.state = 'done' AND r.blockers_json <> '[]' AND r.dispute_text IS NULL
+             AND r.attempt = (SELECT MAX(attempt) FROM release_reviews
+               WHERE repo = r.repo AND pr = r.pr AND head_sha = r.head_sha)`,
+        )
+        .get(pull.repo, pull.number, pull.headSha, chat.serverId, chat.threadId) !== undefined
+    );
+  }
+
   choice(repo: string, number: number): ClaimChoice | null {
     const row = this.#db
       .prepare(
@@ -403,7 +421,8 @@ export class PrStore {
   }
 
   // The owner chose `chosen` among the claimants of this head: a confirmed claim link to it, and a
-  // choice the next passes keep while the head and the claimants stay.
+  // choice the next passes keep while the head and the claimants stay. It says who leads the PR, not
+  // who wrote it, so the others stay possible authors.
   choose(
     repo: string,
     number: number,
@@ -420,9 +439,6 @@ export class PrStore {
       const chosenChat = `${chosen.serverId}:${chosen.threadId}`;
       if (!known.has(chosenChat)) return false;
       const listed = claimants.filter((chat) => known.has(chat));
-      const moved =
-        current.deliveryServerId !== chosen.serverId ||
-        current.deliveryThreadId !== chosen.threadId;
       this.#db
         .prepare(
           `UPDATE pr_links SET link_kind = 'claim', delivery_server_id = ?, delivery_thread_id = ?,
@@ -446,14 +462,6 @@ export class PrStore {
           `${chosen.serverId}:${chosen.threadId}`,
           now,
         );
-      if (moved) {
-        this.#db
-          .prepare(`DELETE FROM pr_provenance WHERE repo = ? AND number = ?`)
-          .run(repo, number);
-        this.#db
-          .prepare(`DELETE FROM pr_claimant_reads WHERE repo = ? AND number = ?`)
-          .run(repo, number);
-      }
       return true;
     })();
   }
@@ -473,6 +481,17 @@ export class PrStore {
         .run(repo, number);
     }
     return changes === 1;
+  }
+
+  // Stores a claimant as an author before its model is read; a row it already has stays.
+  expectChatModel(repo: string, number: number, claimant: Claimant): void {
+    this.#db
+      .prepare(
+        `INSERT OR IGNORE INTO pr_claimant_reads
+           (repo, number, server_id, thread_id, provider_id, gap, pending)
+         VALUES (?, ?, ?, ?, ?, 0, 1)`,
+      )
+      .run(repo, number, claimant.serverId, claimant.threadId, claimant.providerId);
   }
 
   observeChatModel(
@@ -510,9 +529,23 @@ export class PrStore {
         `INSERT INTO pr_claimant_reads (repo, number, server_id, thread_id, provider_id, gap)
          VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT (repo, number, server_id, thread_id) DO UPDATE SET
-           provider_id = COALESCE(provider_id, excluded.provider_id), gap = MAX(gap, excluded.gap)`,
+           provider_id = COALESCE(provider_id, excluded.provider_id), gap = MAX(gap, excluded.gap),
+           pending = 0`,
       )
       .run(repo, number, claimant.serverId, claimant.threadId, claimant.providerId, gap);
+  }
+
+  // The stored authors whose model is still to be read (`pending`), or those done with: read, or
+  // stored as ones that could not be.
+  authorChats(repo: string, number: number, pending: boolean): string[] {
+    return (
+      this.#db
+        .prepare(
+          `SELECT server_id, thread_id FROM pr_claimant_reads
+           WHERE repo = ? AND number = ? AND pending = ?`,
+        )
+        .all(repo, number, pending ? 1 : 0) as { server_id: string; thread_id: string }[]
+    ).map((row) => `${row.server_id}:${row.thread_id}`);
   }
 
   chatModels(repo: string, number: number): ChatModelRow[] {

@@ -613,13 +613,14 @@ describe("deploy repositories", () => {
 
   it("count for no repository when written before deploys stored one", () => {
     const db = new Database(":memory:");
-    for (const statement of MIGRATIONS.slice(0, -1)) db.exec(statement);
+    const at = MIGRATIONS.findIndex((sql) => sql.includes("ADD COLUMN deploy_repo"));
+    for (const statement of MIGRATIONS.slice(0, at)) db.exec(statement);
     db.prepare(
       `INSERT INTO release_landings (target_id, attempt_id, kind, state, commit_sha, started_at,
          deadline, created_at, ended_at)
        VALUES (?, 'd0', 'deploy', 'not_run', ?, 1, 1, 1, 2)`,
     ).run(TARGET, G);
-    db.exec(must(MIGRATIONS.at(-1)));
+    for (const statement of MIGRATIONS.slice(at)) db.exec(statement);
     const store = new LandingStore(db);
     expect(store.usedRepos()).toEqual(new Map());
     const lease = must(store.takeLease(TARGET, "t", 3));

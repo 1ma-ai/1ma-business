@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+  existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -14,7 +17,16 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { coreCommit } from "./core.mjs";
 import { inventory, verify } from "./manifest.mjs";
-import { agent, apply, checkAnonymous, dropOurs, model, unfinished, withAgent } from "./person.mjs";
+import {
+  agent,
+  apply,
+  checkAnonymous,
+  deliver,
+  dropOurs,
+  model,
+  unfinished,
+  withAgent,
+} from "./person.mjs";
 import { checkPolicy, checkResponse, pluginsReady, routes } from "./policy.mjs";
 import { answered } from "./telegram.mjs";
 
@@ -260,6 +272,63 @@ test("a first-start default that failed is tried again, one that worked is not",
   await apply("sdk", unfinished(steps, folder));
   await apply("sdk", unfinished(steps, folder));
   assert.deepEqual(done, ["works", "fails"]);
+});
+
+test("every release brings its copy of the plugin once and takes away only older ones", async () => {
+  const place = mkdtempSync(join(tmpdir(), "person-"));
+  const release = join(place, "release");
+  mkdirSync(join(release, "plugins/1ma-team/bin"), { recursive: true });
+  writeFileSync(join(release, "plugins/1ma-team/bin/tool"), "tool");
+  symlinkSync("tool", join(release, "plugins/1ma-team/bin/link"));
+  const installs = [];
+  let state;
+  const sdk = {
+    plugins: {
+      list: async () => ({ plugins: state ? [{ id: "1ma-team", ...state }] : [] }),
+      install: async ({ source }) => {
+        installs.push(source);
+        state = { source, status: "running" };
+      },
+    },
+  };
+  const data = join(place, "data");
+  const own = join(data, "1ma-plugins");
+  const start = (version) => {
+    writeFileSync(join(release, "manifest.json"), version);
+    return deliver(sdk, data, release);
+  };
+
+  await start("one");
+  const [first] = readdirSync(own);
+  assert.match(first, /^[0-9a-f]{16}$/);
+  assert.deepEqual(installs, ["path:" + join(own, first, "1ma-team")]);
+  assert.ok(lstatSync(join(own, first, "1ma-team/bin/link")).isSymbolicLink());
+  assert.equal(readFileSync(join(own, first, "1ma-team/bin/link"), "utf8"), "tool");
+  await start("one");
+  assert.equal(installs.length, 1);
+  state.status = "failed";
+  await start("one");
+  assert.equal(installs.length, 2);
+
+  // Beside the copies: another's name, a file, a link, and a copy that was cut off.
+  const outside = join(place, "outside");
+  mkdirSync(outside);
+  writeFileSync(join(outside, "kept"), "");
+  mkdirSync(join(own, "notes"));
+  writeFileSync(join(own, "a".repeat(16)), "");
+  symlinkSync(outside, join(own, "b".repeat(16)));
+  mkdirSync(join(own, "c".repeat(16) + ".part"));
+  await start("two");
+  const left = readdirSync(own);
+  const second = left.find((name) => installs[2] === "path:" + join(own, name, "1ma-team"));
+  assert.deepEqual(left, [second, "notes", "a".repeat(16), "b".repeat(16)].sort());
+  assert.ok(existsSync(join(outside, "kept")));
+
+  renameSync(own, join(place, "moved"));
+  symlinkSync(outside, own);
+  await assert.rejects(start("three"));
+  assert.deepEqual(readdirSync(outside), ["kept"]);
+  assert.equal(installs.length, 3);
 });
 
 test("only 401 for a request and for a WebSocket passes the sign-in check", async () => {

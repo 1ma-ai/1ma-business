@@ -6,8 +6,12 @@ command are the plugin [`1ma-team`](../../plugins/1ma-team/README.md).
 
 `install` runs once, at the first boot of a company server, after `cloud/people/install`, which makes
 the disk, the group `1ma-people` and the names file. An update brings new programs and units and
-restarts the service, but makes no mounts or users. Nobody's space has the group, `/company` or `/company-text`
-yet: they come with the next change.
+restarts the service, but makes no mounts or users.
+
+A person's unit (`cloud/people/1ma-person@.service`) binds `files/` as `/company` and `text/` as
+`/company-text`, both read-only and `noexec`, and `/run/1ma-team`. Their directories exist without the
+service: while it is down or has never run, a person's 1ma starts and works, and the command and the page
+answer "Company files are unavailable. Try again later."
 
 ## On disk
 
@@ -126,8 +130,12 @@ came in. That is checked under a shared lock on `/var/lib/1ma-names/lock`, held 
 made or while what a list, a file or a check answers with is selected; the bytes of a file already
 selected still go out.
 
+The group `1ma-people` opens the folder and the socket. A person's processes have it from their unit
+(`SupplementaryGroups`); their account is not in it.
+
 A removal first replaces the names file: from then on the service refuses this person, and that waits
-for no lock. Then it closes their address and stops their 1ma. Then it takes the lock alone and
+for no lock. Then it closes their address and stops their 1ma with every process of theirs, so nothing
+keeps a folder open. Then it takes the lock alone and
 releases it: a change that had begun before is done by then. Only after that does the list say
 `removed`. The lock file is never replaced.
 
