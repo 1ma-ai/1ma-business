@@ -523,6 +523,15 @@ export class PrStore {
       .run(repo, number, claimant.serverId, claimant.threadId, claimant.providerId, gap);
   }
 
+  // The claimants whose model was read, or stored as one that could not be.
+  readClaimants(repo: string, number: number): string[] {
+    return (
+      this.#db
+        .prepare(`SELECT server_id, thread_id FROM pr_claimant_reads WHERE repo = ? AND number = ?`)
+        .all(repo, number) as { server_id: string; thread_id: string }[]
+    ).map((row) => `${row.server_id}:${row.thread_id}`);
+  }
+
   chatModels(repo: string, number: number): ChatModelRow[] {
     const rows = this.#db
       .prepare(

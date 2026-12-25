@@ -861,6 +861,44 @@ describe("claims of a task and the tasks it started", () => {
     },
   );
 
+  it("count a claimant read only while the PR was closed", async () => {
+    const t = family({ thr_grandchild: 1, thr_top: 2 });
+    t.pulls[0] = pull(7, { state: "closed" });
+    await t.run(10_000);
+    delete t.metadata.thr_grandchild;
+    t.pulls[0] = pull(7);
+    await t.run(20_000);
+    expect(t.link()).toEqual(["thr_top", null]);
+    expect(t.prStore.chatModels("example/app", 7).map((row) => row.model)).toEqual(
+      expect.arrayContaining(["claude-opus-5-5", "gpt-6-astra"]),
+    );
+  });
+
+  it.each(["while the PR was closed", "by a pass that read only the linked task's model"])(
+    "count a claimant stored %s, although it cannot be read now",
+    async (stored) => {
+      const t = family({ thr_top: 1 });
+      await t.run(10_000);
+      t.claim("thr_stranger", 2);
+      if (stored === "while the PR was closed") t.pulls[0] = pull(7, { state: "closed" });
+      await t.run(20_000);
+      t.pulls[0] = pull(7);
+      t.db.prepare("DELETE FROM pr_claimant_reads WHERE thread_id = 'thr_stranger'").run();
+      const claimants = ["linux:thr_stranger", "linux:thr_top"];
+      expect(t.prStore.claimants("example/app", 7).toSorted()).toEqual(claimants);
+      const chosen = { serverId: "linux", threadId: "thr_top" };
+      expect(t.prStore.choose("example/app", 7, "sha7", claimants, chosen, 25_000)).toBe(true);
+      await t.run(30_000, { linux: "failed" });
+      expect(t.link()).toEqual(["thr_top", null]);
+      expect(claimantReads(t.db)).toContainEqual({
+        server_id: "linux",
+        thread_id: "thr_stranger",
+        provider_id: "codex",
+        gap: 1,
+      });
+    },
+  );
+
   it.each(["sent", "queued", "relayed"])(
     "leave the PR with the task whose findings are %s until it answers or the head moves",
     async (state) => {

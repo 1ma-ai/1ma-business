@@ -295,7 +295,7 @@ function newestOfEachTree(
   });
 }
 
-// Returns every chat that validly claimed the PR.
+// Returns every claimant: the chats read with a valid claim and those stored with one and unread now.
 function recordLink(
   deps: PrPassDeps,
   pull: PullRequest,
@@ -364,12 +364,12 @@ function recordLink(
       (read.has(choice.chosen) && !valid.has(choice.chosen)))
   )
     deps.prStore.forgetChoice(pull.repo, pull.number);
-  return claims.filter(isValid).map(chatKey);
+  return [...claims.filter(isValid).map(chatKey), ...unread];
 }
 
-// Reads the model of the linked chat and of every other that validly claimed the PR: whichever of
-// them gets the messages, each may have written it. A conflict does not put this off, since a
-// claimant may be archived or deleted before it ends.
+// Reads the model of the linked chat and of every other claimant, or stores that it could not be
+// read: whichever of them gets the messages, each may have written the PR. A conflict does not put
+// this off, since a claimant may be archived or deleted before it ends.
 function modelReadsOf(
   deps: PrPassDeps,
   pull: PullRequest,
@@ -378,12 +378,15 @@ function modelReadsOf(
   problems: string[],
 ): (() => Promise<void>)[] {
   const link = deps.prStore.get(pull.repo, pull.number);
-  if (link === null || link.linkKind === "manual" || pull.state !== "open") return [];
+  if (link === null || link.linkKind === "manual") return [];
   const chats = new Set(claimants);
-  if (link.linkKind === "claim" && link.deliveryServerId !== null) {
+  if (pull.state === "open" && link.linkKind === "claim" && link.deliveryServerId !== null) {
     if (link.deliveryThreadId === null) deps.prStore.markChatModelGap(pull.repo, pull.number, null);
     else chats.add(`${link.deliveryServerId}:${link.deliveryThreadId}`);
   }
+  // A closed PR may be opened again, so each of its claimants is read once.
+  if (pull.state !== "open")
+    for (const chat of deps.prStore.readClaimants(pull.repo, pull.number)) chats.delete(chat);
   return [...chats].flatMap(
     (chat) => modelReadOf(deps, pull, chatOf(chat), threads, problems) ?? [],
   );
