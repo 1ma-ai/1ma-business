@@ -1,11 +1,13 @@
 name: Superagent end-to-end
 
-# By hand, and before each release of Superagent.
+# CI runs it on main when Superagent changed; by hand it checks a branch.
 on:
+  workflow_call:
   workflow_dispatch:
 
+# Called by CI, `github.workflow` is CI, so a run by hand never cancels that one.
 concurrency:
-  group: superagent-e2e-${{ github.ref }}
+  group: superagent-e2e-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -41,6 +43,50 @@ jobs:
         if: always()
         run: |
           for log in "$E2E_ROOT"/*.log "$E2E_ROOT"/bot/*.log "$E2E_ROOT"/*/data/logs/*.log "$E2E_ROOT"/bot/*/data/logs/*.log; do
+            [ -f "$log" ] || continue
+            echo "::group::$log"
+            tail -n 300 "$log"
+            echo "::endgroup::"
+          done
+
+  # The plugin installs its own next version here, so it gets a server of its own and the server
+  # package with what bb builds plugins with, as in CI's company-files.
+  self-update:
+    name: Superagent releases itself
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Choose the scratch directory
+        run: echo "E2E_ROOT=$RUNNER_TEMP/superagent-e2e" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          submodules: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - name: Install a pinned 1ma server with what it builds plugins with
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=0.52.1-1ma.50498869528.1
+          archive="1ma-server-$version.tgz"
+          gh release download "desktop/v$version" --repo 1ma-ai/1ma --pattern "$archive" --dir "$RUNNER_TEMP"
+          echo "853c6b55b8782755f62fd7cb3f0cbd5e2b61f4caeffed9210f80121d1a514b73  $RUNNER_TEMP/$archive" | sha256sum -c -
+          mkdir -p "$E2E_ROOT/server-package"
+          echo '{"private":true}' > "$E2E_ROOT/server-package/package.json"
+          env -u GH_TOKEN npm install --prefix "$E2E_ROOT/server-package" --no-audit --no-fund "$RUNNER_TEMP/$archive" \
+            esbuild@0.28.2 @tailwindcss/node@4.3.0 @tailwindcss/oxide@4.3.0 tailwindcss@4.3.0
+      - name: Run the end-to-end test
+        run: node --test --test-timeout=3000000 e2e/superagent/self-update.test.mjs
+      - name: Server logs
+        if: always()
+        run: |
+          for log in "$E2E_ROOT"/self-update/*.log "$E2E_ROOT"/self-update/*/data/logs/*.log \
+            "$E2E_ROOT"/self-update/linux/home/.local/share/1ma/*/record.json; do
             [ -f "$log" ] || continue
             echo "::group::$log"
             tail -n 300 "$log"
