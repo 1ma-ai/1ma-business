@@ -536,4 +536,10 @@ export const MIGRATIONS: string[] = [
   `ALTER TABLE release_runs ADD COLUMN repo TEXT`,
   // The repository a deploy released. Deploys written before have none and count for no repository.
   `ALTER TABLE release_landings ADD COLUMN deploy_repo TEXT`,
+  // 0 once a complete listing no longer holds the thread. Threads that are no work of the owner's
+  // (a child task, another plugin's task) are kept here too: any of them may claim a pull request.
+  `ALTER TABLE threads_seen ADD COLUMN listed INTEGER NOT NULL DEFAULT 1`,
+  `UPDATE threads_seen SET listed = 0 WHERE EXISTS (
+     SELECT 1 FROM works w WHERE w.server_id = threads_seen.server_id
+       AND w.thread_id = threads_seen.thread_id AND w.state = 'closed')`,
 ];

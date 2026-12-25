@@ -19,6 +19,8 @@ export interface SeenThread {
   branch: string | null;
   remoteUrl: string | null;
   providerId: string;
+  // False for a child task, a hidden one, another plugin's or the main bot's.
+  ownerChat: boolean;
 }
 
 export interface WorkRow {
@@ -171,13 +173,13 @@ export class Store {
     const projects = new Map(snapshot.projects.map((project) => [project.projectId, project]));
     const upsertSeen = this.#db.prepare(
       `INSERT INTO threads_seen (server_id, thread_id, project_id, environment_id, branch, repo,
-         title, provider_id, status, updated_at, observed_at)
+         title, provider_id, status, updated_at, observed_at, listed)
        VALUES (@server, @thread, @project, @environment, @branch, @repo, @title, @provider,
-         @status, @updatedAt, @observedAt)
+         @status, @updatedAt, @observedAt, 1)
        ON CONFLICT (server_id, thread_id) DO UPDATE SET
          project_id = @project, environment_id = @environment, branch = @branch, repo = @repo,
          title = @title, provider_id = @provider, status = @status, updated_at = @updatedAt,
-         observed_at = @observedAt`,
+         observed_at = @observedAt, listed = 1`,
     );
     const selectWork = this.#db.prepare(
       `SELECT state FROM works WHERE server_id = ? AND thread_id = ?`,
@@ -193,10 +195,10 @@ export class Store {
     );
     const now = observation.observedAt;
     const apply = this.#db.transaction(() => {
-      const listed = new Set<string>();
+      const ownerChats = new Set<string>();
+      if (observation.completeness === "complete")
+        this.#db.prepare(`UPDATE threads_seen SET listed = 0 WHERE server_id = ?`).run(serverId);
       for (const thread of snapshot.threads) {
-        if (!isOwnerChat(thread, mainBotThreadId)) continue;
-        listed.add(thread.threadId);
         const environment =
           thread.environmentId === null ? undefined : environments.get(thread.environmentId);
         const project = projects.get(thread.projectId);
@@ -213,11 +215,14 @@ export class Store {
           updatedAt: thread.updatedAt,
           observedAt: now,
         });
+        const sourceKind = workSourceOf(thread, mainBotThreadId);
+        if (sourceKind === null) continue;
+        ownerChats.add(thread.threadId);
         const state = workStateOf(thread.status);
         if (selectWork.get(serverId, thread.threadId) === undefined) {
           insertWork.run({
             id: `work_${serverId}_${thread.threadId}`,
-            sourceKind: workSourceOf(thread, mainBotThreadId),
+            sourceKind,
             sourceRef: JSON.stringify({ serverId, threadId: thread.threadId }),
             server: serverId,
             thread: thread.threadId,
@@ -233,19 +238,22 @@ export class Store {
         .prepare(`SELECT thread_id FROM works WHERE server_id = ? AND state <> 'closed'`)
         .all(serverId) as Array<{ thread_id: string }>;
       for (const row of open) {
-        if (listed.has(row.thread_id)) continue;
+        if (ownerChats.has(row.thread_id)) continue;
         updateWorkState.run({ state: "closed", now, server: serverId, thread: row.thread_id });
       }
     });
     apply();
   }
 
+  // Every thread the server lists, also those that are no work of the owner's.
   threadsSeen(serverId: ServerId): SeenThread[] {
     const rows = this.#db
       .prepare(
-        `SELECT t.thread_id, t.project_id, t.branch, t.repo, t.provider_id FROM threads_seen t
-         JOIN works w ON w.server_id = t.server_id AND w.thread_id = t.thread_id
-         WHERE t.server_id = ? AND w.state <> 'closed'`,
+        `SELECT t.thread_id, t.project_id, t.branch, t.repo, t.provider_id,
+           COALESCE(w.state <> 'closed', 0) AS owner_chat
+         FROM threads_seen t
+         LEFT JOIN works w ON w.server_id = t.server_id AND w.thread_id = t.thread_id
+         WHERE t.server_id = ? AND t.listed = 1`,
       )
       .all(serverId) as Array<{
       thread_id: string;
@@ -253,6 +261,7 @@ export class Store {
       branch: string | null;
       repo: string | null;
       provider_id: string;
+      owner_chat: 0 | 1;
     }>;
     return rows.map((row) => ({
       threadId: row.thread_id,
@@ -260,6 +269,7 @@ export class Store {
       branch: row.branch,
       remoteUrl: row.repo,
       providerId: row.provider_id,
+      ownerChat: row.owner_chat === 1,
     }));
   }
 
@@ -278,16 +288,19 @@ export class Store {
   ): { state: WorkState; observedAt: number; remoteUrl: string | null } | null {
     const row = this.#db
       .prepare(
-        `SELECT w.state, t.observed_at, t.repo FROM works w
-         JOIN threads_seen t ON t.server_id = w.server_id AND t.thread_id = w.thread_id
-         WHERE w.server_id = ? AND w.thread_id = ?`,
+        `SELECT status, listed, observed_at, repo FROM threads_seen
+         WHERE server_id = ? AND thread_id = ?`,
       )
       .get(serverId, threadId) as
-      | { state: string; observed_at: number; repo: string | null }
+      | { status: string; listed: 0 | 1; observed_at: number; repo: string | null }
       | undefined;
     return row === undefined
       ? null
-      : { state: toWorkState(row.state), observedAt: row.observed_at, remoteUrl: row.repo };
+      : {
+          state: row.listed === 1 ? workStateOf(row.status) : "closed",
+          observedAt: row.observed_at,
+          remoteUrl: row.repo,
+        };
   }
 
   threadStatus(serverId: ServerId, threadId: string): WorkState | null {

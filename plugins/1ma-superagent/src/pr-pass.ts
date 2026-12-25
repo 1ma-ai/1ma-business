@@ -196,7 +196,9 @@ export function decideLink(
 
 function branchHint(threads: readonly ClaimThread[], pull: PullRequest): string | null {
   const matches = threads
-    .filter((thread) => thread.repo === pull.repo && thread.branch === pull.headRef)
+    .filter(
+      (thread) => thread.ownerChat && thread.repo === pull.repo && thread.branch === pull.headRef,
+    )
     .map((thread) => `${thread.serverId}:${thread.threadId}`);
   if (matches.length === 0) return null;
   return matches.slice(0, HINT_LIMIT).join(",");
@@ -382,7 +384,7 @@ export async function runPrPass(
     // A relayed server also reports claims of threads no snapshot lists.
     const reported = (executor.claimingThreads?.() ?? [])
       .filter((thread) => !listed.has(thread.threadId))
-      .map((thread) => ({ ...thread, branch: null }));
+      .map((thread) => ({ ...thread, branch: null, ownerChat: false }));
     for (const thread of [...seen, ...reported]) {
       listedChats.add(`${serverId}:${thread.threadId}`);
       const repo = repoFromRemoteUrl(thread.remoteUrl);

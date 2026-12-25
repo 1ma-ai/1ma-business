@@ -2,7 +2,13 @@ import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 import type { GitHubReader, PullRequest } from "./github/reader.js";
 import { GitHubWaiting } from "./github/gate.js";
-import type { Completeness, Executor, MetadataRead, ServerId } from "./observation.js";
+import type {
+  Completeness,
+  Executor,
+  MetadataRead,
+  ServerId,
+  ThreadSummary,
+} from "./observation.js";
 import { runPrPass } from "./pr-pass.js";
 import { PrStore } from "./pr-store.js";
 import { toPullRequestDto } from "./work-rpc.js";
@@ -44,8 +50,14 @@ function claimsOf(number: number, branch = `feature/${number}`, claimedAt = 1) {
   return { claims: [{ repo: "example/app", number, branch, claimedAt }] };
 }
 
+interface ListedThread {
+  id: string;
+  branch?: string;
+  summary?: Partial<ThreadSummary>;
+}
+
 function setup(options: {
-  threads: Record<ServerId, Array<{ id: string; branch?: string }>>;
+  threads: Record<ServerId, ListedThread[]>;
   folder?: boolean;
   metadata?: Record<string, unknown>;
   pulls: PullRequest[];
@@ -59,7 +71,7 @@ function setup(options: {
   const settings = { policy: options.policy ?? policy };
   const prStore = new PrStore(db, () => settings.policy);
   for (const [serverId, threads] of Object.entries(options.threads) as Array<
-    [ServerId, Array<{ id: string; branch?: string }>]
+    [ServerId, ListedThread[]]
   >) {
     for (const thread of threads) {
       const environmentId = `env_${thread.id}`;
@@ -67,7 +79,7 @@ function setup(options: {
         observedAt: 1,
         completeness: "complete" as const,
         items: {
-          threads: [threadSummary({ threadId: thread.id, environmentId })],
+          threads: [threadSummary({ threadId: thread.id, environmentId, ...thread.summary })],
           environments: [{ environmentId, projectId: "proj_app", branch: thread.branch ?? "main" }],
           projects: [{ projectId: "proj_app", gitRemoteUrl: options.folder ? null : REMOTE }],
         },
@@ -190,6 +202,47 @@ describe("runPrPass", () => {
     expect(claimantReads(db)).toEqual([
       { server_id: "linux", thread_id: "thr_linux", provider_id: "claude-code", gap: 0 },
     ]);
+  });
+
+  it.each<[string, Partial<ThreadSummary>]>([
+    ["a child task", { parentThreadId: "thr_parent" }],
+    ["a task another plugin started", { originPluginId: "1ma-bots" }],
+    ["a hidden task", { hidden: true }],
+  ])("links a PR to %s that claimed it and records its model", async (_name, summary) => {
+    const { db, prStore, run } = setup({
+      threads: { mac: [], linux: [{ id: "thr_kid", branch: "feature/7", summary }] },
+      metadata: { thr_kid: claimsOf(7) },
+      pulls: [pull(7)],
+      models: { thr_kid: "claude-opus-5-5" },
+    });
+    await run(10_000);
+    expect(prStore.get("example/app", 7)).toMatchObject({
+      linkKind: "claim",
+      deliveryServerId: "linux",
+      deliveryThreadId: "thr_kid",
+      provenanceGap: false,
+    });
+    expect(claimantReads(db)).toEqual([
+      { server_id: "linux", thread_id: "thr_kid", provider_id: "claude-code", gap: 0 },
+    ]);
+  });
+
+  it("suggests only the owner's chats for a PR nobody claimed", async () => {
+    const { prStore, run } = setup({
+      threads: {
+        mac: [],
+        linux: [
+          { id: "thr_owner", branch: "feature/7" },
+          { id: "thr_kid", branch: "feature/7", summary: { parentThreadId: "thr_owner" } },
+        ],
+      },
+      pulls: [pull(7)],
+    });
+    await run(10_000);
+    expect(prStore.get("example/app", 7)).toMatchObject({
+      linkKind: null,
+      branchHint: "linux:thr_owner",
+    });
   });
 
   it("delivers to the one chat on a shared branch that claimed a PR, and never calls its model the provenance", async () => {
@@ -1084,7 +1137,7 @@ it.each([
 });
 
 describe("two claims before any link", () => {
-  const twoClaims = () => {
+  const twoClaims = (second: Partial<ThreadSummary> = {}) => {
     const metadata: Record<string, unknown> = { thr_a: claimsOf(7), thr_b: claimsOf(7) };
     const pulls = [pull(7)];
     const t = setup({
@@ -1092,7 +1145,7 @@ describe("two claims before any link", () => {
         mac: [],
         linux: [
           { id: "thr_a", branch: "feature/7" },
-          { id: "thr_b", branch: "feature/7" },
+          { id: "thr_b", branch: "feature/7", summary: second },
         ],
       },
       metadata,
@@ -1116,8 +1169,11 @@ describe("two claims before any link", () => {
   const released = (link: ReturnType<PrStore["get"]>) =>
     link?.linkKind === "claim" && link.linkConfirmedAt !== null && link.conflictChat === null;
 
-  it("asks the owner, and the choice holds on later passes", async () => {
-    const t = twoClaims();
+  it.each<[string, Partial<ThreadSummary>]>([
+    ["an owner's chat", {}],
+    ["a child task of the other", { parentThreadId: "thr_a" }],
+  ])("asks the owner, and the choice of %s holds on later passes", async (_name, second) => {
+    const t = twoClaims(second);
     await t.pass(10_000);
     expect(t.prStore.get("example/app", 7)).toMatchObject({
       linkKind: null,
