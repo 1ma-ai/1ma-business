@@ -237,8 +237,8 @@ function speaksForItself(folder) {
   const file = path.join(folder, "strings.ts");
   const text = readFileSync(file, "utf8");
   const marked = text
-    .replace("`#${pr} is merged as", `\`${MARK} #\${pr} is merged as`)
-    .replace("`#${pr} влит как", `\`${MARK} #\${pr} влит как`);
+    .replace("`${pull} is merged as", `\`${MARK} \${pull} is merged as`)
+    .replace("`${pull} влит как", `\`${MARK} \${pull} влит как`);
   assert.equal(marked.split(MARK).length, 3, "both languages carry the mark");
   writeFileSync(file, marked);
 }
@@ -344,9 +344,12 @@ const entries = (log) =>
     : [];
 
 // A message to the author's idle task becomes a turn, and the stub agent logs the turn.
-const toldAuthor = ({ number }) =>
+const toldAuthor = ({ repo, number }) =>
   entries(authorLog)
-    .filter((entry) => entry.kind === "prompt" && new RegExp(`#${number}\\b`).test(entry.text))
+    .filter(
+      (entry) =>
+        entry.kind === "prompt" && new RegExp(`${repo.name}#${number}\\b`).test(entry.text),
+    )
     .map((entry) => entry.text);
 
 // What the plugin has written down about its merges, deploys and reviews.
