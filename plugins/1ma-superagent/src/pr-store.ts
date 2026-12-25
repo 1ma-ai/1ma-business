@@ -421,7 +421,8 @@ export class PrStore {
   }
 
   // The owner chose `chosen` among the claimants of this head: a confirmed claim link to it, and a
-  // choice the next passes keep while the head and the claimants stay.
+  // choice the next passes keep while the head and the claimants stay. It says who leads the PR, not
+  // who wrote it, so the others stay possible authors.
   choose(
     repo: string,
     number: number,
@@ -438,9 +439,6 @@ export class PrStore {
       const chosenChat = `${chosen.serverId}:${chosen.threadId}`;
       if (!known.has(chosenChat)) return false;
       const listed = claimants.filter((chat) => known.has(chat));
-      const moved =
-        current.deliveryServerId !== chosen.serverId ||
-        current.deliveryThreadId !== chosen.threadId;
       this.#db
         .prepare(
           `UPDATE pr_links SET link_kind = 'claim', delivery_server_id = ?, delivery_thread_id = ?,
@@ -464,14 +462,6 @@ export class PrStore {
           `${chosen.serverId}:${chosen.threadId}`,
           now,
         );
-      if (moved) {
-        this.#db
-          .prepare(`DELETE FROM pr_provenance WHERE repo = ? AND number = ?`)
-          .run(repo, number);
-        this.#db
-          .prepare(`DELETE FROM pr_claimant_reads WHERE repo = ? AND number = ?`)
-          .run(repo, number);
-      }
       return true;
     })();
   }

@@ -838,6 +838,29 @@ describe("claims of a task and the tasks it started", () => {
     expect(claimantReads(t.db)).toHaveLength(2);
   });
 
+  // The author archived or deleted while the owner is asked can no longer be read afterwards.
+  it.each(["the stranger withdraws", "the owner chooses"])(
+    "all count as authors when one is gone before %s",
+    async (end) => {
+      const t = family({ thr_grandchild: 1, thr_top: 2, thr_stranger: 3 });
+      await t.run(10_000);
+      expect(t.link()).toEqual([null, "linux:thr_stranger,linux:thr_top"]);
+      t.db.prepare(`UPDATE threads_seen SET listed = 0 WHERE thread_id = 'thr_grandchild'`).run();
+      delete t.metadata.thr_grandchild;
+      if (end === "the stranger withdraws") t.metadata.thr_stranger = { claims: [] };
+      else {
+        const claimants = ["linux:thr_stranger", "linux:thr_top"];
+        const chosen = { serverId: "linux", threadId: "thr_top" };
+        expect(t.prStore.choose("example/app", 7, "sha7", claimants, chosen, 15_000)).toBe(true);
+      }
+      await t.run(20_000);
+      expect(t.link()).toEqual(["thr_top", null]);
+      expect(t.prStore.chatModels("example/app", 7).map((row) => row.model)).toEqual(
+        expect.arrayContaining(["claude-opus-5-5", "gpt-6-astra"]),
+      );
+    },
+  );
+
   it.each(["sent", "queued", "relayed"])(
     "leave the PR with the task whose findings are %s until it answers or the head moves",
     async (state) => {

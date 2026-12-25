@@ -295,7 +295,7 @@ function newestOfEachTree(
   });
 }
 
-// Returns the other tasks of the linked one's tree that validly claimed the PR.
+// Returns every chat that validly claimed the PR.
 function recordLink(
   deps: PrPassDeps,
   pull: PullRequest,
@@ -364,34 +364,28 @@ function recordLink(
       (read.has(choice.chosen) && !valid.has(choice.chosen)))
   )
     deps.prStore.forgetChoice(pull.repo, pull.number);
-  const link = deps.prStore.get(pull.repo, pull.number);
-  if (!link?.deliveryServerId || !link.deliveryThreadId) return [];
-  const chat = `${link.deliveryServerId}:${link.deliveryThreadId}`;
-  return claims
-    .filter(isValid)
-    .map(chatKey)
-    .filter((other) => other !== chat && treeOf(other) === treeOf(chat));
+  return claims.filter(isValid).map(chatKey);
 }
 
-// Reads the model of the linked chat and of every other task of its tree that validly claimed the
-// PR: whichever of them gets the messages, each may have written it.
+// Reads the model of the linked chat and of every other that validly claimed the PR: whichever of
+// them gets the messages, each may have written it. A conflict does not put this off, since a
+// claimant may be archived or deleted before it ends.
 function modelReadsOf(
   deps: PrPassDeps,
   pull: PullRequest,
-  relatives: readonly string[],
+  claimants: readonly string[],
   threads: readonly ClaimThread[],
   problems: string[],
 ): (() => Promise<void>)[] {
   const link = deps.prStore.get(pull.repo, pull.number);
-  if (link?.linkKind !== "claim" || pull.state !== "open" || link.deliveryServerId === null)
-    return [];
-  if (link.deliveryThreadId === null) {
-    deps.prStore.markChatModelGap(pull.repo, pull.number, null);
-    return [];
+  if (link === null || link.linkKind === "manual" || pull.state !== "open") return [];
+  const chats = new Set(claimants);
+  if (link.linkKind === "claim" && link.deliveryServerId !== null) {
+    if (link.deliveryThreadId === null) deps.prStore.markChatModelGap(pull.repo, pull.number, null);
+    else chats.add(`${link.deliveryServerId}:${link.deliveryThreadId}`);
   }
-  const linked = { serverId: link.deliveryServerId, threadId: link.deliveryThreadId };
-  return [linked, ...relatives.map(chatOf)].flatMap(
-    (chat) => modelReadOf(deps, pull, chat, threads, problems) ?? [],
+  return [...chats].flatMap(
+    (chat) => modelReadOf(deps, pull, chatOf(chat), threads, problems) ?? [],
   );
 }
 
@@ -514,14 +508,14 @@ export async function runPrPass(
     return batches.flatMap((batch) =>
       batch.pulls.flatMap((pull) => {
         const claims = candidates.get(key(pull.repo, pull.number)) ?? [];
-        const relatives = recordLink(deps, pull, claims, read, threads, treeOf);
+        const claimants = recordLink(deps, pull, claims, read, threads, treeOf);
         if (pull.state === "open") {
           const folderClaims = claims.filter(
             ({ chat, claim }) => chat.projectRepo !== claim.repo && claim.checkoutConfirmed,
           );
           if (folderClaims.length > 0) checkoutClaims.push({ pull, candidates: folderClaims });
         }
-        return modelReadsOf(deps, pull, relatives, threads, problems);
+        return modelReadsOf(deps, pull, claimants, threads, problems);
       }),
     );
   });
