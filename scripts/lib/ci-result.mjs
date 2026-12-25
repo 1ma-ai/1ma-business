@@ -1,23 +1,36 @@
 import { pathToFileURL } from "node:url";
 
-// The one verdict of a CI run, by the `needs` context of its last job. A job that did not have to
-// run is skipped; one skipped because another failed is caught by that other one.
+// The jobs each decision of the job `check` starts.
+export const GROUPS = {
+  company: ["company-files", "people"],
+  bundle: [
+    "company-build",
+    "company-attest",
+    "company-smoke",
+    "company-people",
+    "company-vm",
+    "cloud-worker",
+  ],
+  superagent: ["superagent-e2e"],
+};
+
+// The one verdict of a CI run, by the `needs` context of its last job. A job that had to run must
+// have passed; any other may only be skipped or pass.
 export function problems(needs) {
   const { check } = needs;
   if (check?.result !== "success") return [`check is ${check?.result ?? "missing"}`];
   const found = [];
-  for (const name of ["company", "superagent"])
+  for (const name of Object.keys(GROUPS))
     if (!["true", "false"].includes(check.outputs?.[name]))
       found.push(`check did not say whether ${name} has to run`);
   for (const [id, { result }] of Object.entries(needs))
     if (result !== "success" && result !== "skipped") found.push(`${id} is ${result}`);
-  for (const [name, id] of [
-    ["company", "company-files"],
-    ["company", "people"],
-    ["superagent", "superagent-e2e"],
-  ])
-    if (check.outputs?.[name] === "true" && needs[id]?.result === "skipped")
-      found.push(`${id} had to run and was skipped`);
+  for (const [name, ids] of Object.entries(GROUPS))
+    for (const id of check.outputs?.[name] === "true" ? ids : []) {
+      const result = needs[id]?.result ?? "missing";
+      if (result === "skipped" || result === "missing")
+        found.push(`${id} had to run and was ${result}`);
+    }
   return found;
 }
 

@@ -28,6 +28,7 @@ jobs:
       contents: read
     outputs:
       company: ${{ steps.paths.outputs.company }}
+      bundle: ${{ steps.paths.outputs.bundle }}
       superagent: ${{ steps.paths.outputs.superagent }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -127,7 +128,7 @@ jobs:
   company-build:
     name: Build the company bundle
     needs: check
-    if: needs.check.outputs.company == 'true' && vars.COMPANY_BUILD == 'on'
+    if: needs.check.outputs.bundle == 'true'
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -384,7 +385,7 @@ jobs:
   cloud-worker:
     name: Cloud worker isolation
     needs: check
-    if: needs.check.outputs.company == 'true' && vars.COMPANY_BUILD == 'on'
+    if: needs.check.outputs.bundle == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:
@@ -497,8 +498,7 @@ jobs:
             fi
           done <<< "$found"
 
-  # The one check a release waits for: scripts/release-jobs.json names it. The
-  # cleanup is not among its needs, as it says nothing about the code.
+  # The one check a release waits for: scripts/release-jobs.json names it.
   all:
     name: All checks
     needs:
@@ -512,6 +512,7 @@ jobs:
       - company-vm
       - cloud-worker
       - people
+      - company-cleanup
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

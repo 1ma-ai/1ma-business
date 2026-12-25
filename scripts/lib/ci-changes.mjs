@@ -26,13 +26,13 @@ export const PATHS = {
     "!plugins/1ma-cloud/**/*.md",
     "!plugins/1ma-team/**/*.md",
   ],
-  // What the end-to-end test of Superagent runs.
+  // What the end-to-end test of Superagent runs. A release installs the plugin again for any file
+  // of it, so its Markdown counts too.
   superagent: [
     ...SHARED,
     "e2e/**",
     "plugins/1ma-superagent/**",
     ".github/workflows/superagent-e2e.yml",
-    "!plugins/1ma-superagent/**/*.md",
   ],
 };
 
@@ -53,6 +53,18 @@ export function changedSince(repository, base, patterns) {
   return git(repository, "diff", "--name-only", base, "HEAD", "--", ...pathspecs(patterns))
     .split("\n")
     .filter((line) => line !== "");
+}
+
+// Which groups of jobs run. The bundle signs with a public log, so it also waits for the
+// repository variable COMPANY_BUILD; the end-to-end test takes half an hour, so a pull request
+// leaves it to main.
+export function wantedJobs(changed, event, companyBuild) {
+  const company = changed.includes("company");
+  return {
+    company,
+    bundle: company && companyBuild === "on",
+    superagent: changed.includes("superagent") && event !== "pull_request",
+  };
 }
 
 function lastGreenMain() {
@@ -80,12 +92,15 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const event = process.env.GITHUB_EVENT_NAME;
   const base = baseOf(process.cwd(), event, lastGreenMain);
   console.log(base === null ? "everything runs" : `compared with ${base}`);
-  for (const [name, patterns] of Object.entries(PATHS)) {
-    const files = base === null ? null : changedSince(process.cwd(), base, patterns);
-    if (files !== null) console.log(`${name}: ${files.join(", ") || "not changed"}`);
-    // The end-to-end test takes half an hour, so a pull request leaves it to main.
-    const wanted =
-      (files === null || files.length > 0) && !(name === "superagent" && event === "pull_request");
-    appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${wanted}\n`);
-  }
+  const changed = Object.entries(PATHS)
+    .filter(([name, patterns]) => {
+      if (base === null) return true;
+      const files = changedSince(process.cwd(), base, patterns);
+      console.log(`${name}: ${files.join(", ") || "not changed"}`);
+      return files.length > 0;
+    })
+    .map(([name]) => name);
+  const wanted = wantedJobs(changed, event, process.env.COMPANY_BUILD);
+  for (const [name, runs] of Object.entries(wanted))
+    appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${runs}\n`);
 }

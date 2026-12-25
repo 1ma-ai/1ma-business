@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { baseOf, changedSince, PATHS } from "./ci-changes.mjs";
+import { baseOf, changedSince, PATHS, wantedJobs } from "./ci-changes.mjs";
 
 function repository() {
   const root = mkdtempSync(path.join(tmpdir(), "changed-"));
@@ -46,7 +46,8 @@ test("a merge starts the jobs its files need", () => {
   assert.deepEqual(wanted(), ["company", "superagent"]);
   for (const [name, jobs] of [
     ["plugins/1ma-superagent/server.ts", ["superagent"]],
-    ["plugins/1ma-superagent/README.md", []],
+    // A release installs the plugin again for any file of it.
+    ["plugins/1ma-superagent/README.md", ["superagent"]],
     ["e2e/superagent/bot.test.mjs", ["superagent"]],
     ["cloud/README.md", []],
     ["plugins/1ma-team/README.md", []],
@@ -71,6 +72,27 @@ test("what a red run of main did not pass stays wanted by the pushes after it", 
     "plugins/1ma-superagent/server.ts",
   ]);
   assert.deepEqual(changedSince(root, base, PATHS.company), []);
+});
+
+test("the bundle is wanted with the company files once it is switched on", () => {
+  const jobs = (changed, event, build) => wantedJobs(changed, event, build);
+  assert.deepEqual(jobs(["company"], "push", "on"), {
+    company: true,
+    bundle: true,
+    superagent: false,
+  });
+  for (const off of [undefined, "", "off"])
+    assert.deepEqual(jobs(["company"], "push", off), {
+      company: true,
+      bundle: false,
+      superagent: false,
+    });
+  assert.deepEqual(jobs(["superagent"], "push", "on"), {
+    company: false,
+    bundle: false,
+    superagent: true,
+  });
+  assert.equal(jobs(["superagent"], "pull_request", "on").superagent, false);
 });
 
 test("a run by hand and a push without a green main before it start everything", () => {
