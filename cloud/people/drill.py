@@ -122,6 +122,16 @@ def probe(t):
     if action == "touch":
         (home / "alive").touch()
         return
+    if action == "hold":
+        # It does not listen to the signal to stop.
+        if not os.fork():
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
+            for folder in t["folders"]:
+                os.listdir(os.open(folder, os.O_RDONLY))
+            (home / "holding").touch()
+            time.sleep(600)
+            os._exit(0)
+        return
     if action == "chat":
         assert ask(Path("/run/1ma-model.key").read_text()) == 200
         return
@@ -1039,6 +1049,52 @@ team.main()
     drop_in.unlink()
     run("systemctl","daemon-reload")
     run("systemctl","restart","1ma-team")
+
+    print("a process that keeps folders of the company",flush=True)
+    slug, *others = slugs = [request("add",session=session,name="Example")["slug"] for _ in range(10)]
+    until(lambda: "items" in answer())
+    for name in ["Open","Closed"]:
+        assert json.loads(ask("PUT","/file",path=name+"/offer.docx").communicate(b"offer")[0].partition(b"\n")[2])["version"]
+    folders = [company/tree/name for tree in ["files","text"] for name in ["Open","Closed"]]
+    kept = {(place.st_dev,place.st_ino) for place in map(os.stat,folders)}
+    targets["folders"] = ["/company/Open","/company/Closed","/company-text/Open","/company-text/Closed"]
+
+    def keeps(slug):
+        found = set()
+        for number in subprocess.run(["pgrep","-u","1ma-p-"+slug],text=True,stdout=subprocess.PIPE).stdout.split():
+            try:
+                found |= {(place.st_dev,place.st_ino) for place in map(os.stat,Path("/proc",number,"fd").iterdir())}
+            except OSError:
+                pass  # It has just ended.
+        return found & kept
+
+    for slug in slugs:
+        assert test("hold",slug) == 0
+        until((home(slug)/"holding").exists)
+    # What a closed folder will do to it, put there by hand.
+    run("systemctl","stop","1ma-team")
+    with sqlite3.connect(company/"journal.sqlite") as db:
+        assert db.execute("DELETE FROM rights WHERE unit = (SELECT unit FROM item WHERE name = 'Closed')").rowcount == 1
+    db.close()
+    run("chown","-R","1ma-team:1ma-people",company/"journal.sqlite")
+    run("systemctl","start","1ma-team")
+    until(lambda: [place.stat().st_mode & 0o777 for place in folders] == [0o750,0o700] * 2)
+    assert all(keeps(slug) == kept for slug in slugs)
+    ends = []
+    for n, slug in enumerate(others,2):
+        between_minutes()
+        assert helper(text=body("remove",slug),INTERRUPT=str(n)).wait() == -signal.SIGKILL
+        ends.append(not keeps(slug))
+        assert ends[-1] or standing(slug) != "removed"
+    assert not ends[0] and ends[-1], ends
+    for slug in others:
+        complete(slug)
+        assert not keeps(slug) and standing(slug) == "removed"
+        no_access(slug)
+    slug = slugs[0]
+    request("remove",session=session,slug=slug)
+    assert not keeps(slug) and standing(slug) == "removed"
+    no_access(slug)
 
 
 files()

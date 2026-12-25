@@ -987,7 +987,7 @@ export async function pages({
     await see(dialogOf(page), "Remove Olga?");
     await see(
       dialogOf(page),
-      "Access ends now. Chats and files are erased in 30 days. In Telegram, remove Olga with /people.",
+      "Access ends now. Chats and files are erased in 30 days. Files in the company folder stay. In Telegram, remove Olga with /people.",
     );
     await press(dialogOf(page), "Remove");
     await see(row(page, "Olga"), "Removed. Erased in 30 days");

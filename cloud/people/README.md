@@ -112,6 +112,15 @@ Everything else belongs to the person. A setting that cannot be applied is
 logged and does not stop the server. The only check that stops it is an
 anonymous request that is not refused.
 
+Once it is ready, each start also brings the plugin of [the company files](../team/README.md), and nobody waits
+for it. bb builds a plugin in the plugin's own folder and a release is read-only, so the person gets
+a copy, `data/1ma-plugins/<release>/1ma-team`, about 42 MB of their share. A start of the same release
+installs nothing; another release brings its own copy and deletes the older ones. The next start
+repeats what failed.
+
+`/company` and `/company-text` are the company's files, read-only. No program in them starts, and
+Python does not import what lies beside a script (`PYTHONSAFEPATH`).
+
 The journal of `1ma-person@<slug>` has only fixed lines that start with `1ma:`.
 The server's own output is dropped, because it can quote the person's chats.
 

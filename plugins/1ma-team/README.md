@@ -2,7 +2,8 @@
 
 The page **Company files** and the command `1ma files` for the service in
 [`cloud/team`](../../cloud/team/README.md). The plugin decides nothing: every rule and right is
-checked by the service. It is useful only on a company server.
+checked by the service. It is useful only on a company server, where
+[every person's 1ma](../../cloud/people/README.md#the-persons-1ma) installs it by itself.
 
 | Command                                             | What it does                                                        |
 | --------------------------------------------------- | ------------------------------------------------------------------- |
