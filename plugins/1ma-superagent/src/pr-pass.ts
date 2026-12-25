@@ -196,7 +196,9 @@ export function decideLink(
 
 function branchHint(threads: readonly ClaimThread[], pull: PullRequest): string | null {
   const matches = threads
-    .filter((thread) => thread.repo === pull.repo && thread.branch === pull.headRef)
+    .filter(
+      (thread) => thread.ownerChat && thread.repo === pull.repo && thread.branch === pull.headRef,
+    )
     .map((thread) => `${thread.serverId}:${thread.threadId}`);
   if (matches.length === 0) return null;
   return matches.slice(0, HINT_LIMIT).join(",");
@@ -266,13 +268,42 @@ async function pullsOfRepos(
   }));
 }
 
+// A task and those it started, at any depth, do one piece of work, so only the newest valid claim
+// among them counts. The others of a tree wait while `holders` has one of its tasks: one that held
+// the PR and cannot be read, whose claim may still be the newest, or the linked one while findings
+// it was sent on this head wait for its answer. `held`: the linked chat, which stays if it is read.
+function newestOfEachTree(
+  candidates: readonly Candidate[],
+  isValid: (candidate: Candidate) => boolean,
+  holders: readonly string[],
+  held: string | null,
+  treeOf: (chat: string) => string,
+): Candidate[] {
+  const waiting = new Set(holders.map(treeOf));
+  const newest = new Map<string, number>();
+  for (const candidate of candidates) {
+    if (!isValid(candidate)) continue;
+    const tree = treeOf(chatKey(candidate));
+    newest.set(tree, Math.max(newest.get(tree) ?? 0, candidate.claim.claimedAt));
+  }
+  return candidates.filter((candidate) => {
+    if (!isValid(candidate)) return true;
+    const chat = chatKey(candidate);
+    const tree = treeOf(chat);
+    if (waiting.has(tree)) return chat === held;
+    return candidate.claim.claimedAt === newest.get(tree);
+  });
+}
+
+// Returns every claimant: the chats read with a valid claim and those stored with one and unread now.
 function recordLink(
   deps: PrPassDeps,
   pull: PullRequest,
-  candidates: readonly Candidate[],
+  claims: readonly Candidate[],
   read: ReadonlySet<string>,
   threads: readonly ClaimThread[],
-): void {
+  treeOf: (chat: string) => string,
+): string[] {
   const current = deps.prStore.get(pull.repo, pull.number);
   const linked =
     current?.linkKind === "claim" &&
@@ -282,14 +313,24 @@ function recordLink(
       : null;
   const choice = deps.prStore.choice(pull.repo, pull.number);
   const helper = deps.prStore.helper(pull.repo, pull.number);
-  const valid = new Set(
-    candidates
-      .filter((candidate) => checkClaim(deps.policy, candidate.chat, candidate.claim, pull).ok)
-      .map(chatKey),
-  );
   // A chat last read holding a valid claim stays a claimant until a read shows it without one.
   const known = new Set(deps.prStore.claimants(pull.repo, pull.number));
   const unread = [...known].filter((chat) => !read.has(chat) && chat !== linked);
+  const isValid = (candidate: Candidate) =>
+    checkClaim(deps.policy, candidate.chat, candidate.claim, pull).ok;
+  const candidates = newestOfEachTree(
+    claims,
+    isValid,
+    linked !== null &&
+      (!read.has(linked) ||
+        (claims.some((candidate) => chatKey(candidate) === linked && isValid(candidate)) &&
+          deps.prStore.owesAnswer(pull, chatOf(linked))))
+      ? [...unread, linked]
+      : unread,
+    linked,
+    treeOf,
+  );
+  const valid = new Set(candidates.filter(isValid).map(chatKey));
   const decision = decideLink(
     deps.policy,
     pull,
@@ -312,7 +353,7 @@ function recordLink(
     pull.repo,
     pull.number,
     [...valid],
-    [...known, ...candidates.map(chatKey)].filter((chat) => read.has(chat) && !valid.has(chat)),
+    [...known, ...claims.map(chatKey)].filter((chat) => read.has(chat) && !valid.has(chat)),
   );
   // The choice was made for one head, one set of claimants and a chat that claimed it; a new head,
   // a new claimant or a read withdrawal ends it, so nothing returning brings it back.
@@ -323,37 +364,58 @@ function recordLink(
       (read.has(choice.chosen) && !valid.has(choice.chosen)))
   )
     deps.prStore.forgetChoice(pull.repo, pull.number);
+  return [...claims.filter(isValid).map(chatKey), ...unread];
+}
+
+// Reads the model of the linked chat and of every other claimant, or stores that it could not be
+// read: whichever of them gets the messages, each may have written the PR. Each is stored as an
+// author together with its claim, before the read, since it may be archived or deleted meanwhile;
+// one whose read was cut off is read again here, also when its claim is gone.
+function modelReadsOf(
+  deps: PrPassDeps,
+  pull: PullRequest,
+  claimants: readonly string[],
+  threads: readonly ClaimThread[],
+  problems: string[],
+): (() => Promise<void>)[] {
+  const link = deps.prStore.get(pull.repo, pull.number);
+  if (link === null || link.linkKind === "manual") return [];
+  const chats = new Set([...claimants, ...deps.prStore.authorChats(pull.repo, pull.number, true)]);
+  if (pull.state === "open" && link.linkKind === "claim" && link.deliveryServerId !== null) {
+    if (link.deliveryThreadId === null) deps.prStore.markChatModelGap(pull.repo, pull.number, null);
+    else chats.add(`${link.deliveryServerId}:${link.deliveryThreadId}`);
+  }
+  // A closed PR may be opened again, so each of its claimants is read once.
+  if (pull.state !== "open")
+    for (const chat of deps.prStore.authorChats(pull.repo, pull.number, false)) chats.delete(chat);
+  return [...chats].flatMap(
+    (chat) => modelReadOf(deps, pull, chatOf(chat), threads, problems) ?? [],
+  );
 }
 
 function modelReadOf(
   deps: PrPassDeps,
   pull: PullRequest,
+  { serverId, threadId }: { serverId: ServerId; threadId: string },
   threads: readonly ClaimThread[],
   problems: string[],
 ): (() => Promise<void>) | null {
-  const link = deps.prStore.get(pull.repo, pull.number);
-  if (link?.linkKind !== "claim" || pull.state !== "open" || link.deliveryServerId === null)
-    return null;
-  const serverId = link.deliveryServerId;
-  const threadId = link.deliveryThreadId;
   const executor = deps.executors.get(serverId);
   const thread = threads.find(
     (candidate) => candidate.serverId === serverId && candidate.threadId === threadId,
   );
-  const claimant =
-    threadId === null ? null : { serverId, threadId, providerId: thread?.providerId ?? null };
-  if (
-    executor === undefined ||
-    claimant === null ||
-    thread === undefined ||
-    deps.observed.get(serverId) === "failed"
-  ) {
-    deps.prStore.markChatModelGap(pull.repo, pull.number, claimant);
+  if (executor === undefined || thread === undefined || deps.observed.get(serverId) === "failed") {
+    deps.prStore.markChatModelGap(pull.repo, pull.number, {
+      serverId,
+      threadId,
+      providerId: thread?.providerId ?? null,
+    });
     return null;
   }
-  const read = { ...claimant, providerId: thread.providerId };
+  const read = { serverId, threadId, providerId: thread.providerId };
+  deps.prStore.expectChatModel(pull.repo, pull.number, read);
   return () =>
-    executor.threadModel(read.threadId, deps.signal).then(
+    executor.threadModel(threadId, deps.signal).then(
       (model) => {
         if (!deps.admitted()) return;
         if (model === null) deps.prStore.markChatModelGap(pull.repo, pull.number, read);
@@ -382,7 +444,7 @@ export async function runPrPass(
     // A relayed server also reports claims of threads no snapshot lists.
     const reported = (executor.claimingThreads?.() ?? [])
       .filter((thread) => !listed.has(thread.threadId))
-      .map((thread) => ({ ...thread, branch: null }));
+      .map((thread) => ({ ...thread, branch: null, ownerChat: false }));
     for (const thread of [...seen, ...reported]) {
       listedChats.add(`${serverId}:${thread.threadId}`);
       const repo = repoFromRemoteUrl(thread.remoteUrl);
@@ -426,6 +488,13 @@ export async function runPrPass(
     problems,
   );
   if (!deps.admitted()) return { problems, remoteMetadata: new Map() };
+  const topTasks = new Map(
+    [...deps.executors.keys()].map((serverId) => [serverId, deps.store.topTasks(serverId)]),
+  );
+  const treeOf = (chat: string) => {
+    const { serverId, threadId } = chatOf(chat);
+    return `${serverId}:${topTasks.get(serverId)?.get(threadId) ?? threadId}`;
+  };
   const checkoutClaims: CheckoutClaimObservation[] = [];
   const modelReads = deps.prStore.batch(() => {
     for (const batch of batches)
@@ -444,14 +513,14 @@ export async function runPrPass(
     return batches.flatMap((batch) =>
       batch.pulls.flatMap((pull) => {
         const claims = candidates.get(key(pull.repo, pull.number)) ?? [];
-        recordLink(deps, pull, claims, read, threads);
+        const claimants = recordLink(deps, pull, claims, read, threads, treeOf);
         if (pull.state === "open") {
           const folderClaims = claims.filter(
             ({ chat, claim }) => chat.projectRepo !== claim.repo && claim.checkoutConfirmed,
           );
           if (folderClaims.length > 0) checkoutClaims.push({ pull, candidates: folderClaims });
         }
-        return modelReadOf(deps, pull, threads, problems) ?? [];
+        return modelReadsOf(deps, pull, claimants, threads, problems);
       }),
     );
   });

@@ -2,7 +2,13 @@ import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 import type { GitHubReader, PullRequest } from "./github/reader.js";
 import { GitHubWaiting } from "./github/gate.js";
-import type { Completeness, Executor, MetadataRead, ServerId } from "./observation.js";
+import type {
+  Completeness,
+  Executor,
+  MetadataRead,
+  ServerId,
+  ThreadSummary,
+} from "./observation.js";
 import { runPrPass } from "./pr-pass.js";
 import { PrStore } from "./pr-store.js";
 import { toPullRequestDto } from "./work-rpc.js";
@@ -44,8 +50,14 @@ function claimsOf(number: number, branch = `feature/${number}`, claimedAt = 1) {
   return { claims: [{ repo: "example/app", number, branch, claimedAt }] };
 }
 
+interface ListedThread {
+  id: string;
+  branch?: string;
+  summary?: Partial<ThreadSummary>;
+}
+
 function setup(options: {
-  threads: Record<ServerId, Array<{ id: string; branch?: string }>>;
+  threads: Record<ServerId, ListedThread[]>;
   folder?: boolean;
   metadata?: Record<string, unknown>;
   pulls: PullRequest[];
@@ -59,7 +71,7 @@ function setup(options: {
   const settings = { policy: options.policy ?? policy };
   const prStore = new PrStore(db, () => settings.policy);
   for (const [serverId, threads] of Object.entries(options.threads) as Array<
-    [ServerId, Array<{ id: string; branch?: string }>]
+    [ServerId, ListedThread[]]
   >) {
     for (const thread of threads) {
       const environmentId = `env_${thread.id}`;
@@ -67,7 +79,7 @@ function setup(options: {
         observedAt: 1,
         completeness: "complete" as const,
         items: {
-          threads: [threadSummary({ threadId: thread.id, environmentId })],
+          threads: [threadSummary({ threadId: thread.id, environmentId, ...thread.summary })],
           environments: [{ environmentId, projectId: "proj_app", branch: thread.branch ?? "main" }],
           projects: [{ projectId: "proj_app", gitRemoteUrl: options.folder ? null : REMOTE }],
         },
@@ -76,7 +88,7 @@ function setup(options: {
     }
   }
   const reads: string[] = [];
-  const admission = { ok: true, onPull: (_number: number) => {} };
+  const admission = { ok: true, onPull: (_number: number) => {}, onModel: () => {} };
   const github: GitHubReader = {
     async pull(repo, number) {
       reads.push(`pull ${number}`);
@@ -115,6 +127,7 @@ function setup(options: {
         };
       },
       async threadModel(threadId) {
+        admission.onModel();
         return options.models?.[threadId] ?? null;
       },
     });
@@ -190,6 +203,47 @@ describe("runPrPass", () => {
     expect(claimantReads(db)).toEqual([
       { server_id: "linux", thread_id: "thr_linux", provider_id: "claude-code", gap: 0 },
     ]);
+  });
+
+  it.each<[string, Partial<ThreadSummary>]>([
+    ["a child task", { parentThreadId: "thr_parent" }],
+    ["a task another plugin started", { originPluginId: "1ma-bots" }],
+    ["a hidden task", { hidden: true }],
+  ])("links a PR to %s that claimed it and records its model", async (_name, summary) => {
+    const { db, prStore, run } = setup({
+      threads: { mac: [], linux: [{ id: "thr_kid", branch: "feature/7", summary }] },
+      metadata: { thr_kid: claimsOf(7) },
+      pulls: [pull(7)],
+      models: { thr_kid: "claude-opus-5-5" },
+    });
+    await run(10_000);
+    expect(prStore.get("example/app", 7)).toMatchObject({
+      linkKind: "claim",
+      deliveryServerId: "linux",
+      deliveryThreadId: "thr_kid",
+      provenanceGap: false,
+    });
+    expect(claimantReads(db)).toEqual([
+      { server_id: "linux", thread_id: "thr_kid", provider_id: "claude-code", gap: 0 },
+    ]);
+  });
+
+  it("suggests only the owner's chats for a PR nobody claimed", async () => {
+    const { prStore, run } = setup({
+      threads: {
+        mac: [],
+        linux: [
+          { id: "thr_owner", branch: "feature/7" },
+          { id: "thr_kid", branch: "feature/7", summary: { parentThreadId: "thr_owner" } },
+        ],
+      },
+      pulls: [pull(7)],
+    });
+    await run(10_000);
+    expect(prStore.get("example/app", 7)).toMatchObject({
+      linkKind: null,
+      branchHint: "linux:thr_owner",
+    });
   });
 
   it("delivers to the one chat on a shared branch that claimed a PR, and never calls its model the provenance", async () => {
@@ -720,6 +774,297 @@ describe("runPrPass", () => {
   });
 });
 
+describe("claims of a task and the tasks it started", () => {
+  const family = (claims: Record<string, number>) => {
+    const child = (id: string, parentThreadId: string | null) => ({
+      id,
+      branch: "feature/7",
+      summary: { parentThreadId, ...(id === "thr_top" ? {} : { providerId: "codex" }) },
+    });
+    const pulls = [pull(7)];
+    const metadata: Record<string, unknown> = {};
+    const claim = (id: string, at: number) => (metadata[id] = claimsOf(7, "feature/7", at));
+    for (const [id, at] of Object.entries(claims)) claim(id, at);
+    const t = setup({
+      threads: {
+        mac: [],
+        linux: [
+          child("thr_grandchild", "thr_child"),
+          child("thr_child", "thr_top"),
+          child("thr_sibling", "thr_top"),
+          child("thr_top", null),
+          child("thr_stranger", null),
+        ],
+      },
+      metadata,
+      pulls,
+      models: { thr_top: "claude-opus-5-5", thr_grandchild: "gpt-6-astra" },
+    });
+    const link = () => {
+      const row = t.prStore.get("example/app", 7);
+      return [row?.deliveryThreadId, row?.conflictChat];
+    };
+    // The findings of a review of the head, as the release service sends them to the linked task.
+    const findings = (state: string, attempts = 1) => {
+      t.db
+        .prepare(
+          `INSERT INTO release_reviews(attempt_id,target_id,repo,pr,head_sha,attempt,model_index,
+             repo_path,state,blockers_json,created_at,updated_at)
+           VALUES('a1','app','example/app',7,'sha7',1,0,'/repo','done','[{}]',1,1)`,
+        )
+        .run();
+      t.db
+        .prepare(
+          `INSERT INTO release_messages(message_id,attempt_id,server_id,thread_id,repo,pr,head_sha,
+             kind,text,state,attempts,next_at,created_at,updated_at)
+           VALUES('m1','a1','linux','thr_top','example/app',7,'sha7','blockers','x',?,?,1,1,1)`,
+        )
+        .run(state, attempts);
+    };
+    // The plugin reloads while the next pass reads the models, so the pass stores none of them.
+    const cutOffReads = () => {
+      t.admission.onModel = () => {
+        t.admission.ok = false;
+      };
+    };
+    const run = async (...args: Parameters<typeof t.run>) => {
+      await t.run(...args);
+      Object.assign(t.admission, { ok: true, onModel: () => {} });
+    };
+    return { ...t, run, metadata, pulls, claim, link, findings, cutOffReads };
+  };
+
+  it("all count as authors, whichever of them leads", async () => {
+    const t = family({ thr_top: 1, thr_grandchild: 2 });
+    await t.run(10_000);
+    expect(t.link()).toEqual(["thr_grandchild", null]);
+    expect(
+      t.prStore.chatModels("example/app", 7).map((row) => [row.providerId, row.model]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["claude-code", "claude-opus-5-5"],
+        ["codex", "gpt-6-astra"],
+      ]),
+    );
+    expect(claimantReads(t.db)).toHaveLength(2);
+  });
+
+  // The author archived or deleted while the owner is asked can no longer be read afterwards.
+  it.each(["the stranger withdraws", "the owner chooses"])(
+    "all count as authors when one is gone before %s",
+    async (end) => {
+      const t = family({ thr_grandchild: 1, thr_top: 2, thr_stranger: 3 });
+      await t.run(10_000);
+      expect(t.link()).toEqual([null, "linux:thr_stranger,linux:thr_top"]);
+      t.db.prepare(`UPDATE threads_seen SET listed = 0 WHERE thread_id = 'thr_grandchild'`).run();
+      delete t.metadata.thr_grandchild;
+      if (end === "the stranger withdraws") t.metadata.thr_stranger = { claims: [] };
+      else {
+        const claimants = ["linux:thr_stranger", "linux:thr_top"];
+        const chosen = { serverId: "linux", threadId: "thr_top" };
+        expect(t.prStore.choose("example/app", 7, "sha7", claimants, chosen, 15_000)).toBe(true);
+      }
+      await t.run(20_000);
+      expect(t.link()).toEqual(["thr_top", null]);
+      expect(t.prStore.chatModels("example/app", 7).map((row) => row.model)).toEqual(
+        expect.arrayContaining(["claude-opus-5-5", "gpt-6-astra"]),
+      );
+    },
+  );
+
+  it("count a claimant read only while the PR was closed", async () => {
+    const t = family({ thr_grandchild: 1, thr_top: 2 });
+    t.pulls[0] = pull(7, { state: "closed" });
+    await t.run(10_000);
+    delete t.metadata.thr_grandchild;
+    t.pulls[0] = pull(7);
+    await t.run(20_000);
+    expect(t.link()).toEqual(["thr_top", null]);
+    expect(t.prStore.chatModels("example/app", 7).map((row) => row.model)).toEqual(
+      expect.arrayContaining(["claude-opus-5-5", "gpt-6-astra"]),
+    );
+  });
+
+  it.each(["while the PR was closed", "by a pass that read only the linked task's model"])(
+    "count a claimant stored %s, although it cannot be read now",
+    async (stored) => {
+      const t = family({ thr_top: 1 });
+      await t.run(10_000);
+      t.claim("thr_stranger", 2);
+      if (stored === "while the PR was closed") t.pulls[0] = pull(7, { state: "closed" });
+      await t.run(20_000);
+      t.pulls[0] = pull(7);
+      t.db.prepare("DELETE FROM pr_claimant_reads WHERE thread_id = 'thr_stranger'").run();
+      const claimants = ["linux:thr_stranger", "linux:thr_top"];
+      expect(t.prStore.claimants("example/app", 7).toSorted()).toEqual(claimants);
+      const chosen = { serverId: "linux", threadId: "thr_top" };
+      expect(t.prStore.choose("example/app", 7, "sha7", claimants, chosen, 25_000)).toBe(true);
+      await t.run(30_000, { linux: "failed" });
+      expect(t.link()).toEqual(["thr_top", null]);
+      expect(claimantReads(t.db)).toContainEqual({
+        server_id: "linux",
+        thread_id: "thr_stranger",
+        provider_id: "codex",
+        gap: 1,
+      });
+    },
+  );
+
+  // The claim is stored before the model is read, and the task may be gone before the next pass.
+  it.each(["claude-code", "acp-opencode"])(
+    "count an author on %s whose model read was cut off and who is gone afterwards",
+    async (providerId) => {
+      const t = family({ thr_grandchild: 1, thr_top: 2 });
+      t.db
+        .prepare("UPDATE threads_seen SET provider_id = ? WHERE thread_id = 'thr_grandchild'")
+        .run(providerId);
+      t.cutOffReads();
+      await t.run(10_000);
+      expect(t.prStore.chatModels("example/app", 7)).toEqual([]);
+      expect(claimantReads(t.db)).toHaveLength(2);
+      t.db.prepare("DELETE FROM threads_seen WHERE thread_id = 'thr_grandchild'").run();
+      delete t.metadata.thr_grandchild;
+      await t.run(20_000);
+      expect(t.link()).toEqual(["thr_top", null]);
+      expect(claimantReads(t.db)).toEqual(
+        expect.arrayContaining([
+          { server_id: "linux", thread_id: "thr_grandchild", provider_id: providerId, gap: 1 },
+          { server_id: "linux", thread_id: "thr_top", provider_id: "claude-code", gap: 0 },
+        ]),
+      );
+      expect(t.db.prepare("SELECT 1 FROM pr_claimant_reads WHERE pending = 1").all()).toEqual([]);
+    },
+  );
+
+  it("read the model of an author whose earlier read was cut off, without a gap", async () => {
+    const t = family({ thr_top: 1 });
+    t.cutOffReads();
+    await t.run(10_000);
+    await t.run(20_000);
+    expect(t.prStore.chatModels("example/app", 7).map((row) => row.model)).toEqual([
+      "claude-opus-5-5",
+    ]);
+    expect(claimantReads(t.db)).toMatchObject([{ thread_id: "thr_top", gap: 0 }]);
+  });
+
+  // Before the upgrade only the linked task's model was read, so a conflict left its claimants unread.
+  it.each([true, false])(
+    "count a claimant stored before the upgrade and deleted before the first pass (GitHub answers: %s)",
+    async (answers) => {
+      const t = family({ thr_top: 1, thr_stranger: 2 });
+      await t.run(10_000);
+      expect(t.prStore.claimants("example/app", 7)).toHaveLength(2);
+      t.db.exec("DROP TABLE pr_claimant_reads; DELETE FROM pr_provenance");
+      const at = MIGRATIONS.findIndex((sql) => sql.startsWith("CREATE TABLE pr_claimant_reads"));
+      t.db.exec(MIGRATIONS[at]!);
+      for (const sql of MIGRATIONS.slice(at + 1))
+        if (sql.includes("pr_claimant_reads") && !sql.includes("pr_author_gaps")) t.db.exec(sql);
+      t.db.prepare("DELETE FROM threads_seen WHERE thread_id = 'thr_stranger'").run();
+      delete t.metadata.thr_stranger;
+      const [open] = t.pulls.splice(0, answers ? 0 : 1);
+      await t.run(20_000);
+      if (open !== undefined) t.pulls.push(open);
+      await t.run(30_000);
+      expect(t.link()).toEqual(["thr_top", null]);
+      expect(claimantReads(t.db)).toContainEqual({
+        server_id: "linux",
+        thread_id: "thr_stranger",
+        provider_id: "codex",
+        gap: 1,
+      });
+    },
+  );
+
+  it.each(["sent", "queued", "relayed"])(
+    "leave the PR with the task whose findings are %s until it answers or the head moves",
+    async (state) => {
+      const answered = family({ thr_top: 1 });
+      const pushed = family({ thr_top: 1 });
+      for (const t of [answered, pushed]) {
+        await t.run(10_000);
+        t.findings(state);
+        t.claim("thr_grandchild", 2);
+        await t.run(20_000);
+        expect(t.link()).toEqual(["thr_top", null]);
+      }
+      answered.db.prepare("UPDATE release_reviews SET dispute_text = 'no'").run();
+      pushed.pulls[0] = pull(7, { headSha: "sha8" });
+      for (const t of [answered, pushed]) {
+        await t.run(30_000);
+        expect(t.link()).toEqual(["thr_grandchild", null]);
+      }
+    },
+  );
+
+  it.each([
+    ["undeliverable", 3],
+    ["pending", 0],
+  ])("move the PR on when its findings are %s, as no task holds them", async (state, attempts) => {
+    const t = family({ thr_top: 1 });
+    await t.run(10_000);
+    t.findings(state, attempts);
+    t.claim("thr_grandchild", 2);
+    await t.run(20_000);
+    expect(t.link()).toEqual(["thr_grandchild", null]);
+  });
+
+  it("move the PR on when the task with the findings gives its claim up", async () => {
+    const t = family({ thr_top: 1 });
+    await t.run(10_000);
+    t.findings("sent");
+    t.claim("thr_grandchild", 2);
+    t.metadata.thr_top = { claims: [] };
+    await t.run(20_000);
+    expect(t.link()).toEqual(["thr_grandchild", null]);
+  });
+
+  it.each([
+    ["the grandchild", { thr_top: 1, thr_grandchild: 2 }, "thr_grandchild"],
+    ["the top task", { thr_top: 2, thr_grandchild: 1 }, "thr_top"],
+    ["a sibling", { thr_child: 1, thr_sibling: 2, thr_top: 0 }, "thr_sibling"],
+  ])("follow the newest claim, %s's, without a question", async (_name, claims, chosen) => {
+    const t = family(claims);
+    await t.run(10_000);
+    expect(t.link()).toEqual([chosen, null]);
+    expect(t.prStore.claimants("example/app", 7)).toEqual([`linux:${chosen}`]);
+  });
+
+  it("hand the PR over with a newer claim and back when it is withdrawn", async () => {
+    const t = family({ thr_top: 1 });
+    await t.run(10_000);
+    expect(t.link()).toEqual(["thr_top", null]);
+    t.claim("thr_grandchild", 2);
+    await t.run(20_000);
+    expect(t.link()).toEqual(["thr_grandchild", null]);
+    t.metadata.thr_grandchild = { claims: [] };
+    await t.run(30_000);
+    expect(t.link()).toEqual(["thr_top", null]);
+  });
+
+  it("keep the link of a task that cannot be read this pass", async () => {
+    const t = family({ thr_top: 1, thr_grandchild: 2 });
+    await t.run(10_000);
+    t.unreadIds.add("thr_grandchild");
+    await t.run(20_000);
+    expect(t.link()).toEqual(["thr_grandchild", null]);
+  });
+
+  it("stay one tree when the task between them is archived", async () => {
+    const t = family({ thr_top: 1, thr_grandchild: 2 });
+    t.db.prepare(`UPDATE threads_seen SET listed = 0 WHERE thread_id = 'thr_child'`).run();
+    await t.run(10_000);
+    expect(t.link()).toEqual(["thr_grandchild", null]);
+  });
+
+  it("still conflict with a task outside the tree, once for the whole tree", async () => {
+    const t = family({ thr_top: 1, thr_grandchild: 2 });
+    await t.run(10_000);
+    t.claim("thr_stranger", 3);
+    await t.run(20_000);
+    expect(t.link()).toEqual(["thr_grandchild", "linux:thr_stranger"]);
+  });
+});
+
 describe("a second claim on a linked PR", () => {
   const folderClaim = { claims: [{ ...claimsOf(7).claims[0]!, checkoutConfirmed: true }] };
   const contested = (others: string[], folder = false, localServer: ServerId = "mac") => {
@@ -1084,7 +1429,7 @@ it.each([
 });
 
 describe("two claims before any link", () => {
-  const twoClaims = () => {
+  const twoClaims = (second: Partial<ThreadSummary> = {}) => {
     const metadata: Record<string, unknown> = { thr_a: claimsOf(7), thr_b: claimsOf(7) };
     const pulls = [pull(7)];
     const t = setup({
@@ -1092,7 +1437,7 @@ describe("two claims before any link", () => {
         mac: [],
         linux: [
           { id: "thr_a", branch: "feature/7" },
-          { id: "thr_b", branch: "feature/7" },
+          { id: "thr_b", branch: "feature/7", summary: second },
         ],
       },
       metadata,
@@ -1116,8 +1461,11 @@ describe("two claims before any link", () => {
   const released = (link: ReturnType<PrStore["get"]>) =>
     link?.linkKind === "claim" && link.linkConfirmedAt !== null && link.conflictChat === null;
 
-  it("asks the owner, and the choice holds on later passes", async () => {
-    const t = twoClaims();
+  it.each<[string, Partial<ThreadSummary>]>([
+    ["an owner's chat", {}],
+    ["a child task of the other", { parentThreadId: "thr_a" }],
+  ])("asks the owner, and the choice of %s holds on later passes", async (_name, second) => {
+    const t = twoClaims(second);
     await t.pass(10_000);
     expect(t.prStore.get("example/app", 7)).toMatchObject({
       linkKind: null,
