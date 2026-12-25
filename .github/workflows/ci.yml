@@ -224,6 +224,13 @@ jobs:
           mkdir "$RUNNER_TEMP/next"
           cd "$RUNNER_TEMP/payload"
           echo second > build-id
+          sed -i 's/^TasksMax=64$/TasksMax=65/' cloud/proxy/1ma-proxy.service
+          grep -x TasksMax=65 cloud/proxy/1ma-proxy.service
+          for name in health/1ma-next people/1ma-people-next; do
+            printf '[Timer]\nOnCalendar=daily\n[Install]\nWantedBy=timers.target\n' > "cloud/$name.timer"
+            printf '[Service]\nType=oneshot\nExecStart=/usr/bin/true\n' > "cloud/$name.service"
+          done
+          rm cloud/backup/1ma-backup.timer
           node --input-type=module -e '
             import { readFileSync, writeFileSync } from "node:fs";
             import { inventory } from "./manifest.mjs";
