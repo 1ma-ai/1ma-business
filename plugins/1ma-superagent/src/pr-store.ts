@@ -312,6 +312,24 @@ export class PrStore {
     };
   }
 
+  // Whether this chat was sent the findings of the head's last review and has not answered them:
+  // only the chat that holds them can.
+  owesAnswer(pull: PullRequest, chat: { serverId: ServerId; threadId: string }): boolean {
+    return (
+      this.#db
+        .prepare(
+          `SELECT 1 FROM release_messages m JOIN release_reviews r ON r.attempt_id = m.attempt_id
+           WHERE r.repo = ? AND r.pr = ? AND r.head_sha = ? AND m.server_id = ? AND m.thread_id = ?
+             AND m.kind = 'blockers' AND m.attempts > 0
+             AND m.state NOT IN ('undeliverable', 'superseded')
+             AND r.state = 'done' AND r.blockers_json <> '[]' AND r.dispute_text IS NULL
+             AND r.attempt = (SELECT MAX(attempt) FROM release_reviews
+               WHERE repo = r.repo AND pr = r.pr AND head_sha = r.head_sha)`,
+        )
+        .get(pull.repo, pull.number, pull.headSha, chat.serverId, chat.threadId) !== undefined
+    );
+  }
+
   choice(repo: string, number: number): ClaimChoice | null {
     const row = this.#db
       .prepare(

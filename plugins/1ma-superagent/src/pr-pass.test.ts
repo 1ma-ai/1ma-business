@@ -778,8 +778,9 @@ describe("claims of a task and the tasks it started", () => {
     const child = (id: string, parentThreadId: string | null) => ({
       id,
       branch: "feature/7",
-      summary: { parentThreadId },
+      summary: { parentThreadId, ...(id === "thr_top" ? {} : { providerId: "codex" }) },
     });
+    const pulls = [pull(7)];
     const metadata: Record<string, unknown> = {};
     const claim = (id: string, at: number) => (metadata[id] = claimsOf(7, "feature/7", at));
     for (const [id, at] of Object.entries(claims)) claim(id, at);
@@ -795,14 +796,90 @@ describe("claims of a task and the tasks it started", () => {
         ],
       },
       metadata,
-      pulls: [pull(7)],
+      pulls,
+      models: { thr_top: "claude-opus-5-5", thr_grandchild: "gpt-6-astra" },
     });
     const link = () => {
       const row = t.prStore.get("example/app", 7);
       return [row?.deliveryThreadId, row?.conflictChat];
     };
-    return { ...t, metadata, claim, link };
+    // The findings of a review of the head, as the release service sends them to the linked task.
+    const findings = (state: string, attempts = 1) => {
+      t.db
+        .prepare(
+          `INSERT INTO release_reviews(attempt_id,target_id,repo,pr,head_sha,attempt,model_index,
+             repo_path,state,blockers_json,created_at,updated_at)
+           VALUES('a1','app','example/app',7,'sha7',1,0,'/repo','done','[{}]',1,1)`,
+        )
+        .run();
+      t.db
+        .prepare(
+          `INSERT INTO release_messages(message_id,attempt_id,server_id,thread_id,repo,pr,head_sha,
+             kind,text,state,attempts,next_at,created_at,updated_at)
+           VALUES('m1','a1','linux','thr_top','example/app',7,'sha7','blockers','x',?,?,1,1,1)`,
+        )
+        .run(state, attempts);
+    };
+    return { ...t, metadata, pulls, claim, link, findings };
   };
+
+  it("all count as authors, whichever of them leads", async () => {
+    const t = family({ thr_top: 1, thr_grandchild: 2 });
+    await t.run(10_000);
+    expect(t.link()).toEqual(["thr_grandchild", null]);
+    expect(
+      t.prStore.chatModels("example/app", 7).map((row) => [row.providerId, row.model]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["claude-code", "claude-opus-5-5"],
+        ["codex", "gpt-6-astra"],
+      ]),
+    );
+    expect(claimantReads(t.db)).toHaveLength(2);
+  });
+
+  it.each(["sent", "queued", "relayed"])(
+    "leave the PR with the task whose findings are %s until it answers or the head moves",
+    async (state) => {
+      const answered = family({ thr_top: 1 });
+      const pushed = family({ thr_top: 1 });
+      for (const t of [answered, pushed]) {
+        await t.run(10_000);
+        t.findings(state);
+        t.claim("thr_grandchild", 2);
+        await t.run(20_000);
+        expect(t.link()).toEqual(["thr_top", null]);
+      }
+      answered.db.prepare("UPDATE release_reviews SET dispute_text = 'no'").run();
+      pushed.pulls[0] = pull(7, { headSha: "sha8" });
+      for (const t of [answered, pushed]) {
+        await t.run(30_000);
+        expect(t.link()).toEqual(["thr_grandchild", null]);
+      }
+    },
+  );
+
+  it.each([
+    ["undeliverable", 3],
+    ["pending", 0],
+  ])("move the PR on when its findings are %s, as no task holds them", async (state, attempts) => {
+    const t = family({ thr_top: 1 });
+    await t.run(10_000);
+    t.findings(state, attempts);
+    t.claim("thr_grandchild", 2);
+    await t.run(20_000);
+    expect(t.link()).toEqual(["thr_grandchild", null]);
+  });
+
+  it("move the PR on when the task with the findings gives its claim up", async () => {
+    const t = family({ thr_top: 1 });
+    await t.run(10_000);
+    t.findings("sent");
+    t.claim("thr_grandchild", 2);
+    t.metadata.thr_top = { claims: [] };
+    await t.run(20_000);
+    expect(t.link()).toEqual(["thr_grandchild", null]);
+  });
 
   it.each([
     ["the grandchild", { thr_top: 1, thr_grandchild: 2 }, "thr_grandchild"],
