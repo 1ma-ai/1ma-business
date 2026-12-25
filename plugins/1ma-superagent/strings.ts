@@ -521,20 +521,21 @@ export const incidentStrings = {
     `Incident ${cause} unresolved${why === "" ? "" : ` (${why})`}; releases stay stopped until someone continues.`,
 } as const;
 
+// `pull` names the repository too (owner/name#7): one task may lead pull requests of several.
 export const landingMessages = {
   // A release updates only the plugins installed on their own; a plugin built into the app
   // comes with the app, so the message says what the release itself changed.
   onServer: (
     language: CardLanguage,
-    pr: number,
+    pull: string,
     merge: string,
     commit: string,
     updated: readonly string[],
   ) => {
     const ru = language === "ru";
     const merged = ru
-      ? `#${pr} влит как ${sha7(merge)}. Его выпуск (${sha7(commit)})`
-      : `#${pr} is merged as ${sha7(merge)}. Its release (${sha7(commit)})`;
+      ? `${pull} влит как ${sha7(merge)}. Его выпуск (${sha7(commit)})`
+      : `${pull} is merged as ${sha7(merge)}. Its release (${sha7(commit)})`;
     const builtIn = ru
       ? "Изменение встроенного в приложение плагина заработает только после следующего обновления приложения"
       : "A change to a plugin built into the app works only after the next update of the app";
@@ -548,7 +549,7 @@ export const landingMessages = {
   },
   failed: (
     language: CardLanguage,
-    pr: number,
+    pull: string,
     commit: string,
     reason: string,
     restoredTo: string | null,
@@ -561,29 +562,29 @@ export const landingMessages = {
           restored
             ? `Сервер возвращён ${toRu}.`
             : `Сервер не удалось вернуть ${toRu}, выпуски остановлены.`
-        } ${sha7(commit)} содержит #${pr}. Исправление должно быть основано на ${sha7(commit)}; заяви его как обычно.`
+        } ${sha7(commit)} содержит ${pull}. Исправление должно быть основано на ${sha7(commit)}; заяви его как обычно.`
       : `The deploy of ${sha7(commit)} failed: ${reason}. ${
           restored
             ? `The server was returned to ${to}.`
             : `The server could not be returned to ${to} and releases are stopped.`
-        } ${sha7(commit)} includes #${pr}. A fix must be based on ${sha7(commit)}; claim it as usual.`;
+        } ${sha7(commit)} includes ${pull}. A fix must be based on ${sha7(commit)}; claim it as usual.`;
   },
-  buildRed: (language: CardLanguage, pr: number, main: string) =>
+  buildRed: (language: CardLanguage, pull: string, main: string) =>
     language === "ru"
-      ? `main красный на ${sha7(main)} после слияния #${pr}. Исправление должно быть основано на ${sha7(main)}; заяви его как обычно.`
-      : `main is red at ${sha7(main)} after #${pr} was merged. A fix must be based on ${sha7(main)}; claim it as usual.`,
-  buildMissing: (language: CardLanguage, pr: number, main: string, workflow: string) =>
+      ? `main красный на ${sha7(main)} после слияния ${pull}. Исправление должно быть основано на ${sha7(main)}; заяви его как обычно.`
+      : `main is red at ${sha7(main)} after ${pull} was merged. A fix must be based on ${sha7(main)}; claim it as usual.`,
+  buildMissing: (language: CardLanguage, pull: string, main: string, workflow: string) =>
     language === "ru"
-      ? `У main нет сборки «${workflow}» на ${sha7(main)} уже 30 минут после слияния #${pr}. Исправление должно быть основано на ${sha7(main)}; заяви его как обычно.`
-      : `main has no build of «${workflow}» at ${sha7(main)} for 30 minutes after #${pr} was merged. A fix must be based on ${sha7(main)}; claim it as usual.`,
-  blocked: (language: CardLanguage, pr: number, head: string, state: string, since: number) =>
+      ? `У main нет сборки «${workflow}» на ${sha7(main)} уже 30 минут после слияния ${pull}. Исправление должно быть основано на ${sha7(main)}; заяви его как обычно.`
+      : `main has no build of «${workflow}» at ${sha7(main)} for 30 minutes after ${pull} was merged. A fix must be based on ${sha7(main)}; claim it as usual.`,
+  blocked: (language: CardLanguage, pull: string, head: string, state: string, since: number) =>
     language === "ru"
-      ? `#${pr} на ${sha7(head)} не влит: ${headChecks.ru[state] ?? `GitHub сообщает «${state}»`} с ${clock(since)}.`
-      : `#${pr} at ${sha7(head)} is not merged: ${headChecks.en[state] ?? `GitHub reports «${state}»`} since ${clock(since)}.`,
-  refused: (language: CardLanguage, pr: number, head: string, status: number) =>
+      ? `${pull} на ${sha7(head)} не влит: ${headChecks.ru[state] ?? `GitHub сообщает «${state}»`} с ${clock(since)}.`
+      : `${pull} at ${sha7(head)} is not merged: ${headChecks.en[state] ?? `GitHub reports «${state}»`} since ${clock(since)}.`,
+  refused: (language: CardLanguage, pull: string, head: string, status: number) =>
     language === "ru"
-      ? `GitHub трижды отказал в слиянии #${pr} на ${sha7(head)} (последний ответ ${status}).`
-      : `GitHub refused to merge #${pr} at ${sha7(head)} three times (last answer ${status}).`,
+      ? `GitHub трижды отказал в слиянии ${pull} на ${sha7(head)} (последний ответ ${status}).`
+      : `GitHub refused to merge ${pull} at ${sha7(head)} three times (last answer ${status}).`,
 };
 
 export type CardStrings = typeof english;
