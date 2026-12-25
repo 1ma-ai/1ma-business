@@ -516,7 +516,7 @@ describe("the full path", () => {
         kind: "on_server",
         thread: "author-7",
         text:
-          `#7 is merged as ${x.slice(0, 7)}. Its release (${x.slice(0, 7)}) updated these plugins on the server: one, two. ` +
+          `${REPO}#7 is merged as ${x.slice(0, 7)}. Its release (${x.slice(0, 7)}) updated these plugins on the server: one, two. ` +
           "Check your change there if it is in one of them. " +
           "A change to a plugin built into the app works only after the next update of the app.",
       },
@@ -692,7 +692,7 @@ describe("recognising a merge (§4.1)", () => {
     expect(f.messages()).toEqual([
       expect.objectContaining({
         kind: "blocked",
-        text: landingMessages.refused("en", 7, H, 403),
+        text: landingMessages.refused("en", `${REPO}#7`, H, 403),
       }),
     ]);
     await f.pass();
@@ -768,7 +768,7 @@ describe("ready PRs the gate skips", () => {
       expect.objectContaining({
         pr: 7,
         kind: "blocked",
-        text: landingMessages.blocked("en", 7, H, "blocked", START),
+        text: landingMessages.blocked("en", `${REPO}#7`, H, "blocked", START),
       }),
     ]);
     f.tick(11 * MIN);
@@ -797,7 +797,7 @@ describe("ready PRs the gate skips", () => {
         expect.objectContaining({
           pr: 7,
           kind: "blocked",
-          text: landingMessages.blocked("en", 7, H, `checks_${verdict}`, START),
+          text: landingMessages.blocked("en", `${REPO}#7`, H, `checks_${verdict}`, START),
         }),
       ]);
       f.world.heads.set(H, "green");
@@ -1130,7 +1130,7 @@ describe("recognising a deploy (§4.1)", () => {
       expect.objectContaining({
         pr: 7,
         kind: "failed",
-        text: landingMessages.failed("en", 7, x, "check failed", M0, true),
+        text: landingMessages.failed("en", `${REPO}#7`, x, "check failed", M0, true),
       }),
     ]);
     expect(f.count("host:deploy")).toBe(1);
@@ -1233,7 +1233,7 @@ describe("recognising a deploy (§4.1)", () => {
       expect.objectContaining({
         pr: 7,
         kind: "not_restored",
-        text: landingMessages.failed("en", 7, x, "install", M0, false),
+        text: landingMessages.failed("en", `${REPO}#7`, x, "install", M0, false),
       }),
     ]);
     expect(f.incidents().map((row) => row.kind)).toEqual(["hold", "attempt"]);
@@ -1243,10 +1243,10 @@ describe("recognising a deploy (§4.1)", () => {
 
   it("a failed restore with no earlier commit still reads as a sentence", () => {
     const sha = "a".repeat(40);
-    expect(landingMessages.failed("en", 7, sha, "install", null, false)).toContain(
+    expect(landingMessages.failed("en", `${REPO}#7`, sha, "install", null, false)).toContain(
       "could not be returned to its previous state and releases are stopped",
     );
-    expect(landingMessages.failed("ru", 7, sha, "install", null, false)).toContain(
+    expect(landingMessages.failed("ru", `${REPO}#7`, sha, "install", null, false)).toContain(
       "не удалось вернуть в прежнее состояние, выпуски остановлены",
     );
   });
@@ -1446,7 +1446,10 @@ describe("reporting attempts", () => {
     f.finish("done");
     await f.pass();
     expect(f.messages()).toEqual([
-      expect.objectContaining({ pr: 7, text: landingMessages.onServer("en", 7, x, y, []) }),
+      expect.objectContaining({
+        pr: 7,
+        text: landingMessages.onServer("en", `${REPO}#7`, x, y, []),
+      }),
     ]);
   });
 
@@ -1462,7 +1465,7 @@ describe("reporting attempts", () => {
         pr: 7,
         kind: "on_server",
         text:
-          `#7 is merged as ${sha}. Its release (${sha}) is finished, but it updated no plugin on the server. ` +
+          `${REPO}#7 is merged as ${sha}. Its release (${sha}) is finished, but it updated no plugin on the server. ` +
           "A change to a plugin built into the app works only after the next update of the app; " +
           "until then there is nothing to check on the server.",
       }),
@@ -1589,7 +1592,7 @@ describe("build facts", () => {
       expect.objectContaining({
         pr: 7,
         kind: "build_red",
-        text: landingMessages.buildRed("en", 7, x),
+        text: landingMessages.buildRed("en", `${REPO}#7`, x),
       }),
     ]);
     expect(f.line()).toBe(text.red(x));
@@ -1616,7 +1619,7 @@ describe("build facts", () => {
     expect(f.messages()).toEqual([
       expect.objectContaining({
         kind: "build_missing",
-        text: landingMessages.buildMissing("en", 7, x, "ci.yml"),
+        text: landingMessages.buildMissing("en", `${REPO}#7`, x, "ci.yml"),
       }),
     ]);
   });

@@ -254,6 +254,46 @@ describe("relay control", () => {
     await expect(executor.threadModel("thr_a", signal)).rejects.toThrow(/unavailable/);
   });
 
+  it("tells what a peer's task does from the last call, and nothing it was not told", async () => {
+    const db = database();
+    const relay = new RelayControl(db, () => 10);
+    enrollRelayPeers(db, ["mac"], 1);
+    const executor = createRelayedExecutor(db, "mac", () => 10);
+    const activity = (id: string) => executor.taskActivity(id, new AbortController().signal);
+    await expect(activity("thr_a")).rejects.toThrow(/unavailable/);
+    const call = (
+      completeness: "complete" | "partial",
+      queuedWork: "none" | "waiting" | "failed",
+      waits: Exchange["waits"],
+    ) =>
+      relay.exchange(
+        exchange({
+          snapshot: {
+            observedAt: 1,
+            completeness,
+            items: {
+              threads: [threadSummary({ threadId: "thr_a", status: "idle", queuedWork })],
+              environments: [],
+              projects: [],
+            },
+          },
+          waits,
+        }),
+        PEERS,
+        send,
+      );
+    call("complete", "none", []);
+    expect(await activity("thr_a")).toMatchObject({ busy: false });
+    expect(await activity("thr_gone")).toBeNull();
+    for (const queuedWork of ["waiting", "failed"] as const) {
+      call("partial", queuedWork, []);
+      await expect(activity("thr_a")).rejects.toThrow(/unavailable/);
+    }
+    await expect(activity("thr_gone")).rejects.toThrow(/unavailable/);
+    call("partial", "waiting", [{ threadId: "thr_a", waits: [{ retry: true, waitingOn: null }] }]);
+    expect(await activity("thr_a")).toMatchObject({ busy: true });
+  });
+
   it("reads a peer that starts calling in again from nothing it sent before", async () => {
     const db = database();
     const relay = new RelayControl(db, () => 10);
@@ -488,6 +528,30 @@ describe("relay caller", () => {
     await t.call();
     expect(t.control.prepare(`SELECT state FROM relay_items`).get()).toEqual({ state: "done" });
     expect(t.sent).toHaveLength(2);
+  });
+
+  it("sends the waits of a chat that also has a failed message in its queue", async () => {
+    const wait = { retry: true, waitingOn: { kind: "time" } };
+    const t = pair({
+      local: {
+        snapshot: async () => ({
+          observedAt: 1,
+          completeness: "complete" as const,
+          items: {
+            threads: [threadSummary({ threadId: "thr_a", status: "error", queuedWork: "failed" })],
+            environments: [],
+            projects: [],
+          },
+        }),
+        queuedWaits: async () => [wait],
+      },
+    });
+    expect(await t.call()).toBe("done");
+    expect(t.requests[0]!.waits).toEqual([{ threadId: "thr_a", waits: [wait] }]);
+    const executor = createRelayedExecutor(t.control, "mac", () => 1_000);
+    expect(await executor.taskActivity("thr_a", new AbortController().signal)).toMatchObject({
+      busy: true,
+    });
   });
 
   it("sends nothing once the settings change while the exchange is being built, and applies nothing after", async () => {

@@ -901,10 +901,16 @@ class Pass {
           kind: report.tell,
           text:
             report.tell === "on_server"
-              ? messages.onServer(language, author.pr, author.commit, entry.commit, entry.plugins)
+              ? messages.onServer(
+                  language,
+                  this.pull(author.pr),
+                  author.commit,
+                  entry.commit,
+                  entry.plugins,
+                )
               : messages.failed(
                   language,
-                  author.pr,
+                  this.pull(author.pr),
                   entry.commit,
                   entry.reason ?? entry.cause ?? "",
                   entry.restoredTo ?? entry.from,
@@ -1001,6 +1007,10 @@ class Pass {
     this.deps.io.warn(`${this.id}: ${fact}: ${brief(error)}`);
     // A GitHub limit is shown by the decision's own reads; the report waits for it unblamed.
     if (!(error instanceof GitHubWaiting)) this.reportFailure ??= fact;
+  }
+
+  private pull(pr: number): string {
+    return `${this.target.repo}#${pr}`;
   }
 
   private address(pr: number): Address | null {
@@ -1148,7 +1158,7 @@ class Pass {
     );
     if (backoff) {
       const language = await this.lang();
-      this.tellAuthor(pr, head, messages.refused(language, pr, head, status));
+      this.tellAuthor(pr, head, messages.refused(language, this.pull(pr), head, status));
     }
   }
 
@@ -1173,7 +1183,7 @@ class Pass {
       this.tellAuthor(
         pr,
         entry.head,
-        messages.blocked(language, pr, entry.head, detail.mergeable, since),
+        messages.blocked(language, this.pull(pr), entry.head, detail.mergeable, since),
       );
     }
   }
@@ -1251,8 +1261,8 @@ class Pass {
         kind: kind === "red" ? "build_red" : "build_missing",
         text:
           kind === "red"
-            ? messages.buildRed(language, pr, main)
-            : messages.buildMissing(language, pr, main, this.target.workflow ?? ""),
+            ? messages.buildRed(language, this.pull(pr), main)
+            : messages.buildMissing(language, this.pull(pr), main, this.target.workflow ?? ""),
       });
     }
     if (outbox.length === 0) incidents.push({ key: factKey(fact), kind: "build", detail: main });

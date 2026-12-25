@@ -4,6 +4,7 @@ import Database from "better-sqlite3";
 import { describe, expect, it, vi } from "vitest";
 import { MIGRATIONS } from "../schema.js";
 import type { PullRequest } from "../github/reader.js";
+import type { TaskActivity } from "../observation.js";
 import { PrStore } from "../pr-store.js";
 import { createLocalExecutor } from "../executors/local.js";
 import { createRemoteHttpExecutor } from "../executors/remote-http.js";
@@ -103,6 +104,12 @@ function fixture(mode: "live" | "shadow" = "live") {
     ),
     clean: vi.fn(async () => {}),
     resume: vi.fn(async () => {}),
+    activity: vi.fn(
+      async (_author: { server_id: string; thread_id: string }): Promise<TaskActivity | null> => ({
+        busy: false,
+        lastActiveAt: 1,
+      }),
+    ),
     send: vi.fn(async (_message: unknown, _row: unknown) => "queued" as const),
     language: async () => "en" as const,
   };
@@ -336,6 +343,75 @@ it("retries unknown delivery after a minute, then flags a silent author after an
   await f.pass();
   expect(f.rows()[0]?.owner_attention).toBe("author_silent");
   expect(f.io.send).toHaveBeenCalledTimes(2);
+});
+describe("an author who has not answered for an hour", () => {
+  const unanswered = async () => {
+    const f = fixture();
+    await f.pass();
+    await f.reviews.verdict("reviewer", result);
+    await f.pass();
+    f.advance(60);
+    return { f, attention: () => f.rows()[0]?.owner_attention };
+  };
+  const minute = 60_000;
+
+  it("is not silent while its task runs or waits, and is an hour after it stops", async () => {
+    const { f, attention } = await unanswered();
+    f.io.activity.mockResolvedValueOnce({ busy: true, lastActiveAt: 1 });
+    await f.pass();
+    expect(f.io.activity).toHaveBeenCalledWith({ server_id: "linux", thread_id: "author" });
+    expect(attention()).toBeNull();
+    f.advance(59);
+    await f.pass();
+    expect(attention()).toBeNull();
+    f.advance(1);
+    await f.pass();
+    expect(attention()).toBe("author_silent");
+    expect(f.io.activity).toHaveBeenCalledTimes(2);
+  });
+
+  it("counts the hour from what its task last did", async () => {
+    const { f, attention } = await unanswered();
+    f.io.activity.mockResolvedValue({ busy: false, lastActiveAt: 2 + 50 * minute });
+    await f.pass();
+    expect(attention()).toBeNull();
+    f.advance(49);
+    await f.pass();
+    expect(attention()).toBeNull();
+    f.advance(1);
+    await f.pass();
+    expect(attention()).toBe("author_silent");
+  });
+
+  it("is silent when its task is gone, and undecided while the task cannot be read", async () => {
+    const { f, attention } = await unanswered();
+    f.io.activity.mockRejectedValueOnce(Error("offline"));
+    await f.pass();
+    expect(attention()).toBeNull();
+    f.io.activity.mockRejectedValueOnce(Object.assign(Error("gone"), { status: 404 }));
+    await f.pass();
+    expect(attention()).toBe("author_silent");
+  });
+
+  it("is not asked about while several tasks claim the pull request", async () => {
+    const { f, attention } = await unanswered();
+    f.conflict();
+    await f.pass();
+    expect(f.io.activity).not.toHaveBeenCalled();
+    expect(attention()).toBeNull();
+  });
+
+  it("marks nothing once the pass lost its admission", async () => {
+    const { f, attention } = await unanswered();
+    let admitted = true;
+    f.io.activity.mockImplementationOnce(async () => {
+      admitted = false;
+      return null;
+    });
+    await f.reviews.pass(2, () => admitted);
+    expect(f.io.activity).toHaveBeenCalledOnce();
+    expect(attention()).toBeNull();
+  });
 });
 it("delivers a landing message that has no review row", async () => {
   const f = fixture();

@@ -32,7 +32,14 @@ it("falls back to the folder, then the repository, then the folder above", () =>
 it("tells a helper in another repository's project to work in its own clone", () => {
   const own = strings.helperPrompt("example/app", 7, "abc", "[]", false);
   const foreign = strings.helperPrompt("example/app", 7, "abc", "[]", true);
-  expect(own).not.toContain("git clone");
+  expect(own).not.toContain("holds another repository");
+  expect(foreign).toContain("holds another repository");
   expect(foreign).toContain("git clone --recurse-submodules https://github.com/example/app.git");
   expect(foreign).toContain("checkout");
+});
+
+it("sends a helper whose branch another worktree uses to its own clone", () => {
+  const own = strings.helperPrompt("example/app", 7, "abc", "[]", false);
+  expect(own).toMatch(/another worktree uses the branch.*change nothing in it.*git clone/);
+  expect(own).not.toContain("is gone");
 });
