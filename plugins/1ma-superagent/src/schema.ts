@@ -543,4 +543,13 @@ export const MIGRATIONS: string[] = [
      SELECT 1 FROM works w WHERE w.server_id = threads_seen.server_id
        AND w.thread_id = threads_seen.thread_id AND w.state = 'closed')`,
   `ALTER TABLE threads_seen ADD COLUMN parent_thread_id TEXT`,
+  // 1 from the moment a claimant is stored until its model is read or found unreadable, so an author
+  // that disappears in between is still counted. Claimants stored before get such a row here.
+  `ALTER TABLE pr_claimant_reads ADD COLUMN pending INTEGER NOT NULL DEFAULT 0
+     CHECK (pending IN (0, 1))`,
+  `INSERT OR IGNORE INTO pr_claimant_reads (repo, number, server_id, thread_id, provider_id, gap, pending)
+   SELECT c.repo, c.number, c.server_id, c.thread_id, t.provider_id, 0, 1
+   FROM pr_claimants c
+   JOIN pr_links l ON l.repo = c.repo AND l.number = c.number AND l.link_kind IS NOT 'manual'
+   LEFT JOIN threads_seen t ON t.server_id = c.server_id AND t.thread_id = c.thread_id`,
 ];

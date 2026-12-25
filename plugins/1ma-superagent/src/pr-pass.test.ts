@@ -88,7 +88,7 @@ function setup(options: {
     }
   }
   const reads: string[] = [];
-  const admission = { ok: true, onPull: (_number: number) => {} };
+  const admission = { ok: true, onPull: (_number: number) => {}, onModel: () => {} };
   const github: GitHubReader = {
     async pull(repo, number) {
       reads.push(`pull ${number}`);
@@ -127,6 +127,7 @@ function setup(options: {
         };
       },
       async threadModel(threadId) {
+        admission.onModel();
         return options.models?.[threadId] ?? null;
       },
     });
@@ -820,7 +821,17 @@ describe("claims of a task and the tasks it started", () => {
         )
         .run(state, attempts);
     };
-    return { ...t, metadata, pulls, claim, link, findings };
+    // The plugin reloads while the next pass reads the models, so the pass stores none of them.
+    const cutOffReads = () => {
+      t.admission.onModel = () => {
+        t.admission.ok = false;
+      };
+    };
+    const run = async (...args: Parameters<typeof t.run>) => {
+      await t.run(...args);
+      Object.assign(t.admission, { ok: true, onModel: () => {} });
+    };
+    return { ...t, run, metadata, pulls, claim, link, findings, cutOffReads };
   };
 
   it("all count as authors, whichever of them leads", async () => {
@@ -889,6 +900,71 @@ describe("claims of a task and the tasks it started", () => {
       const chosen = { serverId: "linux", threadId: "thr_top" };
       expect(t.prStore.choose("example/app", 7, "sha7", claimants, chosen, 25_000)).toBe(true);
       await t.run(30_000, { linux: "failed" });
+      expect(t.link()).toEqual(["thr_top", null]);
+      expect(claimantReads(t.db)).toContainEqual({
+        server_id: "linux",
+        thread_id: "thr_stranger",
+        provider_id: "codex",
+        gap: 1,
+      });
+    },
+  );
+
+  // The claim is stored before the model is read, and the task may be gone before the next pass.
+  it.each(["claude-code", "acp-opencode"])(
+    "count an author on %s whose model read was cut off and who is gone afterwards",
+    async (providerId) => {
+      const t = family({ thr_grandchild: 1, thr_top: 2 });
+      t.db
+        .prepare("UPDATE threads_seen SET provider_id = ? WHERE thread_id = 'thr_grandchild'")
+        .run(providerId);
+      t.cutOffReads();
+      await t.run(10_000);
+      expect(t.prStore.chatModels("example/app", 7)).toEqual([]);
+      expect(claimantReads(t.db)).toHaveLength(2);
+      t.db.prepare("DELETE FROM threads_seen WHERE thread_id = 'thr_grandchild'").run();
+      delete t.metadata.thr_grandchild;
+      await t.run(20_000);
+      expect(t.link()).toEqual(["thr_top", null]);
+      expect(claimantReads(t.db)).toEqual(
+        expect.arrayContaining([
+          { server_id: "linux", thread_id: "thr_grandchild", provider_id: providerId, gap: 1 },
+          { server_id: "linux", thread_id: "thr_top", provider_id: "claude-code", gap: 0 },
+        ]),
+      );
+      expect(t.db.prepare("SELECT 1 FROM pr_claimant_reads WHERE pending = 1").all()).toEqual([]);
+    },
+  );
+
+  it("read the model of an author whose earlier read was cut off, without a gap", async () => {
+    const t = family({ thr_top: 1 });
+    t.cutOffReads();
+    await t.run(10_000);
+    await t.run(20_000);
+    expect(t.prStore.chatModels("example/app", 7).map((row) => row.model)).toEqual([
+      "claude-opus-5-5",
+    ]);
+    expect(claimantReads(t.db)).toMatchObject([{ thread_id: "thr_top", gap: 0 }]);
+  });
+
+  // Before the upgrade only the linked task's model was read, so a conflict left its claimants unread.
+  it.each([true, false])(
+    "count a claimant stored before the upgrade and deleted before the first pass (GitHub answers: %s)",
+    async (answers) => {
+      const t = family({ thr_top: 1, thr_stranger: 2 });
+      await t.run(10_000);
+      expect(t.prStore.claimants("example/app", 7)).toHaveLength(2);
+      t.db.exec("DROP TABLE pr_claimant_reads; DELETE FROM pr_provenance");
+      const at = MIGRATIONS.findIndex((sql) => sql.startsWith("CREATE TABLE pr_claimant_reads"));
+      t.db.exec(MIGRATIONS[at]!);
+      for (const sql of MIGRATIONS.slice(at + 1))
+        if (sql.includes("pr_claimant_reads") && !sql.includes("pr_author_gaps")) t.db.exec(sql);
+      t.db.prepare("DELETE FROM threads_seen WHERE thread_id = 'thr_stranger'").run();
+      delete t.metadata.thr_stranger;
+      const [open] = t.pulls.splice(0, answers ? 0 : 1);
+      await t.run(20_000);
+      if (open !== undefined) t.pulls.push(open);
+      await t.run(30_000);
       expect(t.link()).toEqual(["thr_top", null]);
       expect(claimantReads(t.db)).toContainEqual({
         server_id: "linux",

@@ -80,6 +80,8 @@ function fixture(mode: "live" | "shadow" = "live") {
     links.observeChatModel("a/b", 1, { serverId: "linux", threadId, providerId }, model, 1);
   const gap = (providerId: string, threadId: string) =>
     links.markChatModelGap("a/b", 1, { serverId: "linux", threadId, providerId });
+  const unread = (providerId: string, threadId: string) =>
+    links.expectChatModel("a/b", 1, { serverId: "linux", threadId, providerId });
   const io = {
     warn: vi.fn(),
     prepare: vi.fn(async (_row: { pr: number }) => ({
@@ -151,6 +153,7 @@ function fixture(mode: "live" | "shadow" = "live") {
     record,
     observe,
     gap,
+    unread,
     io,
     reviews,
     rows,
@@ -794,6 +797,26 @@ it("waits for the model of a new task on a provider whose earlier task was read"
   expect(f.spawned()).toEqual([{ ...opus, reasoningLevel: "high" }]);
 });
 
+it("waits for the model of a second claimant, not only of the linked task", async () => {
+  const f = family([opus, astra, glm]);
+  f.observe("claude-code", "claude-opus-5-5", "author");
+  f.unread("acp-opencode", "second");
+  await f.pass();
+  expect(f.rows()[0]).toMatchObject({ state: "queued", owner_attention: null });
+  expect(f.io.prepare).not.toHaveBeenCalled();
+  f.observe("acp-opencode", "gpt-6.2-astra", "second");
+  await f.pass();
+  expect(f.spawned()).toEqual([{ ...glm, reasoningLevel: "high" }]);
+});
+
+it("counts an unread claimant of a one-family provider as an author without waiting", async () => {
+  const f = family([opus, astra, glm]);
+  f.observe("claude-code", "claude-opus-5-5", "author");
+  f.unread("codex", "second");
+  await f.pass();
+  expect(f.spawned()).toEqual([{ ...glm, reasoningLevel: "high" }]);
+});
+
 it("starts no review when a co-author trailer leaves too few families for an unknown author", async () => {
   const f = family([opus, astra]);
   f.claimant("acp-opencode");
@@ -809,7 +832,7 @@ it("starts no review for a pull with a gap stored before tasks were told apart",
   const f = family([opus, astra, glm, deepseek]);
   f.db
     .prepare(
-      "INSERT INTO pr_claimant_reads VALUES ('a/b', 1, '', 'provider:acp-opencode', 'acp-opencode', 1)",
+      "INSERT INTO pr_claimant_reads VALUES ('a/b', 1, '', 'provider:acp-opencode', 'acp-opencode', 1, 0)",
     )
     .run();
   f.claimant("codex", "second");
@@ -826,7 +849,7 @@ it("releases a pull whose gap stored before tasks were told apart names a one-fa
   const f = family([opus, astra, glm]);
   f.io.prepare.mockResolvedValue({ path: "/tree", families: [] });
   f.db
-    .prepare("INSERT INTO pr_claimant_reads VALUES ('a/b', 1, '', 'provider:codex', 'codex', 1)")
+    .prepare("INSERT INTO pr_claimant_reads VALUES ('a/b', 1, '', 'provider:codex', 'codex', 1, 0)")
     .run();
   f.claimant("claude-code", "second");
   f.record({}, "second");
@@ -1156,6 +1179,7 @@ it("keeps each gap stored before tasks were told apart as an author of its provi
       thread_id: "provider:acp-opencode",
       provider_id: "acp-opencode",
       gap: 1,
+      pending: 0,
     },
   ]);
 });

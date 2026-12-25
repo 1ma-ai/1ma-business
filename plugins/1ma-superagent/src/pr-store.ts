@@ -483,6 +483,17 @@ export class PrStore {
     return changes === 1;
   }
 
+  // Stores a claimant as an author before its model is read; a row it already has stays.
+  expectChatModel(repo: string, number: number, claimant: Claimant): void {
+    this.#db
+      .prepare(
+        `INSERT OR IGNORE INTO pr_claimant_reads
+           (repo, number, server_id, thread_id, provider_id, gap, pending)
+         VALUES (?, ?, ?, ?, ?, 0, 1)`,
+      )
+      .run(repo, number, claimant.serverId, claimant.threadId, claimant.providerId);
+  }
+
   observeChatModel(
     repo: string,
     number: number,
@@ -518,17 +529,22 @@ export class PrStore {
         `INSERT INTO pr_claimant_reads (repo, number, server_id, thread_id, provider_id, gap)
          VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT (repo, number, server_id, thread_id) DO UPDATE SET
-           provider_id = COALESCE(provider_id, excluded.provider_id), gap = MAX(gap, excluded.gap)`,
+           provider_id = COALESCE(provider_id, excluded.provider_id), gap = MAX(gap, excluded.gap),
+           pending = 0`,
       )
       .run(repo, number, claimant.serverId, claimant.threadId, claimant.providerId, gap);
   }
 
-  // The claimants whose model was read, or stored as one that could not be.
-  readClaimants(repo: string, number: number): string[] {
+  // The stored authors whose model is still to be read (`pending`), or those done with: read, or
+  // stored as ones that could not be.
+  authorChats(repo: string, number: number, pending: boolean): string[] {
     return (
       this.#db
-        .prepare(`SELECT server_id, thread_id FROM pr_claimant_reads WHERE repo = ? AND number = ?`)
-        .all(repo, number) as { server_id: string; thread_id: string }[]
+        .prepare(
+          `SELECT server_id, thread_id FROM pr_claimant_reads
+           WHERE repo = ? AND number = ? AND pending = ?`,
+        )
+        .all(repo, number, pending ? 1 : 0) as { server_id: string; thread_id: string }[]
     ).map((row) => `${row.server_id}:${row.thread_id}`);
   }
 

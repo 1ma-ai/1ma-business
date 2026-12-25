@@ -368,8 +368,9 @@ function recordLink(
 }
 
 // Reads the model of the linked chat and of every other claimant, or stores that it could not be
-// read: whichever of them gets the messages, each may have written the PR. A conflict does not put
-// this off, since a claimant may be archived or deleted before it ends.
+// read: whichever of them gets the messages, each may have written the PR. Each is stored as an
+// author together with its claim, before the read, since it may be archived or deleted meanwhile;
+// one whose read was cut off is read again here, also when its claim is gone.
 function modelReadsOf(
   deps: PrPassDeps,
   pull: PullRequest,
@@ -379,14 +380,14 @@ function modelReadsOf(
 ): (() => Promise<void>)[] {
   const link = deps.prStore.get(pull.repo, pull.number);
   if (link === null || link.linkKind === "manual") return [];
-  const chats = new Set(claimants);
+  const chats = new Set([...claimants, ...deps.prStore.authorChats(pull.repo, pull.number, true)]);
   if (pull.state === "open" && link.linkKind === "claim" && link.deliveryServerId !== null) {
     if (link.deliveryThreadId === null) deps.prStore.markChatModelGap(pull.repo, pull.number, null);
     else chats.add(`${link.deliveryServerId}:${link.deliveryThreadId}`);
   }
   // A closed PR may be opened again, so each of its claimants is read once.
   if (pull.state !== "open")
-    for (const chat of deps.prStore.readClaimants(pull.repo, pull.number)) chats.delete(chat);
+    for (const chat of deps.prStore.authorChats(pull.repo, pull.number, false)) chats.delete(chat);
   return [...chats].flatMap(
     (chat) => modelReadOf(deps, pull, chatOf(chat), threads, problems) ?? [],
   );
@@ -412,6 +413,7 @@ function modelReadOf(
     return null;
   }
   const read = { serverId, threadId, providerId: thread.providerId };
+  deps.prStore.expectChatModel(pull.repo, pull.number, read);
   return () =>
     executor.threadModel(threadId, deps.signal).then(
       (model) => {
