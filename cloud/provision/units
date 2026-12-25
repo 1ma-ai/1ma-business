@@ -40,7 +40,8 @@ link)
     # A pattern means what is loaded: every instance too, and nothing is no error.
     pattern=${unit/@/@*}
     systemctl stop "${pattern/./[.]}"
-    systemctl disable --quiet "$unit"
+    # Its file is gone already, which some versions of `systemctl disable` answer with an error.
+    find "$system" -name "$unit" -lname '/opt/company/*' -delete
     echo "$unit"
   done
   # Each time, because systemd's own link names the folder of one release. It reloads too.

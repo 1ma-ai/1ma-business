@@ -20,7 +20,7 @@ set -euo pipefail
 shopt -s nullglob
 verb=$1; shift
 case $verb in
-enable | disable) exec /usr/bin/systemctl --root=/ "$verb" "$@" ;;
+enable) exec /usr/bin/systemctl --root=/ enable "$@" ;;
 is-active) test -e "/run/active/$2" ;;
 start) status=0; for unit; do if test -e "/run/broken/$unit"; then status=1; else touch "/run/active/$unit"; fi; done; exit $status ;;
 stop) cd /run/active; for unit in $1; do rm "$unit"; done ;;
