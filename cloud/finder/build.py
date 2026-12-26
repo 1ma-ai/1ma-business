@@ -16,7 +16,7 @@ import onnx
 import torch
 from onnx import TensorProto, helper, numpy_helper
 from onnxruntime.quantization.matmul_nbits_quantizer import MatMulNBitsQuantizer
-from transformers import BertForTokenClassification
+from transformers import AutoModelForTokenClassification
 
 MODELS = json.loads((Path(__file__).parent / "models.json").read_text("utf-8"))
 
@@ -38,7 +38,7 @@ def fetch(model, to):
 
 def export(directory):
     """The PyTorch weights as an ONNX graph."""
-    net = BertForTokenClassification.from_pretrained(
+    net = AutoModelForTokenClassification.from_pretrained(
         directory, use_safetensors=True, attn_implementation="eager", dtype=torch.float32
     )
 
@@ -47,18 +47,22 @@ def export(directory):
             super().__init__()
             self.net = net
 
-        def forward(self, input_ids, attention_mask, token_type_ids):
+        def forward(self, input_ids, attention_mask, token_type_ids=None):
             return self.net(
-                input_ids=input_ids, attention_mask=attention_mask, token_type_ids=token_type_ids
+                input_ids=input_ids, attention_mask=attention_mask,
+                **({"token_type_ids": token_type_ids} if token_type_ids is not None else {}),
             ).logits
 
     whole = Logits().eval()  # the whole, or the export would leave dropout on
     ids = torch.randint(5, 1000, (2, 37))
-    names = ["input_ids", "attention_mask", "token_type_ids"]
+    inputs = {"input_ids": ids, "attention_mask": torch.ones_like(ids)}
+    if net.config.model_type == "bert":
+        inputs["token_type_ids"] = torch.zeros_like(ids)
+    names = list(inputs)
     with torch.no_grad():
         torch.onnx.export(
             whole,
-            (ids, torch.ones_like(ids), torch.zeros_like(ids)),
+            tuple(inputs.values()),
             directory / "model.onnx",
             input_names=names,
             output_names=["logits"],

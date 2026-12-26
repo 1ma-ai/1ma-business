@@ -40,8 +40,9 @@ class StandIn:
         names = "|".join(map(re.escape, self.names))
         found = [(*m.span(), "PERSON") for m in re.finditer(rf"(?<!\S)(?:{names})(?!\S)", window)]
         for words, kind in zip(self.joins, ("PERSON", "ADDRESS")):
-            found += join(window, [(*m.span(), kind) for m in words.finditer(window)])
-        return found + [(*m.span(), "ADDRESS") for piece in self.streets for m in re.finditer(re.escape(piece), window)]
+            found += join(window, [(*m.span(), "I-" + kind) for m in words.finditer(window)])
+        tokens = [(*m.span(), "I-ADDRESS") for piece in self.streets for m in re.finditer(re.escape(piece), window)]
+        return found + join(window, sorted(tokens))
 
 
 def fail_at_planted(where):

@@ -68,7 +68,7 @@ class Names(unittest.TestCase):
             ):
                 text = sign.join(rows)
                 view = View(text)
-                tokens = join(view.rows, [(*m.span(), kind) for m in re.finditer(words, view.rows)])
+                tokens = join(view.rows, [(*m.span(), "I-" + kind) for m in re.finditer(words, view.rows)])
                 self.assertEqual([text[a:b] for a, b, *_ in (view.place(*p) for p in final(view, tokens, []))], rows, ascii(sign))
             for text, street in [
                 ("ул. Лесная, д. 5{}150000 руб. оплачено", "ул. Лесная, д. 5"),
@@ -83,52 +83,18 @@ class Names(unittest.TestCase):
 
 
 class Addresses(unittest.TestCase):
-    def test_completion_at_the_edges_of_model_pieces(self):
-        for text, pieces in [
-            ("Flat 4/6, 42 Flint Rd", ["42 Flint Rd"]),
-            ("Unit 9A, 81 Ash Walk", ["81 Ash Walk"]),
-            ("Studio 8, 24 Pine Mews", ["24 Pine Mews"]),
-            ("Room 21, 61 Cotton Lane", ["61 Cotton Lane"]),
-            ("Suite #7, 14B Cliff St", ["14B Cliff St"]),
-            ("Apt. 5C, 41 Clay St", ["41 Clay St"]),
-            ("Apartment 7C, 43 Mint Ave", ["7C, 43 Mint Ave"]),
-            ("42 Flint Rd, Salem, OR 97301-2004", ["42 Flint Rd, Salem, OR"]),
-            ("82 Ash Way, Buffalo, New York 14202", ["82 Ash Way, Buffalo"]),
-            ("12 Holly Ln, Reno, NV 89501-3028", ["12 Holly Ln, Reno, NV 89501"]),
-            ("45 Cotton Rd, York YO1 8AB", ["45 Cotton Rd, York YO1"]),
-            ("15 Fern Walk, Bath ba1 6rg", ["15 Fern Walk"]),
-            ("12 Stone St, Exeter eX48Hu", ["12 Stone St, Exeter"]),
-            ("Orlov Ave 51, bldg. 7, apt. 43", ["Orlov Ave 51", "7, apt. 43"]),
-            ("Ozernaya St 12, kv. 33", ["Ozernaya St 12", "33"]),
-            ("ул. Еловая, д. 4, каб. 23Б", ["ул. Еловая, д. 4"]),
-            ("ул. Заречная, д. 8, комн. №12", ["ул. Заречная, д. 8"]),
-            ("ул. Летняя, д. 7, кабинет 18", ["ул. Летняя, д. 7, кабинет"]),
-            ("Липовый б-р, 4", ["б-р, 4"]),
-            ("2-й Верхне-Лесной пер., д. 27", ["д. 27"]),
-        ]:
-            with self.subTest(text=text):
-                self.assertEqual(hidden(text, *pieces, kind="ADDRESS"), [text])
-        for sign in BREAKS:
-            self.assertEqual(hidden(f"Room 8,{sign}42 Flint Rd{sign}OR 97301", "42 Flint Rd", kind="ADDRESS"), ["42 Flint Rd"])
-        for end in ("York 12500", "York 12500 items", "New York 12500", "fee 12000", "York, in 12500 units"):
-            self.assertEqual(hidden(f"Order 6, 42 Flint Rd, {end}", "42 Flint Rd", kind="ADDRESS"), ["42 Flint Rd"])
-        self.assertEqual(hidden("ул. Еловая, д. 4, каб. 7, 150000 руб.", "ул. Еловая, д. 4", kind="ADDRESS"), ["ул. Еловая, д. 4, каб. 7"])
+    def test_bio_preserves_number_kinds_and_mixed_destinations(self):
+        text = "Склон House five 10101 1234 6789"
+        labels = ["B-ADDRESS", "I-ADDRESS", "I-ADDRESS", "I-ADDRESS", "B-DOC", "B-DOC"]
+        tokens = [(*m.span(), label) for m, label in zip(re.finditer(r"\S+", text), labels)]
+        self.assertEqual(final(View(text), join(text, tokens), []), [(0, 22, "ADDRESS"), (23, 27, "DOC"), (28, 32, "DOC")])
+        self.assertEqual(hidden("Sedge Hall", "Sedge Hall", kind="ADDRESS"), ["Sedge Hall"])
+        self.assertEqual(hidden("10101", "10101", kind="ADDRESS"), ["10101"])
 
-    def test_pieces_become_the_whole_address(self):
-        for text, pieces, whole in [
-            ("Живёт: ул. Лесная, д. 5, кв. 12.", ["Лесная", "5"], "Лесная, д. 5, кв. 12"),
-            ("ул. Лесная, 5/2, корп. 3", ["ул. Лесная", "5/2"], "ул. Лесная, 5/2, корп. 3"),
-            ("220030, г. Минск, ул. Лесная, 5", ["ул. Лесная, 5"], "220030, г. Минск, ул. Лесная, 5"),
-            ("ул. Лесная, 5, Минск, 220030", ["ул. Лесная, 5"], "ул. Лесная, 5, Минск, 220030"),
-            ("at 14 Mill Lane, Leeds LS1 4AP, UK", ["14 Mill Lane"], "14 Mill Lane, Leeds LS1 4AP"),
-            ("at 14 Mill Lane, Dover, DE 19901.", ["14 Mill Lane"], "14 Mill Lane, Dover, DE 19901"),
-        ]:
-            self.assertEqual(hidden(text, *pieces, kind="ADDRESS"), [whole])
-        self.assertEqual(hidden("220030, Минск\nул. Лесная, 5", "ул. Лесная, 5", kind="ADDRESS"), ["ул. Лесная, 5"])
-
-    def test_a_city_or_a_number_alone_stays(self):
-        for text in ("Минск", "Leeds", "220030", "Заказ 220030 на 15 000"):
-            self.assertEqual(hidden(text, text.split()[-1], kind="ADDRESS"), [])
+    def test_outside_tokens_and_breaks_end_the_previous_value(self):
+        tokens = [(0, 3, "I-PHONE"), (4, 7, "O"), (8, 11, "I-PHONE")]
+        self.assertEqual(join("111 and 222", tokens), [(0, 3, "PHONE"), (8, 11, "PHONE")])
+        self.assertEqual(join("one\ttwo", [(0, 7, "B-ADDRESS")]), [(0, 3, "ADDRESS"), (4, 7, "ADDRESS")])
 
     def test_a_number_of_six_digits_far_from_an_address_stays(self):
         self.assertEqual(hidden("ул. Лесная, 5; заказ 220030", "ул. Лесная, 5", kind="ADDRESS"), ["ул. Лесная, 5"])

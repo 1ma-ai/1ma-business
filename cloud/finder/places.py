@@ -16,46 +16,6 @@ BREAK = r"\n\r\f\v\x85\u2028\u2029"  # between two rows
 BLANKS = re.compile(rf"[{BREAK}][ {BREAK}]*| (?=[ {BREAK}])[ {BREAK}]+")  # more than one space
 LONG = 100  # characters; a longer value is looked for by its beginning, not at each place of its first word
 LINE = re.compile(rf"\S(?:[^{ROW}]*\S)?")  # what stands in a row, without the blanks of any kind around it
-# The models give a value in pieces; they may stand this far apart.
-PIECES = {"PERSON": re.compile(r"[ .\-–'’]{0,2}"), "ADDRESS": re.compile(r"[ ,.\-–/№#]{0,3}")}
-
-# --- addresses: the models give pieces (street, house, flat), the value is the whole
-
-STREET = r"""ул|улиц\w{0,2}|пр|пр-т|пр-кт|просп|проспект\w{0,2}|пер|переул\w{0,4}|бульвар\w{0,2}|б-р|наб|набережн\w{0,3}
-  |ш|шоссе|пл|площад\w{0,2}|проезд\w{0,2}|тупик\w{0,2}|мкр|микрорайон\w{0,2}|алле[яи]
-  |street|st|avenue|ave|boulevard|blvd|road|rd|lane|ln|drive|dr|court|ct|square|sq"""
-UNIT = r"""д|дом\w{0,2}|к|корп|корпус\w{0,2}|стр|строен\w{0,6}|кв|квартир\w{0,4}|оф|офис\w{0,4}|пом|помещен\w{0,4}|подъезд\w{0,3}|под
-  |эт|этаж\w{0,3}|лит|литер\w{0,3}|flat|apt|apartment|unit|suite|floor|room"""
-BETWEEN = re.compile(rf"(?:[ ,.\-–/№#()]|\b(?:{STREET}|{UNIT}|г|город)\b){{0,20}}", re.I | re.X)
-IS_STREET = re.compile(rf"\b(?:{STREET})\b", re.I | re.X)
-IS_UNIT = re.compile(rf"\b(?:{UNIT})\b", re.I | re.X)
-TAIL = re.compile(
-    rf"[ \u00a0,;]{{0,4}}\b(?:{UNIT})\b\.?[ \u00a0№#]{{0,3}}(?:\d{{1,4}}(?:{S}?[^\W\d_])?|[^\W\d_]\d?)(?![^\W_])", re.I | re.X
-)
-# A postcode counts only beside a found address; what stands between them (city, region) goes with it.
-BEFORE = re.compile(rf"(?<![^\W_])\d{{6}}(?:,{S}{{0,2}}|{S}{{1,2}}(?=[А-ЯЁA-Zг]))[^\d{ROW};:!?|\"]{{0,80}}\Z")
-CITY = r"[ ]?(?:г\.?[ ]?|город[ ])?[А-ЯЁA-Z][^\W\d_]*(?:[ \-][^\W\d_]+){0,3}"
-AFTER = re.compile(
-    rf"""(?:[^\d{ROW};:!?|"]{{0,60}}?\b(?:[A-Z]{{1,2}}\d[A-Z\d]?[ ]?\d[A-Z]{{2}} | [A-Z]{{2}}[ ,]{{1,2}}\d{{5}}(?:-\d{{4}})?)
-      | (?:,{CITY}){{0,4}},?[ ]?(?<=[ ,])\d{{6}})(?![^\W_])""",
-    re.X,
-)
-FRONT = re.compile(
-    r"""\b(?:(?i:flat|apt|apartment|unit|suite|ste|room|studio)\.?[ #]{1,3}
-    (?:\d{1,4}(?:/\d{1,3})?[a-zA-Z]?|[A-Z]),?[ ]{1,3}\d{1,5}[a-zA-Z]?(?=[ ][a-zA-Z])
-    |(?:\d{1,2}-[йя][ ])?(?:[А-ЯЁ][а-яё-]+[ ])?[А-ЯЁ][А-Яа-яЁё-]+[ ]
-    (?:б-р|бульвар|пер|переулок|пр-т|пр-кт|проспект)\.?,?[ ]{1,3}(?:д\.?[ ]?)?\d{1,4})""", re.X
-)
-ROOM = re.compile(r"\b(?:комн(?:ата)?|каб(?:инет)?|bldg|korp|kv)\.?[ №#]{0,3}\d{1,4}[^\W\d_]?\b", re.I)
-STATE = r"""AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY
-    |Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|District[ ]of[ ]Columbia|Florida|Georgia|Hawaii
-    |Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri
-    |Montana|Nebraska|Nevada|New[ ](?:Hampshire|Jersey|Mexico|York)|(?:North|South)[ ](?:Carolina|Dakota)|Ohio|Oklahoma|Oregon
-    |Pennsylvania|Rhode[ ]Island|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West[ ]Virginia|Wisconsin|Wyoming"""
-POST = re.compile(
-    rf"""\b(?:(?P<state>{STATE})[ ,]{{1,3}}\d{{5}}(?:-\d{{4}})?|(?i:[A-Z]{{1,2}}\d[A-Z\d]?[ ]?\d[A-Z]{{2}}))\b""", re.X
-)
-LOCALITY = re.compile(rf"[ ,]{{0,3}}(?:{CITY})?[ ,]{{0,3}}")
 
 INITIALS = rf"(?P<i>[А-ЯЁІЎA-Z]\.(?:{S}{{0,2}}[А-ЯЁІЎA-Z]\.)?)"
 BEFORE_NAME = re.compile(rf"(?<![^\W_]){INITIALS}{S}{{0,3}}\Z")
@@ -78,14 +38,21 @@ def widen(rows, a, b):
 
 
 def join(rows, tokens):
-    """The tokens in which a model saw people and addresses, as whole values. Tokens of other kinds only stand between."""
-    out = []
-    for a, b, kind in tokens:
-        if out and out[-1][2] == kind and PIECES.get(kind, PIECES["PERSON"]).fullmatch(rows, out[-1][1], a):
-            out[-1][1] = max(b, out[-1][1])
-        else:
-            out.append([a, b, kind])
-    return [(*widen(rows, a, b), kind) for a, b, kind in out if kind in PIECES]
+    """Follow BIO predictions, keeping line and cell boundaries even inside one token."""
+    out, previous = [], None
+    for a, b, label in tokens:
+        if label == "O":
+            previous = None
+            continue
+        bio, kind = label.split("-", 1)
+        for part in LINE.finditer(rows, a, b):
+            start, end = part.span()
+            if bio == "I" and previous == kind and not re.search(f"[{ROW}]", rows[out[-1][1]:start]):
+                out[-1][1] = max(end, out[-1][1])
+            else:
+                out.append([start, end, kind])
+            previous = kind
+    return [(*widen(rows, a, b), kind) for a, b, kind in out if WORD.search(rows, a, b)]
 
 
 def _initials(rows, a, b):
@@ -98,53 +65,6 @@ def _initials(rows, a, b):
     if after and rows[a + 1] != "." and bool(CYRILLIC.search(after["i"])) == same:
         b = after.end()
     return a, b
-
-
-def _complete(rows, a, b, address):
-    """A unit, street or postcode may straddle the edge of a model hit."""
-    for front in FRONT.finditer(rows, max(0, a - 70), min(len(rows), a + 70)):
-        if front.start() < a < front.end():
-            a, address = front.start(), True
-            break
-    if not address:
-        return
-    for room in ROOM.finditer(rows, max(a, b - 14), min(len(rows), b + 40)):
-        if room.end() > b and not rows[b : room.start()].strip(" ,"):
-            b = room.end()
-    for post in POST.finditer(rows, max(a, b - 30), min(len(rows), b + 80)):
-        if post["state"] and len(post["state"]) > 2 and "," not in rows[a : post.start()].rstrip(" ,"):
-            continue  # “New York” alone may be the city
-        if post.end() > b and LOCALITY.fullmatch(rows[b : post.start()]):
-            b = post.end()
-            break
-    return a, b, "ADDRESS"
-
-
-def _addresses(rows, pieces, extra):
-    whole = []
-    for a, b in sorted(pieces):
-        if whole and (a <= whole[-1][1] or (a - whole[-1][1] < 40 and BETWEEN.fullmatch(rows, whole[-1][1], a))):
-            whole[-1][1] = max(b, whole[-1][1])
-        else:
-            whole.append([a, b])
-    for a, b in whole:
-        value = rows[a:b]
-        words = [w for w in re.findall(r"[^\W\d_]+", value) if len(w) > 2 or w.isupper()]
-        # A city alone stays; a bare number is no address.
-        if not (re.search(r"\d", value) or IS_STREET.search(value)) or not (words or IS_UNIT.search(value)):
-            if more := _complete(rows, a, b, False):
-                extra.append(more)
-            continue
-        while tail := TAIL.match(rows, b):
-            b = tail.end()
-        if before := BEFORE.search(rows[max(0, a - 90) : a]):
-            a -= len(before.group())
-        if after := AFTER.match(rows, b):
-            b = after.end()
-        yield a, b, "ADDRESS"
-        more = _complete(rows, a, b, True)
-        if more[:2] != (a, b):
-            extra.append(more)
 
 
 def merge(places):
@@ -160,12 +80,10 @@ def merge(places):
     return [(a, b, kind) for a, b, kind, _ in out]
 
 
-def final(view, names, numbers, repeats=None):
+def final(view, names, numbers):
     """What the models found (names) and what the rules found (numbers), as it will be hidden."""
     rows = view.rows
     out = [(*widen(rows, a, b), kind) for a, b, kind in numbers]
-    extra = []
-    out += _addresses(rows, [(a, b) for a, b, kind in names if kind == "ADDRESS"], extra)
     for a, b, kind in names:
         if kind == "PERSON":
             while a < b and not _alnum(rows[a]):
@@ -174,9 +92,8 @@ def final(view, names, numbers, repeats=None):
                 b -= 1
             if a < b:
                 out.append((*_initials(rows, *widen(rows, a, b)), kind))
-    if extra and repeats is not None:
-        repeats.learn(view, merge((*widen(rows, a, b), kind) for a, b, kind in out))
-    out += extra
+        else:
+            out.append((a, b, kind))
     return merge((*widen(rows, a, b), kind) for a, b, kind in out)
 
 

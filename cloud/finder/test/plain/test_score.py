@@ -104,7 +104,7 @@ class Set:
             row = {"postcode": code if coded else None}
             if coded:
                 row["may_stay"] = [(value.index(city), value.index(city) + len(city))]
-            self.streets.append(re.search(r"ул.*\d, |\d+ Mill Lane", value).group().rstrip(", "))
+            self.streets.append(value)
             yield [("addresses", "ADDRESS", value, row)]
         for i, (kind, number, words) in enumerate(getattr(formats, lang.upper())[: agreed["formats"]]):
             for place, body in zip(("sentence", "chat", "table", "json", "log"), formats.places(lang, number, words, 2)):
@@ -122,7 +122,7 @@ class Set:
 
 
 class Model(StandIn):
-    """Finds each name without its first and last letter, never in a file name, and the street of an address."""
+    """Finds each name without its first and last letter, never in a file name, and each whole address."""
 
     def __init__(self, whole):
         super().__init__()

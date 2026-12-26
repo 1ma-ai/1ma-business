@@ -244,10 +244,10 @@ class Finder:
         for item in plain:
             with reading():
                 rows = sorted(n for n in item.numbers if isinstance(n, Row))
-                learned = item.places = final(item.view, item.names, item.numbers, None if rows else repeats)
+                learned = item.places = final(item.view, item.names, item.numbers)
                 numbers = [n for n in item.numbers if not isinstance(n, Row)]
                 if rows:  # hidden here; elsewhere they count together, or by what else was found in them
-                    learned = final(item.view, item.names, numbers, repeats)
+                    learned = final(item.view, item.names, numbers)
                     repeats.learn(item.view, sorted({(*n.whole, n[2]) for n in rows}))
                     several.append((item.view, rows))
                 people = [(a, b) for a, b, kind in (*learned, *item.names, *numbers) if kind == "PERSON"]  # also inside a longer address

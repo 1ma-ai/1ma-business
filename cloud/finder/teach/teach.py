@@ -1,0 +1,208 @@
+"""One pilot language per training job. The comparison uses the unmodified scorer on our own sample."""
+
+import random
+import sys
+import time
+from collections import defaultdict
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+import finder
+import score
+from places import final, join
+from view import View
+
+SEED = 271
+KINDS = ("PERSON", "ADDRESS", "BIRTH_DATE", "DOC", "BANK", "PHONE", "EMAIL")
+LABELS = ["O", *(prefix + k for k in KINDS for prefix in ("B-", "I-"))]
+
+
+def fill(body, changes):
+    text, pos, marks = "", 0, {}
+    rows = {name: [] for name in score.LISTS}
+    for m in score.MARK.finditer(body):
+        name, optional, old = m.groups()
+        kind, _, group = name.partition("_")
+        value = changes.get((name, old), old)
+        if optional or not value.strip() or kind not in {"STAY", "DOB", *KINDS}:
+            raise ValueError(name)
+        text += body[pos:m.start()]
+        at = len(text), len(text) + len(value)
+        text, pos = text + value, m.end()
+        if kind != "STAY":
+            marks[at] = kind, False
+        key = next((n for n, types in score.LISTS.items() if kind in types), "stay")
+        rows[key].append(dict(at=at, value=value, kind=group, counts="O" if group == "ORD" else "N", format=group or kind))
+    text += body[pos:]
+    if "{{" in text or "}}" in text or (not changes and score.MARK.sub(r"\3", body) != text):
+        raise ValueError("unbalanced marks")
+    return dict(text=text, marks=marks, **rows)
+
+
+def samples(bodies, check):
+    groups = defaultdict(dict)
+    reserved = {r["value"] for item in check for key in score.LISTS for r in item[key]}
+    for body in bodies:
+        for m in score.MARK.finditer(body):
+            if m[3] in reserved:
+                raise ValueError("check value in training")
+            groups[m[1]][m[3]] = None
+    rng, changes = random.Random(SEED), [{} for _ in range(5)]
+    for name, group in groups.items():
+        values = list(group)
+        rng.shuffle(values)
+        if len(values) < 5:
+            raise ValueError(name)
+        for shift, mapping in enumerate(changes):
+            mapping.update({(name, x): values[(i + shift) % len(values)] for i, x in enumerate(values)})
+    return [fill(body, change) for body in bodies for change in changes]
+
+
+def read(lang):
+    path = HERE / lang
+    def records(pattern):
+        return [s for f in sorted(path.glob(pattern)) for s in f.read_text().strip().split("\n\n")]
+    check = [fill(s, {}) for s in records("check*")]
+    data = samples(records("[0-9]*"), check) + [fill(s, {}) for s in records("clean*")]
+    if len(set(x["text"] for x in data + check)) != len(data + check):
+        raise ValueError("duplicate")
+    return data, [dict(item, lang=lang, id=i) for i, item in enumerate(check)]
+
+
+def aligned(item, tokenizer, spec):
+    view = View(item["text"])
+    start = view.start or range(len(view.rows) + 1)
+    first, last = tokenizer.encode("").ids
+    room, shared = spec["tokens"] - 2, spec["shared_tokens"]
+    spans = []
+    for left, right in finder.windows(view.rows):
+        text = view.rows[left:right]
+        encoded = tokenizer.encode(text, add_special_tokens=False)
+        previous, tags, tokens = None, [], []
+        for a, b in encoded.offsets:
+            while a < b and text[a].isspace():
+                a += 1
+            if a == b:
+                tags.append(-100)
+                continue
+            hits = [at for at in item["marks"] if start[left+a] < at[1] and start[left+b] > at[0]]
+            tag = "O"
+            if hits:
+                at, = hits
+                kind = item["marks"][at][0]
+                tag = ("I-" if previous == at else "B-") + ("BIRTH_DATE" if kind == "DOB" else kind)
+                previous = at
+            tags.append(LABELS.index(tag))
+            tokens.append((a, b, tag))
+        spans.extend((left+a, left+b, k) for a, b, k in join(text, tokens))
+        for i in range(0, max(len(tags) - shared, 1), room - shared):
+            ids = [first, *encoded.ids[i:i+room], last]
+            yield dict(input_ids=ids, attention_mask=[1]*len(ids), labels=[-100, *tags[i:i+room], -100])
+    covered = {p for a, b, _ in final(view, spans, []) for p in range(start[a], start[b])}
+    letters = {start[i] for i, c in enumerate(view.rows) if c.isalnum()}
+    for a, b in item["marks"]:
+        assert letters.intersection(range(a, b)) <= covered
+    assert all(covered.isdisjoint(range(*r["at"])) for r in item["stay"])
+
+
+def train(lang, smoke, output, state, deadline):
+    import numpy as np
+    import torch
+    from tokenizers import Tokenizer
+    from transformers import (AutoModelForTokenClassification, DataCollatorForTokenClassification,
+                              PreTrainedTokenizerFast, Trainer, TrainerCallback, TrainingArguments, set_seed)
+    from transformers.trainer_utils import get_last_checkpoint
+    import build
+    from models import Model
+
+    spec = build.MODELS[lang]
+    if lang == "en":
+        spec["source"].pop("onnx/model.onnx")
+        spec["source"]["model.safetensors"] = "026ba83dfd0a7f656d92451fd19d3ce5dcc2c0b27f21fb72c23e4c3f6b37766e"
+    source = Path("source")
+    source.mkdir(exist_ok=True)
+    build.fetch(spec, source)
+    tokenizer = Tokenizer.from_file(str(source / "tokenizer.json"))
+    tokenizer.no_padding()
+    tokenizer.no_truncation()
+    data, check = read(lang)
+    if smoke:
+        for language in ("ru", "en"):
+            for item in read(language)[0]:
+                list(aligned(item, tokenizer, spec))
+    rows = [row for item in data for row in aligned(item, tokenizer, spec)]
+    print(lang, len(data), "texts", len(rows), "sequences", flush=True)
+    set_seed(SEED)
+    net, info = AutoModelForTokenClassification.from_pretrained(
+        source, use_safetensors=True, attn_implementation="eager", ignore_mismatched_sizes=True, output_loading_info=True,
+        id2label=dict(enumerate(LABELS)), label2id={name: i for i, name in enumerate(LABELS)})
+    assert not info["unexpected_keys"] and all("classifier" in str(k) for k in (*info["missing_keys"], *info["mismatched_keys"]))
+    fast = PreTrainedTokenizerFast(tokenizer_object=tokenizer, pad_token=tokenizer.id_to_token(net.config.pad_token_id))
+    args = TrainingArguments(output_dir=state, use_cpu=True, per_device_train_batch_size=4, num_train_epochs=3,
+                             max_steps=3 if smoke else -1, seed=SEED, learning_rate=2e-5, report_to="none",
+                             save_strategy="no", disable_tqdm=True, logging_strategy="no")
+
+    class Stop(TrainerCallback):
+        def on_step_begin(self, args, state, control, **kwargs):
+            self.start = time.monotonic()
+
+        def on_step_end(self, args, state, control, **kwargs):
+            if state.global_step == 2:
+                print("step seconds", time.monotonic() - self.start, flush=True)
+            if (smoke and state.global_step == 2) or time.time() >= deadline:
+                control.should_save = control.should_training_stop = True
+
+    for part in range(2 if smoke else 1):
+        previous = get_last_checkpoint(state) if Path(state).exists() else None
+        if smoke:
+            assert bool(previous) == bool(part)
+        trainer = Trainer(model=net, args=args, train_dataset=rows, callbacks=[Stop],
+                          data_collator=DataCollatorForTokenClassification(fast))
+        trainer.train(resume_from_checkpoint=previous)
+        print("steps", trainer.state.global_step, trainer.state.max_steps, flush=True)
+        if smoke:
+            assert trainer.state.global_step == (3 if previous else 2)
+    if trainer.state.global_step < trainer.state.max_steps:
+        return
+    net.eval().save_pretrained(source)
+    build.export(source)
+    target = Path(output) / lang
+    target.mkdir(parents=True)
+    build.quantize(source / "model.onnx", target)
+    for name in ("config.json", "tokenizer.json", "LICENSE", *(["NOTICE"] if lang == "en" else [])):
+        (target / name).write_bytes((source / name).read_bytes())
+    for file in sorted(target.iterdir()):
+        print(lang, file.name, build.digest(file))
+    small = Model(target, spec)
+    if smoke:
+        import onnxruntime as ort
+        session = ort.InferenceSession(str(source / "model.onnx"), providers=["CPUExecutionProvider"])
+        for n in (17, 512):
+            ids = torch.arange(n)[None]
+            feed = {"input_ids": ids, "attention_mask": torch.ones_like(ids), "token_type_ids": torch.zeros_like(ids)}
+            values = {i.name: feed[i.name] for i in session.get_inputs()}
+            with torch.no_grad():
+                logits = net(**values).logits.numpy()
+            actual = session.run(None, {k: v.numpy() for k, v in values.items()})[0]
+            np.testing.assert_allclose(actual, logits, atol=1e-4, rtol=1e-4)
+            assert np.isfinite(small._read(ids[0, 1:-1].tolist())).all()
+
+
+def count(directory):
+    with score.Finder(directory) as service:
+        for lang in ("ru", "en"):
+            _, check = read(lang)
+            places = [service.find(x["text"]) for x in check]
+            result, _ = score.count(check, places)
+            size = sum(len(x["text"]) for x in check)
+            print(lang, "characters", size, "wrong/70k", result.get("wrong", 0)*70000/size, result)
+            for key in score.LISTS:
+                print(key, sum(len(x[key]) for x in check))
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "count":
+        count(sys.argv[2])
+    else:
+        train(sys.argv[1], sys.argv[2] == "smoke", sys.argv[3], sys.argv[4], int(sys.argv[5]))
