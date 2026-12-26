@@ -173,8 +173,7 @@ with patch("os.sync"), patch.dict(transaction.__globals__, BASE=base, CURRENT=cu
             del saved["held"]
             path.write_text(json.dumps(saved))
             before = len(units), len(checks)
-            with TestCase().assertRaises(KeyError):
-                release["change"]("rollback", new, old)
+            assert release["change"]("rollback", new, old) == "release_invalid"
             assert (len(units), len(checks)) == before and current.resolve() == location(new)
             path.write_bytes(original)
         if scenario == "failed-rollback":

@@ -123,30 +123,36 @@ def choose(path):
 
 def change(op, source, target):
     pending = UPDATE.exists()
-    old = verify(source)
-    previous = STATE / "previous"
-    manual = op == "rollback"
-    if not pending and (CURRENT.resolve(strict=True) != old or BLOCKED.exists() or previous.exists()):
+    try:
+        old = verify(source)
+        previous = STATE / "previous"
+        manual = op == "rollback"
+        if not pending and (CURRENT.resolve(strict=True) != old or BLOCKED.exists() or previous.exists()):
+            return "release_invalid"
+        if manual:
+            if json.loads(REGISTRY.read_text())["people"]:
+                return "no_previous"
+            saved = json.loads(PREVIOUS.read_text())
+            if saved["source"] != target or saved["target"] != source:
+                return "release_invalid"
+            held = saved["held"]
+        backup = runpy.run_path(str(old / "service/cloud/backup/backup"))
+        env = backup["credentials"](Path("/etc/1ma-backup.env"))
+        paths = json.loads((old / "service/cloud/backup/paths.json").read_text())
+        roots = {k: Path(v) for k, v in paths.items()}
+        if not pending:
+            shutil.rmtree(STATE / "restoring", ignore_errors=True)
+            new = verify(target)
+            if old == new:
+                return "release_invalid"
+            mode = check("state")
+            if not manual and mode not in (b"paused", b"polling"):
+                return "telegram_unavailable"
+    except (Exception, SystemExit):
+        if pending:
+            raise
         return "release_invalid"
-    if manual:
-        if json.loads(REGISTRY.read_text())["people"]:
-            return "no_previous"
-        saved = json.loads(PREVIOUS.read_text())
-        if saved["source"] != target or saved["target"] != source:
-            return "release_invalid"
-        held = saved["held"]
-    backup = runpy.run_path(str(old / "service/cloud/backup/backup"))
-    env = backup["credentials"](Path("/etc/1ma-backup.env"))
-    paths = json.loads((old / "service/cloud/backup/paths.json").read_text())
-    roots = {k: Path(v) for k, v in paths.items()}
     if not pending:
-        shutil.rmtree(STATE / "restoring", ignore_errors=True)
-        new = verify(target)
-        if old == new:
-            return "release_invalid"
-        mode = check("state")
-        if not manual and mode not in (b"paused", b"polling"):
-            return "telegram_unavailable"
         try:
             if manual:
                 check("pause")
