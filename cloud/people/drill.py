@@ -558,7 +558,7 @@ else: raise AssertionError()
 def restore(entry):
     user("drill", "chmod", "-R", "u+rwX", target)
     user("drill", "find", target, "-mindepth", "1", "-delete")
-    backup["unpack"](env, entry, copy_unit("drill", "restore"))
+    backup["unpack"](env, entry, "drill")
 
 
 def night():
@@ -758,6 +758,13 @@ db.close()
             key = backup["save"](env, "1ma-person-"+a, copy_unit(a, "save", *flags), bound)
             print("full home saved", flags, time.monotonic()-started, flush=True)
             restore(dict(id=key))
+            usage = run("quota", "-u", "1ma-p-drill").splitlines()[-1].split()
+            used, soft, hard, files, isoft, ihard = map(int, usage[-6:])
+            # XFS rounds the installed KiB limit up to a filesystem block.
+            kib = os.statvfs(target).f_frsize // 1024
+            assert soft == hard == (int(blocks) + kib - 1) // kib * kib
+            assert isoft == ihard == int(inodes)
+            assert used <= int(blocks) and files <= int(inodes)
             assert (target/"closed").stat().st_mode & 0o777 == 0o555
             assert (target/"second").samefile(target/"closed/book")
             assert (target/"outside").readlink() == Path("/opt/company/marker")
