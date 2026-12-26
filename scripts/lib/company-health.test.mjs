@@ -1,17 +1,19 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { run } from "../../cloud/health/agent.mjs";
+import { projectHealth } from "../../cloud/provision/operations.mjs";
 import defaults from "../../cloud/health/config.json" with { type: "json" };
 
 const marker = "sentinel-private";
 const now = Date.parse("2026-12-19T12:00:00Z") / 1000;
 
 function fixture(t) {
-  const directory = mkdtempSync(join(tmpdir(), marker));
+  const directory = join(mkdtempSync(join(tmpdir(), marker)), "backup");
+  mkdirSync(directory);
   const config = {
     ...defaults,
     directory,
@@ -44,6 +46,7 @@ function fixture(t) {
     restarts,
     home: { uid: 271, gid: 272, isDirectory: () => true },
     status,
+    directory,
     installed,
     oom,
     polls: [{ botId: marker, state: "polling", ageSeconds: 30, name: marker, chat: marker }],
@@ -224,6 +227,28 @@ test("a missing backup marker is unknown, red only beyond 36 hours", async (t) =
   assert.equal(stale.overall, "red");
   assert.equal(stale.checks.backup.code, "stale");
   assert.deepEqual(v.restarts, []);
+});
+
+test("backup counts overdue homes from creation or last copy until the company is stale", async (t) => {
+  const v = fixture(t);
+  const old = now - 36 * 3600;
+  v.backup(now);
+  const dir = v.directory;
+  const people = {
+    [marker]: { state: "removed" },
+    b: { state: "active" },
+    c: { state: "erasing" },
+  };
+  mkdirSync(join(dir, "../1ma-people"));
+  writeFileSync(join(dir, "../1ma-people/registry.json"), JSON.stringify({ people }));
+  const homes = { [marker]: { created: old, tried: now }, b: { time: old + 1 }, c: { time: 1 } };
+  writeFileSync(join(dir, "homes.json"), JSON.stringify(homes));
+  assert.equal((await v.tick()).overall, "ok");
+  const one = await v.tick(1);
+  assert.equal(one.overall, "red");
+  assert.deepEqual(projectHealth(one).checks.backup, { code: "homes", count: 1 });
+  assert.equal((await v.tick(2)).checks.backup.count, 2);
+  assert.equal((await v.tick(36 * 3600 + 1)).checks.backup.code, "stale");
 });
 
 test("status replaces the old file and projects only codes and numbers from secret-bearing inputs", async (t) => {

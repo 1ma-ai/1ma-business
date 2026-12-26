@@ -434,7 +434,7 @@ async function operate(input, request) {
     case "snapshots":
       return {
         snapshots: JSON.parse(
-          execFileSync("/opt/1ma-backup/backup", ["snapshots"], { ...options, timeout: 60000 }),
+          execFileSync("/opt/1ma-backup/backup", ["snapshots"], { ...options, timeout: 240000 }),
         ),
       };
     case "recover_data":
@@ -453,8 +453,8 @@ async function operate(input, request) {
           { ...options, timeout: 11900000 },
         );
         return { ok: true };
-      } catch {
-        return { reason: "recovery_failed" };
+      } catch (error) {
+        return { reason: error.status === 42 ? "newer_copy" : "recovery_failed" };
       }
     case "restart":
       execFileSync("systemctl", ["restart", "company.service"], { ...options, timeout: 270000 });

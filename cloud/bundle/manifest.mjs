@@ -34,6 +34,8 @@ export function inventory(root) {
 
 export function verify(root, manifest, source) {
   if (manifest.source !== source) throw new Error("wrong source revision");
+  if (!Number.isSafeInteger(manifest.built) || manifest.built <= 0)
+    throw new Error("invalid commit time");
   if (!isDeepStrictEqual(manifest.files, inventory(root)))
     throw new Error("file inventory mismatch");
 }

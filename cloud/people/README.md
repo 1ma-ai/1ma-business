@@ -94,8 +94,9 @@ inside the unit's namespaces and with a time limit, as `api` in `people.mjs`
 does. After the unit is stopped this does not matter.
 
 Homes are mounted at `/var/lib/1ma-homes`, an XFS image: its quotas need no
-module outside Ubuntu's base kernel package. Stage a copy outside that mount
-under `/var/lib/1ma-staging` as the person's uid, preserving symbolic links.
+module outside Ubuntu's base kernel package. The [nightly backup](../backup/README.md)
+reads each home as its owner in a separate unit without network access or company files.
+Removed people's homes are included until erasure begins.
 Each uid gets at most one twenty-fourth of the initially available blocks and
 inodes. The company files are on the same image and get up to a quarter of it. The initial limits are in `limits`. The drill uses a 1 GiB image and
 a 512 MiB memory maximum so the unit reaches its own cap before the slice.

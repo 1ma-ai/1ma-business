@@ -439,7 +439,7 @@ export async function pages({
       if (secrets.some((key) => journal.includes(key))) places.push("the journal");
       const folders = [
         ..."/etc /run /tmp /var/log /var/tmp".split(" "),
-        ...["people", "backup", "staging", "web"].map((name) => "/var/lib/1ma-" + name),
+        ...["people", "backup", "web"].map((name) => "/var/lib/1ma-" + name),
       ];
       for (const folder of folders) assert.ok(existsSync(folder), folder);
       const search = run("grep", [

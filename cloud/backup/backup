@@ -63,19 +63,33 @@ def credentials(path):
             return env
 
 
-def restic(env, command, *args, cwd=None):
+def command_line(env, command, *args):
+    ssh = []
+    if "SSH_ASKPASS" in env:
+        ssh = ["-o", "sftp.args=-F /dev/null -oStrictHostKeyChecking=yes "
+               "-oUserKnownHostsFile=/etc/1ma-backup.hosts -oGlobalKnownHostsFile=/dev/null "
+               "-oPreferredAuthentications=password -oNumberOfPasswordPrompts=1 "
+               "-oConnectTimeout=20 -oServerAliveInterval=30"]
+    return ["restic", command, *ssh, *args]
+
+
+def restic(env, command, *args, cwd=None, stdin=subprocess.DEVNULL):
     with errors(command + "-failed"):
-        output = subprocess.PIPE if command == "snapshots" else subprocess.DEVNULL
-        ssh = []
-        if "SSH_ASKPASS" in env:
-            ssh = ["-o", "sftp.args=-F /dev/null -oStrictHostKeyChecking=yes "
-                   "-oUserKnownHostsFile=/etc/1ma-backup.hosts -oGlobalKnownHostsFile=/dev/null "
-                   "-oPreferredAuthentications=password -oNumberOfPasswordPrompts=1 "
-                   "-oConnectTimeout=20 -oServerAliveInterval=30"]
-        return subprocess.run(
-            ["restic", command, *ssh, *args], env=env, cwd=cwd, check=True,
-            stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.DEVNULL,
-        ).stdout
+        output = subprocess.PIPE if command == "dump" or "--json" in args else subprocess.DEVNULL
+        result = subprocess.run(
+            command_line(env, command, *args), env=env, cwd=cwd, check=True,
+            stdin=stdin, stdout=output, stderr=subprocess.PIPE if command == "prune" else subprocess.DEVNULL,
+        )
+        if result.stderr:
+            sys.exit("prune-failed")
+        return result.stdout
+
+
+def uploaded(output):
+    row = json.loads(output.rstrip().rpartition(b"\n")[2])
+    if row.get("message_type") != "summary" or not re.fullmatch("[0-9a-f]{64}", row.get("snapshot_id", "")):
+        raise ValueError()
+    return row["snapshot_id"]
 
 
 def copy_file(source, dest):
@@ -187,8 +201,10 @@ def upload(env, roots, state, tag):
             "users": {uid: pwd.getpwuid(uid).pw_name for uid in owners["users"]},
             "groups": {gid: grp.getgrgid(gid).gr_name for gid in owners["groups"]},
         }))
-        restic(env, "backup", "--host", socket.gethostname(), "--tag", tag,
-               "--group-by", "tags", ".", cwd=folder)
+        args = ("--host", socket.gethostname(), "--tag", tag, "--group-by", "tags", ".")
+        if tag == TAG:
+            return uploaded(restic(env, "backup", "--json", *args, cwd=folder))
+        restic(env, "backup", *args, cwd=folder)
 
 
 def checkpoint(env, roots, state):
@@ -216,10 +232,214 @@ def forget_checkpoints(env, keep):
         restic(env, "forget", *obsolete)
 
 
+def unit(slug, action, *args):
+    home = "/var/lib/1ma-homes/" + slug
+    properties = (
+        "RuntimeMaxSec=30min", "MemoryMax=512M", "UMask=0077", "PrivateNetwork=yes",
+        "ProtectSystem=strict", "ProtectHome=yes", "PrivateDevices=yes", "PrivateIPC=yes",
+        "ProtectProc=invisible", "BindPaths=" + home, "BindReadOnlyPaths=/opt/company/service:/opt/1ma",
+        "TemporaryFileSystem=/var:ro /opt:ro /run:ro /srv:ro /mnt:ro /media:ro /tmp:mode=1777 /var/tmp:mode=1777 /dev/shm:mode=1777",
+        "InaccessiblePaths=-/etc/1ma-proxy.json -/etc/1ma-backup.env -/etc/1ma-backup.hosts -/boot",
+        "NoNewPrivileges=yes", "CapabilityBoundingSet=", "RestrictSUIDSGID=yes",
+        "RestrictNamespaces=yes", "LockPersonality=yes", "ProtectKernelTunables=yes",
+        "ProtectKernelModules=yes", "ProtectKernelLogs=yes", "ProtectControlGroups=yes",
+        "ProtectClock=yes", "ProtectHostname=yes", "RestrictAddressFamilies=AF_UNIX",
+        "SystemCallArchitectures=native", "LimitCORE=0",
+    )
+    return ["systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--slice=1ma-people",
+            "--uid=1ma-p-" + slug, *("--property=" + p for p in properties),
+            "/usr/bin/python3", "-I", "/opt/1ma/cloud/backup/home", action, *args, home]
+
+
+def save(env, tag, command, bound):
+    writer = command_line(env, "backup", "--json", "--stdin", "--stdin-filename", "home.tar", "--tag", tag)
+    started = time.monotonic()
+    with tempfile.TemporaryFile() as result, subprocess.Popen(
+        writer, env=env, stdin=subprocess.PIPE, stdout=result, stderr=subprocess.DEVNULL,
+    ) as store:
+        try:
+            with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE) as reader:
+                while chunk := reader.stdout.read1(65536):
+                    bound -= len(chunk)
+                    if bound < 0:
+                        raise ValueError("size")
+                    store.stdin.write(chunk)
+                word = reader.stderr.read(16)
+                if reader.wait() or word != b"whole\n":
+                    if time.monotonic() - started >= 1800:
+                        raise ValueError("time")
+                    raise ValueError("database" if word == b"database\n" else "unreadable")
+        except BaseException:
+            # Closing the pipe first would let restic commit a prefix.
+            store.kill()
+            raise
+        store.stdin.close()
+        if store.wait():
+            raise ValueError("unreadable")
+        result.seek(0)
+        return uploaded(result.read())
+
+
+def unpack(env, entry, slug):
+    blocks, files = map(int, Path("/var/lib/1ma-people/quota").read_text().split())
+
+    def limit(space, count):
+        subprocess.run(["setquota", "-u", "1ma-p-" + slug, str(space), str(space),
+                        str(count), str(count), "/var/lib/1ma-homes"], check=True)
+
+    try:
+        # XFS reserves extra blocks and inodes while creating names in a full home.
+        limit(blocks + blocks // 8, files + files // 8)
+        with subprocess.Popen(command_line(env, "dump", entry["id"], "home.tar"), env=env,
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as source:
+            result = subprocess.run(unit(slug, "restore"), stdin=source.stdout,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            source.stdout.close()
+            if source.wait() or result.returncode or result.stderr != b"whole\n":
+                raise ValueError()
+    finally:
+        limit(blocks, files)
+
+
+def metadata(env, tag, data):
+    # A complete file remains available to restic even if its parent is killed.
+    with tempfile.TemporaryFile() as source:
+        source.write(data)
+        source.seek(0)
+        return uploaded(restic(env, "backup", "--json", "--stdin", "--stdin-filename",
+                               tag + ".json", "--tag", tag, stdin=source))
+
+
+def inventory(env):
+    rows = json.loads(restic(env, "snapshots", "--json"))
+    if any(not re.fullmatch("[0-9a-f]{64}", row["id"]) for row in rows):
+        sys.exit("snapshot-invalid")
+    rows.sort(key=lambda row: datetime.fromisoformat(row["time"]), reverse=True)
+    return {row["id"]: row for row in rows}
+
+
+def nights(env, rows):
+    records = {}
+    unreadable = False
+    for key, row in rows.items():
+        if "1ma-night" not in row.get("tags", []):
+            continue
+        try:
+            record = json.loads(restic(env, "dump", key, "1ma-night.json"))
+            company = record["company"]
+            if (not re.fullmatch("[0-9a-f]{64}", company)
+                    or not re.fullmatch("[0-9a-f]{40}", record["release"])
+                    or type(record["built"]) is not int or record["built"] <= 0
+                    or not isinstance(record["homes"], dict)
+                    or any(not re.fullmatch("[0-9a-f]{64}", h["id"]) for h in record["homes"].values())):
+                raise ValueError()
+        except (SystemExit, ValueError, KeyError, TypeError) as error:
+            if isinstance(error, SystemExit) and error.code != "dump-failed":
+                raise
+            unreadable = True
+            continue
+        if TAG in rows.get(company, {}).get("tags", []):
+            records.setdefault(company, (key, record))
+    return records, unreadable
+
+
+def forget(env, ids):
+    if ids:
+        restic(env, "forget", "--retry-lock", "3h", *sorted(ids))
+
+
+def prune(env):
+    restic(env, "prune", "--retry-lock", "3h", "--max-unused", "0")
+
+
 def backup(env, roots, state):
-    upload(env, roots, state, TAG)
-    restic(env, "forget", "--tag", TAG, "--group-by", "tags", "--keep-daily", "14", "--prune")
-    mark(state / "last-success", int(time.time()))
+    root = state.parents[2]
+    service = root / "opt/company/service"
+    restic(env, "unlock")
+    company = upload(env, roots, state, TAG)
+    raw = subprocess.check_output([service / "bin/node", service / "cloud/people/people.mjs", "backup"],
+                                  stderr=subprocess.DEVNULL)
+    registry = metadata(env, "1ma-registry", raw)
+    if restic(env, "dump", registry, "1ma-registry.json") != raw:
+        sys.exit("registry-invalid")
+
+    people = json.loads(raw)["people"]
+    path = state / "homes.json"
+    homes = json.loads(path.read_bytes()) if path.exists() else {}
+    eligible = [s for s, p in people.items() if p["state"] not in ("erasing", "erased")
+                and (root / "var/lib/1ma-homes" / s).is_dir()]
+    for slug in eligible:
+        homes.setdefault(slug, {"created": people[slug]["createdAt"] // 1000})
+    mark(path, json.dumps(homes))
+    release = json.loads((service / "manifest.json").read_bytes())
+    available = set(inventory(env))
+
+    def publish():
+        entries = {s: {k: v for k, v in h.items() if k not in ("created", "tried")}
+                   for s, h in homes.items() if h.get("id") in available}
+        record = dict(release=release["source"], built=release["built"], company=company, homes=entries)
+        return metadata(env, "1ma-night", json.dumps(record).encode())
+
+    first = publish()
+    failed = None
+    try:
+        rows = inventory(env)
+        records, unreadable = nights(env, rows)
+        if unreadable or records.get(company, (None,))[0] != first:
+            sys.exit("night-invalid")
+        forget(env, {key for key, row in rows.items() if
+                     ("1ma-registry" in row.get("tags", []) and key != registry) or
+                     (TAG in row.get("tags", []) and key not in records)})
+        restic(env, "forget", "--retry-lock", "3h", "--tag", TAG, "--group-by", "tags", "--keep-daily", "14")
+        rows = inventory(env)
+        keep = {h.get("id") for h in homes.values()}
+        for key, (night, record) in records.items():
+            if key in rows:
+                keep.add(night)
+                keep.update(h["id"] for h in record["homes"].values())
+        forget(env, {key for key, row in rows.items() if key not in keep and
+                     any(t == "1ma-night" or t.startswith("1ma-person-") for t in row.get("tags", []))})
+    except SystemExit as error:
+        if error.code == "interrupted":
+            raise
+        failed = error
+    try:
+        prune(env)
+    except SystemExit as error:
+        if error.code == "interrupted":
+            raise
+        failed = error
+    if not failed:
+        mark(state / "last-success", int(time.time()))
+
+    if eligible:
+        blocks, files = map(int, (root / "var/lib/1ma-people/quota").read_text().split())
+        built = json.loads((root / "opt/company/people/service/manifest.json").read_bytes())["built"]
+    todo = sorted(eligible, key=lambda s: homes[s].get("tried", 0))
+    changed = False
+    for _ in range(2):
+        retry = []
+        for slug in todo:
+            entry = homes[slug]
+            entry["tried"] = int(time.time())
+            mark(path, json.dumps(homes))
+            try:
+                key = save(env, "1ma-person-" + slug, unit(slug, "save"), blocks * 1024 + files * 2048)
+            except (OSError, ValueError) as error:
+                reason = str(error) if str(error) in ("database", "size", "time") else "unreadable"
+                print(slug, reason, file=sys.stderr)
+                retry.append(slug)
+                continue
+            entry.update(id=key, time=int(time.time()), built=built)
+            mark(path, json.dumps(homes))
+            available.add(key)
+            changed = True
+        todo = retry
+    if changed:
+        publish()
+    if failed:
+        raise failed
 
 
 def unit_state(unit):
@@ -246,9 +466,14 @@ def stop_writers():
     require_stopped()
 
 
-def snapshot_id(env, requested, tag=TAG):
+def snapshot_id(env, requested, tag=TAG, root=None):
     with errors("snapshot-invalid"):
-        snapshots = json.loads(restic(env, "snapshots", "--json", "--tag", tag))
+        if tag == TAG:
+            rows = inventory(env)
+            records, _ = nights(env, rows)
+            snapshots = [rows[key] for key in records]
+        else:
+            snapshots = json.loads(restic(env, "snapshots", "--json", "--tag", tag))
         if requested == "latest":
             selected = max(snapshots, key=lambda row: datetime.fromisoformat(row["time"]))["id"]
         else:
@@ -257,6 +482,10 @@ def snapshot_id(env, requested, tag=TAG):
             selected, = (row["id"] for row in snapshots if row["id"].startswith(requested))
         if not re.fullmatch("[0-9a-f]{64}", selected):
             sys.exit("snapshot-invalid")
+        if tag == TAG:
+            installed = json.loads((root / "opt/company/service/manifest.json").read_bytes())
+            if records[selected][1]["built"] > installed["built"]:
+                sys.exit(42)  # newer_copy
         return selected
 
 
@@ -303,7 +532,7 @@ def restore(env, roots, state, requested, tag=TAG, *, live_proxy=None, proven=Fa
     for dest in roots.values():
         if dest.resolve() != dest or dest.is_symlink() or (dest.exists() and any(dest.iterdir())):
             sys.exit("target-not-empty")
-    snapshot = snapshot_id(env, requested, tag)
+    snapshot = requested if tag == TAG else snapshot_id(env, requested, tag)
     with errors("restore-failed"), tempfile.TemporaryDirectory(dir=state) as folder:
         restic(env, "restore", snapshot, "--target", folder, "--verify")
         owners = json.loads((Path(folder) / "owners.json").read_text())
@@ -417,9 +646,10 @@ def run(action, args, root):
             mark(state / "installed-at", int(time.time()))
             return
         if action == "snapshots":
-            rows = json.loads(restic(env, "snapshots", "--json", "--tag", TAG))
+            rows = inventory(env)
+            records, _ = nights(env, rows)
             snapshots = [{"id": row["id"], "time": int(datetime.fromisoformat(row["time"]).timestamp())}
-                         for row in rows if re.fullmatch("[a-f0-9]{64}", row["id"])]
+                         for row in rows.values() if row["id"] in records]
             print(json.dumps(sorted(snapshots, key=lambda row: -row["time"])[:100]))
             return
         target = Path(args[1]).resolve(strict=True) if action == "restore" else root
@@ -440,15 +670,18 @@ def run(action, args, root):
         state.mkdir(mode=0o700, exist_ok=True)
         fd = os.open(state, os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            lock = fcntl.LOCK_SH if action == "backup" else fcntl.LOCK_EX
+            fcntl.flock(fd, lock | fcntl.LOCK_NB)
             if action == "backup":
                 if (state / "blocked").exists():
                     sys.exit("recovery-incomplete")
                 backup(env, roots, state)
-            elif action == "recover":
-                recover(env, roots, state, args[0])
             else:
-                restore(env, roots, state, args[0])
+                snapshot = snapshot_id(env, args[0], root=root)
+                if action == "recover":
+                    recover(env, roots, state, snapshot)
+                else:
+                    restore(env, roots, state, snapshot)
         finally:
             os.close(fd)
 

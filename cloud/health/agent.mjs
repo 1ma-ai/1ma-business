@@ -133,7 +133,22 @@ function backup(path, time) {
   if (!/^\d+$/u.test(text) || !Number.isSafeInteger(ageSeconds) || ageSeconds < 0)
     return unavailable;
   if (ageSeconds > 36 * 3600) return { code: "stale", ageSeconds };
-  return awaitingFirst ? { code: "unknown" } : { code: "ok", ageSeconds };
+  const company = awaitingFirst ? { code: "unknown" } : { code: "ok", ageSeconds };
+  let homes;
+  try {
+    homes = JSON.parse(readFileSync(join(dirname(path), "homes.json"), "utf8"));
+  } catch (error) {
+    if (error.code !== "ENOENT") return unavailable;
+    return company;
+  }
+  const registry = join(dirname(path), "../1ma-people/registry.json");
+  const { people } = JSON.parse(readFileSync(registry, "utf8"));
+  let count = 0;
+  for (const [slug, { time: copied, created }] of Object.entries(homes)) {
+    if (["erasing", "erased"].includes(people[slug].state)) continue;
+    if (time - (copied ?? created) > 36 * 3600) count++;
+  }
+  return count ? { code: "homes", count } : company;
 }
 
 function publicRepair(repair, config) {

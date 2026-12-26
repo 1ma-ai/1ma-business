@@ -148,6 +148,13 @@ it.each(["", address.replace("hooks.1ma.ai", "other.example")])(
   },
 );
 
+it("reports overdue home copies through the backup check", async () => {
+  const f = fixture({ ...settings, address: "" });
+  f.feed[0] = { ...alert, checks: ["backup.homes"] };
+  await f.poll();
+  expect(f.pushes[0]).toMatchObject({ body: "Server needs attention: backup.homes." });
+});
+
 it("rejects unrecognized check codes before forwarding", async () => {
   const f = fixture();
   f.feed[0] = { ...alert, checks: ["telegram.SENTINEL"] };

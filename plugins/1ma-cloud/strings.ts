@@ -91,6 +91,8 @@ export const strings = {
     key_refused: "key_refused",
     limit_reached: "limit_reached",
     recovery_failed: "recovery_failed",
+    newer_copy:
+      "This copy was made by a newer release than the one installed. Choose an older copy or update first.",
     unavailable: "unavailable",
     no_token: "Add a fresh Telegram bot before purchasing a server.",
     not_enrolled: "The responsible person has not enrolled yet.",

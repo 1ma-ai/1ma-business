@@ -126,7 +126,7 @@ const codes = {
   budget: ["ok", "exhausted"],
   memory: ["ok", "oom-kill"],
   disk: ["ok", "low"],
-  backup: ["ok", "unknown", "stale"],
+  backup: ["ok", "unknown", "stale", "homes"],
 };
 export function projectHealth(value) {
   try {
@@ -168,6 +168,7 @@ export function projectHealth(value) {
 
 // Why a command was refused. Of "unknown" nobody can tell whether the link was sent.
 const refusals = {
+  recover_data: ["recovery_failed", "newer_copy"],
   ai_key: ["busy", "key_refused", "limit_reached"],
   resume: ["busy", "confirm_responsible"],
   change_responsible: ["busy", "bot_stopped", "unknown_person", "full"],
@@ -197,7 +198,6 @@ export function receipt(input, value) {
         }),
       };
     case "recover_data":
-      if (value.reason === "recovery_failed") return { reason: "recovery_failed" };
       assert(value.ok === true);
       return { ok: true };
     case "status":
