@@ -1,0 +1,98 @@
+{{PERSON_ORD:Ivan Holt}} here, did I leave you the wrong number? it's {{PHONE:303 555 0146}}.
+— Hang on is this for {{ADDRESS:8 Old Sumpter, floor G, across the hall}}?
+yup. {{STAY:4 tubs}}.
+
+wait! the collar's going to {{ADDRESS:47 little shell court apt b upstairs}}.
+Did {{PERSON_ORD:Donna Pierce}} call? I owe {{STAY:$84}} or so. My mail is {{EMAIL:pony.pen@example.com}}
+
+Help, one of the forms says I'm born {{DOB:23 March 1959}}. That's my dad's year. Ask {{PERSON_ORD:Jared Neal}} at {{ADDRESS:55 Cresset Mall, ref desk at west entrance}}. Desk {{STAY:B21}} if he's moved.
+
+hey {{PERSON_NICK:issy}}. passport {{DOC:AC7310946}} just like {{PERSON_ORD:Max Devlin}} wrote. No idea why it shows {{STAY:22 kg}} though
+— hotel?
+{{ADDRESS:round the back of Montler Inn, Ocean Straits, MA 02644}} pls
+
+Which {{PERSON_ORD:Jack Fisher}}? there's two!
+— One at {{ADDRESS:Fountain Block, Canal West, door seven}}, account ends 67
+ok found the full one {{BANK:8371940267}}. what's {{STAY:660.04}} for?
+
+{{PERSON_ORD:Jill Curtis}} I can't open the pics. send to {{EMAIL:fawn.45@example.org}}? I'm at {{ADDRESS:hut 72 in Bearclaw Orchard}} till {{STAY:5pm}}
+
+i've got the seats. Birth date of {{PERSON_ORD:Evelyn Chase}}?
+— {{DOB:14-07-87}}. pick her up at {{ADDRESS:porch facing dunes, fourteen Holm Rock Way}}
+— done row {{STAY:13}} :)
+
+who has {{PERSON_ORD:Rex Carson}}'s number
+{{PHONE:2025550136}} but just knock, {{ADDRESS:22B, Rain Tree House, Moss Key}}. leave by {{STAY:14:30}}
+
+why's there a {{STAY:48.50}} fee
+— surcharge for {{ADDRESS:North Tarn Farm, lambing shed at top}}. Check with {{PERSON_ORD:Curt Rice}}, my pass ID {{DOC:L67294385}} didn't work
+
+I transferred to {{BANK:21198475308}}. Can {{PERSON_ORD:Laurie Parks}} confirm tonight?
+— yeah, at {{ADDRESS:No 6, Parchment Cloisters, Ashon AU7 4LE}} after {{STAY:20:15}}
+
+message from {{PERSON_ORD:Petra Lyons}}: {{PERSON_NICK:albie}} has your shoes. Tell {{PERSON_ORD:Guy Thomas}}. courier? {{EMAIL:hickory-25@example.net}}, {{ADDRESS:Richloom Hotel, suite 831}} {{STAY:1 pair}}
+
+who's coming to mine? {{ADDRESS:85 Greengage Pass unit 21R}}
+— {{PERSON_ORD:Gene Cole}} and {{PERSON_ORD:Angie Rae}}. birthdate on the waiver says {{DOB:15 Nov 2003}}. Is he even {{STAY:21}}?
+
+@{{PERSON_LOGIN:janet_pine}} the till is short {{STAY:90 bucks}}... {{PERSON_ORD:Kimberly Benson}} paid {{BANK:702040516587}} from her phone.
+— ok {{PERSON_ORD:Stefan Nash}} will go in to {{ADDRESS:machine hall, 45 Spindrift Plaza, hatch 2}}
+
+need {{PERSON_ORD:Carmen Long}}'s licence before {{STAY:Friday}}
+— {{DOC:XR-8206245}}. {{PERSON_ORD:Benny Baxter}} knows the address
+— {{ADDRESS:Block W, unit seventeen of Larkwater Centre}} right?
+
+if {{PERSON_ORD:Rita Keith}} calls back say {{PERSON_ORD:Eric Finch}} took it already
+— which order? {{STAY:119308}}?
+— yep {{PHONE:+1 773 555 0168}} delivery to {{ADDRESS:across from firehouse, 75 Maplebrick}}
+
+hold on, £{{STAY:348}} to {{BANK:122093574494}}? for {{PERSON_ORD:Dustin Lake}}?
+— {{PERSON_ORD:Jason Abbott}} actually. rent, {{ADDRESS:flat above garage, Spruceleap, LN4 1HA}}
+
+copy {{PERSON_ORD:Matt Carson}} + {{PERSON_ORD:Gail Joyce}} on my reply from {{EMAIL:kilt24@example.net}}
+— re {{STAY:purchase 10041}}?
+yes. they want {{ADDRESS:POB 665, Calyx VT 05862}} on everything
+
+D.O.B. {{DOB:1974.10.22}}. {{PERSON_ORD:Nora Patrick}} sent me, {{PERSON_ORD:Wes Ryan}} said free until {{STAY:noon}}. At {{ADDRESS:37 West Pivot, Level P, clinic entrance}} now where are u
+
+where's {{PERSON_ORD:John Heath}}?? still need pass {{DOC:TR8510294}} to get in
+— {{PERSON_ORD:Carol Dean}}'s holding it at {{ADDRESS:36 Quarry Lofts / unit 9E}}. try entrance {{STAY:5}}
+
+{{PERSON_ORD:Daryl James}} just rang the bell downstairs. cab is {{PHONE:212 555 0173}}, {{PERSON_ORD:Reed Stone}} has bags. {{ADDRESS:134 Highland Star Rd, red awning}}; {{STAY:2 miles}}
+
+{{PERSON_ORD:Susan Carver}}? {{PERSON_ORD:Isabel Joy}}? {{PERSON_ORD:Scott Evans}}? {{PERSON_ORD:Peter Royce}}? {{PERSON_ORD:Simon Fenn}}?
+— all mark yes. {{PERSON_NICK:frankie}} too! meet at {{ADDRESS:Hopper Bay, 3 Pearlglass Rd, pier three}} at {{STAY:17:23}} not {{STAY:16:23}}. ship phone {{PHONE:7185550133}}
+
+Lineup for {{STAY:Sunday}} 1 {{PERSON_ORD:Jane Wilkes}} 2 {{PERSON_ORD:Owen Dale}} 3 {{PERSON_ORD:Ben Rex}}. subs {{PERSON_ORD:David Warner}} {{PERSON_ORD:Olivia Major}}.
+— all good but one missing dob, {{DOB:9 Sept 2004}}. team kit to {{ADDRESS:the corner cabin, Seashale Village, G8 1TT}} size {{STAY:XL}}
+
+Pls check this refund £{{STAY:725}} vs {{STAY:£527}} for {{ADDRESS:76 Farmhand Crescent, building 7}}.
+— ask {{PERSON_ORD:Will Dennis}}. {{PERSON_ORD:Eva Baxter}} {{PERSON_ORD:Jed Mason}} {{PERSON_ORD:Fran Hale}} and {{PERSON_ORD:Simon Beale}} shared account {{BANK:0775204469}}
+
+car one = {{PERSON_ORD:Mildred Cox}}, {{PERSON_ORD:Kelvin Glass}}, {{PERSON_ORD:Greta Cline}}. two = {{PERSON_ORD:Val Chen}} and {{PERSON_ORD:Rick Gould}}.
+— meet at {{ADDRESS:foot of the steps, Odeon Works, Beam Reach}}, {{STAY:level 3}} is full and {{STAY:level 4}} shut. permit number?
+{{DOC:BL6745091}}
+
+email {{EMAIL:morello44@example.com}} if you need a ride to {{ADDRESS:Auburn House, 25 Lampstand Pike, OH 45123}}
+— wait list?
+— {{PERSON_ORD:Brett Pye}}, {{PERSON_ORD:Gordon Keith}}, {{PERSON_ORD:Joan Bond}}, {{PERSON_ORD:Mary Dow}}, {{PERSON_ORD:Thea Ingram}}. seats {{STAY:6}} and {{STAY:7}} gone
+
+tell {{PERSON_ORD:Jo Brooks}} {{PERSON_ORD:George Nutt}} and {{PERSON_ORD:Wes Smith}} that {{PERSON_ORD:Stuart Barr}} is taking over from {{PERSON_ORD:Dana Frost}}
+— log it at {{ADDRESS:the side counter, 27 Fenwick, bldg A}}? It's {{STAY:32 degrees}} out
+— just call {{PHONE:212 555 0159}}. bus {{STAY:91}} works too
+
+{{PERSON_ORD:Gary Milne}} added {{PERSON_ORD:Colin Drew}}, {{PERSON_ORD:Lydia Lake}}, {{PERSON_ORD:Frank Hart}} and {{PERSON_ORD:Doris Carter}}
+— need the IBAN for the {{STAY:€145}} deposit on {{ADDRESS:Studio 59, Music Hill District, North Dike}}
+— {{BANK:DE15 8065 5922 0133 0412 93}}. rent {{STAY:€310}} due tomorrow.
+
+family box for {{PERSON_ORD:Otis Pratt}}, {{PERSON_ORD:Tony Mason}}, {{PERSON_ORD:Jean Kelly}}, {{PERSON_ORD:Judy Hatch}}, {{PERSON_ORD:Jeremy Reed}}
+— what's the little one's birth date? qualifies before {{STAY:April 2021}}
+— {{DOB:2 July 2020}}. ship {{ADDRESS:Attic 9 West Post Village, KT7 2QV}}, {{STAY:5 sets}}
+
+refund my ID check fee? {{STAY:$44}} was taken TWICE on {{STAY:10/06/26}}. ID {{DOC:J96501744}}. {{ADDRESS:Unit 44, Pierlight Apts, above brunch place}}
+— who did you see?
+badges read {{PERSON_ORD:Ruby Fong}}, {{PERSON_ORD:Olive Dennis}}, {{PERSON_ORD:Ellis Knight}}, {{PERSON_ORD:Joan Maclean}}, {{PERSON_ORD:Cody Powell}}
+
+Lost the signup sheet. {{PERSON_ORD:Tina Carlisle}} {{PERSON_ORD:Ted Hume}} {{PERSON_ORD:Wayne Hobbs}} {{PERSON_ORD:Vera Barr}} {{PERSON_ORD:Ira Cole}} pls email {{EMAIL:tallwater11@example.org}} your hours
+— I did {{STAY:16 h}} at {{ADDRESS:91B Springbeam, mezzanine, desk marked shift}}
+— got it, {{STAY:6 more}} to chase

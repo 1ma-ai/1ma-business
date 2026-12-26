@@ -1,0 +1,44 @@
+Festival of oars — placements as of Friday night
+Guest / spare contact / rooming address / birth date / contribution
+{{PERSON_ORD:Freda Nyland}} / {{PERSON_ORD:Emile Fossett}} / {{ADDRESS:23B Pearmonger Yard, Low Venn, VT 05198}} / {{DOB:18 Feb 1974}} / {{STAY:$940}}
+{{PERSON_ORD:Kelvin Fowler}} / {{PERSON_ORD:June Larby}} / {{ADDRESS:Eider House, garden flat, 6 Mockingbird Bluff}} / {{DOB:07 Jun 1983}} / {{STAY:$855}}
+{{PERSON_ORD:Nanette Turley}} / {{PERSON_ORD:Roscoe Tilt}} / {{ADDRESS:6th floor, 340 Gossamer Esplanade, Penceville PR3 5LA}} / {{DOB:28 Apr 1991}} / {{STAY:$810}}
+{{PERSON_ORD:Florence Neale}} / {{PERSON_ORD:Gideon Trevis}} / {{ADDRESS:Cottage 2 behind Duck Inn, Hwy 202, mile 49}} / {{DOB:24 Oct 1954}} / {{STAY:$970}}
+{{PERSON_ORD:Maisie Cromart}} / {{PERSON_ORD:Gilbert Odell}} / {{ADDRESS:No. Nine, Cygnet Dene, Amberhurst, AR2 6KT}} / {{DOB:03 Aug 1980}} / {{STAY:$642}}
+{{PERSON_ORD:Tom Fitzgerald}} / {{PERSON_ORD:Wendy Finney}} / {{ADDRESS:apartment 3 over the dentist's, 12 Mainspring}} / {{DOB:14 Jan 1972}} / {{STAY:$682}}
+{{PERSON_ORD:Hilary Otten}} / {{PERSON_ORD:Josh Maybury}} / {{ADDRESS:South Wing, Etonia Villas, Badger Tor village}} / {{DOB:16 Dec 1997}} / {{STAY:$965}}
+{{PERSON_ORD:Marvin Judson}} / {{PERSON_ORD:Caroline Bowler}} / {{ADDRESS:Unit H8, Zephyr Terraces, 210 Greenbow Drive, East Ewer ME 04699}} / {{DOB:02 Mar 2003}} / {{STAY:$411}}
+{{PERSON_ORD:Astrid Bellamy}} / {{PERSON_ORD:Wayne Cooney}} / {{ADDRESS:Ridge Meadow campsite, pitch 66, Spur Lake}} / {{DOB:09 Sep 1979}} / {{STAY:$633}}
+{{PERSON_ORD:Corinne Paulson}} / {{PERSON_ORD:Brent Cray}} / {{ADDRESS:99-3 Sealcoat Boulevard, 8th fl, suite 884, Minnowdale}} / {{DOB:13 Apr 1993}} / {{STAY:$537}}
+{{PERSON_ORD:Gina Trescott}} / {{PERSON_ORD:Will Parson}} / {{ADDRESS:55 Wagonway South, rear porch by the steps}} / {{DOB:04 Nov 1986}} / {{STAY:$678}}
+{{PERSON_ORD:Lesley Wyatt}} / {{PERSON_ORD:Claude Pelton}} / {{ADDRESS:Beach hut fourteen, Lesser Chalk village, past the slipway}} / {{DOB:29 Mar 1999}} / {{STAY:$825}}
+{{PERSON_ORD:Gerald Innes}} / {{PERSON_ORD:Laura Byrne}} / {{ADDRESS:31599, Oxton Falls, 715 Sailcloth Pkwy, #109}} / {{DOB:19 May 1968}} / {{STAY:$799}}
+{{PERSON_ORD:Quincy Strout}} / {{PERSON_ORD:Jonelle Weeks}} / {{ADDRESS:Lakeham Gardens block J, 1st floor landing}} / {{DOB:25 Dec 2005}} / {{STAY:$106}}
+{{PERSON_ORD:Elsie Tripp}} / {{PERSON_ORD:Karl Nesbit}} / {{ADDRESS:Shepherd's Cradle, Ropewalk hamlet, across from chapel}} / {{DOB:20 Aug 1961}} / {{STAY:$468}}
+{{PERSON_ORD:Sarah Hugh}} / {{PERSON_ORD:Kerry Ingraham}} / {{ADDRESS:Raft Quay 7, Frigate Bay, FG9 8HT}} / {{DOB:10 Jan 1957}} / {{STAY:$710}}
+{{PERSON_ORD:Barry Olander}} / {{PERSON_ORD:Erin Holloway}} / {{ADDRESS:apartment two-c, 987 north juniper vale}} / {{DOB:30 Jul 1998}} / {{STAY:$690}}
+{{PERSON_ORD:Patrick Birney}} / {{PERSON_ORD:Daisy Fisk}} / {{ADDRESS:3 Churchlight Ln, east side, buzzer 05}} / {{DOB:05 Feb 1988}} / {{STAY:$321}}
+{{PERSON_ORD:Henry Meadows}} / {{PERSON_ORD:Vanessa Cribb}} / {{ADDRESS:21 Fishtail Street, Strington, WA 98513}} / {{DOB:01 May 1978}} / {{STAY:$275}}
+{{PERSON_ORD:Georgia Slater}} / {{PERSON_ORD:Stella Baron}} / {{ADDRESS:the vicarage at Boxtop Green, first gate on right}} / {{DOB:08 Dec 1970}} / {{STAY:$125}}
+{{PERSON_ORD:Donald Bell}} / {{PERSON_ORD:Gareth Worth}} / {{ADDRESS:Court II, Elmward Residences, penthouse A, Long Locks}} / {{DOB:23 Oct 1992}} / {{STAY:$600}}
+{{PERSON_ORD:Janine Harper}} / {{PERSON_ORD:Claire Dabney}} / {{ADDRESS:Fifteen Peony Steps, unit four, loft}} / {{DOB:10 Mar 1985}} / {{STAY:$905}}
+{{PERSON_ORD:Frances Doyle}} / {{PERSON_ORD:Miles Bright}} / {{ADDRESS:Moorfast, 48 Parton Arcade, over the florist}} / {{DOB:11 Jun 1971}} / {{STAY:$350}}
+{{PERSON_ORD:Fred Perks}} / {{PERSON_ORD:Danny Horne}} / {{ADDRESS:Building E, 955 Yardley Hill, Floor 8, Apt 68}} / {{DOB:19 Feb 1984}} / {{STAY:$422}}
+{{PERSON_ORD:Diane Coates}} / {{PERSON_ORD:Betsy Reeve}} / {{ADDRESS:198A Sulphur Road West, Upper Clyne UC8 3AD}} / {{DOB:22 Apr 1982}} / {{STAY:$642.50}}
+{{PERSON_ORD:Zach Liston}} / {{PERSON_ORD:Martha Harte}} / {{ADDRESS:Rosebank hamlet lot 15 cabin to the left}} / {{DOB:13 Nov 2000}} / {{STAY:$540}}
+{{PERSON_ORD:Chris Newton}} / {{PERSON_ORD:Pia Ramsey}} / {{ADDRESS:12 Hook's End, Flat 1A, door marked deliveries}} / {{DOB:01 Jan 1960}} / {{STAY:$401}}
+{{PERSON_ORD:Mark Henry}} / {{PERSON_ORD:Alexis Donne}} / {{ADDRESS:43 South Leapfrog Sq Apt 25, MO 65304}} / {{DOB:07 Feb 1989}} / {{STAY:$220}}
+{{PERSON_ORD:Yolanda Root}} / {{PERSON_ORD:Nick Tate}} / {{ADDRESS:Halfway House, Nine Spokes Lane, Weaveham WE2 7JG}} / {{DOB:14 Sep 2002}} / {{STAY:$832}}
+{{PERSON_ORD:Beth Hartley}} / {{PERSON_ORD:Richard Newton}} / {{ADDRESS:345 E Chisel Rd basement rm 8}} / {{DOB:08 Nov 1969}} / {{STAY:$585}}
+
+pair,draw,marshal,judge,score sheet
+{{PERSON_ORD:Judith Webb}},{{STAY:QF-145}},{{PERSON_ORD:Bruce Eames}},{{PERSON_INITIAL:H. Glade}},{{PERSON_FILE:patti_wood}}.pdf
+{{PERSON_ORD:Emma Sloan}},{{STAY:QF-217}},{{PERSON_ORD:Dennis Irving}},{{PERSON_INITIAL:J. E. Stein}},{{PERSON_FILE:moe.hess}}.odt
+{{PERSON_ORD:Tess Murray}},{{STAY:QF-119}},{{PERSON_ORD:Norman Elder}},{{PERSON_INITIAL:V Yu}},{{PERSON_FILE:vanLee}}.xls
+{{PERSON_ORD:Ada Workman}},{{STAY:QF-250}},{{PERSON_ORD:Seth Cole}},{{PERSON_INITIAL:A T Poll}},{{PERSON_FILE:carol-rush}}.pdf
+{{PERSON_ORD:Ian Coutts}},{{STAY:QF-962}},{{PERSON_ORD:Vera Guinn}},{{PERSON_INITIAL:T. Kovács}},{{PERSON_FILE:glenhook}}.doc
+{{PERSON_ORD:Roger Lamb}},{{STAY:QF-081}},{{PERSON_ORD:Colin Whale}},{{PERSON_INITIAL:Z. Wills}},{{PERSON_FILE:kelly.reed}}.pdf
+{{PERSON_ORD:Maya Heller}},{{STAY:QF-734}},{{PERSON_ORD:Emily Toy}},{{PERSON_INITIAL:E F Otto}},{{PERSON_FILE:jay_hunt}}.csv
+{{PERSON_ORD:Jane Waller}},{{STAY:QF-002}},{{PERSON_ORD:Trevor Garvey}},{{PERSON_INITIAL:S. K. Tai}},{{PERSON_FILE:timmy.Dale}}.xls
+{{PERSON_ORD:Minnie Hall}},{{STAY:QF-404}},{{PERSON_ORD:Hope Nash}},{{PERSON_INITIAL:F.Squires}},{{PERSON_FILE:suzie_linn}}.pdf
+{{PERSON_ORD:Brandon Moor}},{{STAY:QF-290}},{{PERSON_ORD:Alison Frame}},{{PERSON_INITIAL:K J Quick}},{{PERSON_FILE:randy.fox}}.odt
