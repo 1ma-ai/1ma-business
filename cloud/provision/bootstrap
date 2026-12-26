@@ -69,6 +69,7 @@ ln -sfnT /opt/company/worker/opencode /opt/1ma-worker/opencode
 cmp service/cloud/worker/provider.json /opt/1ma-worker/provider.json
 unshare --net -- bash -ec '
   ip link set lo up
+  sysctl -qw net.ipv4.ip_local_reserved_ports=38886,38896
   exec setpriv --reuid=cloud-service --regid=cloud-service --clear-groups env -i HOME=/var/lib/1ma PATH=/usr/bin:/bin \
     /opt/company/service/bin/node /opt/company/service/service.mjs bootstrap /var/lib/1ma
 '
