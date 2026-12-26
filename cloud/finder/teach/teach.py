@@ -333,7 +333,7 @@ def train(lang, smoke, output, state, deadline):
 def count(directory):
     with score.Finder(directory) as service:
         for lang in ("ru", "en"):
-            _, check = read(lang)
+            extra, check = read(lang, extra=True)
             places = [service.find(x["text"]) for x in check]
             result, misses = score.count(check, places)
             size = sum(len(x["text"]) for x in check)
@@ -350,6 +350,11 @@ def count(directory):
             for what, _, i, _ in misses:
                 failures[check[i]["kind"], what] += 1
             print("addresses with any visible character", partial, "misses by setting", failures)
+            for cell, items in cells(extra).items():
+                batch = [dict(x, lang=lang, id=i) for i, x in enumerate(items)]
+                result, _ = score.count(batch, [service.find(x["text"]) for x in batch])
+                totals = {k: sum(len(x[k]) for x in batch) for k in score.LISTS}
+                print(lang, cell, len(batch), totals, result)
 
 
 if __name__ == "__main__":
