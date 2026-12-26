@@ -339,20 +339,11 @@ class NotHeld(Home):
 
     def test_with_a_writer_it_is_no_copy(self):
         for journal in ("wal", "delete"):
-            db, end = self.database(journal, journal, ("locking_mode=exclusive",)), threading.Event()
-
-            def write():
-                while not end.is_set():
-                    commit(db, rows=3)
-
-            writer = threading.Thread(target=write)
-            writer.start()
-            try:
-                with self.subTest(journal=journal):
-                    self.assertEqual(self.save(change="")[1], "database")
-            finally:
-                end.set()
-                writer.join()
+            with self.subTest(journal=journal):
+                db = self.database(journal, journal, ("locking_mode=exclusive",))
+                # After the first archive, tar is blocked in the database or its log.
+                _, word = self.meanwhile(lambda: commit(db, rows=3), at=10_240 + 4096, change="")
+                self.assertEqual(word, "database")
                 db.close()
                 (self.home / journal).unlink()
 

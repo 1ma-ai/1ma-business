@@ -680,7 +680,7 @@ def cut_night():
                            "python3", "-c", """
 import select, sqlite3, sys, time
 db = sqlite3.connect("held", isolation_level=None)
-db.executescript("pragma locking_mode=exclusive; pragma journal_mode=memory; create table t(x); insert into t values(0)")
+db.executescript("pragma locking_mode=exclusive; pragma journal_mode=memory; pragma synchronous=off; create table t(x); insert into t values(0)")
 print("ready", flush=True)
 while not select.select([sys.stdin], [], [], 0.005)[0]:
     db.execute("update t set x=x+1")
