@@ -38,8 +38,8 @@ folder without a row in `rights` is closed: its directories become `0700` at the
 Files directly in the company folder belong to the unit `root`, which is always open. All of this
 holds for `text/` too.
 
-Deleting frees nothing: the trash and old versions stay. So there is a reserve of 1 GB and 1,000
-files (directories and copies count too):
+Deleting frees nothing by itself: the trash and old versions stay for a while (see "How long things are
+kept"). So there is a reserve of 1 GB and 1,000 files (directories and copies count too):
 
 | Change                                              | Must leave of it |
 | --------------------------------------------------- | ---------------- |
@@ -214,6 +214,28 @@ ends only when everything is at its state or named in `skipped`, with the path t
 Codes of `names.py` are possible too. An undo that was cut off or refused with `full` stays half done
 until the same call comes again; the refusal says how many are `left`. 3,000 files, all moved and a
 third of them overwritten, took 11 seconds in 21 calls on a GitHub runner, the longest 0.8.
+
+## How long things are kept
+
+`clean.py`, a thread of the service, one hour after its start and then daily; a change that finds no room
+wakes it. Everything stays for 30 days. After that:
+
+| What                                               | Leaves                                                                   |
+| -------------------------------------------------- | ------------------------------------------------------------------------ |
+| something in the trash, with all that is in it     | always                                                                   |
+| a version that was replaced and has 100 newer ones | always                                                                   |
+| any other version that was replaced                | while more than 80 % of the folder is in use, the longest replaced first |
+| an undo, finished or not                           | always; its number is not known any more                                 |
+| the present version, one in the `cited` table      | never; the folders of a cited one stay with it                           |
+
+The days of a version count from the moment the next one replaced it: a file from March that was
+overwritten yesterday comes back. What an unfinished undo needs waits until that undo is 30 days old. The
+journal keeps its rows. If everything in a full folder is younger, only a larger limit helps.
+
+Rows leave first, at most 1,000 in one hold of the lock, and are noted in `gone`; then the files are
+unlinked. After a crash the next start unlinks the rest, so there is never a version without its file.
+What leaves is read by a second connection beside the work: with 300,000 versions the longest hold was
+0.2 seconds.
 
 ## Tests
 

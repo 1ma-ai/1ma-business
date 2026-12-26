@@ -107,6 +107,17 @@ def service(verb):
         answers()
 
 
+def edit(sql):
+    """Changes the database while the service is down. How many rows it changed."""
+    service("stop")
+    with sqlite3.connect(ROOT / "journal.sqlite") as db:
+        count = db.execute(sql).rowcount
+    db.close()
+    subprocess.run(["chown", "-R", "1ma-team:1ma-people", ROOT / "journal.sqlite"], check=True)
+    service("start")
+    return count
+
+
 def answers():
     for _ in range(100):
         if run(ANNA, "/usr/bin/python3", "-I", "-c", CALLER, "call", "GET", "/list", "{}").returncode == 0:
@@ -207,13 +218,7 @@ def rights():
         for place, name in (("files/Board/2026/May", "offer.txt"), ("text/Board/2026/May/offer.docx", "text.txt"))
     ]
     assert [one.stdout.readline() for one in inside] == ["True\n"] * 2
-    service("stop")
-    with sqlite3.connect(ROOT / "journal.sqlite") as db:
-        gone = db.execute("DELETE FROM rights WHERE unit = (SELECT unit FROM item WHERE name = 'Board')")
-        assert gone.rowcount == 1
-    db.close()
-    subprocess.run(["chown", "-R", "1ma-team:1ma-people", ROOT / "journal.sqlite"], check=True)
-    service("start")
+    assert edit("DELETE FROM rights WHERE unit = (SELECT unit FROM item WHERE name = 'Board')") == 1
     assert [one.communicate("\n", timeout=20)[0] for one in inside] == ["closed\n"] * 2
     for tree in ("files", "text"):
         assert run(BORIS, "ls", ROOT / tree / "Board").returncode != 0, tree
@@ -309,6 +314,23 @@ def to_the_last(limit):
     shutil.rmtree(filler)
 
 
+def after_thirty_days(block, kept, count):
+    """Everything big lies in the trash and the folder is full. The first save that is refused makes the room."""
+    assert ask(ANNA, "PUT", "/file", block, path="new.bin") == {"code": "full"}
+    before = ask(ANNA, "GET", "/versions", path="twice.txt")["versions"]
+    assert edit("UPDATE item SET trashed = '2020-01-01T00:00:00.000+00:00' WHERE name LIKE 'big %'") == count
+    began = time.monotonic()
+    while (answer := ask(ANNA, "PUT", "/file", block, path="new.bin")) == {"code": "full"}:
+        assert time.monotonic() - began < 30, "nothing left the full folder"
+        time.sleep(0.2)
+    assert "version" in answer, answer
+    print(f"a full folder took a save again after {time.monotonic() - began:.1f} s")
+    assert len(list((ROOT / "versions").glob("*/*"))) == kept - count + 1
+    assert [row["name"] for row in ask(ANNA, "GET", "/trash")["items"] if row["name"].startswith("big ")] == []
+    assert ask(ANNA, "GET", "/versions", path="twice.txt")["versions"] == before
+    assert ask(ANNA, "DELETE", "/item", path="new.bin") == {}
+
+
 def limits():
     # The person's own limit and the folder's hold side by side on one disk.
     own = run(ANNA, "dd", "if=/dev/zero", "of=/mnt/drill/anna/x", "bs=1M", "count=6")
@@ -352,6 +374,7 @@ def limits():
     for number in range(len(saved)):
         assert ask(ANNA, "DELETE", "/item", path=f"big {number}.bin") == {}
     assert len(list((ROOT / "versions").glob("*/*"))) == kept, "a delete removed a version"
+    after_thirty_days(block, kept, len(saved))
 
     # The trash keeps its bytes; more room by size leaves the number of files as the limit.
     quota("bhard=1500m ihard=350")
