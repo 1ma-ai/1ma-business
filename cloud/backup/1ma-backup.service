@@ -2,6 +2,7 @@
 Description=1ma company backup
 Wants=network-online.target
 After=network-online.target
+RequiresMountsFor=/var/lib/1ma-homes
 
 [Service]
 Type=oneshot

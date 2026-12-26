@@ -18,7 +18,7 @@ mkdir -p "$root/cloud/"{proxy,health,backup,provision,web}
 cp ../provision/{units,release,release-check.mjs,vm.mjs,operations.mjs,stage.sh,start,launcher,limits,company.service} \
   install.sh "$root/cloud/provision/"
 chmod 755 "$root/cloud/provision/"{units,release,start,launcher,limits}
-cp -a ../backup/{backup,restore,askpass,install,paths.json,restore.conf,*.service,*.timer} "$root/cloud/backup/"
+cp -a ../backup/{backup,home,restore,askpass,install,paths.json,restore.conf,*.service,*.timer} "$root/cloud/backup/"
 # Same Caddy build as core/plugins/1ma-gateway/src/binaries.ts.
 caddy=$RUNNER_TEMP/caddy.tar.gz
 curl -fsSL "https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_linux_amd64.tar.gz" -o "$caddy"
@@ -59,6 +59,7 @@ test "${#packages[@]}" = 1
 read -ra tools <<<"$PLUGIN_TOOLS"
 npm install --prefix "$root" --no-audit --no-fund --omit=dev --no-save "${packages[0]}" "${tools[@]}"
 node pack.mjs "$root" "$server/1ma-provenance.json" "${packages[0]}" "$version" "$checksum" "$out/opencode"
-cp "$root/manifest.json" "$out/"
+jq --argjson built "$(git show -s --format=%ct HEAD)" '.built = $built' "$root/manifest.json" > "$out/manifest.json"
+cp "$out/manifest.json" "$root/"
 tar -C "$root" -cf - . | gzip -1 > "$out/company.tgz"
 (cd "$out" && sha256sum company.tgz)

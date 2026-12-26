@@ -36,12 +36,14 @@ function fixture() {
   mkdirSync(join(root, "bin"));
   writeFileSync(join(root, "bin/node"), "a");
   symlinkSync("node", join(root, "bin/runtime"));
-  return { root, manifest: { source, files: inventory(root) } };
+  return { root, manifest: { source, built: 123, files: inventory(root) } };
 }
 
 test("refuse a one-byte change and an extra file", () => {
   const { root, manifest } = fixture();
   verify(root, manifest, source);
+  for (const built of [undefined, "123", 0])
+    assert.throws(() => verify(root, { ...manifest, built }, source), /commit time/);
   writeFileSync(join(root, "bin/node"), "b");
   assert.throws(() => verify(root, manifest, source), /inventory/);
   writeFileSync(join(root, "bin/node"), "a");

@@ -26,6 +26,7 @@ const sentinel = "PRIVATE_SENTINEL";
 const service = "var/lib/1ma";
 const proxy = "var/lib/1ma-proxy";
 const state = "var/lib/1ma-backup";
+const manifest = (built) => JSON.stringify({ source: "b".repeat(40), built });
 
 // Keep the store outside the VM. Even a failed command can echo secrets on both streams.
 const restic = `#!/usr/bin/python3 -I
@@ -37,16 +38,29 @@ with (base/"calls").open("a") as log:
     print(json.dumps(sys.argv[1:]), file=log)
 for key in ["RESTIC_REPOSITORY", "RESTIC_PASSWORD", "AWS_SECRET_ACCESS_KEY"]:
     assert "${sentinel}" in os.environ[key]
-    if command != "snapshots": print(os.environ[key])
-    print(os.environ[key], file=sys.stderr)
-if command == "backup":
+    if command != "dump" and "--json" not in args: print(os.environ[key])
+    if command != "prune" or (base/"noisy").exists(): print(os.environ[key], file=sys.stderr)
+if command == "backup" and "--stdin" not in args:
     assert args[-1] == "." and Path.cwd().stat().st_mode & 0o777 == 0o700
     (base/"stage").write_text(str(Path.cwd()))
 if (base/("fail-" + command)).exists():
     sys.exit(3)
 store = base/"store"
-if command == "backup":
+if command == "backup" and "--stdin" in args:
+    tag = args[args.index("--tag")+1]
+    (base/tag).write_bytes(sys.stdin.buffer.read())
+    print(json.dumps(dict(message_type="summary",snapshot_id=("d" if tag=="1ma-night" else "e")*64)))
+elif command == "backup":
     shutil.copytree(".", store, symlinks=True, dirs_exist_ok=True)
+    if "--json" in args: print(json.dumps(dict(message_type="summary",snapshot_id="${snapshot}")))
+elif command == "dump":
+    if "f"*64 in args:
+        if (base/"unreadable").exists(): sys.exit(1)
+        print(json.dumps(dict(company="a"*64,homes={},built=1,release="a"*40)))
+    elif "d"*64 in args:
+        sys.stdout.buffer.write((base/"1ma-night").read_bytes())
+    elif "e"*64 in args and not (base/"mismatch").exists():
+        sys.stdout.buffer.write((base/"1ma-registry").read_bytes())
 elif command == "snapshots":
     if args[-1] == "1ma-pre-update":
         print(json.dumps([{"id":"c"*64,"tags":["1ma-pre-update","newer"]},
@@ -55,17 +69,18 @@ elif command == "snapshots":
     if args[-1].startswith("1ma-pre-update,"):
         print(json.dumps([{"id":"${snapshot}"}]))
         sys.exit(0)
-    assert args == ["--json", "--tag", "1ma-nightly"]
+    def row(letter, day, tag):
+        return dict(id=letter*64, time=f"2026-09-{day}T00:00:00Z",tags=[tag])
     print(json.dumps([
-        {"id":"${snapshot}", "time":"2026-09-11T00:00:00Z"},
-        {"id":"a"*64, "time":"2026-09-10T00:00:00Z"}
-    ]))
+        row("b",11,"1ma-nightly"),row("a",10,"1ma-nightly"),row("f",10,"1ma-night"),
+        row("c",12,"1ma-nightly"),row("1",11,"1ma-registry"),row("2",11,"1ma-person-aaaaaaaa")
+    ] + ([row("d",11,"1ma-night")] if (base/"1ma-night").exists() else [])))
 elif command == "restore":
     assert "--verify" in args
     target = Path(args[args.index("--target")+1])
     shutil.copytree(store, target, symlinks=True, dirs_exist_ok=True)
 else:
-    assert command in {"forget", "init"}
+    assert command in {"forget", "init", "unlock", "prune"}
 `;
 
 const systemctl = `#!/usr/bin/python3 -I
@@ -97,6 +112,10 @@ function fixture(t) {
     mkdirSync(join(root, name), { recursive: true, mode: 0o700 });
   }
   mkdirSync(target);
+  const release = join(root, "opt/company/service");
+  mkdirSync(join(release, "bin"), { recursive: true });
+  writeFileSync(join(release, "manifest.json"), manifest(2));
+  writeFileSync(join(release, "bin/node"), "#!/bin/sh\necho '{\"people\":{}}'\n", { mode: 0o700 });
   writeFileSync(
     env,
     `RESTIC_REPOSITORY=s3:example.invalid/${sentinel}
@@ -148,8 +167,8 @@ runpy.run_path("cloud/backup/backup")["run"](action, args, Path(root))
       /PRIVATE_SENTINEL/u,
     );
     assert.equal(result.stdout, "");
-    assert.equal(result.stderr, failure ? failure + "\n" : "");
-    assert.equal(result.status, failure ? 1 : 0);
+    assert.equal(result.stderr, typeof failure === "string" ? failure + "\n" : "");
+    assert.equal(result.status, typeof failure === "number" ? failure : failure ? 1 : 0);
   }
   return { dir, root, target, env, marker, calls, run };
 }
@@ -204,19 +223,25 @@ test("online copies include every committed WAL row during an open write, even w
       copy.close();
     }
   }
-  const [backup, forget] = calls();
+  const [[unlock], backup, registry, [dump], ...rest] = calls();
+  assert.equal(unlock, "unlock");
   assert.equal(backup[0], "backup");
   assert.ok(backup.includes("--host") && backup.includes("--tag"));
-  assert.deepEqual(forget, [
-    "forget",
-    "--tag",
-    "1ma-nightly",
-    "--group-by",
-    "tags",
-    "--keep-daily",
-    "14",
-    "--prune",
-  ]);
+  assert.ok(registry.includes("1ma-registry"));
+  assert.equal(dump, "dump");
+  const first = rest.findIndex((call) => call.includes("1ma-night"));
+  assert.ok(first >= 0 && first < rest.findIndex(([op]) => op === "forget"));
+  for (const id of ["1", "2", "c"])
+    assert.ok(rest.some((call) => call[0] === "forget" && call.includes(id.repeat(64))));
+  const commands = rest.map((call) => call.join(" "));
+  assert.ok(commands.some((s) => s.endsWith("--tag 1ma-nightly --group-by tags --keep-daily 14")));
+  assert.ok(commands.some((s) => /^prune .*--max-unused 0$/u.test(s)));
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, "1ma-night"))), {
+    release: "b".repeat(40),
+    built: 2,
+    company: snapshot,
+    homes: {},
+  });
   assert.ok(!existsSync(readFileSync(join(dir, "stage"), "utf8")));
 });
 
@@ -259,10 +284,19 @@ test("a failed copy, upload or prune keeps last-success and removes private stag
     assert.equal(readFileSync(marker, "utf8"), "123\n");
     assert.ok(!existsSync(readFileSync(join(dir, "stage"), "utf8")));
   }
-  assert.deepEqual(
-    calls().map((call) => call[0]),
-    ["backup", "backup", "forget"],
-  );
+  assert.equal(calls().filter(([op]) => op === "unlock").length, 2);
+  for (const [file, code] of [
+    ["noisy", "prune-failed"],
+    ["mismatch", "registry-invalid"],
+  ]) {
+    const before = calls().length;
+    writeFileSync(join(dir, file), "");
+    run("backup", [], code);
+    rmSync(join(dir, file));
+    assert.equal(readFileSync(marker, "utf8"), "123\n");
+    const later = calls().slice(before);
+    if (file === "mismatch") assert.ok(!later.some(([op]) => ["forget", "prune"].includes(op)));
+  }
   const before = Date.now();
   run("backup");
   const time = Number(readFileSync(marker, "utf8"));
@@ -270,7 +304,24 @@ test("a failed copy, upload or prune keeps last-success and removes private stag
   rmSync(join(root, proxy), { recursive: true });
   run("backup", [], "stage-failed");
   assert.equal(Number(readFileSync(marker, "utf8")), time);
-  assert.deepEqual(readdirSync(join(root, state)), ["last-success"]);
+  assert.deepEqual(readdirSync(join(root, state)).sort(), ["homes.json", "last-success"]);
+});
+
+test("recovery checks the recorded build before stopping any service", (t) => {
+  const { dir, root, target, run, calls } = fixture(t);
+  run("backup");
+  writeFileSync(join(root, "opt/company/service/manifest.json"), manifest(1));
+  run("recover", ["latest"], 42);
+  assert.ok(!existsSync(join(dir, "units")));
+  run("restore", [snapshot, target], 42);
+  assert.ok(!existsSync(join(target, service)));
+  writeFileSync(join(dir, "1ma-night"), "{");
+  run("recover", [snapshot], "snapshot-invalid");
+  const before = calls().length;
+  writeFileSync(join(dir, "unreadable"), "");
+  run("backup", [], "night-invalid");
+  const later = calls().slice(before);
+  assert.ok(!later.some((call) => call.includes("2".repeat(64))));
 });
 
 test("group or world access and symlinked credentials fail before restic", (t) => {
@@ -337,7 +388,9 @@ test("restore pins latest or a selected ID, preserves private files and writes t
     run("restore", [id, fresh], "target-not-empty");
   }
   assert.ok(
-    calls().every((call) => ["backup", "forget", "snapshots", "restore"].includes(call[0])),
+    calls().every((call) =>
+      ["unlock", "backup", "forget", "prune", "snapshots", "dump", "restore"].includes(call[0]),
+    ),
   );
   assert.doesNotMatch(readFileSync(join(dir, "units"), "utf8"), /start|stop/iu);
 });
@@ -502,7 +555,11 @@ assert "StrictHostKeyChecking=yes" in str(sys.argv)
 assert "SFTP_PASSWORD" not in os.environ
 assert "SENTINEL" not in str(sys.argv)
 print("SFTP_CREDENTIAL_SENTINEL",os.environ["RESTIC_PASSWORD"],file=sys.stderr)
-print(json.dumps([{"id":"${snapshot}","time":"2026-09-11T00:00:00Z","paths":["private"],"hostname":"secret"}]))
+if sys.argv[1]=="dump":
+    print(json.dumps(dict(company="${snapshot}",homes={},built=1,release="a"*40)))
+else:
+    print(json.dumps([dict(id=i*64,time="2026-09-11T00:00:00Z",tags=[tag],paths=["private"],hostname="secret")
+                      for i,tag in [("b","1ma-nightly"),("d","1ma-night"),("c","1ma-person-aaaaaaaa")]]))
 `,
   );
   const out = spawnSync(

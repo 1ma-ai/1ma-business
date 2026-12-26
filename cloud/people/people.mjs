@@ -852,6 +852,10 @@ async function main(mode, slug) {
     writeFileSync(links + ".lock", "", { flag: "wx" });
     publicly("names.json", "{}");
     publicly("lock", "");
+  } else if (mode === "backup") {
+    const bytes = readFileSync(registry);
+    requireThat(unused(JSON.parse(bytes).people) === 0);
+    process.stdout.write(bytes);
   } else if (mode === "sweep") await dispatch({ verb: "sweep" }, true);
   else if (mode === "removals") await removals();
   else if (mode === "web") await publish();
