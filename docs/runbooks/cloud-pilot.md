@@ -78,5 +78,6 @@ Use an owner task. Commands below follow `1ma cloud`. Keep evidence private.
 - **Gate C requires a tested private controller backup.** Before real data, restore a consistent encrypted copy of `/var/lib/1ma-control` in isolation. Verify the database, keys and ability to read a test copy without starting a second controller. Also meet the [pilot gates](../plan/2026-12-19-1ma-cloud-ready-bots.md#gates).
 
 **Company folder.** A server made before the company folder is rebuilt; an update does not add it.
+On the company server, check that `timedatectl show -p NTPSynchronized --value` prints `yes`. Cleanup waits until the clock is synchronized.
 
 **Lost server** — `status` says `gone` once the provider has no such server; its names are deleted by then. Never run `delete`. It removes the backups after seven days; `restore` within them keeps the backups. The off-server copy survives the loss. Keep the controller state and involve a developer agent for [manual recovery](../../cloud/backup/README.md#offline-restore-primitive).

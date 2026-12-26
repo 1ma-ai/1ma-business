@@ -20,7 +20,6 @@ from urllib.parse import urlencode
 
 ROOT, NAMES = Path("/srv/company"), Path("/var/lib/1ma-names/names.json")
 ANNA, BORIS, UNKNOWN, BELOW, NO_GROUP = 20001, 20002, 20003, 19001, 20004
-CLOCK = Path("/run/systemd/timesync/synchronized")
 MB = 10**6
 
 
@@ -318,19 +317,17 @@ def to_the_last(limit):
 def after_thirty_days(block, kept, count):
     """Everything big lies in the trash and the folder is full. The first save that is refused makes the room."""
     assert ask(ANNA, "PUT", "/file", block, path="new.bin") == {"code": "full"}
+    before = ask(ANNA, "GET", "/versions", path="twice.txt")["versions"]
     assert edit("UPDATE item SET trashed = '2020-01-01T00:00:00.000+00:00' WHERE name LIKE 'big %'") == count
-    # The time service of a company server makes this mark. The runner may keep its clock in another way.
-    CLOCK.parent.mkdir(exist_ok=True)
-    CLOCK.touch()
     began = time.monotonic()
-    while ask(ANNA, "PUT", "/file", block, path="new.bin") == {"code": "full"}:
+    while (answer := ask(ANNA, "PUT", "/file", block, path="new.bin")) == {"code": "full"}:
         assert time.monotonic() - began < 30, "nothing left the full folder"
         time.sleep(0.2)
+    assert "version" in answer, answer
     print(f"a full folder took a save again after {time.monotonic() - began:.1f} s")
     assert len(list((ROOT / "versions").glob("*/*"))) == kept - count + 1
     assert [row["name"] for row in ask(ANNA, "GET", "/trash")["items"] if row["name"].startswith("big ")] == []
-    # The old version of a file is younger: it stays.
-    assert len(ask(ANNA, "GET", "/versions", path="twice.txt")["versions"]) == 3
+    assert ask(ANNA, "GET", "/versions", path="twice.txt")["versions"] == before
     assert ask(ANNA, "DELETE", "/item", path="new.bin") == {}
 
 

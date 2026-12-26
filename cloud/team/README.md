@@ -226,15 +226,11 @@ wakes it. Everything stays for 30 days. After that:
 | a version that was replaced and has 100 newer ones       | always                                                                   |
 | any other version that was replaced                      | while more than 80 % of the folder is in use, the longest replaced first |
 | an undo, finished or not                                 | always; its number is not known any more                                 |
-| the present version, one that is cited (`version.cited`) | never; the folders of a cited one stay with it                           |
+| the present version, one in the `cited` table            | never; the folders of a cited one stay with it                           |
 
 The days of a version count from the moment the next one replaced it: a file from March that was
 overwritten yesterday comes back. What an unfinished undo needs waits until that undo is 30 days old. The
 journal keeps its rows. If everything in a full folder is younger, only a larger limit helps.
-
-It works only when the clock is known to be right: systemd's time service has made
-`/run/systemd/timesync/synchronized`, as it does after every start of the machine. Otherwise the log says
-so and it tries again an hour later.
 
 Rows leave first, at most 1,000 in one hold of the lock, and are noted in `gone`; then the files are
 unlinked. After a crash the next start unlinks the rest, so there is never a version without its file.

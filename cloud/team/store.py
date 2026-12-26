@@ -39,7 +39,8 @@ CREATE INDEX IF NOT EXISTS item_parent ON item (parent);
 CREATE INDEX IF NOT EXISTS item_trashed ON item (trashed, id) WHERE trashed IS NOT NULL;
 CREATE TABLE IF NOT EXISTS version (
   item TEXT NOT NULL, number INTEGER NOT NULL, sha256 TEXT NOT NULL, size INTEGER NOT NULL,
-  time TEXT NOT NULL, actor TEXT NOT NULL, cited INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (item, number));
+  time TEXT NOT NULL, actor TEXT NOT NULL, PRIMARY KEY (item, number));
+CREATE TABLE IF NOT EXISTS cited (item TEXT NOT NULL, number INTEGER NOT NULL, PRIMARY KEY (item, number));
 CREATE TABLE IF NOT EXISTS gone (item TEXT NOT NULL, number INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS rights (unit TEXT PRIMARY KEY, who TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS journal (
@@ -524,7 +525,7 @@ class Store:
         old = (path, item["version"], item["parent"]) if item["version"] else (None, None, None)
         change.add("UPDATE item SET version = ? WHERE id = ?", number, key)
         change.add(
-            "INSERT INTO version VALUES (?, ?, ?, ?, ?, ?, 0)", key, number, sha256, size, change.time, change.actor
+            "INSERT INTO version VALUES (?, ?, ?, ?, ?, ?)", key, number, sha256, size, change.time, change.actor
         )
         change.journal(action, key, item["unit"], old, (path, number))
         words = self.queue(change, key, number, item["unit"], parts[-1], sha256, change.time)
@@ -678,6 +679,7 @@ class Store:
             yield stage, stage / "tree"
         except (OSError, sqlite3.Error) as error:
             if is_full(error):
+                self.tight.set()
                 raise Refused("full") from error
             raise
         finally:

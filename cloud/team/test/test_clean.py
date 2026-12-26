@@ -1,5 +1,6 @@
 """How long things are kept. Time passes by making every moment in the database older."""
 import os
+import sqlite3
 import subprocess
 import sys
 import unittest
@@ -66,7 +67,7 @@ class Kept(Base):
         return sorted(row["name"] for row in store.db.execute("SELECT name FROM item"))
 
     def cite(self, store, path, number):
-        store.db.execute("UPDATE version SET cited = 1 WHERE item = ? AND number = ?", (store.find(path)["id"], number))
+        store.db.execute("INSERT INTO cited VALUES (?, ?)", (store.find(path)["id"], number))
 
     def clean(self, store):
         files, alone = on_disk(store), store.alone
@@ -89,6 +90,21 @@ class Kept(Base):
 
 
 class Versions(Kept):
+    def test_existing_journal(self):
+        root = self.folder / "company"
+        root.mkdir()
+        db = sqlite3.connect(root / "journal.sqlite")
+        db.execute("""CREATE TABLE version (
+          item TEXT NOT NULL, number INTEGER NOT NULL, sha256 TEXT NOT NULL, size INTEGER NOT NULL,
+          time TEXT NOT NULL, actor TEXT NOT NULL, PRIMARY KEY (item, number))""")
+        db.close()
+        store = self.make()
+        self.many(store, "a.txt", 2)
+        self.pass_days(store, 31)
+        self.disk(0, 0)
+        self.clean(store)
+        self.assertEqual(self.numbers(store, "a.txt"), [2])
+
     def test_the_last_hundred_stay(self):
         for piece in (clean.PIECE, 2):
             with self.subTest(piece), patch.object(clean, "PIECE", piece):
@@ -195,7 +211,7 @@ class Trash(Kept):
         self.assertEqual(store.trash()["items"], [])
         self.refused("missing", store.untrash, ANNA, row["item"])
         # It goes once nothing cites it.
-        store.db.execute("UPDATE version SET cited = 0")
+        store.db.execute("DELETE FROM cited")
         self.clean(store)
         self.assertEqual((self.names(store), list(store.versions.iterdir())), ([], []))
 
@@ -206,6 +222,35 @@ class Needed(Kept):
     def begin(self, store, since):
         with patch.object(module, "STRETCH", 0):
             self.assertIsNone(store.undo(ANNA, since)["finished"])
+
+    def test_the_old_parent_in_the_trash(self):
+        store = self.make()
+        self.save(store, "A/x.txt", caller=MAX)
+        store.delete(MAX, "A/x.txt")
+        [row] = store.trash()["items"]
+        store.delete(MAX, "A")
+        self.save(store, "old.txt", caller=MAX)
+        store.delete(MAX, "old.txt")
+        self.pass_days(store, 29)
+        since = self.now()
+        store.untrash(ANNA, row["item"])
+        self.save(store, "new.txt")  # a target without an old parent
+        self.begin(store, since)
+        since = self.pass_days(store, 2)(since)
+        self.clean(store)
+        self.assertNotIn("old.txt", self.names(store))
+        self.assertEqual((store.undo(ANNA, since)["skipped"], on_disk(store)), ([], {}))
+
+    def test_a_version_does_not_scan_all_targets(self):
+        store = self.make()
+        self.many(store, "a.txt", 2)
+        self.begin(store, self.now())
+        with store.together():
+            store.db.executemany("INSERT INTO undo_item (run,item,first,was,path) VALUES (1,?,1,'none',?)",
+                                 ((str(i), str(i)) for i in range(1000)))
+        with store.beside() as db:
+            db.set_progress_handler(lambda: 1, 1000)
+            self.assertEqual(db.execute(clean.LEAVES, (store.find("a.txt")["id"], 1)).rowcount, 1)
 
     def test_an_old_version(self):
         store = self.make()
@@ -374,7 +419,11 @@ class Daily(Kept):
             pass
 
         store, waits, sleeps = self.make(), [], []
-        clock, faults = self.folder / "synchronized", [OSError("once")]
+        command = ["timedatectl", "show", "-p", "NTPSynchronized", "--value"]
+        yes = subprocess.CompletedProcess(command, 0, "yes\n")
+        answers = [subprocess.CompletedProcess(command, 0, reply) for reply in ("no\n", "unknown\n")]
+        answers += [subprocess.CalledProcessError(1, command), subprocess.TimeoutExpired(command, 10), yes, yes, yes]
+        faults = [OSError("once")]
         real = clean.once
 
         def once(store):
@@ -388,21 +437,20 @@ class Daily(Kept):
 
         def wait(seconds):
             waits.append((seconds, self.names(store)))
-            if len(waits) == 2:
-                clock.touch()
-            if len(waits) == 5:
+            if len(waits) > len(answers):
                 raise Enough
 
         with (
-            patch.object(clean, "CLOCK", str(clock)), patch.object(clean, "once", once),
+            patch.object(subprocess, "run", side_effect=answers) as clock, patch.object(clean, "once", once),
             patch.object(clean.time, "sleep", sleeps.append), patch.object(store.tight, "wait", wait),
             patch("sys.stderr") as log, self.assertRaises(Enough),
         ):
             clean.run(store)
-        self.assertEqual(waits, [(3600, ["a.txt"]), (3600, ["a.txt"]), (3600, ["a.txt"]), (86400, []), (86400, [])])
-        self.assertEqual(sleeps, [60] * 4)
+        clock.assert_called_with(command, capture_output=True, text=True, timeout=10, check=True)
+        self.assertEqual(waits, [(3600, ["a.txt"])] * 6 + [(86400, [])] * 2)
+        self.assertEqual(sleeps, [60] * len(answers))
         said = [call.args[0] for call in log.write.call_args_list]
-        self.assertEqual(said.count("nothing is cleaned up: the clock is not known to be right"), 1)
+        self.assertEqual(said.count("nothing is cleaned up: the clock is not known to be right"), 2)
 
     def test_a_save_without_room_wakes_it(self):
         store = self.make()

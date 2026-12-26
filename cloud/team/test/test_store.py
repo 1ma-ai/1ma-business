@@ -353,6 +353,7 @@ class Saves(Base):
             self.fill(store)
             with patch.object(module.os, step, side_effect=OSError(28, "full")):
                 self.refused("full", self.save, store, "a.docx", b"two", first)
+            self.assertTrue(store.tight.is_set())
             self.assertEqual(on_disk(store), {"a.docx": b"one"})
             self.agree(store)
 

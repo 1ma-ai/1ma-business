@@ -4,14 +4,13 @@ Never removed: the present version, one that is cited, and what an unfinished un
 """
 import itertools
 import os
+import subprocess
 import sys
 import time
 import traceback
 
 from store import DAYS, days_ago
 
-# systemd's time service makes it when it has set the clock for the first time after a boot.
-CLOCK = "/run/systemd/timesync/synchronized"
 # The versions of a file that stay while no more than this part of the folder is in use.
 VERSIONS, USED = 100, 0.8
 # The most rows that leave in one hold of the lock.
@@ -20,6 +19,7 @@ PIECE = 1000
 EXPIRED = """
 WITH RECURSIVE needed (id) AS (
   SELECT item FROM undo_item JOIN undo ON undo.id = run WHERE finished IS NULL
+  UNION SELECT parent FROM undo_item JOIN undo ON undo.id = run WHERE finished IS NULL AND parent IS NOT NULL
   UNION SELECT parent FROM needed JOIN item USING (id)),
 expired (id) AS (
   SELECT id FROM item WHERE trashed < ? AND id NOT IN needed
@@ -40,9 +40,10 @@ SELECT * FROM (
   FROM version WINDOW newest AS (PARTITION BY item ORDER BY number DESC))
 WHERE replaced < ? ORDER BY goes DESC, replaced
 """
+# CROSS JOIN starts with the runs so SQLite can look up each target by (run, item).
 LEAVES = """
-DELETE FROM version WHERE item = ? AND number = ? AND NOT cited AND NOT EXISTS (
-  SELECT 1 FROM undo JOIN undo_item ON run = undo.id
+DELETE FROM version WHERE item = ? AND number = ? AND (item, number) NOT IN cited AND NOT EXISTS (
+  SELECT 1 FROM undo CROSS JOIN undo_item ON run = undo.id
   WHERE finished IS NULL AND undo_item.item = version.item AND undo_item.version = version.number)
 """
 
@@ -89,7 +90,10 @@ def run(store):
         store.tight.clear()
         pause = 3600
         try:
-            if os.path.exists(CLOCK):
+            if subprocess.run(
+                ["timedatectl", "show", "-p", "NTPSynchronized", "--value"],
+                capture_output=True, text=True, timeout=10, check=True,
+            ).stdout == "yes\n":
                 once(store)
                 pause = 24 * 3600
             else:
