@@ -321,7 +321,11 @@ export class Controller {
     if (order.changing) {
       const { target } = order.changing;
       const settled = await this.applyChange(order, target, "settle");
-      if (order.changing || (op === "update" && isDeepStrictEqual(target, desired))) return settled;
+      if (
+        order.changing ||
+        (op === "rollback" ? settled.reason : isDeepStrictEqual(target, desired))
+      )
+        return settled;
     }
     const target = op === "rollback" ? order.previous : desired;
     if (!target) return { reason: op === "rollback" ? "no_previous" : "no_release" };

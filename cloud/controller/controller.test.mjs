@@ -86,7 +86,8 @@ test("a restart keeps both releases until a lost update is settled", async (t) =
   await s.create();
   await s.tick();
   const c = s.controller();
-  c.desired = { ...desired, release: "d".repeat(40) };
+  c.save({ ...c.get("lipa"), previous: { ...desired, serviceDigest: "a".repeat(64) } });
+  c.desired = { ...desired, release: "d".repeat(40), serviceDigest: "d".repeat(64) };
   c.apply = () => Promise.reject(Error());
   assert.equal((await s.request("update")).reason, "unavailable");
   s.restart();
@@ -95,8 +96,12 @@ test("a restart keeps both releases until a lost update is settled", async (t) =
   next.apply = async () => ({ reason: "busy" });
   assert.equal((await s.request("rollback")).reason, "busy");
   assert.equal(next.get("lipa").changing.target.release, c.desired.release);
+  next.apply = t.mock.fn(async () => ({ reason: "update_failed" }));
+  assert.equal((await s.request("rollback")).reason, "update_failed");
+  assert.deepEqual(next.apply.mock.calls.map((call) => call.arguments[2]), ["settle"]);
+  const { serviceDigest: b, previous: a, changing } = next.get("lipa");
+  assert.deepEqual([b, a.serviceDigest, changing], ["b".repeat(64), "a".repeat(64), undefined]);
 });
-
 test("a lost response, delayed label and restart never buy twice", async (t) => {
   const s = setup(t, 1);
   s.fake.loseResponse = true;
