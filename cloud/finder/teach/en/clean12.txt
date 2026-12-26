@@ -1,0 +1,49 @@
+We haven't shipped request 900173 yet.
+
+Payment memo only: invoice FD-408015
+
+Fetch claim C90073109 from the archive
+
+Reference number missing on bill 641701.
+
+Return number 21400488272
+
+Job code 76 0035 4866 / pending
+
+Release form 33-205-15
+
+Wrong stock ref, should be 315530187
+
+Deposit attached to receipt 61509-7218
+
+order	6105081703	accepted
+
+See document clause 19.4.33
+
+Shipment serial 30750563498
+
+No warranty on part YY-4271A.
+
+freight booking no. 0017 4200
+
+Print the barcode for item 7019042803218.
+
+Void contract JF 27468391
+
+We lost sales docket 7948139
+
+Your confirmation is Q81 06 40403.
+
+Line 567204 of catalogue 81
+
+Duplicate service case 18/357/20
+
+Parcel tracking GB450018237XZ
+
+Reservation R-867502 was never used
+
+Part no. 4000-738-EX is the right one
+
+The grant has reference 201907882.
+
+Refund order 9873015023 by Tuesday

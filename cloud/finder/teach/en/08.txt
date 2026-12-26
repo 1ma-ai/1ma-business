@@ -1,0 +1,57 @@
+Red van 13. {{ADDRESS_POST:167 Rivergate Suite 7, OH 44183}}, {{PERSON:Donna Hayes}}, crate x1. Badge required.
+
+– {{ADDRESS:near loading lift, Blossom Court house C}}: {{PERSON:Lisa Hayden}}
+– {{ADDRESS:5 Old Roofs village, farm gates}}: {{PERSON_MIX:Matt Громов}}
+
+no steps • {{ADDRESS_POST:Unit 3-X, 777 Pond Crossing, Nettle Bay KS 67551}} • {{PERSON_INITIAL:K. Wren}} • chilled
+
+1 parcel short on run from {{ADDRESS:Back room, Garnet Bazaar at Carpenter Yard}}. Tell @{{PERSON_LOGIN:cora-vest}}.
+
+Signed bags {{PERSON:Byron Watt}} (12) {{ADDRESS_POST:north mezzanine 5 Cedar Torch Building, Loton 79082}} receipt only
+
+Trip list amendment by {{PERSON:Eddie Rich}}: change order of {{ADDRESS:Barn close, short path, cabin ten}} and {{ADDRESS_POST:24 Foxbrush Ct unit B door 11, 23845}}.
+
+Drop #7
+{{ADDRESS_WRAP:Far entrance
+23 Brush Kite Row
+Berryfield FL 33419}}
+14 cases; {{PERSON_INITIAL:L.D. Sage}}
+
+Letter for {{PERSON_MIX:Oleg Ветров}}. {{ADDRESS:The Low Steps, guard box 7, Upper Dash}}. Return slip 03.
+
+Express desk | {{PERSON:Carla Keys}} | {{ADDRESS_POST:Meadow Path 345d, first roundabout, Dust Creek 45117}} | {{PHONE:651-555-0119}} | $38
+
+Collections ended 18:20. Pending: one from {{PERSON:Anton Lawson}} at {{ADDRESS:flat three of Indigo Hive, Watercombe}}.
+
+The chair {{PERSON:Derek Smithson}} called for a vote on leasing {{ADDRESS_POST:68 Tack Works, ground level, South Bog IA 50102}}. Three abstentions recorded.
+
+Roll call — {{PERSON:Warren Webb}}, {{PERSON:Frances Miles}}, {{PERSON_MIX:Дина Bell}}. Absent {{PERSON_FIRST:Devin}}. Agreed to meet next at {{ADDRESS:Hawk's Kitchen, west annexe, Spruce Bay village}} on 17 May.
+
+{{PERSON:Callie Lee}} moved to correct the payee account to {{BANK:190481337592}}. Motion carried.
+
+Minute 15. Access to {{ADDRESS_POST:Back Hall, Ninebark Mill, root cellar, M3 9QS}} is suspended. {{PERSON:Roger Sweet}} will circulate the revised schedule.
+
+By mutual agreement the clerk is now {{PERSON_INITIAL:A.H.Nunn}}. All changes to {{EMAIL:runner4@example.com}} by noon.
+
+A quorum was present at {{ADDRESS:Tent 5, Beaver Camp, out past fork}}. {{PERSON:Lane Marlow}} reported three equipment losses.
+
+No objections to appointment of {{PERSON:Terrence Bridge}} as custodian at {{ADDRESS_POST:No. 81 Wheelbarrow Alley, storage bay J, Salterside 90641}}. End 15:10.
+
+Resolution of 5 February
+{{PERSON:Connie Scott}} may sign on behalf of {{PERSON:Jesse Neill}}, ID {{DOC:MV1938604}}.
+
+The address in the earlier minutes should read {{ADDRESS:Blue Bear quarter, third house, basement room behind laundry}}. Amendment by {{PERSON:Irene Walls}}.
+
+Vote on invitations postponed until {{PERSON:Edwin Blake}} confirms availability of {{ADDRESS_POST:Herald Centre, meeting room A7, 64 Spinster Rd, WI 54771}}.
+
+{{PERSON:Dennis Wilcox}} observed that calls to {{PHONE:917.555.0116}} were not forwarded. Action with {{PERSON:Noah Day}}.
+
+Location: {{ADDRESS:Foundry Park, lower conference suite, rear of number 2}}
+Attendees: {{PERSON_INITIAL:M.S. Day}}, {{PERSON_INITIAL:F. Noble}}
+Outcome: no decision
+
+On taking office {{PERSON:Kathryn Barr}} declares an interest in {{ADDRESS_POST:17 Plinth Market, loft 3, 39908}}. No other interests were declared.
+
+Approved a travel allowance of $47 each for {{PERSON:Carol Wilmot}} and {{PERSON:Perry Wicks}}. Charge account {{BANK:028540367122}}.
+
+The retiring secretary {{PERSON:Sarah Gale}} handed the archive key to {{PERSON_INITIAL:D. Ito}} at {{ADDRESS:post room of Sandal Mill, top of ramp}}.

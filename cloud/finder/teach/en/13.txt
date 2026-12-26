@@ -1,0 +1,59 @@
+Annual leave to {{PERSON:Georgia Cole}} from 6 May. Forward mail to {{EMAIL:pegs.33@example.net}} until further notice.
+
+Badge 387 deactivated for {{PERSON_LOGIN:george_haines}}. Return equipment to {{PERSON_MIX:Соня Perry}} at {{ADDRESS_POST:303 Greenwood Bridge, Depot entrance Q, CA 90763}}.
+
+Tax interview scheduled with {{PERSON:Heather Bruce}}. Bring ID {{DOC:BG445826}} to {{ADDRESS:unit M, 24 Feather Way, next to ramp}}.
+
+New hire: {{PERSON:Rufus Dean}}, emergency contact {{PERSON:Kevin Hanson}}, {{PHONE:0121 496 0251}}. No weekend shifts.
+
+Office moves. {{PERSON_FIRST:Mitch}} to {{ADDRESS_POST:Lemon Bay 78, basement lab, PU3 8HX}}. {{PERSON_FIRST:Pearl}} stays in room 901.
+
+Temporary staff in Finance: {{PERSON_MIX:Мила Brooks}} (intern), {{PERSON:Leah Griffin}} (teller). Training folder {{PERSON_FILE:Irma.king}}.
+
+Please reimburse travel for {{PERSON:Scott Davy}} directly to {{BANK:198347952186}} with March pay.
+
+{{PERSON:Judy Tate}} out sick. Cover from {{ADDRESS:West pavilion at Starlet Fairgrounds, booth 67}} by {{PERSON_INITIAL:J.R. Banks}}.
+
+Shift lead selection due today. Submit names to {{PERSON:Kerry Bowers}} via {{EMAIL:cherry4@example.org}} by close.
+
+Staff transport will call for {{PERSON_MIX:Лада Collins}} at {{ADDRESS_POST:Unit one, High Pond village, Tinwood MN 56016}}. No other stops.
+
+Contractor onboarding. {{PERSON:Marvin Clark}}, driver permit {{DOC:PV678193}}, badge type C, expires 12/24.
+
+Fire warden for {{ADDRESS:Forge building C, 19 Shallowford, top mezzanine}}: {{PERSON_INITIAL:C.G. Hughes}}. Backup: {{PERSON_FIRST:Kay}}.
+
+Staff record correction — {{PERSON:Ray Watkins}} was born {{DOB:16/11/1981}}, not 16 May. New payroll code 3885.
+
+Internal transfer approved by {{PERSON_MIX:Иван Moss}}. Office on file {{ADDRESS_POST:Bldg H floor 6, 8 Freebird Terrace, Kiln Hill 41802}}.
+
+All operators except {{PERSON:Daisy Bloom}} must renew before July. Scan and send to {{EMAIL:amproom1@example.org}}.
+
+Pager rota weekend: @{{PERSON_LOGIN:max-cook}} Saturday; @{{PERSON_LOGIN:bert.ford}} Sunday. Call {{PHONE:505-555-0117}} if offline.
+
+volunteer,base,hrs
+{{PERSON:Vera Ray}},"{{ADDRESS:Coach house, Cowberry Hill, Loft A}}",8
+{{PERSON:Russell Trent}},"{{ADDRESS_POST:Inkwell Quarter house 17 floor G, Sand Bay 31815}}",4
+
+dob,patient,case
+{{DOB:1955/04/12}},{{PERSON:Raymond Clay}},991
+
+"key handoff","signer","fob"
+"{{ADDRESS_POST:Marble Theatre, door 3, 5 Apron Court, Y8 6ZX}}","{{PERSON_INITIAL:G.F. Clark}}","22K"
+
+Lead,Mail,Screen name
+{{PERSON_MIX:Артём May}},{{EMAIL:oxen32@example.net}},{{PERSON_NICK:tony}}
+
+paid,beneficiary,bank account
+18.99,{{PERSON:Jon Rivers}},{{BANK:852774963122}}
+
+zone,driver,licence,pickup
+SW,{{PERSON:Alvin Stone}},{{DOC:LX371604}},"{{ADDRESS:Gull Cottage, Brickdust hamlet, farm track}}"
+
+weekday,school,principal,telephone
+Mon,"{{ADDRESS_POST:Room 6 Kite School, Cider Cove 71998}}",{{PERSON:Scott Monroe}},"{{PHONE:9205550142}}"
+
+Ship To,contact,order
+"{{ADDRESS:Arch at tunnel end, 71 False Oak Mews}}",{{PERSON_LOGIN:eddie_hill}},17849
+
+sponsor,kit,send_here
+{{PERSON_MIX:Анна West}},7,"{{ADDRESS_POST:Plot 76, staff park at Gavel Mine, Elkhorn CA 92225}}"

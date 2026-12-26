@@ -1,0 +1,54 @@
+{{PERSON:Bridget Lock}}. 2 days post-op, stable. Transfer to {{ADDRESS_POST:Lakeside Hospice, 4th floor north wing, Red Leaf 96731}}.
+
+Review for {{PERSON_FIRST:Ian}}, dob {{DOB:4/14/1970}}. Fit for desk duties only. Check in 2 weeks.
+
+Call list: {{PERSON_MIX:Саша Perkins}}, {{PHONE:+1 818 555 0146}} re scan. {{PERSON:Jo Tiller}}, {{PHONE:707-555-0145}} re referral. Leave messages.
+
+Clinical handover from {{PERSON:Brett Forbes}}: O2 97%, Bed 14 still empty. Keys at {{ADDRESS:11B Gold Acre Rd, back entrance, nurse station}}.
+
+Glass injury at {{ADDRESS_POST:shed 7, Crateyard Park, Far End MA 01598}}. Attended by {{PERSON_INITIAL:M. Dean}}. Claim reference 78S.
+
+Date of birth {{DOB:17 April 2001}} per {{PERSON:Carl Bolton}}. DOB on referral {{DOB:May 5th 2002}}. Verify before treatment.
+
+Discharge summary to {{EMAIL:fennel17@example.org}} with consent from {{PERSON_MIX:Мария Leith}}. Ward C, locker 9.
+
+Social visit. Patient {{PERSON:Rose Rudd}} cannot use stairs at {{ADDRESS:3 Highbarn Court, room 18 above gym}}. Request rail.
+
+Health plan holder {{PERSON:Leah Croft}}
+Identity no. {{DOC:XJ1420873}}
+Emergency number {{PHONE:3035550114}}
+
+Urgent blood pickup by {{PERSON_INITIAL:J.R. Stott}} from {{ADDRESS_POST:Room 86, Greenbrick Medical Tower, level 14, MD 20877}}. 5 tubes.
+
+Vaccination declined by guardian {{PERSON:Dora Moody}}. Patient {{PERSON_FIRST:Leslie}}, born {{DOB:30.04.2018}}, otherwise well.
+
+See attached trace {{PERSON_FILE:Barney.Price}}.ecg. Recheck {{PERSON:Leon Stone}} on 16 Jan at {{ADDRESS:triage centre opposite 1 Happy Valley Rd}}.
+
+{{PERSON_MIX:Вячеслав Wood}} was moved to ward 16, bed 2. Inform Next of Kin on {{PHONE:713-555-0182}}.
+
+New patient form signed by {{PERSON:Fanny Clark}}. Home:
+{{ADDRESS_WRAP:3 Rosewood Circus
+flat D up external stair
+Big Glen VA 23513}}
+
+Repeat meds for {{PERSON:Sam Bush}}, birthday {{DOB:1971.06.29}}. Pick up at {{ADDRESS_POST:Clay Jar Pharmacy unit 27, Walkerton WR3 1JJ}}.
+
+Allergy review. {{PERSON:Heather Kirk}}, age 41. Follow-up directed to {{EMAIL:skim48@example.net}}, attn {{PERSON_INITIAL:V. Young}}.
+
+Follow-up nurse to visit {{ADDRESS:Upstairs, Loom Room, Willowton Hall}} after lunch. Contact {{PERSON:Darcy Black}}. Mobility improving.
+
+Ward 11 desk short by one. Cover by {{PERSON:Hugo Bruce}} from {{ADDRESS_POST:Belfry Square 23, outbuilding H, CA 96208}}.
+
+{{PERSON:Stanley Townsend}} starts on 1 March. Seat 57, email {{EMAIL:drum817@example.com}}, badge photo {{PERSON_FILE:Tom.Kipp}}.jpg.
+
+Relocation notice. {{PERSON_MIX:Никита Boyd}} to {{ADDRESS:mezzanine, studio nine, Westbook Creative District}}; pay unchanged.
+
+Employee {{PERSON:Luke Weber}} has a new bank account {{BANK:951287091124}}. Hold expense payments until confirmed.
+
+Team leads {{PERSON_INITIAL:C.H. Edgar}} and {{PERSON_INITIAL:L. Kaye}} to report at {{ADDRESS_POST:west door, No. 1 Ironleaf Way, New Drake 43211}} at 07:30.
+
+Payroll profile number 9061: {{PERSON:Eva Teller}}, born {{DOB:11 May 1964}}. Contract ends 09-30.
+
+User {{PERSON_LOGIN:jen.wills}} granted read access by {{PERSON:Colin Locke}} for 12 weeks. MFA phone {{PHONE:8045550168}}.
+
+Cover requested for {{PERSON:Owen Mayer}} at {{ADDRESS:Ferry View restaurant in Ivory Point, booth 7}}. Contact {{PERSON_MIX:Женя Knowles}}.

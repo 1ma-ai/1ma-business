@@ -1,0 +1,62 @@
+Reserve six jars of marmalade for {{PERSON:Randy Abbott}}, collect at {{ADDRESS:porch inside wicket gate, 7 Crosspin Farm}} this afternoon.
+
+Custom sign reading "{{PERSON_FIRST:Heath}}" in capitals. Shipping label {{ADDRESS_POST:Ground floor, room four, 68 Otterbark St, Bode ND 58301}}.
+
+2 black XL, 1 green M; attention {{PERSON_INITIAL:J. Fu}}
+{{ADDRESS_WRAP:Bright Glass Court 64
+Parcel room, near vending machine}}
+
+Mail the blue sample direct to {{PERSON:Ruth Russell}}. {{ADDRESS_POST:Bldg H Suite 6\n4 Zeal Loop\nFreerange VA 20155}}. No invoice.
+
+item 5-A vanilla, item 8-B chocolate. 11:15, {{ADDRESS:outside flat six at Marlowe Oaks, house opposite playground}}. {{PHONE:202 555 0199}}
+
+Drop code 4490 / Customer {{PERSON:Rhea Randall}} / {{ADDRESS_POST:11400, Keelford, 27 Turntable St, bookstall}} / gift wrap
+
+Replacement lid to {{PERSON_MIX:Лидия Branch}} by Friday
+{{ADDRESS_WRAP:Platform Industries, depot 9
+182 Daisy Run
+Maplebrook, MI 49111}}
+
+Details of purchaser: {{PERSON:Anne Bolton}}, dob {{DOB:1963-08-24}}. Six sessions prepaid. Link {{EMAIL:bee.hive71@example.org}}
+
+Single mattress; size 140. Order by {{PERSON_LOGIN:mari_grey}}. Delivery {{ADDRESS:upper bunkroom, Rose Garden House near cowshed}}.
+
+Add napkins x40 to {{PERSON:Lloyd Richards}}'s picnic at {{ADDRESS_POST:tent 14 Willowbend Park, Old Squash Lake, GA 30319}}.
+
+Quantity 612 screws. Send express, no Saturday, to {{ADDRESS:Brasshook Close seven C, ground floor workshop}}, FAO {{PERSON:Nancy Bennett}}.
+
+Double order under {{PERSON:Max Wade}}. Cancel the one to {{ADDRESS_POST:Lanark Court, 99 Western Key Apt E19, Cloverbow 06712}}.
+
+Trial glasses (3 pairs). {{ADDRESS:delivery ledge at 11 High Fettle Avenue, by the side steps}}. Customer {{PERSON_INITIAL:P.W. Barr}}
+
+Please address both cartons as follows:
+{{PERSON:Jared Barkley}}
+{{ADDRESS_WRAP:15 Honeywall Street
+21st floor freight lift
+Upper Tanner NY 10560}}
+Must stay dry.
+
+{{PERSON_MIX:Кира Fulton}} — 220 white cards, proof to {{EMAIL:peach.44@example.com}}. Ship once approved: {{ADDRESS_POST:Shellfish Studios 43, door A, Poppleton Rise PP1 7UH}}
+
+RESERVE: 10 tins for {{PERSON:Becky Burt}} at {{ADDRESS:Oak Bower Community Store, staircase up to the right}} until closing.
+
+I'd like 8 tickets in a row at $18 under {{PERSON:Russell Kean}}. My number {{PHONE:404-555-0177}}.
+
+Balloons spelling {{PERSON_FIRST:Levi}}. Put up at {{ADDRESS_POST:Reedcutter Hall\nBirdhill Rise, lodge no. 5, CU5 8RH}} by 4.
+
+Two spare tubes for tandem, invoice to {{PERSON:Edith Walton}}, send to {{ADDRESS:bus shelter outside 73 Peppertree Heights, side facing west}}.
+
+sample engraving file {{PERSON_FILE:LuciaBell}}.svg. Ship via parcel locker {{ADDRESS_POST:Tool Shed Market, bank of lockers 41, GP2 6KT}}, notification {{EMAIL:flint773@example.net}}.
+
+Late supper for {{PERSON:Harry West}}. {{ADDRESS:caretaker's lodge adjoining track nine, Frostmere Station}}, after 10. Pay with cash.
+
+#145158 1 lock fitting. Site contact {{PERSON:Gail Hewitt}}, {{ADDRESS_POST:High Tor College, Room 518, Commons Wing\nHigh Tor 04513}}.
+
+Shade cloth for {{PERSON:Laurence Sears}}
+{{ADDRESS_WRAP:Northwest glasshouse
+67 Calico Hill Farm Road, Lowside}}
+Width 17 ft.
+
+Pick ticket 3504. {{PERSON:India Hawkins}}. 2 red kites + 1 spool. {{ADDRESS_POST:Rear Unit S, 2 Leyland Terrace, Kimber CA 93272}}
+
+Cancel the mirror only. Keep the lamp going to {{ADDRESS:trailer behind 88 Corewood, spot 8}}. Receiver {{PERSON_MIX:Оля Gilbert}}.

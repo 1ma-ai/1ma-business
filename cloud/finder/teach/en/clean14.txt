@@ -1,0 +1,49 @@
+Entrance marked B
+
+Light out on floor twelve
+
+The nurse is back on ward 71
+
+Room booked: 406A
+
+Shelf label 5-46-12 has peeled off
+
+Is that plot six or sixty?
+
+There are no seats left in block H.
+
+Aisle 7 bay 4 empty
+
+Staff only beyond gate three
+
+Office 118 called about the printer.
+
+Move the bins away from entrance 4
+
+Parcel of land no. 84/3
+
+Floor plan for level 11
+
+Waiting room 5 • open
+
+Which building? Letter C.
+
+Ward 38 transferred six people today
+
+Seat assignment 18F
+
+Elevator held at lobby level.
+
+{"room":126,"booking":"B-43102"}
+
+Overflow on shelf 37, third tier
+
+Plot registration 8017A approved
+
+Gate D22 boarding now
+
+Spill in ward twelve
+
+Our office moved up two floors
+
+Conference suite 8 still available

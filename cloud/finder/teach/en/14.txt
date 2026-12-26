@@ -1,0 +1,85 @@
+tenant,property,rent
+{{PERSON:Diana Drake}},"{{ADDRESS_POST:510 Bracket St\nLoft 51, VA 24013}}",550
+
+"item","room","receiver","delivery"
+"air filter",12,"{{PERSON:Stella Starr}}","{{ADDRESS:rear of the academy, 14 Clover Yard}}"
+
+file,user,id_no
+{{PERSON_FILE:rolf-maas}}.ttf,{{PERSON_LOGIN:shirleyBaird}},{{DOC:HG482051}}
+
+attendee	refund	account
+{{PERSON_MIX:Юрий Wren}}	22.00	{{BANK:018729934853}}
+
+Carrier	Gate	Deliver by
+{{PERSON:Howard Hart}}	{{ADDRESS_POST:South exit 1, Spire Park Unit N, AU3 1VE}}	14:20
+
+Full name	Address	Birthday	Age
+{{PERSON:Eva Bird}}	{{ADDRESS:first row Felt Market No. 8 above the bakery}}	{{DOB:April 11 1968}}	58
+
+Order	Needle	Contact
+221	7 mm	{{EMAIL:denim53@example.net}}
+
+row	PICKUP	staff
+318	{{ADDRESS_POST:June Hill, Pine Reservoir house 8, 44801}}	{{PERSON_INITIAL:B.T.Long}}
+319	{{ADDRESS:Shearwood, end cottage, brown porch}}	{{PERSON_INITIAL:A. Tate}}
+
+vendor	id number	valid until
+{{PERSON:Tessa Watson}}	{{DOC:KD6551826}}	07/27
+
+Shipment	Site	Desk	Coordinator
+P44	{{ADDRESS:near the turnstile, Southern Bell Centre}}	Three	{{PERSON_MIX:Наташа Dean}}
+
+Payment due	owner	bank details
+555.46	{{PERSON:Doug May}}	{{BANK:152866406577}}
+
+Lead instructor	Mobile	Class size
+{{PERSON:Clark Mayhew}}	{{PHONE:(206) 555-0183}}	12
+
+Date of birth	Preferred name	Emergency contact
+{{DOB:03.11.1993}}	{{PERSON_NICK:nickie}}	{{PERSON:Greta Cook}}
+
+Parcel station	Notify	kg
+{{ADDRESS_POST:Rabbit Field campus, main gate, HE2 4RG}}	{{EMAIL:orangewax@example.com}}	22
+
+Camera	operator	image
+F-8	{{PERSON_MIX:David Яковлев}}	{{PERSON_FILE:aaron-moss}}.bmp
+
+| Where | Visitor |
+|---|---|
+| {{ADDRESS:House number six, Harrow View village}} | {{PERSON:Patrick Whitby}} |
+
+| Town | Delivery point | Contact |
+| :-- | :-- | --: |
+| Montreal | {{ADDRESS_POST:Floor 21 Cobalt Building, 48 Prune Ct, H3J 2Y2}} | {{PHONE:4165550156}} |
+
+Patient | Birth date | File no
+---|---|---
+{{PERSON:Leila Holland}} | {{DOB:02-12-1976}} | 98051
+
+| Mission | Coordinator | Room |
+|---|---|---|
+| Literacy | {{PERSON_MIX:Мария Hoy}} | {{ADDRESS:Dune Library, west stair, workroom 2}} |
+
+|owner|property|tag|
+|---|---|---|
+|{{PERSON_INITIAL:G.R.Stone}}|{{ADDRESS_POST:2C Magnet Walk, Lower Echo VA 24466}}|K22|
+
+Team | Msg | Send copy to
+:--|:--|:--
+B | {{PERSON_LOGIN:mila.rubin}} | {{EMAIL:kite17@example.org}}
+
+| Expense | Trustee | Transfer to |
+|---|---|---|
+| $129 | {{PERSON:Lora Snow}} | {{BANK:340971885336}} |
+
+| Worker | Site | Permit |
+|---|---|---|
+| {{PERSON:Barry Ward}} | {{ADDRESS:Port Eel industrial zone, warehouse six}} | {{DOC:PM4362191}} |
+
+Hub | Attn | From
+---|---|---
+{{ADDRESS_POST:Spade Junction, upper terminal, 26105}} | {{PERSON:Linda Park}} | 7 am
+
+|Doctor|Duty line|On call|
+|---|---|---|
+|{{PERSON_MIX:Max Котов}}|{{PHONE:773-555-0119}}|Sunday|

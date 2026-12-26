@@ -1,0 +1,64 @@
+No we moved, {{PERSON_FIRST:Jerome}}. {{ADDRESS_POST:East district, post 6, building C, Moor Dell MD1 6HS}}.
+
+where's {{PERSON:Dale Chivers}}? we need a second driver at {{ADDRESS:Dock 41, Bluechip Technology Park, exit 10}}
+
+pls tell @{{PERSON_LOGIN:lara_fox}} to text {{PHONE:+1-206-555-0165}}. i'm outside {{ADDRESS_POST:Zebra Court, Craftsman Park unit W6, 55308}}
+
+did {{PERSON_INITIAL:P. Roy}} call from {{ADDRESS:Glasshouse Estate, pump station 6, service entrance}}?
+— voice note only
+
+Yep. parcel for {{PERSON:Flora Mack}}. {{ADDRESS_POST:3B Nettle Works, loading point A, Freight Park, Houstonia TX 77614}}.
+
+Dear {{PERSON_FIRST:Eliza}},
+We are reviewing your offer. Mail samples to {{ADDRESS:Lilt Packaging, Unit G, Redwood Trading Park}}.
+Sincerely, {{PERSON:Adam Glenn}}
+
+Please remove {{PERSON:Patricia Brady}} from the list for {{ADDRESS_POST:Agate Science Campus, H block, room 906, RG2 5MT}}. Replies to {{EMAIL:fossil83@example.org}} will reach me directly.
+
+To the estates department
+Could you arrange a visit to {{ADDRESS:South Yard Logistics Hub lot number 27}}? We require 42 square metres. Call {{PERSON:Hazel Hart}} on {{PHONE:(323)555-0169}} beforehand.
+
+Thank you for the stamps. Our new envelope should show {{ADDRESS_POST:Orchard Enterprise Zone, Shed 3 opposite scale, EM2 4HL}}, attn {{PERSON_INITIAL:V.L. Lynch}}.
+
+Re: solar quotes
+{{PERSON:Lucy Banks}} accepts the estimate for {{ADDRESS:Tech Village, 5B, basement workshop}} subject to the 10% discount.
+
+Following our conversation I'm enclosing my ID number {{DOC:JR4805159}}. Kindly update my address to {{ADDRESS_MAIL:c/o Glass Reed, Bay 5, Crossbow Estate, AL 36111}}.
+{{PERSON:Tristan Dawes}}
+
+Sir or Madam,
+You have sent two notices for {{ADDRESS_MAIL:care of the caretaker at Westbud Court, unit nineteen}}. {{PERSON:Rita Cook}} no longer rents there. I would appreciate a correction.
+
+Hi {{PERSON_MIX:Гриша Lang}},
+I forwarded the box for {{PERSON:Grace Mills}} to {{ADDRESS_MAIL:c/o reception, Dunlin Suites, 4th lock, Larch Wick 07435}}. Hope the dress fits!
+
+Invoice enquiry from {{PERSON:Ben Stiles}}
+The right account for the rebate is {{BANK:530653092416}}. I can't see any entry for March.
+
+Have the pass brought to {{ADDRESS_MAIL:attn night porter, Heron Homestead, High Willow village}}, please. I need it by the 4th. Cheers, {{PERSON_FIRST:Tanya}}
+
+My name is {{PERSON:Nancy Pickett}} and I was born {{DOB:October 30, 1970}}. My certificate mistakenly shows last year's date of issue as my birthday.
+
+Send any remaining copies by air to {{ADDRESS_MAIL:c/o University Stores, room 125, One Hoist Square, BE8 1PX}}.
+For the board,
+{{PERSON_INITIAL:L. C. Howard}}
+
+Attached is the promised recording, {{PERSON_FILE:ed-nolan}}.wav. Please confirm receipt at {{EMAIL:fife66@example.net}} before sharing it with {{PERSON:Tim Crewe}}.
+
+Attention {{PERSON:Rhonda Langley}}
+No items addressed to {{ADDRESS_MAIL:care of Drumleaf School, building F, security}} are to be left overnight in the van.
+
+I enclose two first-class tickets in lieu of payment. Return to {{ADDRESS_MAIL:attn valet booth, Skybar Hotel, Terrace Place 54, SK2 3BY}} if not wanted.
+Regards, {{PERSON:Martin Forrester}}
+
+Dear {{PERSON_FIRST:Leon}}, I owe you an apology. The rent was debited twice from {{BANK:875352994103}}. {{PERSON:Kate Tomlin}} is handling the reversal.
+
+For lost property please write to {{ADDRESS_MAIL:care of Lost Keys Desk, Exhibition Grounds, South Gate}} quoting receipt FM55. Our supervisor this week is {{PERSON:Ryan Reeve}}.
+
+I believe letter 9 went astray. Would you resend to {{ADDRESS_MAIL:c/o Brooklime Hostel, rm 411, Cobalt Row, MA 01815}}? I am reachable via {{PHONE:408 555 0141}}.
+{{PERSON:Clara Haines}}
+
+Please accept the enclosed copy of permit {{DOC:LK4829551}} as confirmation of identity for {{PERSON:Alice Stubbs}}. The expiry date has been extended.
+
+We are discontinuing the address {{ADDRESS_MAIL:Attn subscriptions, Folio Hall, gallery lobby}} at the end of May. For renewals use {{EMAIL:folio5@example.org}}.
+Editor {{PERSON:Adrian Morse}}

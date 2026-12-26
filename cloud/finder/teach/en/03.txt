@@ -1,0 +1,56 @@
+I've been waiting at {{ADDRESS:Bracken Fort, Alder Cross hamlet, chapel end}}. is {{PERSON:Sandra Knowles}} actually coming
+
+ok so {{ADDRESS_POST:Fieldglass Apartments, fourth block, Parrish Valley 98122}}
+— YES. @{{PERSON_LOGIN:liz_blair}} knows which flat
+
+{{PERSON_NICK:wendy}} it's me. put it out by {{ADDRESS:The Silk Pod, behind cow barn in Ringmoor}} please
+
+has the letter from {{PERSON:Faye Lane}} shown up at {{ADDRESS_POST:Palisade Place no 4, Cinder Hills CI2 5YA}} yet?
+
+hi {{PERSON_FIRST:Kara}}! dog sitter? {{ADDRESS:Longtail Farmhouse, two up from mill, Quiverby}}. weekends only
+
+Bouncing again. Can {{PERSON:Noelle Barry}} give me an email that works
+— {{EMAIL:held.note@example.org}}
+
+that's nowhere near me. {{ADDRESS_POST:Cottage 18, village of Pallyford, NY 10944}}. Look for {{PERSON:Jamie Sherwood}} on bell
+
+{{ADDRESS:North Gully village, bunkhouse four}} is taken. {{PERSON_FIRST:Drew}} has a tent
+
+dm me the address plz
+{{ADDRESS_POST:Post office, Deerbell hamlet, Oregon 97217}}, hold for {{PERSON:Taylor York}}
+
+is {{PERSON:Vivian Mann}} still at {{ADDRESS:the last house in Old Thrush}}? thinking of visiting
+
+I tried acct {{BANK:000228519317}}. no match for {{PERSON_INITIAL:S. G. Coulter}}
+
+found kit in {{ADDRESS_POST:Easter Bee village, main barn, bay C, EB5 6UF}}
+— ty {{PERSON:Tucker Reed}}! omw
+
+Trying to add {{PERSON:Ethan Welch}}. licence {{DOC:MF-9381407}} comes back expired?
+
+it's {{PERSON_MIX:Ева Snow}} here from {{ADDRESS:pine grove trailer 9, row six by the path}}. Could you collect 3 bags?
+
+ok {{PHONE:(415) 555-0189}} for {{PERSON:Jess Crane}}. {{ADDRESS_POST:west canal district, Block 81 tower B, Blackfield 37345}}
+
+need an adult at {{ADDRESS:Southbend quarter 22, fourth unit from footbridge}} to sign
+— {{PERSON:Jared Day}} is 23
+
+No post today at {{ADDRESS_POST:District 6, doorway 45, Dace OK 74008}}. {{PERSON_NICK:ginger}} did you get yours?
+
+£50 all in to {{ADDRESS:Milkworks estate, south cluster, tower 14}}? ask {{PERSON_INITIAL:I.G. Wall}}
+
+hi i go by {{PERSON_LOGIN:tedGrady}} here. send to {{ADDRESS_POST:Atom Park, Sector 3, 8/B, RM7 4EP}}
+
+Can we push to Friday, {{PERSON:Lily Hunter}}? birth date {{DOB:1989/05/13}}, same provider
+
+who's at {{ADDRESS:Stave Ward, compound 16, guard desk}}? {{ADDRESS:district eleven, high rise 9 apartment 221}} is out of stock. {{PERSON:Farah Green}}?
+
+I need to switch pickup to {{ADDRESS_POST:NW quadrant site 95, Whitewater district 61206}}
+— ask {{PERSON_FIRST:Brandy}}, I'm off
+
+which account did you give {{PERSON:Todd Klein}}?
+{{BANK:492781036758}}. branch 642
+
+ok {{PERSON_NICK:eddie}} pick me up at {{ADDRESS:Old Weavers quarter, lot sixty-four, temporary gate}} before 2
+
+new chat for {{ADDRESS_POST:Cluster B-3 / 701 on Terra Vista estate, TW8 4NR}}. admin {{PERSON:Judy Hunt}}

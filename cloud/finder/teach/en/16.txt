@@ -1,0 +1,55 @@
+{"occupant":"{{PERSON:Riley Black}}","access":"lift","apt":"{{ADDRESS:Block 25, Cloverfield campus, room 18}}"}
+
+{"customer":{"name":"{{PERSON_MIX:Лилия Fry}}","DOB":"{{DOB:1987/07/01}}"},"invoice":412}
+
+{"backup":"{{EMAIL:banjo40@example.net}}","firstName":"{{PERSON_FIRST:Jordan}}","tag":"992X"}
+
+{"lookup":"{{PERSON_LOGIN:barry-well}}","addr":"{{ADDRESS_POST:Flint Vane district lot three, MO 64801}}"}
+
+{"team":"Springs","coach":"{{PERSON:Joy Bevan}}","players":["{{PERSON_NICK:annie}}","{{PERSON_NICK:will}}"]}
+
+{"signedBy":"{{PERSON_INITIAL:J.W. Penn}}","balance":95.15,"bankAccount":"{{BANK:408348650092}}"}
+
+[{"item":"pan","box":18,"postcodeAndStreet":"{{ADDRESS_POST:Rankin Alley 17-3, Coast KS 66161}}","customer":"{{PERSON_MIX:Кирилл Sharp}}"}]
+
+[06:21] from {{PERSON:Jerome Sims}} to {{PERSON:Mia Smith}} accepted at {{ADDRESS:grass verge, 11 Dove Birch Ave}}, 3.2kg
+
+order.create addr="{{ADDRESS_POST:Back entrance\nHoney Corner, Drumlake 09503}}" by={{PERSON_LOGIN:tim.hunter}} event=638
+
+Cash desk: {{BANK:745931809182}} beneficiary {{PERSON:Emily Savage}} paid 610.30 USD
+
+WARN user {{PERSON_MIX:Никита Ellis}} has two mobiles {{PHONE:2025550174}} vs {{PHONE:617-555-0161}}
+
+2025/03/12 import row 46: passport {{DOC:CV438126}}; dob {{DOB:1983-05-22}}; name {{PERSON:Damon Lim}}
+
+Sent to {{EMAIL:washer18@example.org}} by {{PERSON_INITIAL:U.J.Sims}}. Message 861407. Subject: {{ADDRESS:17 Blue Slate, office 90}}
+
+[badge] gate=4 first={{PERSON_FIRST:Lynette}} at='{{ADDRESS_POST:Petal Park, Wharf A, TD1 8SZ}}' result=ok
+
+sync 44/49; {{PERSON:Elaine Shore}}; auth={{PERSON_LOGIN:molly.foss}}; registered={{ADDRESS:above service bay 3, Pebble Mill}}
+
+ERR name mismatch: {{PERSON_MIX:Jean Волков}} for ID {{DOC:BS291785}}. Check file {{PERSON_FILE:VerneTodd}}.csv.
+
+const booking = {guest: "{{PERSON:Nina Cass}}", arrive: "11:00", where: "{{ADDRESS:Wattle House, basement, 17 Wish Lane}}"};
+
+def {{PERSON_CODE:markEllis}}_profile():
+    return "{{EMAIL:net45@example.net}}"
+
+owner = '{{PERSON:Jeremy Storm}}'
+birth_date = '{{DOB:1989/03/19}}'
+invoice_id = 45597
+
+// Confirm with {{PERSON_MIX:Денис Poole}} before mailing
+dispatch("{{ADDRESS_POST:Exhibition yard, Eight Mill Dam, WY 83007}}", 9)
+
+let {{PERSON_CODE:tara_dixon}}Phone = "{{PHONE:718-555-0151}}";
+
+SELECT cost FROM runs WHERE operator = '{{PERSON:Lydia Grace}}' AND home = '{{ADDRESS:Shed 48A at Tamarind Garage, ring bell}}';
+
+class {{PERSON_CODE:JoanMeyer}}Account:
+    bank_account = "{{BANK:184728394126}}"
+
+const {{PERSON_CODE:paulThorpe}} = findGuest("{{PERSON_MIX:Виктор Case}}", "{{DOC:VX4723861}}");
+
+# desk assigned to {{PERSON_INITIAL:R.K. Perez}}
+{{PERSON_CODE:dan_murphy}}_office = "{{ADDRESS_POST:Old Harbor Gate, upstairs office, East Mill TX 79948}}"

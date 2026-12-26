@@ -1,0 +1,61 @@
+{{PERSON:Dillon Tate}} has your watch. drop by {{ADDRESS_POST:Apt 5 above Hazelnut Books, 9 Mapletip Lane, Yule ND 58344}}
+
+where did you move to, {{PERSON_FIRST:Kendall}}?
+{{ADDRESS:top floor of the walnut warehouse, 8th and Oar}}
+
+hey. it's {{PERSON_NICK:bobby}}. i'll be home at seven
+{{ADDRESS_POST:floor 8, 201 Merrymaker Court unit 821, Howlett GA 30067}}
+bring change
+
+did {{PHONE:206-555-0182}} ring?
+— yes, {{PERSON:Mary Colton}} wants 2 cakes to {{ADDRESS:level one, lobby sofa at Moonfleet Hall}}
+
+got it thx {{PERSON_INITIAL:H. Kirkman}}. so the box number goes first?
+{{ADDRESS_POST:Box 152 Room 7, 42 Mustard Lane, Elmfast EF6 4WR}}
+
+Ping me over at {{EMAIL:torch42@example.net}} — {{PERSON:Ellie Cross}} blocked my texts
+
+the movers are outside {{ADDRESS:4F, building 32, Hamlet Pearl, fourth landing}}
+— wrong wing. find {{PERSON:Hiram Finch}} at {{ADDRESS_POST:11 Gateman Ct, level G, Cold Avon, CV2 6YQ}}
+
+Can anyone vouch for {{PERSON:May Shaw}}? they sent the passport number {{DOC:RK3856701}} in chat
+
+nah mate, {{PERSON_NICK:teddy}} works nights. leave it here: {{ADDRESS:under the steps at 15 Hempen Row}}.
+
+only the back door works!!
+{{ADDRESS_POST:through courtyard, 32 Whiplash Rd, High Kite 41103}}
+call {{PERSON:Desmond Hewitt}} if locked
+
+Is it ok if {{PERSON:Tamara Beck}} signs? Location: {{ADDRESS:down the ramp beside 8 Derby Cane Wharf, dock two}}
+
+heads up {{PERSON_FIRST:Darwin}}. {{ADDRESS_POST:east gate at Wisteria House, Dustborough DH4 7QX}}. 2 coffees ok?
+
+{{PERSON:Graham Lutz}} said the cab can come right up to {{ADDRESS:behind the boiler at 96 Pintree Way, entrance M}}
+
+What postcode did you have on the bill
+— {{ADDRESS_POST:opposite 77 Sheepfold, Lyrus TN 37040}}
+not mine. i'm {{PERSON:Gail Norman}} not {{PERSON:Liam Hayward}}
+
+Monday free? I can do 11 near you. {{ADDRESS:buzzer 4, side of 10 Crooked Post}}?
+— ask {{PERSON_NICK:joey}}
+
+No tip this time. {{ADDRESS_POST:last black door before 30 Ridgeberry Avenue, East Hand CA 93204}}. Ask for {{PERSON_MIX:Нина Redmond}}.
+
+You found it! can you send to {{ADDRESS:under the awning, Pincushion Cottage, blue gate}}? {{PHONE:+1-646-555-0198}} for {{PERSON:Matt Foale}}
+
+just make a left at the bridge, {{PERSON_INITIAL:C. Sharp}}, it's {{ADDRESS:beyond barn 4 of Little Egg Farm, room upstairs}}
+
+sry what name for the wire? {{PERSON:Harold Boyle}}? i have acct {{BANK:980137225181}}
+
+where tonight?
+{{ADDRESS_POST:Old Tack House, Slipper Brook, KY 42109}}. {{PERSON:Nora Robb}} brings drinks
+
+{{PERSON_FIRST:Libby}} can your brother get us a room in {{ADDRESS:Seaflower Lodge, Thornhill Common, hill entrance}} for 3
+
+Sending to {{PERSON_INITIAL:B.T. Carr}} c/o {{ADDRESS_POST:Copper & Ash, shop 21 in Sandtown Mall, SA4 9AQ}}. tracked?
+
+Driver left. says {{ADDRESS:Yellow Barn, Twining village, east end}} isn't there. {{PERSON:Bert Waters}} please confirm
+
+I'm {{PERSON_NICK:trish}}, booking code 9363. Wrong birth date; should be {{DOB:28 June 1962}}. where do i edit?
+
+lost my phone in the lobby of {{ADDRESS_POST:Lantern Inn, 77 Wetland Ave W, Cosber FL 33042}}. has a tag {{PERSON:Gordon Mills}}

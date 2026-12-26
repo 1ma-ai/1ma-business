@@ -1,0 +1,49 @@
+Your order ID is 715008632.
+
+Please cancel PO 86-00293.
+
+Shipping label for consignment N6430018
+
+Where is invoice 308 571 636?
+
+Contract No. XT 28 568102
+
+item 407.68 has been discontinued
+
+That matches our dispatch ref J-3474.
+
+Tracking token 730152846951
+
+Batch code B89A3064
+
+quote 158-522-001 still valid?
+
+Purchase request 8030512238 approved
+
+No ticket was issued for order 5149283.
+
+Internal voucher 0407 629016
+
+Consignment: 995340832
+
+Agreement 54/219/2025 superseded
+
+Use product number 37288465 instead
+
+Your reservation code is HG451098
+
+Re invoice #10115 and credit note #082
+
+Ticket queued [SR-820173]
+
+Article 8766-00-405
+
+Sales order 415 206 6574
+
+reference on packing slip: 03 89 731658
+
+Service agreement 30855-A expires soon
+
+{"order_no":"000185752953","state":"paid"}
+
+Box label SKU:16-815-4567

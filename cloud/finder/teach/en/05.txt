@@ -1,0 +1,72 @@
+I authorise {{PERSON:Anne Beaton}} to collect mail for flat owners at {{ADDRESS_POST:17B-2/8 Tugboat Row, Restall MN 55614}} through June 17.
+
+To {{PERSON:Vera Lawson}}
+The panel at {{ADDRESS:7–11 Arrowhead Grove, tower II penthouse}} is cracked. Are replacement parts available?
+
+Thanks for showing us {{ADDRESS_POST:43½ River Rock Lane, north attic, Cascade OR 97328}} yesterday, {{PERSON_FIRST:Rosa}}. The neighbours seem lovely.
+
+Undeliverable item
+Owner: {{PERSON:Anton Crisp}}
+Please clarify whether {{ADDRESS:18/24-26 Little Hops Lane, level 3}} has lift access.
+
+Dear team, I've left a note with {{PERSON:Reuben Shore}}. Please courier my licence to {{ADDRESS_POST:No. 31A rear, Old Buckle Estate building 2, CW5 8JB}}.
+
+I haven't received the order that was meant to arrive at {{ADDRESS:7-8 C Flax Wharf, stair 3, 5th floor}}. Can {{PERSON:Walter Lam}} check the route?
+
+To whom it may concern,
+The adjoining properties at {{ADDRESS_POST:Unit 3/144 Silvercap Blvd, Stoop MN 55413}} are managed by {{PERSON:Jacqueline Haig}}, who can provide references.
+
+Subject: Lease for {{ADDRESS:1A/1B Dryad Gardens}}
+Hello {{PERSON:Diana Marr}}, my solicitor would like to know whether the carport is included.
+
+Your room is reserved until 9. Ring the bell marked {{PERSON_INITIAL:G. D. Freed}} at {{ADDRESS_POST:5/83C Lark Hall Drive, Skyhill, AZ 86405}} to check in.
+
+Copies to {{PERSON:Robin Love}}, {{PERSON:Fiona Knight}}
+Measurements at {{ADDRESS:Lot 4-B/6, Counterweight Road Extension, machine bay}} must be taken before noon.
+
+We have a new sorting centre! Direct large requests to {{ADDRESS_POST:27511, West Brim, 340 Candleboat Parkway, dockside}}. Small orders still go to {{PERSON:Dennis Hale}}.
+
+Dear {{PERSON_FIRST:Coral}}, let me know when you're settled at {{ADDRESS:Top landing, east staircase, room 7, 17 Cinder Row}}. Miss you already!
+{{PERSON:Sophie Meade}}
+
+I'd like to complain about parking at {{ADDRESS_POST:HT6 3VB, Hope Tower, 8th floor, no. 98 Cookware St}}. No spaces remain after 7.
+{{PERSON:Arnold Lowe}}
+
+Message for {{PERSON_LOGIN:amy_bragg}}
+The studio is closing for repairs. Keys can be returned at {{ADDRESS:next to the clocks, West Atrium, hall 6, Elderflow Centre}} or held until July.
+
+We confirm {{PERSON:Maggie Howe}} left a coat at {{ADDRESS_POST:NY 11701, North Bayberry, Blackhorse Lane no. eleven}} last month.
+
+For {{PERSON_MIX:Ola Денисова}}
+Please direct the driver to {{ADDRESS:loading gate, warehouse behind tower B, Hubcap Close 4}}. Collection reference 4823.
+
+Can you correct the typing on line 3? My date of birth is {{DOB:11.12.1991}}, the other date is my first shift.
+{{PERSON:Francis Blake}}
+
+1 x cotton blind (white) — {{PERSON:Iris Peters}}, {{ADDRESS_POST:Flat B, fourth house on right, Kinglet Lane, Otter Rocks 90345}}
+
+Gift basket // no price slip // {{ADDRESS_WRAP:House 26, Postman's Rest
+top floor by lift
+Beldon WD2 3ZU}} // {{PERSON:Jackie Poole}}
+
+Confirm 60 seedlings, destination {{ADDRESS:shelf 7, greenhouse 2, Sylvan Nurseries, Lake Fen}}. Buyer {{PERSON:Bryce Parker}}.
+
+Order 751, birthstone ring. Engrave “{{PERSON_FIRST:Perry}}”. Delivery:
+{{ADDRESS_WRAP:147 Barleybud Rd
+West steps one below lobby}}
+
+Takeout, chili x3 to {{PERSON:Lara Grant}} at {{ADDRESS_POST:Wheeler Village, Old Clock Works, South Gate, TN 37211}}. Phone {{PHONE:(917) 555-0118}}
+
+Invoice for 2 needle packs
+{{ADDRESS_WRAP:Unit 10
+Hightide Retail Centre, 10 Moonshadow Cres
+Rosin Isle RS5 2BA}}
+Contact {{PERSON_INITIAL:J.W. Henley}}
+
+#1491 / boots 42 / COD / {{ADDRESS:7 Cottonwood Close (ask at garage around back)}} / {{PERSON:Bea Gilbert}}
+
+Final artwork approved. Address labels to read
+{{PERSON:Derek Hughes}}
+{{ADDRESS_WRAP:Timber Exchange
+1400 Royal Fir Pkwy Suite 67
+Pine Marsh, CA 93041}}
