@@ -177,6 +177,74 @@ class Base(unittest.TestCase):
         return code == 9
 
 
+class Snapshot(Base):
+    def test_one_moment(self):
+        store = self.make()
+        start = self.save(store, "file.txt")
+        with open(store.file.with_name("copying")) as lock:
+            class Reader(sqlite3.Connection):
+                def backup(reader, target, **kwargs):
+                    with self.assertRaises(BlockingIOError):
+                        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    self.save(store, "file.txt", b"after", start)
+                    super().backup(target, **kwargs)
+
+            with Reader(store.file) as view, patch.object(store, "beside", return_value=view):
+                store.copy()
+            view.close()
+        with sqlite3.connect(store.file.with_name("dump")) as dump:
+            self.assertEqual(dump.execute("SELECT number FROM version").fetchall(), [(1,)])
+        dump.close()
+
+    def test_bad_copy(self):
+        for fault in ("missing journal", "empty journal", "missing version", "changed version"):
+            with self.subTest(fault):
+                store = self.make(fault)
+                for name in ("one", "two"):
+                    self.save(store, name)
+                file = store.versions / store.find("one")["id"] / "1"
+                store.db.close()
+                mark = store.file.with_name("restoring")
+                mark.touch()
+                bad = store.file if "journal" in fault else file
+                if "missing" in fault:
+                    bad.unlink()
+                else:
+                    bad.write_bytes(b"" if bad == store.file else b"two")
+                before = list(store.versions.glob("*/*"))
+                with self.assertRaises((sqlite3.Error, ValueError)):
+                    self.make(fault)
+                self.assertEqual(list(store.versions.glob("*/*")), before)
+                self.assertTrue(mark.exists())
+                self.assertEqual(bad.exists(), "missing" not in fault)
+
+    def test_rebuild_at_every_step(self):
+        store = self.make("start")
+        self.save(store, "A/one.pdf")
+        store.make_folder(ANNA, "A/empty")
+        first = self.save(store, "two.txt")
+        store.copy()
+        stale = self.save(store, "two.txt", b"new", first)
+        store.delete(ANNA, "A")
+        store.db.close()
+        store.file.with_name("dump").replace(store.file)
+        store.file.with_name("restoring").touch()
+        for step in itertools.count(1):
+            name = str(step)
+            subprocess.run(["cp", "-a", store.file.parent, self.folder / name], check=True)
+            died = self.dies(step, lambda arm: (arm(), self.make(name)))
+            back = self.make(name)
+            self.agree(back)
+            self.assertFalse(back.file.with_name("restoring").exists())
+            self.assertTrue((back.files / "A/empty").is_dir())
+            current = self.save(back, "two.txt", b"other", first)
+            self.refused("exists", self.save, back, "two.txt", b"last", stale)
+            self.refused("missing", back.restore, ANNA, "two.txt", stale, current)
+            back.db.close()
+            if not died:
+                break
+
+
 class Saves(Base):
     def test_a_colleague_sees_who_saved_it(self):
         store = self.make()
@@ -1641,7 +1709,7 @@ class Rights(Base):
                 self.assertNotEqual(old, new)
                 self.assertTrue((store.versions / old / "2").samefile(store.versions / new / "1"))
                 [version] = store.versions_of(dest)["versions"]
-                self.assertEqual((version["version"], version["who"]), ("1-" + new[:8], "Anna"))
+                self.assertEqual((version["version"], version["who"]), ("1-" + new[:8] + "-3fc4ccfe", "Anna"))
                 self.refused("missing", store.restore, ANNA, dest, first, version["version"])
                 self.assertEqual(store.trash()["items"][0]["item"], old)
                 self.assertEqual((store.versions / old / "1").read_bytes(), b"one")

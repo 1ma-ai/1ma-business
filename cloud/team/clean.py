@@ -64,25 +64,28 @@ def leave(store, which, before, over):
 
 
 def once(store):
-    before, left = days_ago(DAYS), os.statvfs(store.files)
-    # Bytes and files in use beyond the part. Counted down, not measured again: a disk may free them later.
-    over = [
-        (left.f_blocks * (1 - USED) - left.f_bavail) * left.f_frsize,
-        left.f_files * (1 - USED) - left.f_favail,
-    ]
-    with store.alone() as db:
-        db.execute("DELETE FROM undo WHERE time < ?", (before,))
-        db.execute("DELETE FROM undo_item WHERE run NOT IN (SELECT id FROM undo)")
-    leave(store, CONTENTS, before, over)
-    removed = True
-    while removed:  # what is in a folder goes before it
+    with store.copy_lock() as free:
+        if not free:
+            return
+        before, left = days_ago(DAYS), os.statvfs(store.files)
+        # Bytes and files in use beyond the part. Counted down, not measured again: a disk may free them later.
+        over = [
+            (left.f_blocks * (1 - USED) - left.f_bavail) * left.f_frsize,
+            left.f_files * (1 - USED) - left.f_favail,
+        ]
         with store.alone() as db:
-            removed = db.execute(ITEMS, (before, PIECE)).rowcount
-            db.execute("DELETE FROM rights WHERE unit <> 'root' AND unit NOT IN (SELECT id FROM item)")
-    leave(store, REPLACED, before, over)
-    with store.held():
-        if store.db.execute("SELECT 1 FROM applied WHERE old").fetchone():
-            store.apply()
+            db.execute("DELETE FROM undo WHERE time < ?", (before,))
+            db.execute("DELETE FROM undo_item WHERE run NOT IN (SELECT id FROM undo)")
+        leave(store, CONTENTS, before, over)
+        removed = True
+        while removed:  # what is in a folder goes before it
+            with store.alone() as db:
+                removed = db.execute(ITEMS, (before, PIECE)).rowcount
+                db.execute("DELETE FROM rights WHERE unit <> 'root' AND unit NOT IN (SELECT id FROM item)")
+        leave(store, REPLACED, before, over)
+        with store.held():
+            if store.db.execute("SELECT 1 FROM applied WHERE old").fetchone():
+                store.apply()
 
 
 def run(store):

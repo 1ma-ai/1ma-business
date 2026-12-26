@@ -70,7 +70,11 @@ class Handler(BaseHTTPRequestHandler):
         self.body = Body(self.rfile, max(0, int(self.headers.get("content-length") or 0)))
         status, result = 200, None
         try:
-            if url.path == "/rights" and self.command in ("GET", "POST"):
+            if url.path == "/copy" and self.command == "POST":
+                if self.uid:
+                    raise Refused("who")
+                result = self.server.store.copy()
+            elif url.path == "/rights" and self.command in ("GET", "POST"):
                 if self.uid:
                     raise Refused("who")
                 result = self.server.store.rights(self.asked.get("unit", "") if self.command == "POST" else None)

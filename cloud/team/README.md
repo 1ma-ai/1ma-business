@@ -26,6 +26,8 @@ of that image:
 | `versions/`      | `<file id>/<number>`, a hard link to every version, the present one too |
 | `incoming/`      | changes being made; emptied at every start                              |
 | `journal.sqlite` | files, versions, rights and one journal row for every change            |
+| `dump`           | private journal snapshot for the current or last copy                 |
+| `copying`        | lock shared by the snapshot request and the upload                    |
 
 A change is made under one lock, after the last check of the person, the folder's rights and the
 version. Its rows are kept as `pending` before the first visible step, with where something leaves
@@ -69,6 +71,24 @@ the trash there. The text copy leaves first and arrives last, so it is missing f
 never wrong; only another ending is read again. What returns from the trash is built aside from
 links to its versions and appears by one rename. A folder that becomes a top folder is open to the
 same people as the one it leaves.
+
+## Copy and recovery
+
+Root runs one copy at a time. Hold a shared flock on `copying` before `POST /copy`
+through the end of the upload. The service settles interrupted changes and starts
+a read transaction under the writer lock. Saves can continue during the dump.
+Use `dump` only after a 200 response. Then copy the current registry, names and
+rights, and upload the dump and versions. Cleanup skips a round while the lock
+is held. An exclusive holder makes the request return `busy`.
+
+Recovery requires an offline operator check of current access against the copy.
+Keep sessions and sign-in stopped until recovery succeeds. With the service stopped,
+install the dump as the journal without stale SQLite sidecars, restore `versions/`,
+retain current access decisions and create `restoring`. At startup the service checks
+every version's size and SHA-256 before discarding extra versions. It rebuilds the
+contents of both mounted directories with current permissions and removes the mark
+on success. A remaining mark means recovery is incomplete. Documents are read again
+in the background.
 
 ## The text of documents
 
@@ -185,7 +205,9 @@ size, time and author), `taken`, `name`, `type`, `archive`, `skipped`, `size`, `
 file.
 
 `from` is what the person saw at that place: the version of a file, or of a folder as `/list` gives
-it. A move without it takes the current version unless it crosses rights. What comes back from
+it. File labels include the number, the first eight hex digits of the id and the first eight
+of the content hash so a reused number after recovery can be distinguished.
+A move without it takes the current version unless it crosses rights. What comes back from
 the trash goes to its folder, or to the nearest one above that is still there.
 
 A restricted top row has `locked` and `canOpen`. Inside, `/list` includes the names in `people`.

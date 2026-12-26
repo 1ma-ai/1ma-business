@@ -46,7 +46,7 @@ def first_state(name):
 
 
 def headline(key, number, sha256, time):
-    return f"File {key}, version {number}-{key[:8]}, sha256 {sha256[:8]}, saved {time[:10]}"
+    return f"File {key}, version {number}-{key[:8]}-{sha256[:8]}, sha256 {sha256[:8]}, saved {time[:10]}"
 
 
 def short(head, state):

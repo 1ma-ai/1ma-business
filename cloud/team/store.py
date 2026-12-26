@@ -85,7 +85,8 @@ LEFT JOIN version ON version.item = live.id AND version.number = live.version
 LEFT JOIN text ON text.item = live.id
 """
 # Every live file, with its path.
-COPIED = TREE.format("name FROM item WHERE parent = 'root' AND trashed IS NULL") + "WHERE NOT live.folder"
+LIVE = TREE.format("name FROM item WHERE parent = 'root' AND trashed IS NULL")
+COPIED = LIVE + "WHERE NOT live.folder"
 # One item, with paths that start behind its own name.
 WHOLE = TREE.format("'' FROM item WHERE id = ?")
 # An item and all that is in it, also what is in the trash there.
@@ -214,7 +215,8 @@ def nearest(folders, name):
 
 def label(item):
     """Names one version of one file, or one folder: a new one under an old name gets another label."""
-    return f"{item['version'] or 0}-{item['id'][:8]}"
+    suffix = f"-{item['sha256'][:8]}" if item["version"] else ""
+    return f"{item['version'] or 0}-{item['id'][:8]}{suffix}"
 
 
 def places(parts):
@@ -283,19 +285,90 @@ class Store:
             folder.mkdir(exist_ok=True)
             folder.chmod(mode)
         self.file = root / "journal.sqlite"
-        self.db = sqlite3.connect(self.file, isolation_level=None, check_same_thread=False)
+        self.copying = root / "copying"
+        self.copying.touch(mode=0o600, exist_ok=True)
+        mark = root / "restoring"
+        restoring = mark.exists()
+        source = self.file.absolute().as_uri() + "?mode=rw" if restoring else self.file
+        self.db = sqlite3.connect(source, uri=restoring, isolation_level=None, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
+        if restoring:
+            missing = changed = 0
+            for row in self.db.execute("SELECT * FROM version"):
+                try:
+                    with open(self.versions / row["item"] / str(row["number"]), "rb") as file:
+                        if (os.fstat(file.fileno()).st_size != row["size"]
+                                or hashlib.file_digest(file, "sha256").hexdigest() != row["sha256"]):
+                            changed += 1
+                except FileNotFoundError:
+                    missing += 1
+            if missing or changed:
+                raise ValueError(f"versions missing: {missing}, changed: {changed}")
+            for folder in self.versions.iterdir():
+                for file in folder.iterdir():
+                    if not self.db.execute("SELECT 1 FROM version WHERE item = ? AND number = ?",
+                                           (folder.name, file.name)).fetchone():
+                        file.unlink()
+                if not any(folder.iterdir()):
+                    folder.rmdir()
+            for tree in (self.files, self.text):
+                for entry in tree.iterdir():
+                    if entry.is_dir():
+                        shutil.rmtree(entry)
+                    else:
+                        entry.unlink()
+            self.db.execute("DELETE FROM applied")
+            self.db.execute("DELETE FROM text")
         self.db.execute("PRAGMA journal_mode = WAL")
         self.db.execute("PRAGMA synchronous = FULL")
         self.db.executescript(SCHEMA)
         self.grants, self.shut, self.names = None, set(), None
         with self.held():
-            self.sweep()
+            with self.copy_lock() as free:
+                if free:
+                    self.sweep()
             for left in self.incoming.iterdir():
                 shutil.rmtree(left)
             # A document that was being read when the service ended, twice, is not tried a third time.
             self.db.execute("UPDATE text SET state = 'ended' WHERE state = 'waiting' AND tries >= ?", (TRIES,))
+            if restoring:
+                for item in self.db.execute(LIVE):
+                    path = self.files / item["path"]
+                    if item["folder"]:
+                        path.mkdir()
+                        self.directory(path, self.grant(item["unit"]))
+                    else:
+                        os.link(self.versions / item["id"] / str(item["version"]), path)
             self.compare()
+            if restoring:
+                mark.unlink()
+                sync(root)
+
+    @contextmanager
+    def copy_lock(self, shared=False):
+        with open(self.copying) as lock:
+            try:
+                fcntl.flock(lock, (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | fcntl.LOCK_NB)
+            except BlockingIOError:
+                yield False
+            else:
+                yield True
+
+    def copy(self):
+        with self.copy_lock(shared=True) as free:
+            if not free:
+                raise Refused("busy")
+            dump = self.file.with_name("dump")
+            dump.unlink(missing_ok=True)
+            with self.beside() as view:
+                with self.held():
+                    self.settle()
+                    view.execute("BEGIN")
+                    # BEGIN alone leaves the snapshot undecided until the first read.
+                    view.execute("SELECT 1 FROM journal LIMIT 1").fetchone()
+                with closing(sqlite3.connect(dump)) as target:
+                    view.backup(target, pages=256)
+        return {}
 
     @contextmanager
     def held(self, caller=None):
@@ -424,7 +497,8 @@ class Store:
         found, parent = [], ROOT
         for part in parts:
             item = self.db.execute(
-                "SELECT * FROM item WHERE parent = ? AND folded = ? AND trashed IS NULL",
+                "SELECT item.*, sha256 FROM item LEFT JOIN version ON version.item = id AND number = item.version"
+                " WHERE parent = ? AND folded = ? AND trashed IS NULL",
                 (parent, names.folded(part)),
             ).fetchone()
             if not item:
@@ -470,7 +544,7 @@ class Store:
     def told(self, version, people):
         who = people.get(version["actor"].removeprefix("person:"), {}).get("name")
         return {
-            "version": label({"id": version["item"], "version": version["number"]}),
+            "version": label({"id": version["item"], "version": version["number"], "sha256": version["sha256"]}),
             "size": version["size"], "time": version["time"], "who": who,
         }
 
@@ -624,7 +698,7 @@ class Store:
             if start != label(item):
                 raise Refused("exists", **self.saved(item, self.names))
             old = self.db.execute(
-                "SELECT * FROM version WHERE item = ? AND number || '-' || substr(item, 1, 8) = ?",
+                "SELECT * FROM version WHERE item = ? AND number || '-' || substr(item, 1, 8) || '-' || substr(sha256, 1, 8) = ?",
                 (item["id"], version),
             ).fetchone()
             if not old:
@@ -651,7 +725,7 @@ class Store:
         words = self.queue(change, key, number, item["unit"], parts[-1], sha256, change.time)
         change.copies = words and (item["unit"], words)
         self.carry_out(change, stage, new=parts, inside=inside, version=f"{key}/{number}", made=True)
-        return label({"id": key, "version": number})
+        return label({"id": key, "version": number, "sha256": sha256})
 
     def queue(self, change, key, number, unit, name, sha256, time):
         """A document waits to be read; what its copy says until then. None for a file that needs no copy."""
@@ -1242,9 +1316,8 @@ class Store:
 
     def compare(self):
         """Makes the copies what the database says; what is missing or of another version is read again."""
-        items = [item for item in self.db.execute(COPIED) if copies.first_state(item["name"])]
         # First out with all that is not theirs: it may stand where a copy or a folder goes.
-        wanted = {f"{item['path']}/text.txt" for item in items}
+        wanted = {f"{item['path']}/text.txt" for item in self.db.execute(COPIED) if copies.first_state(item["name"])}
         folders = {str(folder) for copy in wanted for folder in Path(copy).parents}
         for folder, inside, files in os.walk(self.text):
             here = Path(folder).relative_to(self.text)
@@ -1255,9 +1328,12 @@ class Store:
             for name in files:
                 if str(here / name) not in wanted:
                     os.unlink(Path(folder, name))
+        del wanted, folders
         rows, wrong = [], []
-        for item in items:
+        for item in self.db.execute(COPIED):
             state = copies.first_state(item["name"])
+            if not state:
+                continue
             parts = item["path"].split("/")
             head = copies.headline(item["id"], item["version"], item["sha256"], item["time"])
             try:
@@ -1271,13 +1347,13 @@ class Store:
             else:
                 state = item["state"]
             if not ready and start != copies.short(head, state):
-                wrong.append((parts, item["unit"], copies.short(head, state)))
+                wrong.append((item["path"], item["unit"], copies.short(head, state)))
         # The rows first: a file that waits is read, whatever its copy says.
         with self.together():
             self.db.executemany(QUEUE, rows)
-        for parts, unit, text in wrong:
+        for path, unit, text in wrong:
             with self.staging() as (stage, _):
-                self.put(stage, parts, unit, text)
+                self.put(stage, path.split("/"), unit, text)
         if rows:
             self.news.set()
 
