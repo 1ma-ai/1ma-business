@@ -66,7 +66,7 @@ def leave(store, which, before, over):
 def once(store):
     with store.copy_lock() as free:
         if not free:
-            return
+            return False
         before, left = days_ago(DAYS), os.statvfs(store.files)
         # Bytes and files in use beyond the part. Counted down, not measured again: a disk may free them later.
         over = [
@@ -86,6 +86,7 @@ def once(store):
         with store.held():
             if store.db.execute("SELECT 1 FROM applied WHERE old").fetchone():
                 store.apply()
+        return True
 
 
 def run(store):
@@ -100,8 +101,7 @@ def run(store):
                 ["timedatectl", "show", "-p", "NTPSynchronized", "--value"],
                 capture_output=True, text=True, timeout=10, check=True,
             ).stdout == "yes\n":
-                once(store)
-                pause = 24 * 3600
+                pause = (24 if once(store) else 1) * 3600
             else:
                 print("nothing is cleaned up: the clock is not known to be right", file=sys.stderr, flush=True)
         except Exception as error:

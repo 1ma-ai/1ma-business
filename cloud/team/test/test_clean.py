@@ -100,7 +100,10 @@ class Versions(Kept):
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE) as job:
             try:
                 self.assertEqual(job.stdout.readline(), b"ready\n")
-                self.clean(store)
+                with patch("subprocess.run", **{"return_value.stdout": "yes\n"}), patch("time.sleep"), \
+                        self.assertRaises(StopIteration), patch.object(store.tight, "wait", side_effect=[None]) as wait:
+                    clean.run(store)
+                wait.assert_called_with(3600)
                 self.assertEqual(self.names(store), ["old.txt"])
             finally:
                 job.kill()
@@ -446,7 +449,7 @@ class Daily(Kept):
         def once(store):
             if faults:
                 raise faults.pop()
-            real(store)
+            return real(store)
 
         self.save(store, "a.txt")
         store.delete(ANNA, "a.txt")

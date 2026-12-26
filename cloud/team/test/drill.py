@@ -571,6 +571,16 @@ if __name__ == "__main__":
         # Other users cannot read this checkout.
         CALLER = Path(__file__).read_text()
         people()
+        mark = ROOT / "restoring"
+        mark.touch()
+        subprocess.run(["systemctl", "start", "1ma-team"], check=True)
+        for _ in range(100):
+            if failed := b"exit-code" in subprocess.check_output(["systemctl", "show", "1ma-team", "-p", "Result"]):
+                break
+            time.sleep(0.1)
+        service("stop")
+        assert failed and not NAMES.with_name("rights.json").exists()
+        mark.unlink()
         service("start")
         for part in (two_people, way_back, only_employees, rights, snapshot, chosen, killed, limits, one_command):
             part()

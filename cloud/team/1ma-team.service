@@ -9,7 +9,7 @@ User=1ma-team
 Group=1ma-people
 # So that the process shows which release it runs from.
 WorkingDirectory=/opt/company/service/team
-ExecStartPre=+/usr/bin/python3 -I -B -c "from pathlib import Path; p=Path('/var/lib/1ma-names/rights.json');\nif not Path('/srv/company/journal.sqlite').exists() and not p.exists(): p.open('x').write('{}'); p.chmod(0o644)"
+ExecStartPre=+/usr/bin/python3 -I -B -c "from pathlib import Path; p=Path('/var/lib/1ma-names/rights.json');\nif not Path('/srv/company/restoring').exists() and not Path('/srv/company/journal.sqlite').exists() and not p.exists(): p.open('x').write('{}'); p.chmod(0o644)"
 ExecStart=/usr/bin/python3 -I -B /opt/company/service/team/team.py
 Restart=always
 RestartSec=1
