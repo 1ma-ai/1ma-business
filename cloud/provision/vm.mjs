@@ -14,6 +14,7 @@ import {
   writeSync,
 } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
+import { intake } from "../people/people.mjs";
 import {
   assistantVersion,
   forced,
@@ -328,6 +329,13 @@ export async function alone(input, request, on = here) {
     return status === 0;
   };
   try {
+    const pending = () => existsSync(on.state + "/update.json");
+    if (request === undefined) {
+      if (!lock(on.state, constants.O_DIRECTORY, "-s") || pending()) return { reason: "busy" };
+      if (input.op === "recover_data") closeSync(files.pop());
+      if (input.op === "pause") return await intake(true, () => operate(input));
+      return await operate(input);
+    }
     if (!lock(on.state + "/request", constants.O_RDWR | constants.O_CREAT))
       return { reason: "busy" };
     const [turn] = files;
@@ -336,7 +344,7 @@ export async function alone(input, request, on = here) {
     fsyncSync(turn);
     if (input.op === "ai_key") return await saveAiKey(input.key, on.gateway);
     // No copy, restore or update begins before the end.
-    if (!lock(on.state, constants.O_DIRECTORY, "-s")) return { reason: "busy" };
+    if (!lock(on.state, constants.O_DIRECTORY, "-s") || pending()) return { reason: "busy" };
     const [node, ...args] = on.helper;
     const people = (line) =>
       JSON.parse(
@@ -348,6 +356,7 @@ export async function alone(input, request, on = here) {
           input: JSON.stringify(line) + "\n",
         }),
       );
+    if (input.op === "resume") return await intake(false, () => proceed(input, people, on));
     return await (input.op === "change_responsible" ? handOver : proceed)(input, people, on);
   } finally {
     for (const fd of files) closeSync(fd);
@@ -418,8 +427,7 @@ export async function adminLink(owner, helper, socketPath) {
   return { reason: status === 409 ? "not_sent" : "unknown" };
 }
 
-async function operate(input, request) {
-  if (numbered.includes(input.op)) return alone(input, request);
+async function operate(input) {
   switch (input.op) {
     case "status":
       return {
@@ -494,7 +502,8 @@ if (import.meta.main) {
       const input = forced(rest);
       if (numbered.includes(input.op) !== Number.isSafeInteger(request)) throw Error();
       if (size > 1024 && !["connector_add", "ai_key"].includes(input.op)) throw Error();
-      answer = receipt(input, await operate(input, request));
+      const read = ["status", "diagnostics", "snapshots"].includes(input.op);
+      answer = receipt(input, read ? await operate(input) : await alone(input, request));
     } else throw Error();
     process.stdout.write(JSON.stringify(answer));
   } catch {

@@ -516,6 +516,7 @@ function issueKey(slug, person) {
   if (!existsSync(join(payers, name))) save(join(payers, name), slug, gateway);
 }
 const held = backup + "/held.json";
+const undecided = () => existsSync(backup + "/update.json");
 const originals = () => (existsSync(held) ? read(held) : {});
 function remember(slug, entry) {
   const all = originals();
@@ -563,13 +564,28 @@ async function restore(slug) {
   requireThat((await switches(slug, "putback", entry)) === true);
   remember(slug);
 }
+export async function intake(paused, action) {
+  if (!originals().company) return action();
+  return locked(links + ".lock", ["-w", String(turn)], async () => {
+    const answer = await action();
+    const entry = originals().company;
+    if (answer.ok && entry) {
+      remember("company", { ...entry, paused });
+      await restore("company");
+    }
+    return answer;
+  });
+}
 const live = () => everybody(read(registry).people).filter(([, p]) => allowed(p, "run"));
-async function putback() {
+async function putback(restart = []) {
   const failed = [];
   for (const [slug, person] of [["company"], ...live()]) {
     try {
-      await restore(slug);
-      if (person?.state === "active") system("start", door(slug) + ".socket");
+      if (restart.includes(slug)) await start(slug, person);
+      else {
+        await restore(slug);
+        if (person?.state === "active") system("start", door(slug) + ".socket");
+      }
     } catch {
       failed.push(slug);
     }
@@ -638,7 +654,7 @@ async function pause() {
   return { result: "turns_busy", busy: count || undefined };
 }
 
-async function start(slug, person) {
+async function start(slug, person, trial = false) {
   requireThat(allowed(person, "run"));
   // The root-owned sign-in lock holds from the first second, so an active
   // person's door does not wait for the server, and neither do the locks.
@@ -662,8 +678,13 @@ async function start(slug, person) {
   });
   await within(limits.start, async () => {
     system("start", server(slug));
-    if (closed || originals()[slug]) await answers(slug, "health");
+    if (closed || trial || originals()[slug]) await answers(slug, "health");
   });
+  if (trial) {
+    const file = "/proc/" + unitState(slug).MainPID + "/root/tmp/1ma-delivered";
+    for (let n = 0; n < 240 && !lstatSync(file, { throwIfNoEntry: false }); n++) await sleep(250);
+    return;
+  }
   if (renewed) await within(limits.signIns, () => answers(slug, "revoke"));
   await within(limits.finish, async () => {
     if (closed) {
@@ -894,6 +915,11 @@ async function removals() {
   }
   requireThat(!failed);
 }
+function empty(slug) {
+  const path = home(slug);
+  command(...asPerson(slug), "find", path, "-type", "d", "-exec", "chmod", "700", "{}", ";");
+  command(...asPerson(slug), "find", path, "-mindepth", "1", "-delete");
+}
 async function erase(slug, person) {
   if (person.state !== "erasing")
     await change((db) => {
@@ -905,8 +931,7 @@ async function erase(slug, person) {
   command("mountpoint", "-q", homes);
   const path = home(slug);
   if (existsSync(path)) {
-    command(...asPerson(slug), "find", path, "-type", "d", "-exec", "chmod", "700", "{}", ";");
-    command(...asPerson(slug), "find", path, "-mindepth", "1", "-delete");
+    empty(slug);
     rmdirSync(path);
   }
   if (originals()[slug]) remember(slug);
@@ -955,7 +980,12 @@ async function dispatch(req, root, sender) {
   if (req.verb === "key") return setKey(req);
   const operate = () =>
     locked(backup, ["-s", "-n"], () => {
+      requireThat(!undecided(), updating);
+      const recover = root && req.verb === "sweep" && originals().company;
+      if (recover && !existsSync(backup + "/previous") && !existsSync(backup + "/rebuilt"))
+        rmSync(backup + "/blocked", { force: true });
       requireThat(!existsSync(backup + "/blocked"), updating);
+      if (recover) command("/opt/company/service/cloud/provision/units", "start");
       if (req.verb === "list") return list(req);
       if (req.verb === "redeem") return within(limits.begin, () => redeem(req));
       if (req.verb === "open") return within(limits.begin, () => open(req));
@@ -1003,15 +1033,35 @@ async function main(mode, ...slugs) {
     });
     requireThat(complete);
   } else if (mode === "pause") console.log(JSON.stringify(await pause()));
-  else if (mode === "putback") console.log(JSON.stringify(await putback()));
-  else if (mode === "sweep") await dispatch({ verb: "sweep" }, true);
+  else if (mode === "putback") console.log(JSON.stringify(await putback(slugs)));
+  else if (mode === "start" || mode === "health" || mode === "restore") {
+    for (const slug of slugs) {
+      const current = () => lookup(read(registry), slug);
+      const person = current();
+      if (mode === "restore") {
+        command("mountpoint", "-q", homes);
+        empty(slug);
+      } else if (person.state === "active") {
+        try {
+          if (mode === "start") await start(slug, person, true);
+          else api(slug, "health");
+        } catch (error) {
+          if (current().state === "active") throw error;
+        }
+      }
+    }
+  } else if (mode === "sweep") await dispatch({ verb: "sweep" }, true);
   else if (mode === "removals") await removals();
   else if (mode === "web") await publish();
   else if (["number", "run", "door"].includes(mode)) {
     const [slug] = slugs;
     const person = lookup(read(registry), slug);
     if (mode !== "number") requireThat(allowed(person, mode === "door" ? "door" : "run"));
-    if (mode === "door") requireThat(!originals()[slug]);
+    if (mode === "door") requireThat(!undecided() && !originals()[slug]);
+    if (mode === "run" && undecided())
+      await locked(backup, ["-s", "-n"], () => requireThat(!undecided())).catch((error) => {
+        if (!(error instanceof Held)) throw error;
+      });
     if (mode === "number") console.log(person.n);
   } else {
     // On the socket the end of the input means that the sender has gone. On a pipe

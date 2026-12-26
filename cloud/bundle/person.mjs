@@ -263,9 +263,11 @@ export async function person(home, service) {
     await configure(home, server.child, service);
     // /tmp is new at every start of the unit. The helper waits for this file.
     writeFileSync("/tmp/1ma-ready", "");
-    // Nobody waits for it. What fails is repeated at the next start.
     const sdk = new BBSdk({ baseUrl: service.url });
-    void apply(sdk, { "company files": () => deliver(sdk, data) });
+    void apply(sdk, {
+      "company files": () => deliver(sdk, data),
+      "delivery marker": () => writeFileSync("/tmp/1ma-delivered", ""),
+    });
     return server;
   } catch (error) {
     say("stopped: " + reason(error));

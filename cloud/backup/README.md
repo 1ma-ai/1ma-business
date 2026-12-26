@@ -25,9 +25,9 @@ Use the [owner operations](../../plugins/1ma-cloud/README.md). `recover-data` ru
 
 Recovery and rollback keep the current proxy usage database and its SQLite journal when present. This retains spend recorded since the snapshot. Other databases and the vendor key return to their copy time.
 
-A failure before publication puts the complete live trees back and restarts the services. The command still reports failure, and `unproven` can stay: the bot answers meanwhile, and `resume` clears the file or answers `confirm_responsible`. A copy whose intake cannot be held is refused before publication. Retry with a verified snapshot. If an update candidate failed and its fallback restore also failed, its potentially migrated trees stay private in `previous`. When the roots are empty, retry with `recover-data` on the old release. After a successful retry the saved candidate remains for inspection and blocks further replacements until an administrator archives it.
+A failure before publication puts the complete live trees back and restarts the services. The command still reports failure, and `unproven` can stay: the bot answers meanwhile, and `resume` clears the file or answers `confirm_responsible`. A copy whose intake cannot be held is refused before publication. Retry with a verified snapshot. With `update.json` present the night, recovery and offline restore refuse. The next update uses its source release to finish returning the company and the named homes. It reads every home checkpoint through to the end and verifies the company copy before emptying any home. A failure leaves the record in place.
 
-A partial publication stays blocked. Keep services stopped and preserve the private saved trees. An administrator must inspect the failure and move the partial restore to separate private storage before retrying. Never start the restored bot by hand. Recheck access and external actions with the owner before resuming.
+On a repeated recovery, each original directory already in `previous` stays there. The corresponding partial replacement is discarded and each remaining original moves once. A successful retry of manual recovery retains the saved directories for inspection until an administrator archives them. Recheck access and external actions with the owner before resuming.
 
 ## Offline restore primitive
 

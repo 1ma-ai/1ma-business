@@ -377,6 +377,17 @@ test("the provider bootstrap key is excluded from per-company forced commands", 
   assert.ok(!init.includes(config.key));
 });
 
+test("a cut update still refuses changes after the lock is free", async (t) => {
+  const { alone } = await import("./vm.mjs");
+  const { receipt } = await import("./operations.mjs");
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const state = mkdtempSync(join(tmpdir(), "pending-"));
+  t.after(() => rmSync(state, { recursive: true, force: true }));
+  writeFileSync(join(state, "update.json"), "{}");
+  for (const [op, id] of [["resume", 1], ["change_responsible", 2], ["restart"]])
+    assert.deepEqual(receipt({ op }, await alone({ op }, id, { state })), { reason: "busy" });
+});
+
 test("backup, list and recovery keep only a fixed receipt or full IDs and times and exclude concurrent work", async (t) => {
   const id = "a".repeat(64),
     time = 1700000000;

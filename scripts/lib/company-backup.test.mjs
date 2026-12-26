@@ -537,16 +537,16 @@ test("failed restic restore returns to live data and a retry succeeds", (t) => {
   assert.equal(readFileSync(join(root, proxy, "vendor"), "utf8"), sentinel);
 });
 
-test("retry into empty roots keeps migrated candidate data private", (t) => {
+test("retry after moving only the first tree keeps migrated candidate data private", (t) => {
   const { root, dir, run } = fixture(t);
   run("backup");
   const saved = join(root, state, "previous");
   mkdirSync(saved);
   writeFileSync(join(root, state, "blocked"), "1");
   writeFileSync(join(root, proxy, "vendor"), "candidate");
-  for (const [tree, path] of Object.entries({ service, proxy, worker: "var/lib/1ma-worker" }))
-    renameSync(join(root, path), join(saved, tree));
+  renameSync(join(root, service), join(saved, "service"));
   mkdirSync(join(root, service));
+  writeFileSync(join(root, service, "partial"), "");
   writeFileSync(join(dir, "fail-restore"), "");
   run("recover", ["latest"], "recovery-failed");
   assert.ok(existsSync(join(root, state, "blocked")));
@@ -555,6 +555,7 @@ test("retry into empty roots keeps migrated candidate data private", (t) => {
   run("recover", ["latest"]);
   assert.equal(readFileSync(join(saved, "proxy/vendor"), "utf8"), "candidate");
   assert.equal(readFileSync(join(root, proxy, "vendor"), "utf8"), sentinel);
+  assert.ok(!existsSync(join(root, service, "partial")));
   assert.ok(!existsSync(join(root, state, "blocked")));
 });
 
@@ -792,7 +793,7 @@ test("a stopped Telegram bot refuses an update before pausing or stopping anythi
   assert.equal(run.current, "a".repeat(64));
 });
 
-test("persistent Telegram outage rejects the candidate but leaves the old server running with intake resumed", (t) => {
+test("a candidate without a paused bot returns to the old server with intake resumed", (t) => {
   const run = applyFixture(t, "outage");
   assert.equal(run.result, "update_failed");
   assert.equal(run.running, true);
@@ -805,17 +806,18 @@ test("persistent Telegram outage rejects the candidate but leaves the old server
   assert.ok(!unproven(run.root));
   // The candidate's units are linked, then the old ones again, and only then is one started.
   assert.deepEqual(run.links, [
-    ["link", "b", "a"],
+    ["link", "b", "b"],
     ["link", "a", "a"],
     ["start", "a", "a"],
   ]);
 });
 
-test("candidate waits through a Telegram network retry and keeps a bounded deadline", (t) => {
+test("candidate stays paused through the decision and the drain has a deadline", (t) => {
   const run = applyFixture(t, "retry");
   assert.equal(run.result, "updated");
-  const timeout = run.checks.find(([, action]) => action === "resume")[2];
-  assert.ok(timeout > 150 && timeout <= 200);
+  assert.ok(!run.checks.some(([, action]) => action === "resume"));
+  assert.equal(run.checks.find(([, action]) => action === "pause")[2], 360);
+  assert.equal(run.checks.at(-1)[1], "putback");
 });
 
 const restarts = ({ units }) => units.filter((args) => args.includes("1ma-entry.service"));
@@ -843,7 +845,7 @@ const files = ({ units }) =>
   units.filter((args) => args.includes("1ma-team.service")).map(([action]) => action);
 const asked = ({ checks }) =>
   checks.filter(([, action]) => action === "files").map(([build]) => build);
-const again = ["reset-failed", "restart"];
+const again = ["stop", "reset-failed", "restart"];
 
 test("a candidate whose company files do not answer is refused, and the old release is not judged by them", (t) => {
   const run = applyFixture(t, "files");
@@ -871,17 +873,13 @@ test("every start restarts the company files, and only a candidate is asked", (t
 });
 
 const people = (run) => readlinkSync(join(run.root, "opt/company/people")).split("/").at(-1)[0];
-const moved = (run) => !existsSync(join(run.root, state, "people-moved"));
-const persons = ({ units }) => units.filter(([action]) => action === "try-restart");
-
-test("people move to a release once it is the company's, and restart one after another", (t) => {
+test("people stop before the company switch and both links change before the first start", (t) => {
   const run = applyFixture(t, "retention");
   assert.deepEqual(run.links, [
-    ["link", "b", "a"],
-    ["start", "b", "a"],
     ["link", "b", "b"],
     ["start", "b", "b"],
   ]);
+  assert.ok(run.units.findIndex((args) => args.includes("1ma-person@*.service")) >= 0);
   assert.deepEqual(
     run.units.filter((args) => args.some((name) => name.endsWith(".timer"))),
     [
@@ -889,22 +887,6 @@ test("people move to a release once it is the company's, and restart one after a
       ["restart", "changed.timer"],
     ],
   );
-  assert.deepEqual(persons(run), [
-    ["try-restart", "1ma-person@ann.service"],
-    ["try-restart", "1ma-person@bob.service"],
-  ]);
-  assert.ok(moved(run));
-});
-
-test("a person who does not restart keeps every release where it is", (t) => {
-  const run = applyFixture(t, "person");
-  assert.equal(run.result, "updated");
-  assert.equal(persons(run).length, 2);
-  assert.equal(people(run), "b");
-  assert.ok(!moved(run));
-  assert.equal(run.builds.length, 3);
-  // Also when the next candidate is refused.
-  assert.equal(applyFixture(t, "waiting").builds.length, 3);
 });
 
 test("a candidate whose units do not fit is refused, and people stay where they were", (t) => {
@@ -913,7 +895,7 @@ test("a candidate whose units do not fit is refused, and people stay where they 
   assert.equal(run.running, true);
   assert.equal(run.current, "a".repeat(64));
   assert.equal(people(run), "a");
-  assert.deepEqual(persons(run), []);
+  assert.ok(!run.checks.some(([, action]) => action === "start"));
   assert.deepEqual(run.builds, ["a".repeat(64)]);
   assert.ok(!existsSync(join(run.root, state, "blocked")));
 });
@@ -934,9 +916,7 @@ test("a company with people has no release to go back to, one without them goes 
   const back = applyFixture(t, "rollback");
   assert.equal(back.result, "rolled_back");
   assert.equal(people(back), "a");
-  assert.deepEqual(back.links.slice(-4), [
-    ["link", "a", "b"],
-    ["start", "a", "b"],
+  assert.deepEqual(back.links.slice(-2), [
     ["link", "a", "a"],
     ["start", "a", "a"],
   ]);
@@ -980,14 +960,25 @@ test("rollback restore failure before publication restarts the live release", (t
   assert.ok(!existsSync(join(result.root, state, "blocked")));
 });
 
-test("failed update fallback fences candidate data and allows a nightly recovery on the old release", (t) => {
+test("a rollback that fails readiness keeps the originals fenced for recovery", (t) => {
+  const { result, running, root, run } = applyFixture(t, "rollback-ready");
+  assert.equal(result, "recovery_failed");
+  assert.equal(running, false);
+  assert.ok(existsSync(join(root, state, "blocked")));
+  assert.ok(existsSync(join(root, state, "previous/service")));
+  run("recover", ["latest"]);
+});
+
+test("failed update fallback keeps the old release fenced even against a nightly recovery", (t) => {
   const result = applyFixture(t, "failed-fallback");
   assert.equal(result.result, "recovery_failed");
   assert.equal(result.running, false);
   assert.equal(result.current, "a".repeat(64));
   assert.ok(existsSync(join(result.root, state, "blocked")));
   rmSync(join(result.dir, "fail-restore"));
-  result.run("recover", ["latest"]);
+  result.run("recover", ["latest"], "busy");
+  result.run("backup", [], "busy");
+  assert.ok(existsSync(join(result.root, state, "update.json")));
   assert.ok(existsSync(join(result.root, state, "previous/service/migrated")));
   assert.ok(!existsSync(join(result.root, service, "migrated")));
 });

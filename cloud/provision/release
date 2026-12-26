@@ -14,9 +14,9 @@ import tempfile
 BASE = Path("/opt/company")
 STATE = Path("/var/lib/1ma-backup")
 CURRENT = BASE / "current"
-# The release that people run from. Until MOVED is gone, some may still run from another.
 PEOPLE = BASE / "people"
-MOVED = STATE / "people-moved"
+UPDATE = STATE / "update.json"
+HELD = STATE / "held.json"
 REGISTRY = Path("/var/lib/1ma-people/registry.json")
 PREVIOUS = STATE / "rollback.json"
 BLOCKED = STATE / "blocked"
@@ -66,9 +66,13 @@ def units(verb):
     run(BASE / "service/cloud/provision/units", verb)
 
 
+def people(action, *slugs):
+    return run(BASE / "service/bin/node", BASE / "service/cloud/people/people.mjs",
+               action, *slugs, timeout=2400 if action == "start" else 360, capture=True)
+
+
 def check(action):
-    # Bots reports network for 150s after a failed poll, including its retry.
-    timeout = {"pause": 120, "resume": 180}.get(action, 45)
+    timeout = 120 if action == "pause" else 45
     return run("setpriv", "--reuid=cloud-service", "--regid=cloud-service", "--clear-groups",
                "env", "-i", "PATH=/usr/bin:/bin", "HOME=" + HOME, "BB_DATA_DIR=" + HOME + "/data",
                "BB_SERVER_URL=http://127.0.0.1:38886", BASE / "service/bin/node",
@@ -78,10 +82,14 @@ def check(action):
 
 def stop(backup):
     backup["mark"](BLOCKED, 1)
+    run("systemctl", "stop", HEALTH)
+    run("systemctl", "stop", "1ma-health.service")
+    run("systemctl", "stop", "1ma-person@*.service", "1ma-unpack-*.service")
+    run("systemctl", "stop", FILES)
     backup["stop_writers"]()
 
 
-def start(paused, *, candidate=False):
+def start(slugs=(), *, candidate=False):
     BLOCKED.unlink()
     run("systemctl", "start", *reversed(SERVICES))
     # The pages are read once, when their service starts. The next visitor starts it again.
@@ -102,98 +110,134 @@ def start(paused, *, candidate=False):
                          "--unix-socket", "/run/1ma-entry.sock", "http://localhost/join",
                          capture=True) != b"200":
         raise ValueError()
-    if not paused:
-        check("resume" if candidate else "reopen")
+    if slugs:
+        people("start", *slugs)
+        people("health", *slugs)
 
 
-def recover(backup, env, roots, snapshot, path, manual, paused):
-    # Keep the replaced data private until readiness has been proved.
-    previous = STATE / "previous"
-    backup["save_trees"](roots, previous)
-    if not manual:
-        # A later nightly retry must boot the known-good release too.
-        select(CURRENT, path)
-        units("link")
-    # The copy of an update that has just failed is minutes old, so nobody else can be
-    # responsible since.
-    if not backup["restore_saved"](env, roots, STATE, snapshot, backup["PRE_UPDATE"],
-                                   can_revert=manual, proven=not manual):
-        raise ValueError()
-    if manual:
-        select(CURRENT, path)
-        units("link")
-    start(manual or paused)
-    shutil.rmtree(previous)
+def choose(path):
+    select(CURRENT, path)
+    select(PEOPLE, path)
+    units("link")
 
 
 def change(op, source, target):
+    pending = UPDATE.exists()
     old = verify(source)
-    if CURRENT.resolve(strict=True) != old or BLOCKED.exists() or (STATE / "previous").exists():
-        return "release_invalid"
+    previous = STATE / "previous"
     manual = op == "rollback"
+    if not pending and (CURRENT.resolve(strict=True) != old or BLOCKED.exists() or previous.exists()):
+        return "release_invalid"
     if manual:
-        # Their homes are not in the copy, so they never go back to an older 1ma.
         if json.loads(REGISTRY.read_text())["people"]:
             return "no_previous"
         saved = json.loads(PREVIOUS.read_text())
         if saved["source"] != target or saved["target"] != source:
             return "release_invalid"
-        snapshot = saved["snapshot"]
-    new = verify(target)
-    if old == new:
-        return "release_invalid"
-    backup = runpy.run_path("/opt/1ma-backup/backup")
+        held = saved["held"]
+    backup = runpy.run_path(str(old / "service/cloud/backup/backup"))
     env = backup["credentials"](Path("/etc/1ma-backup.env"))
-    roots = {k: Path(v) for k, v in json.loads(Path("/opt/1ma-backup/paths.json").read_text()).items()}
-    mode = check("state")
-    if not manual and mode not in (b"paused", b"polling"):
-        return "telegram_unavailable"
-    paused = mode == b"paused"
-    try:
-        check("pause")
-    except Exception:
-        if not paused:
-            check("reopen")
-        return "turns_busy"
-    failure = "rollback_failed" if manual else "update_failed"
-    try:
-        run("systemctl", "stop", HEALTH)
-        run("systemctl", "stop", "1ma-health.service")
-        stop(backup)
-        if manual:
-            recover(backup, env, roots, snapshot, new, True, paused)
-            PREVIOUS.unlink()
-            return "rolled_back"
-        snapshot = backup["checkpoint"](env, roots, STATE)
-        verify(target)
-        select(CURRENT, new)
+    paths = json.loads((old / "service/cloud/backup/paths.json").read_text())
+    roots = {k: Path(v) for k, v in paths.items()}
+    if not pending:
+        shutil.rmtree(STATE / "restoring", ignore_errors=True)
+        new = verify(target)
+        if old == new:
+            return "release_invalid"
+        mode = check("state")
+        if not manual and mode not in (b"paused", b"polling"):
+            return "telegram_unavailable"
         try:
-            units("link")
-            start(paused, candidate=True)
-            backup["mark"](PREVIOUS, json.dumps(dict(source=source, target=target, snapshot=snapshot)))
-            return "updated"
-        except (Exception, SystemExit):
-            stop(backup)
-            recover(backup, env, roots, snapshot, verify(source), False, paused)
-            return failure
-    except (Exception, SystemExit):
-        try:
-            if (STATE / "previous").exists() or CURRENT.resolve() != old:
-                raise ValueError()
-            if BLOCKED.exists():
-                start(paused)
-            elif not paused:
+            if manual:
+                check("pause")
+            else:
+                pause = json.loads(people("pause"))
+                if "result" in pause:
+                    return pause["result"]
+        except Exception:
+            if not manual:
+                people("putback")
+            elif mode != b"paused" and not any((STATE / f).exists() for f in ("unproven", "rebuilt")):
                 check("reopen")
-            return failure
-        except (Exception, SystemExit):
+            return "turns_busy"
+    try:
+        if not pending:
             stop(backup)
-            return "recovery_failed"
-    finally:
-        # The release is decided, whatever a unit says.
-        try:
-            units("start")
-        except subprocess.SubprocessError:
-            print("release-units-failed", file=sys.stderr)
+            if manual:
+                backup["save_trees"](roots, previous)
+                if not backup["restore_saved"](env, roots, STATE, saved["snapshot"],
+                                               backup["PRE_UPDATE"], can_revert=True):
+                    raise ValueError()
+                choose(new)
+                start()
+                backup["mark"](HELD, json.dumps(held))
+                shutil.rmtree(previous)
+                PREVIOUS.unlink()
+                return "rolled_back"
+            held = json.loads(HELD.read_bytes())
+            registry = json.loads(people("backup"))["people"]
+            snapshot = backup["checkpoint"](env, roots, STATE)
+            snapshots = {"company": snapshot}
+            for slug, person in registry.items():
+                if person["state"] == "active" and slug not in pause["skipped"]:
+                    tag = backup["PRE_UPDATE"] + ",1ma-person-" + slug
+                    reader = backup["unit"](slug, "save", "--stopped")
+                    snapshots[slug] = backup["save"](env, tag, reader, backup["bound"](Path("/")))
+            verify(target)
+            record = dict(op=op, source=source, target=target, snapshot=snapshot, snapshots=snapshots,
+                          held=held, answer=dict(skipped=len(pause["skipped"])))
+            backup["mark"](UPDATE, json.dumps(record))
+            choose(new)
+            start(list(snapshots)[1:], candidate=True)
+            os.sync()
+            UPDATE.replace(PREVIOUS)
+            backup["flush"](STATE)
+            return "updated"
+    except (Exception, SystemExit):
+        if not UPDATE.exists():
+            if CURRENT.resolve() != old or previous.exists():
+                if manual:
+                    stop(backup)
+                return "recovery_failed"
+            if BLOCKED.exists():
+                start()
+            if manual and mode != b"paused" and not any((STATE / f).exists() for f in ("unproven", "rebuilt")):
+                check("reopen")
+            return "rollback_failed" if manual else "no_copy"
+    try:
+        record = json.loads(UPDATE.read_bytes())
+        stop(backup)
+        choose(old)
+        homes = record["snapshots"]
+        del homes["company"]
+        for key in homes.values():
+            read = subprocess.run(backup["command_line"](env, "dump", key, "home.tar"), env=env,
+                                  check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            if read.stderr:
+                raise ValueError()
+        backup["save_trees"](roots, previous)
+        backup["restore_saved"](env, roots, STATE, record["snapshot"], backup["PRE_UPDATE"],
+                                can_revert=False, proven=True)
+        for slug, key in homes.items():
+            people("restore", slug)
+            backup["unpack"](env, {"id": key}, slug)
+        backup["mark"](HELD, json.dumps(record["held"]))
+        start()
+        for slug in homes:
+            try:
+                people("start", slug)
+            except (OSError, subprocess.SubprocessError):
+                print("release-person-start-failed", slug, file=sys.stderr)
+        os.sync()
+        previous.rename(STATE / "restoring")
+        UPDATE.unlink()
+        backup["flush"](STATE)
+        shutil.rmtree(STATE / "restoring")
+        return "update_failed"
+    except (Exception, SystemExit):
+        if UPDATE.exists():
+            stop(backup)
+        return "recovery_failed"
 
 
 def timers(path):
@@ -201,30 +245,9 @@ def timers(path):
             for file in path.glob(f"service/{place}/*.timer")}
 
 
-def move_people(backup, path):
-    before = timers(PEOPLE.resolve(strict=True))
-    backup["mark"](MOVED, 1)
-    select(PEOPLE, path)
-    units("link")
-    units("start")
-    for name, text in timers(path).items():
-        if before.get(name, text) != text:
-            run("systemctl", "restart", name)
-    failed = False
-    for line in run("systemctl", "list-units", "--plain", "--no-legend", "1ma-person@*.service",
-                    capture=True).decode().splitlines():
-        try:
-            run("systemctl", "try-restart", line.split()[0])
-        except subprocess.SubprocessError:
-            failed = True
-    if failed:
-        raise ValueError()
-    MOVED.unlink()
-
-
 def prune(backup, env, current):
     releases = BASE / "releases"
-    if CURRENT.resolve(strict=True) != current or current.parent != releases or MOVED.exists():
+    if CURRENT.resolve(strict=True) != current or current.parent != releases or UPDATE.exists():
         raise ValueError()
     keep = {current, PEOPLE.resolve(strict=True)}
     snapshot = None
@@ -245,15 +268,28 @@ def transaction(header):
     with open(header) as file:
         request = json.load(file)
     lock = os.open(STATE, os.O_DIRECTORY | os.O_NOFOLLOW)
-    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return "busy"
+    if UPDATE.exists():
+        saved = json.loads(UPDATE.read_bytes())
+        request = {key: saved[key] for key in ("op", "source", "target")}
     result = change(**request)
-    if result in ("updated", "rolled_back", "update_failed"):
+    if result in ("updated", "rolled_back", "update_failed", "no_copy", "rollback_failed"):
         # A committed switch must still reach the controller if cleanup fails.
         try:
+            units("start")
+            people("putback", *json.loads(people("backup"))["people"])
+            if result in ("no_copy", "rollback_failed"):
+                return result
             build = request["source" if result == "update_failed" else "target"]
             backup = runpy.run_path("/opt/1ma-backup/backup")
             if result != "update_failed":
-                move_people(backup, release(build))
+                before = timers(release(request["source"]))
+                for name, text in timers(release(build)).items():
+                    if before.get(name, text) != text:
+                        run("systemctl", "restart", name)
             prune(backup, backup["credentials"](Path("/etc/1ma-backup.env")), release(build))
         except (Exception, SystemExit):
             print("release-cleanup-failed", file=sys.stderr)
@@ -270,7 +306,12 @@ def receive():
         raise ValueError()
     with open("/run/company-install.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        if op == "update":
+        driver = BASE / "release"
+        if UPDATE.exists():
+            driver = verify(json.loads(UPDATE.read_bytes())["source"]) / "service/cloud/provision/release"
+            with open(os.devnull, "wb") as discard:
+                shutil.copyfileobj(stream, discard)
+        elif op == "update":
             if CURRENT.resolve(strict=True) != verify(source):
                 raise ValueError()
             if check("state") not in (b"paused", b"polling"):
@@ -296,7 +337,7 @@ def receive():
             json.dump(request, header)
             header.flush()
             return run("systemd-run", "--wait", "--pipe", "--quiet", "--collect",
-                       "--unit=1ma-apply", SWEEP, BASE / "release", header.name,
+                       "--unit=1ma-apply", SWEEP, driver, header.name,
                        capture=True, timeout=23000).decode().strip()
 
 

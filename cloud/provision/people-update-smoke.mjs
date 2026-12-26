@@ -1,7 +1,10 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 
-export async function exercisePause({ fixture, system, sudo, request }) {
+export async function exercisePause(vm, controller, old, everybodyRunsFrom) {
+  const { fixture, system, sudo, request } = vm;
   const [a, b] = Object.keys(JSON.parse(sudo("cat", "/var/lib/1ma-people/registry.json")).people);
   const unit = (slug) => "1ma-person@" + slug + ".service";
   const pid = () => system("show", "-p", "MainPID", "--value", unit(a));
@@ -141,4 +144,100 @@ export async function exercisePause({ fixture, system, sudo, request }) {
   await answered(queued);
   for (const slug of [a, b])
     assert.equal(system("is-active", "1ma-person-door@" + slug + ".socket"), "active");
+  fixture("trials", a, b);
+  const path = "/var/lib/1ma-backup";
+  const home = (s) => "/var/lib/1ma-homes/" + s;
+  const quota = () => {
+    const [space, hard, , files, limit] = sudo("quota", "-u", "1ma-p-" + b)
+      .split(/\s+/)
+      .slice(-5);
+    return [space, hard, files, limit];
+  };
+  const links = process.env.TMPDIR + "/links";
+  const session = readFileSync(links, "utf8").split("\n")[1];
+  const helper = ["/opt/company/service/bin/node", "/opt/company/service/cloud/people/people.mjs"];
+  const team = (verb) => {
+    const input = JSON.stringify({ verb, session, slug: b, standing: "removed" }) + "\n";
+    return JSON.parse(execFileSync("sudo", helper, { input }));
+  };
+  const present = (file) => spawnSync("sudo", ["test", "-e", file]).status === 0;
+  const beforeQuota = quota();
+  const original = () => {
+    for (const s of [a, b]) assert.ok(present(home(s) + "/original"));
+    assert.ok(present("/srv/company/files/kept"));
+    for (const link of ["current", "people"])
+      assert.equal(sudo("readlink", "-f", "/opt/company/" + link), old);
+    everybodyRunsFrom(old);
+  };
+  const attempt = async (fault, reason) => {
+    fixture("fault", fault);
+    const answer = await request("update");
+    if (reason) assert.equal(answer.reason, reason);
+    else assert.ok(["release_invalid", "unavailable"].includes(answer.reason));
+    if (["full", "pause", "person", "return"].includes(fault)) await polling();
+  };
+  await attempt("full", "no_copy");
+  original();
+  await attempt("pause");
+  await until("sweep after pause", () => !present(path + "/held.json"));
+  original();
+  sudo("-u", "1ma-p-" + b, "touch", home(b) + "/broken");
+  await attempt("person", "update_failed");
+  assert.ok(!present(path + "/blocked") && !present(path + "/update.json"));
+  assert.deepEqual(Object.keys(JSON.parse(sudo("cat", path + "/held.json"))), [b]);
+  assert.equal(system("is-active", "1ma-person-door@" + a + ".socket"), "active");
+  assert.throws(() => system("is-active", "1ma-person-door@" + b + ".socket"));
+  inside(a, "await sdk.threads.list({})");
+  sudo("-u", "1ma-p-" + b, "rm", home(b) + "/broken");
+  system("reset-failed", unit(b));
+  system("restart", unit(b));
+  system("restart", "1ma-people-sweep");
+  assert.ok(!present(path + "/held.json"));
+  const closing = Number(sudo("stat", "-c", "%Y", "/run/closing"));
+  const door = "1ma-person-door@" + b + ".socket";
+  const opened = system("show", "-p", "ActiveEnterTimestamp", "--value", door);
+  const closed = Number(sudo("date", "-d", opened, "+%s")) - closing + 1;
+  const paused = Math.ceil(Date.now() / 1000) - closing;
+  console.log("Closed seconds, intake paused seconds (upper bounds)", closed, paused);
+  fixture("migrated", unit(b));
+  original();
+  assert.equal(fixture("checkpoints"), "0");
+  await attempt("select");
+  assert.ok(present(path + "/update.json"));
+  system("stop", "1ma-person-net@*.service");
+  assert.throws(() => system("start", "1ma-people-sweep"));
+  assert.ok(present(path + "/blocked"));
+  assert.throws(() => sudo(...helper, "run", a));
+  assert.equal(team("list").error, "Updating, try again in a few minutes");
+  for (const op of ["resume", "restart", "backup_now"])
+    assert.equal((await request(op)).reason, "busy");
+  const handover = { op: "change_responsible", company: "lipa", phone: "+10000000002" };
+  assert.equal((await controller.request(handover)).reason, "busy");
+  assert.equal(fixture("checkpoints"), "3");
+  fixture("search", links);
+  assert.deepEqual(team("remove"), {});
+  sudo("touch", home(a) + "/untouched");
+  await attempt("damaged", "recovery_failed");
+  assert.ok(present(home(a) + "/untouched"));
+  for (const s of [a, b]) assert.ok(present(home(s) + "/original"));
+  await attempt("moved");
+  assert.ok(present(path + "/previous/service"));
+  await attempt("empty");
+  assert.ok(!present(home(a) + "/original"));
+  sudo("touch", home(a) + "/partial");
+  await attempt("return", "update_failed");
+  original();
+  const started = (name) =>
+    Number(system("show", "-p", "ActiveEnterTimestampMonotonic", "--value", name));
+  assert.ok(started("1ma-person-net@" + a + ".service") < started("1ma-health.timer"));
+  assert.ok(!present(home(a) + "/partial"));
+  assert.deepEqual(quota(), beforeQuota);
+  system("start", "1ma-people-sweep");
+  assert.equal(system("show", "-p", "MainPID", "--value", unit(b)), "0");
+  assert.equal(fixture("checkpoints"), "0");
+  fixture("trials-back", b);
+  const { invite } = team("link");
+  assert.ok(invite);
+  appendFileSync(links, invite + "\n");
+  writeFileSync(process.env.RUNNER_TEMP + "/employee", invite);
 }
