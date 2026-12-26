@@ -7,6 +7,8 @@ import select
 import threading
 import errno
 import signal
+import runpy
+from unittest.mock import patch
 import json
 import os
 from pathlib import Path
@@ -524,7 +526,253 @@ def model_keys():
     assert paired(a) == first
 
 
+backup = runpy.run_path(str(root / "cloud/backup/backup"))
+copy_unit = backup["unit"]
+program = backup["run"]
+file = Path("/var/lib/1ma-backup/homes.json")
+blocks, inodes = (state / "quota").read_text().split()
+bound = int(blocks) * 1024 + int(inodes) * 2048
+target = home("drill")
+run("useradd", "-M", "1ma-p-drill")
+run("setquota", "-u", "1ma-p-drill", blocks, blocks, inodes, inodes, target.parent)
+run("install", "-d", "-m700", "-o1ma-p-drill", "-g1ma-p-drill", target)
+run("useradd", "-M", "1ma-worker")
+run("chown", "-R", "1ma-worker:1ma-worker", "/var/lib/1ma-worker")
+(root / "manifest.json").write_text(json.dumps(dict(built=1, source="a"*40)))
+profile = Path("/etc/1ma-backup.env")
+profile.write_text("RESTIC_REPOSITORY=/var/lib/drill-copies\nRESTIC_PASSWORD=" + os.urandom(16).hex())
+profile.chmod(0o600)
+env = backup["credentials"](profile)
+run(root / "cloud/backup/backup", "init")
+probe_copy = copy_unit(a, "save")
+run(*probe_copy[:-3], "-c", """
+import os, socket, sys
+assert os.listdir(sys.argv[1])
+assert not os.access("/etc/1ma-backup.env", os.R_OK)
+try: socket.socket(socket.AF_INET)
+except OSError: pass
+else: raise AssertionError()
+""", home(a))
+
+
+def restore(entry):
+    user("drill", "chmod", "-R", "u+rwX", target)
+    user("drill", "find", target, "-mindepth", "1", "-delete")
+    backup["unpack"](env, entry, copy_unit("drill", "restore"))
+
+
+def night():
+    program("backup", [], Path("/"))
+    return json.loads(file.read_text())
+
+
+def interruptions_of_copies():
+    print("night, two homes", flush=True)
+    user(b, "dd", "if=/dev/urandom", "of="+str(home(b)/"pad"), "bs=1M", "count=4", "status=none")
+    old = night()
+    old[b]["time"] -= 37 * 3600
+    file.write_text(json.dumps(old))
+    before = backup["inventory"](env)
+    try:
+        backup["save"](env, "1ma-person-"+b, copy_unit(b, "save"), 1024)
+        raise AssertionError()
+    except ValueError as error:
+        assert str(error) == "size"
+    assert backup["inventory"](env).keys() == before.keys()
+
+    # With one end of the pipe waiting, neither tar can finish before the signal.
+    start = subprocess.Popen
+    def pause(args, **kw):
+        process = start(args, **kw)
+        if args[:2] == ["restic", "dump"] and args[-1] == "home.tar":
+            process.send_signal(signal.SIGSTOP)
+            sources.append(process)
+        if args[0] != "systemd-run" or args[-1] not in (str(home(b)), str(target)):
+            return process
+        slug = Path(args[-1]).name
+        for _ in range(500):
+            found = subprocess.run(["pgrep", "-x", "-u", "1ma-p-"+slug, "tar"], capture_output=True)
+            if found.stdout:
+                break
+            time.sleep(0.01)
+        tar = int(found.stdout)
+        reader = int(Path(f"/proc/{tar}/stat").read_text().split()[3])
+        victim, sig = actions.pop(0)
+        if victim == "remove":
+            since = time.monotonic()
+            request("remove", session=session, slug=b)
+            assert time.monotonic() - since < 15 and not pid(b)
+        else:
+            if victim == "link":
+                assert relink(b) and http(b, "health") == "ok"
+            os.kill(tar if victim == "tar" else reader, sig)
+        if sources:
+            sources.pop().send_signal(signal.SIGCONT)
+        return process
+
+    sources = []
+    with patch.object(subprocess, "Popen", pause):
+        for victim in ("reader", "tar"):
+            actions = [(victim, signal.SIGTERM), (victim, signal.SIGKILL)]
+            current = night()
+            assert not actions and current[b]["id"] == old[b]["id"]
+            assert current[a]["id"] != old[a]["id"]
+            old = current
+            for sig in (signal.SIGTERM, signal.SIGKILL):
+                actions = [(victim, sig)]
+                try:
+                    restore(old[b])
+                    raise AssertionError()
+                except ValueError:
+                    assert not actions
+        actions = [("link", signal.SIGKILL), ("remove", None)]
+        assert night()[b]["id"] == old[b]["id"] and not actions
+    assert not mapped(b) and not (keys/b).exists()
+    relink(b)
+    user(b, "rm", home(b)/"pad")
+    health = Path("/var/lib/1ma-health")
+    health.mkdir()
+    run(node[0], "cloud/health/agent.mjs")
+    assert json.loads((health/"status.json").read_text())["checks"]["backup"] == dict(code="homes", count=1)
+    restore(old[b])
+    assert (target/"pad").stat().st_size == 4 * 1024**2
+
+
+def cut_night():
+    print("interrupted night", flush=True)
+    old = json.loads(file.read_text())
+    old[a]["tried"] = 0
+    file.write_text(json.dumps(old))
+    user(b, "python3", "-c", "import sqlite3; sqlite3.connect('last').execute('create table t(x)')", cwd=home(b))
+    user(a, "touch", home(a)/"recent")
+    start = subprocess.Popen
+    def cut(args, **kw):
+        process = start(args, **kw)
+        if args[0] == "systemd-run" and args[-1] == str(home(b)):
+            # One complete archive, up to the start of the database archive.
+            first = process.stdout.read(10240)
+            assert len(first) == 10240
+            chunks = [first]
+            process.stdout.read1 = lambda size: chunks.pop() if chunks else os.kill(os.getpid(), signal.SIGKILL)
+        return process
+    child = os.fork()
+    if not child:
+        with patch.object(subprocess, "Popen", cut):
+            night()
+        os._exit(1)
+    assert os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]) == -signal.SIGKILL
+    done = json.loads(file.read_text())
+    assert done[a]["id"] != old[a]["id"] and done[b]["id"] == old[b]["id"]
+    for _ in range(10):
+        rows = backup["inventory"](env)
+        orphan = next(k for k, row in rows.items() if "1ma-person-"+b in row["tags"])
+        if orphan != done[b]["id"]:
+            break
+    assert orphan != done[b]["id"]
+    assert len(backup["restic"](env, "dump", orphan, "home.tar")) == 10240
+    records, bad = backup["nights"](env, rows)
+    assert not bad and all(r["homes"].get(b, {}).get("id") != orphan for _, r in records.values())
+    restore(next(iter(records.values()))[1]["homes"][b])
+    assert (target/"pad").exists() and not (target/"last").exists()
+
+    # A holds an exclusive lock, first writing, then at rest.
+    with subprocess.Popen(["setpriv", "--reuid=1ma-p-"+a, "--regid=1ma-p-"+a, "--clear-groups",
+                           "python3", "-c", """
+import select, sqlite3, sys, time
+db = sqlite3.connect("held", isolation_level=None)
+db.executescript("pragma locking_mode=exclusive; pragma journal_mode=memory; create table t(x); insert into t values(0)")
+print("ready", flush=True)
+while not select.select([sys.stdin], [], [], 0.005)[0]:
+    db.execute("update t set x=x+1")
+print("quiet", flush=True)
+sys.stdin.buffer.read()
+"""], cwd=home(a), stdin=subprocess.PIPE, stdout=subprocess.PIPE) as writer:
+        assert writer.stdout.readline() == b"ready\n"
+        final = night()
+        assert final[a]["id"] == done[a]["id"] and final[b]["id"] != done[b]["id"]
+        writer.stdin.write(b"stop")
+        writer.stdin.flush()
+        assert writer.stdout.readline() == b"quiet\n"
+        quiet = backup["save"](env, "1ma-person-"+a, copy_unit(a, "save"), bound)
+    restore(dict(id=quiet))
+    assert (target/"held").exists()
+    rows = backup["inventory"](env)
+    assert orphan not in rows
+    records, bad = backup["nights"](env, rows)
+    assert not bad
+    latest = next(iter(records.values()))[1]
+    for slug in (a, b):
+        entry = latest["homes"][slug]
+        assert entry["id"] == final[slug]["id"] and entry["id"] in rows
+        restore(entry)
+        assert (target/("recent" if slug == a else "last")).exists()
+    user(a, "rm", home(a)/"held")
+
+
+original_mask = os.umask(0o077)
+interruptions_of_copies()
+cut_night()
+os.umask(original_mask)
+
 model_keys()
+
+
+def full_home():
+    data = home(a)
+    user(a, "python3", "-c", """
+import os, sqlite3, sys
+os.mkdir("closed")
+db = sqlite3.connect("closed/book")
+db.execute("create table t(x)")
+db.execute("insert into t values(zeroblob(?))", (int(sys.argv[1]) * 530,))
+db.commit()
+db.close()
+os.link("closed/book", "second")
+os.chmod("closed", 0o555)
+open("hidden", "wb").write(os.urandom(65536))
+open("sparse", "wb").truncate(100000000)
+""", blocks, cwd=data)
+    user(a, "cp", "--reflink=always", data/"hidden", data/"clone")
+    user(a, "chmod", "000", data/"hidden")
+    with subprocess.Popen(["setpriv", "--reuid=1ma-p-"+a, "--regid=1ma-p-"+a, "--clear-groups",
+                           "python3", "-c", """
+import select, sqlite3, sys
+db = sqlite3.connect("live", isolation_level=None)
+db.executescript("pragma journal_mode=wal; pragma wal_autocheckpoint=1; create table t(x); insert into t values(1)")
+print("ready", flush=True)
+while not select.select([sys.stdin], [], [], 0.01)[0]:
+    db.execute("update t set x=3-x")
+db.close()
+"""], cwd=data, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as writer:
+        assert writer.stdout.readline() == b"ready\n"
+        assert test("disk", a) == 0
+        for flags in ([], ["--stopped"]):
+            if flags:
+                writer.stdin.close()
+                assert writer.wait() == 0
+                run("systemctl", "stop", unit(a))
+                assert not pid(a)
+            else:
+                assert pid(a) and writer.poll() is None
+            started = time.monotonic()
+            key = backup["save"](env, "1ma-person-"+a, copy_unit(a, "save", *flags), bound)
+            print("full home saved", flags, time.monotonic()-started, flush=True)
+            restore(dict(id=key))
+            assert (target/"closed").stat().st_mode & 0o777 == 0o555
+            assert (target/"second").samefile(target/"closed/book")
+            assert (target/"outside").readlink() == Path("/opt/company/marker")
+            assert (target/"sparse").stat().st_blocks < 1000
+            for name in ("full", "closed/book", "clone", "hidden", "sparse", "data/local-access-token"):
+                assert (target/name).read_bytes() == (data/name).read_bytes()
+            user("drill", "python3", "-c", """
+import sqlite3
+db = sqlite3.connect("live")
+assert db.execute("pragma integrity_check").fetchone() == ("ok",)
+assert db.execute("select x from t").fetchone()[0] in (1, 2)
+""", cwd=target)
+    user(a, "chmod", "700", data/"closed")
+    user(a, "rm", "-r", "full", "closed", "second", "sparse", "live", "clone", "hidden", cwd=data)
+    run("systemctl", "start", unit(a))
 
 
 def pressure():
@@ -553,14 +801,8 @@ def pressure():
         assert test("touch", b) == 0
         user(a,"find",home(a),"-name","[0-9]*","-delete")
         user(a,"ln","-s","/opt/company/marker",home(a)/"outside")
-        assert test("disk", a) == 0
-        stage = Path("/var/lib/1ma-staging",a)
-        run("install","-d","-m700","-o","1ma-p-"+a,stage)
-        user(a,"cp","-a",str(home(a))+"/.",stage)
-        assert user(a,"readlink",stage/"outside") == "/opt/company/marker"
-        assert user(a,"stat","-c%s",stage/"full") == user(a,"stat","-c%s",home(a)/"full")
+        full_home()
         assert Path("/opt/company/marker").read_text() == "outside"
-        user(a,"rm",home(a)/"full")
     finally:
         end.set()
         thread.join()

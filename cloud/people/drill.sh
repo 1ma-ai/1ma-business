@@ -14,7 +14,7 @@ sudo cp -r cloud/team "$root/"
 sudo install -m755 "$(command -v node)" "$root/bin/"
 sudo install -m4755 /usr/bin/id "$root/test-id"
 sudo apt-get update -qq
-sudo apt-get install -y --no-install-recommends nftables quota cron
+sudo apt-get install -y --no-install-recommends nftables quota cron restic
 sudo systemctl enable --now nftables
 sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin 1ma-proxy
 # A rented server may have only Ubuntu's base kernel package, without this module.
@@ -59,4 +59,6 @@ if (!action) {
 }
 JS
 sudo sed -i 's|listen(38886, "127.0.0.1")|listen(38886, "0.0.0.0")|' "$root/cloud/people/access.mjs"
+sudo cp -r cloud/backup "$root/cloud/"
+python3 -IB cloud/backup/test/test_home.py
 sudo python3 -I "$root/cloud/people/drill.py"

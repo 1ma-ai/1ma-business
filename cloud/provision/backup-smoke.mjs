@@ -223,6 +223,28 @@ export async function exerciseBackup(controller, fake, request, { telegram, enro
     assert.match(id, /^[a-f0-9]{64}$/);
     assert.ok(time > 0);
     assert.deepEqual(snapshots[0], { id, time });
+    const homes = JSON.parse(sudo("cat", "/var/lib/1ma-backup/homes.json"));
+    const person = Object.keys(homes).find((slug) => homes[slug].id);
+    const later = "/var/lib/1ma-homes/" + person + "/later";
+    sudo("-u", "1ma-p-" + person, "touch", later);
+    const manifest = "/opt/company/service/manifest.json";
+    const original = sudo("cat", manifest);
+    const pid = () => system("show", "-p", "MainPID", "--value", "company.service");
+    const running = pid();
+    try {
+      execFileSync("sudo", ["tee", manifest], {
+        input: JSON.stringify({ ...JSON.parse(original), built: 1 }),
+      });
+      const refusal = await controller.request({
+        company: "lipa",
+        op: "recover_data",
+        snapshot: id,
+      });
+      assert.equal(refusal.reason, "newer_copy");
+      assert.equal(pid(), running);
+    } finally {
+      execFileSync("sudo", ["tee", manifest], { input: original + "\n" });
+    }
     sudo("bash", "cloud/provision/storage-fixture", "isolation");
     console.log("SFTP isolation verified");
     const confirm = () => press(staff);
@@ -266,6 +288,7 @@ export async function exerciseBackup(controller, fake, request, { telegram, enro
       console.log("Published nightly snapshot", marker.status === 0);
     }
     assert.equal(restored.ok, true, JSON.stringify(restored));
+    sudo("-u", "1ma-p-" + person, "test", "-f", later);
     assert.equal(system("is-active", "1ma-health.timer"), "active");
     assert.equal(sudo("cat", "/run/restore-observed"), "inactive");
     assert.deepEqual(table(messageId), { ...card, status: "expired" });

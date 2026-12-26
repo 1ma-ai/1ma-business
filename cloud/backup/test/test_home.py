@@ -59,7 +59,7 @@ class Home(unittest.TestCase):
 
     def clean(self):
         subprocess.run(["chmod", "-R", "u+rwX", self.root], check=True)
-        shutil.rmtree(self.root)
+        subprocess.run(["rm", "-rf", self.root], check=True)
 
     def answer(self, process, data=None):
         out, word = process.communicate(data)
