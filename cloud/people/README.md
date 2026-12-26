@@ -232,5 +232,9 @@ call to the gateway is needed, and it may be stopped meanwhile. Removing and
 erasing a person deletes every mapping with their slug before the removal counts
 as finished. Both folders are gone after a reboot; the boot sweep issues new keys.
 
-Backup erasure returns false until the backup package implements it, so local
-deletion leaves the record in `erasing`.
+After 30 days the sweep removes the name, home and account. The next successful
+nightly cleanup erases the personal backups. The slug stays in the registry and
+usage rows, and in records for the last 14 days with copies. Files and messages
+shared in company folders and chats stay with the company. Downloads, sent or
+quoted material and data held by the model provider remain outside this erase.
+The storage provider keeps daily snapshots for about a week.
