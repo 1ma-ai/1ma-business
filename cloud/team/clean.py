@@ -7,8 +7,8 @@ import os
 import subprocess
 import sys
 import time
-import traceback
 
+from copies import report
 from store import DAYS, days_ago
 
 # The versions of a file that stay while no more than this part of the folder is in use.
@@ -105,5 +105,5 @@ def run(store):
             else:
                 print("nothing is cleaned up: the clock is not known to be right", file=sys.stderr, flush=True)
         except Exception as error:
-            print(type(error).__name__, *traceback.format_tb(error.__traceback__), file=sys.stderr, flush=True)
+            report(error)
         time.sleep(60)

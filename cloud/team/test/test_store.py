@@ -21,6 +21,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import clean
 import copies
 import store as module
 from names import Refused
@@ -28,7 +29,7 @@ from store import Caller, People, Store
 
 ANNA, MAX = Caller(1, "a1", "op-anna", "thr_a"), Caller(2, "m1", "op-max", None)
 STEPS = ("chmod", "fchmod", "fsync", "link", "mkdir", "rename", "rmdir", "unlink", "setxattr")
-WRITES = re.compile("INSERT|UPDATE|DELETE|REPLACE")
+WRITES = re.compile("INSERT|UPDATE|DELETE|REPLACE|VACUUM|wal_checkpoint")
 
 
 def write_people(folder, **anna):
@@ -178,14 +179,50 @@ class Base(unittest.TestCase):
 
 
 class Snapshot(Base):
+    def test_erase(self):
+        store = self.make("start")
+        self.save(store, "keep.pdf", b"unchanged")
+        version = self.save(store, "forget.pdf", b"secret")
+        keep, key = [store.find(name)["id"] for name in ("keep.pdf", "forget.pdf")]
+        order = {k: store.preview(k)["token"] for k in (keep, key)}
+        self.save(store, "forget.pdf", b"second", version)
+        self.refused("changed", store.erase, order)
+        self.assertEqual(len(on_disk(store)), 2)
+        self.fill(store)
+        order = {key: store.preview(key)["token"]}
+        store.db.execute("INSERT INTO cited VALUES (?,1)", (key,))
+        store.copy()
+        store.db.close()
+
+        for step in itertools.count(1):
+            name = str(step)
+            root = shutil.copytree(store.file.parent, self.folder / name)
+            died = self.dies(step, lambda arm: (arm(), self.make(name).erase(order)))
+            back = self.make(name)
+            if key not in json.loads((root / "erased.json").read_text()):
+                back.erase(order)
+            for _ in range(2):
+                self.agree(back)
+                self.assertEqual(on_disk(back), {"keep.pdf": b"unchanged"})
+                for p in root.rglob("*"):
+                    self.assertNotRegex(bytes(p) + (p.read_bytes() if p.is_file() else b""), b"forget|secret|second")
+                back.erase(order)
+            back.db.close()
+            if not died:
+                break
+
     def test_one_moment(self):
         store = self.make()
         start = self.save(store, "file.txt")
+        key = store.find("file.txt")["id"]
         with open(store.file.with_name("copying")) as lock:
+            fcntl.flock(lock, fcntl.LOCK_SH)
             class Reader(sqlite3.Connection):
                 def backup(reader, target, **kwargs):
+                    fcntl.flock(lock, fcntl.LOCK_UN)
                     with self.assertRaises(BlockingIOError):
                         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    self.refused("busy", store.erase, {key: store.preview(key)["token"]})
                     self.save(store, "file.txt", b"after", start)
                     super().backup(target, **kwargs)
 
@@ -195,6 +232,17 @@ class Snapshot(Base):
         with sqlite3.connect(store.file.with_name("dump")) as dump:
             self.assertEqual(dump.execute("SELECT number FROM version").fetchall(), [(1,)])
         dump.close()
+        order = {key: store.preview(key)["token"]}
+        store.db.execute("PRAGMA busy_timeout=1")
+        with store.beside() as view, self.assertRaises(sqlite3.OperationalError):
+            view.execute("BEGIN")
+            view.execute("SELECT * FROM item").fetchone()
+            store.erase(order)
+        store.sweep()
+        store.erase(order)
+        self.assertFalse(store.file.with_name("dump").exists())
+        for file in store.file.parent.glob("journal.sqlite*"):
+            self.assertNotIn(b"file.txt", file.read_bytes())
 
     def test_bad_copy(self):
         for fault in ("missing journal", "empty journal", "missing version", "changed version"):
@@ -212,7 +260,7 @@ class Snapshot(Base):
                 else:
                     bad.write_bytes(b"" if bad == store.file else b"two")
                 before = list(store.versions.glob("*/*"))
-                with self.assertRaises((sqlite3.Error, ValueError)):
+                with self.assertRaises((sqlite3.Error, SystemExit)):
                     self.make(fault)
                 self.assertEqual(list(store.versions.glob("*/*")), before)
                 self.assertTrue(mark.exists())
@@ -1634,6 +1682,39 @@ class Journal(Base):
 
 
 class Rights(Base):
+    def test_chain(self):
+        store = self.make()
+        version = self.save(store, "A/start")
+        a = store.find("A/start")["id"]
+        store.copy()
+        old = self.folder / "back"
+        shutil.copytree(store.versions, old / "versions")
+        store.file.with_name("dump").rename(old / "journal.sqlite")
+        self.choose(**{store.find("A")["unit"]: {"who": [1]}})
+        store.move(ANNA, "A/start", "middle", version)
+        b = store.find("middle")["id"]
+        version = self.save(store, "middle", b"edit", module.label(store.find("middle")))
+        store.move(ANNA, "middle", "A/end", version)
+        c = store.find("A/end")["id"]
+        statements = []
+        store.db.set_trace_callback(statements.append)
+        preview = store.preview(c)
+        store.db.set_trace_callback(None)
+        plan = "\n".join(row[3] for sql in statements for row in store.db.execute("EXPLAIN QUERY PLAN " + sql))
+        self.assertIn("journal_old", plan)
+        self.assertIn("version_content", plan)
+        self.assertNotIn("AUTOMATIC", plan)
+        self.assertEqual({r["item"]: r["equal"] for r in preview["others"]}, {a: [], b: [(1, 2)]})
+        store.db.execute("UPDATE item SET trashed=? WHERE id=?", (module.days_ago(31), a))
+        clean.once(store)
+        store.erase({c: store.preview(c)["token"]})
+        self.assertTrue(store.item(b))
+        (old / "restoring").touch()
+        with self.assertRaises(FileNotFoundError):
+            self.make("back")
+        shutil.copy(store.file.with_name("erased.json"), old)
+        self.assertIsNone(self.make("back").item(a))
+
     def choose(self, **grants):
         (self.folder / "people/rights.json").write_text(json.dumps(grants))
 

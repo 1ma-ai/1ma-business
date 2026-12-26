@@ -91,6 +91,8 @@ class Service(unittest.TestCase):
 
     def test_copy_is_root_only(self):
         self.assertEqual(self.ask("POST", "/copy")[:2], (409, {"code": "who"}))
+        for method in ("GET", "POST"):
+            self.assertEqual(self.ask(method, "/erase")[:2], (409, {"code": "who"}))
 
     def test_rights_file(self):
         for content in ("{", "[]", '{"a":{"who":"7"}}', None):
