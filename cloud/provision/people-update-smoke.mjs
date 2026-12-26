@@ -181,7 +181,16 @@ export async function exercisePause(vm, controller, old, everybodyRunsFrom) {
   await attempt("pause");
   await until("sweep after pause", () => !present(path + "/held.json"));
   original();
+  sudo("-u", "1ma-p-" + b, "touch", home(b) + "/broken");
   await attempt("person", "update_failed");
+  assert.ok(!present(path + "/blocked") && !present(path + "/update.json"));
+  assert.deepEqual(Object.keys(JSON.parse(sudo("cat", path + "/held.json"))), [b]);
+  assert.equal(system("is-active", "1ma-person-door@" + a + ".socket"), "active");
+  assert.throws(() => system("is-active", "1ma-person-door@" + b + ".socket"));
+  inside(a, "await sdk.threads.list({})");
+  sudo("-u", "1ma-p-" + b, "rm", home(b) + "/broken");
+  system("restart", "1ma-people-sweep");
+  assert.ok(!present(path + "/held.json"));
   const closing = Number(sudo("stat", "-c", "%Y", "/run/closing"));
   const door = "1ma-person-door@" + b + ".socket";
   const opened = system("show", "-p", "ActiveEnterTimestamp", "--value", door);
@@ -216,6 +225,9 @@ export async function exercisePause(vm, controller, old, everybodyRunsFrom) {
   sudo("touch", home(a) + "/partial");
   await attempt("return", "update_failed");
   original();
+  const started = (name) =>
+    Number(system("show", "-p", "ActiveEnterTimestampMonotonic", "--value", name));
+  assert.ok(started("1ma-person-net@" + a + ".service") < started("1ma-health.timer"));
   assert.ok(!present(home(a) + "/partial"));
   assert.deepEqual(quota(), beforeQuota);
   system("start", "1ma-people-sweep");

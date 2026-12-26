@@ -59,6 +59,7 @@ SH
   cat >"$dir/update.conf" <<'UNIT'
 [Service]
 ExecStartPre=/bin/sh -c 'if test -f /opt/1ma/build-id; then rm /var/lib/1ma-homes/%i/original && echo migrated >&2; exit 1; fi'
+ExecStartPre=/usr/bin/test ! -e /var/lib/1ma-homes/%i/broken
 UNIT
   systemctl daemon-reload
   ;;

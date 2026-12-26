@@ -134,6 +134,7 @@ def change(op, source, target):
         saved = json.loads(PREVIOUS.read_text())
         if saved["source"] != target or saved["target"] != source:
             return "release_invalid"
+        held = saved["held"]
     backup = runpy.run_path(str(old / "service/cloud/backup/backup"))
     env = backup["credentials"](Path("/etc/1ma-backup.env"))
     paths = json.loads((old / "service/cloud/backup/paths.json").read_text())
@@ -169,7 +170,7 @@ def change(op, source, target):
                     raise ValueError()
                 choose(new)
                 start()
-                backup["mark"](HELD, json.dumps(saved["held"]))
+                backup["mark"](HELD, json.dumps(held))
                 shutil.rmtree(previous)
                 PREVIOUS.unlink()
                 return "rolled_back"
@@ -219,7 +220,12 @@ def change(op, source, target):
             people("restore", slug)
             backup["unpack"](env, {"id": key}, slug)
         backup["mark"](HELD, json.dumps(record["held"]))
-        start(list(homes))
+        start()
+        for slug in homes:
+            try:
+                people("start", slug)
+            except (OSError, subprocess.SubprocessError):
+                print("release-person-start-failed", slug, file=sys.stderr)
         os.sync()
         previous.rename(STATE / "restoring")
         UPDATE.unlink()

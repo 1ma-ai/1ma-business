@@ -164,6 +164,17 @@ with patch("os.sync"), patch.dict(transaction.__globals__, BASE=base, CURRENT=cu
     if scenario in ("rollback", "failed-rollback", "people"):
         assert release["change"]("update", old, new) == "updated"
         header.write_text(json.dumps(dict(op="rollback", source=new, target=old)))
+        if scenario == "rollback":
+            path = state / "rollback.json"
+            original = path.read_bytes()
+            saved = json.loads(original)
+            del saved["held"]
+            path.write_text(json.dumps(saved))
+            before = len(units), len(checks)
+            with TestCase().assertRaises(KeyError):
+                release["change"]("rollback", new, old)
+            assert (len(units), len(checks)) == before and current.resolve() == location(new)
+            path.write_bytes(original)
         if scenario == "failed-rollback":
             (root.parent / "fail-restore").touch()
         ledger = sqlite3.connect(root / "var/lib/1ma-proxy/usage.db")
