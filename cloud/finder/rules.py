@@ -8,7 +8,8 @@ from bisect import bisect_left, bisect_right
 from functools import partial
 from itertools import accumulate, pairwise
 from pathlib import Path
-from weakref import WeakKeyDictionary
+
+from view import HYPHENS, SPACES, clean
 
 FIELDS = json.loads((Path(__file__).parent / "fields.json").read_text("utf-8"))
 LONGEST = 64  # characters; a longer name is not in the list, however it is spelled
@@ -17,30 +18,11 @@ LONGEST = 64  # characters; a longer name is not in the list, however it is spel
 LATIN = str.maketrans("АВЕКМНОРСТХІ", "ABEKMHOPCTXI") | {0x212A: "K", 0x0130: "I"}  # and what `re.I` takes for K and I
 START, END = r"(?<![^\W_])", r"(?![^\W_])"  # `_` is a border: phone_375291234567
 
-
-def _signs(category):
-    return [c for c in map(chr, range(0x1_0000)) if unicodedata.category(c) == category]
-
-
-# A rule reads one space, one hyphen and one end of a line (`clean`): what it takes, guards against and is cut at is then
-# the same for all of them. The long dashes are signs of a sentence and stay what they are.
-SPACES = re.compile(rf"[{''.join(_signs('Zs'))}]|\r(?=\r?\n)")
-HYPHENS = re.compile(
-    rf"[\u2212{''.join(c for c in _signs('Pd') if c not in '-\u2015' and 'EM DASH' not in unicodedata.name(c))}]"
-)
 GAP = r"[\t ]"  # around a word, and between the series and the number of a passport, which `_by_row` parts at a tab
 GAPS = rf"{GAP}*"  # between the name of a field, its sign and its value
 JOIN, DOT = "[ -]", "[ .-]"  # what stands between two groups of a number
 EDGE = " \t\r\n\x1c\x1d\x1e\x1f\ufeff\"'*"  # around a name or a value and no part of it; U+FEFF is what a file may begin with
-CLEAN = WeakKeyDictionary()  # every rule asks for it; it goes with its view
 ROWS = re.compile(r"[^\n\r\t\f\v\x85\u2028\u2029]+")
-
-
-def clean(view):
-    """The rows of a view with one sign for every space, hyphen and end of a line; each place stays what it was."""
-    if view not in CLEAN:
-        CLEAN[view] = HYPHENS.sub("-", SPACES.sub(" ", view.rows)).replace("\r", "\n")
-    return CLEAN[view]
 
 
 def rule(pattern):
@@ -880,6 +862,23 @@ def tables(view):
             hidden += text[at:a], re.sub(r"[^\n]", ".", text[a:b]).replace("\n", "\0")
             at = b
     yield from _table("".join([*hidden, text[at:]]), 0, len(text), start, Columns())
+    if " / " in text:
+        yield from _table(text.replace(" / ", " | "), 0, len(text), start, Columns("|"))
+    columns, end = Columns(","), 0
+    for m in ARRAY.finditer(text):
+        if "}" in text[end : m.start()]:
+            columns = Columns(",")
+        end = m.end()
+        line, at = m["row"].replace("\n", " "), m.start("row")
+        first = at + line.find('"')
+        if start is not None and first >= at and start[first + 1] == start[first] + 1:
+            line = re.sub('"', lambda q: '"' if start[at + q.end()] == start[at + q.start()] + 1 else " ", line)
+        if cells := [cell.span() for cell in ELEMENT.finditer(line)]:
+            yield from _row(line, at, {",": cells}, columns)
+
+
+ARRAY = re.compile(r'\[(?P<row>(?:[^\[\]"]++|"[^"]*")*)\]')
+ELEMENT = re.compile(r'"[^"]*"|[^\s,"\[\]]+')
 
 
 STRING = re.compile(r"""(?P<before>[:=(\[{,]|\A)[\s\ufeff]*(?P<sign>["'])|(?P<any>")""")
@@ -926,7 +925,8 @@ class Columns:
     """What the headings of a table name: `now` by the last one, `above` by those before it. The sign between the cells and,
     if that is spaces, how many cells there are -> place of a cell -> kinds, the newest heading first."""
 
-    def __init__(self):
+    def __init__(self, exact=None):
+        self.exact = "  ", exact
         self.now, self.above, self.width, self.found = {}, {}, {}, False
 
     def clear(self):
@@ -1017,7 +1017,7 @@ def _row(line, at, cells, columns):
     is_row = any(kind not in NAMES and not WORD_IN.search(cell) for *_, kind, _, cell in found)
     for sign, heads in listed.items():
         if heads and len(cells[sign]) > 1 and not is_row:
-            key = sign, len(cells[sign]) if sign == "  " else 0
+            key = sign, len(cells[sign]) if sign in columns.exact else 0
             if any("PERSON" in columns.now.get(key, {}).get(i, ()) for i in heads):
                 columns.above, columns.now = _joined(columns.now, columns.above), {}
             columns.now = _joined({key: {i: [kind] for i, kind in heads.items()}}, columns.now)

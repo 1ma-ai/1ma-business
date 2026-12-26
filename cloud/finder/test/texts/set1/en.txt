@@ -1,0 +1,1153 @@
+=== en-g01 | letter
+Dear Ms. {{PERSON:Kettering}},
+
+My name is {{PERSON:Dorothea Winslade}}. In September 2026 I ordered two storm doors from your Toledo branch. One of them arrived with a cracked pane. Your fitter, {{PERSON:Royce}}, saw the crack and took photos, but {{PERSON:Marlon Teasdale}} in claims tells me they never reached him. Please refund $1,874.00 by January 15, 2027.
+
+You can call me on {{PHONE:(419) 555-0137}} or write to {{EMAIL:dwinslade@postbarn.example}}. The broken door is at {{ADDRESS:2216 Collingbrook Ave, Apt 4, Toledo, OH 43606}}. After six my brother {{PERSON:Clement}} is home.
+
+Kind regards,
+{{PERSON:D. Winslade}}
+=== en-g02 | programme-long
+NORTHERN PACKAGING FORUM 2027
+Working programme, version 6. Editor: {{PERSON:Lydia Farnsworth}}.
+Dates: 10 and 11 March 2027. Place: the Corn Hall, Harrogate
+
+DAY ONE
+
+09:00 Doors, coffee, badges. The desk is run by {{PERSON:Bethany Colclough}}, {{PERSON:Imran Sadiq}} and {{PERSON:Louisa Prendergrass}}.
+09:45 Opening words from {{PERSON:Gerald Ormondroyd}}, who has 12 minutes.
+10:00 Keynote: "What a box costs the sea". Speaker: {{PERSON:Catriona Whitelaw}}.
+
+10:45 Session 1, Main Hall. Paper and board
+Chair: {{PERSON:Duncan Eccleston}}
+- {{PERSON:Priscilla Haverstock}}: lighter board for frozen food
+- {{PERSON:Matthew Osgathorpe}} with {{PERSON:Neha Bhandari}}: why corners fail first
+- {{PERSON:Terence Applewhite}}: a year without lamination
+- {{PERSON:Francesca Dunnett}}: reading a mill certificate
+
+10:45 Session 2, Room B. Print
+Chair: {{PERSON:Rosamund Tranter}}
+- {{PERSON:Callum Birtwistle}}: water-based inks in winter
+- {{PERSON:Adriana Postlethwaite}}: colour drift and what the client sees
+- {{PERSON:Stephen Garrity}} and his former student {{PERSON:Hollie Rushworth}}: cheap proofs, expensive mistakes
+
+12:30 Lunch. Allergies go to {{PERSON:Monique Farthing}}, not to the kitchen.
+
+13:30 Panel: "Can small printers survive?"
+On stage: {{PERSON:Edmund Lacewell}}, {{PERSON:Shabnam Qureshi}}, {{PERSON:Philip Cotterill}}, {{PERSON:Josephine Addo}}. Questions are collected by {{PERSON:Lewis Pemberley}}. If {{PERSON:Philip Cotterill}} is late again, {{PERSON:Maureen Stobart}} takes his chair.
+
+15:00 Workshops, places limited to 18 people each
+A. Folding by hand, {{PERSON:Yvonne Castellane}}
+B. Reading a tender, {{PERSON:Harvey Sowerby}} and {{PERSON:Anita Deshmukh}}
+C. Glue, and nothing but glue, {{PERSON:Barnabas Kelsall}}
+D. Talking to angry customers, {{PERSON:Claudia Winterbourne}}
+
+17:00 Award for the best student design. The jury: {{PERSON:Oliver Ravenscroft}} (president), {{PERSON:Gwendolyn Marsh}}, {{PERSON:Tobias Elphick}}, {{PERSON:Sunita Raghavan}}, {{PERSON:Peter Alderson}}. The prize is £2,500 and a week at the mill in Kendal.
+Shortlisted: {{PERSON:Megan Hollingworth}}, {{PERSON:Daniel Akinwale}}, {{PERSON:Freya Lindqvist}}, {{PERSON:Jacob Trimble}}, {{PERSON:Amelia Scrivener}}, {{PERSON:Owen Fairbrother}}, {{PERSON:Petra Vlasek}}, {{PERSON:Dominika Sobol}}.
+
+19:30 Dinner at the Old Swan, £48 a head. Tables are seated by {{PERSON:Celia Montague}}.
+
+DAY TWO
+
+09:15 Session 3, Main Hall. Machines
+Chair: {{PERSON:Reginald Thackery}}
+- {{PERSON:Ingrid Halvorsen}}: used lines, how to look at them
+- {{PERSON:Robert Mackintyre}}: twelve stoppages and one loose bolt
+- {{PERSON:Simone Beauchamp}}: noise, and who pays for it
+- {{PERSON:Graham Pickersgill}}: the operator knows
+
+09:15 Session 4, Room B. Food contact
+Chair: {{PERSON:Leonora Fitzwarren}}
+- {{PERSON:Vincent Okereke}}: tests that mean something
+- {{PERSON:Hannah Dewhurst}}: bakery bags in the rain
+- {{PERSON:Arthur Penrice}}: grease, a short history
+- {{PERSON:Lola Etxeberria}} and {{PERSON:Gideon Frobisher}}: paper straws
+
+11:00 Posters. Authors stand by their boards until noon:
+1 {{PERSON:Lucinda Garthwaite}}, 2 {{PERSON:Kieran Mulcahy}}, 3 {{PERSON:Tamara Voss}}, 4 {{PERSON:Nigel Hepworth}}, 5 {{PERSON:Rachel Ibbotson}}, 6 {{PERSON:Samuel Oduya}}, 7 {{PERSON:Eleanor Crabtree}}, 8 {{PERSON:Jeremy Stainforth}}, 9 {{PERSON:Pauline Devereux}}, 10 {{PERSON:Marcus Tolliver}}, 11 {{PERSON:Bridie Hanrahan}}, 12 {{PERSON:Yolande Mercier}}, 13 {{PERSON:Kelvin Asamoah}}, 14 {{PERSON:Sheena Purkiss}}.
+
+12:00 Session 5. Moving things
+Chair: {{PERSON:Douglas Inchbald}}
+- {{PERSON:Wendy Arkwright}}: pallets that come back
+- {{PERSON:Hassan Mahmoudi}}: one lorry less a day
+- {{PERSON:Beatrice Longstaff}}: what the courier does to your parcel
+
+13:45 Closing debate. For: {{PERSON:Rowena Sturgess}}. Against: {{PERSON:Julian Cattermole}}. Bell and stopwatch: {{PERSON:Nadia Petrossian}}.
+14:30 Coaches leave for the station and for Ripon. The mill visit is led by {{PERSON:Trevor Holdsworth}}, {{PERSON:Vivienne Lomax}} and {{PERSON:Jerome Tattenhall}}.
+
+NOTES FOR STAFF
+
+Rooms. Keys to Room B are with {{PERSON:Agnes Mowbray}}. The lift holds 8 people.
+Sound. {{PERSON:Craig Bickerstaff}} looks after the Main Hall, {{PERSON:Joanna Sleightholme}} after Room B. Spare batteries: {{PERSON:Dermot Lonsdale}}.
+Photos. {{PERSON:Miriam Goldwater}} shoots on day one, {{PERSON:Ashley Rourke}} on day two. Nobody photographs {{PERSON:Hermione Stopford}} or {{PERSON:Barry Unsworth-Pike}}.
+Interpreters. {{PERSON:Elena Marchetti}} and {{PERSON:Dominic Vasseur}} work in turns of 30 minutes.
+First aid. {{PERSON:Geraldine Whittle}} and {{PERSON:Austin Nuttall}}.
+Money. Cash from the desk goes to {{PERSON:Norman Entwistle}} at six o'clock. Last year we were £35 short.
+
+Still open: a chair for the student breakfast. {{PERSON:Isobel Carnegie}} said yes, then no. We could ask {{PERSON:Laurence Tidmarsh}} or {{PERSON:Pamela Hoskins}}. An answer is needed by 5 February.
+
+The car park is run by {{PERSON:Lester Cowgill}}. Slides must be sent by 1 March 2027. After that date nobody converts anything, and {{PERSON:Victor Shawcross}} means it.
+=== en-g03 | tenancy
+TENANCY AGREEMENT
+
+This agreement is made in Norwich on 11 August 2026 between {{PERSON:Rupert Aldous Kinnersley}} ("the Landlord") and {{PERSON:Yana Savelyeva}}, born {{DOB:19 October 1997}}, a citizen of Belarus, passport {{DOC:MP3052716}}, personal number {{DOC:4191097A028PB5}} ("the Tenant").
+
+1. The Landlord lets to the Tenant the furnished flat at {{ADDRESS:Flat 6, 31 Pottergate Mews, Norwich NR2 1DS}}. The floor area is 47 square metres.
+2. The rent is £650 a month, due on the 5th. For the first three months it will come from the Tenant's account in Minsk, IBAN {{BANK:BY06ALPN30140000000735190462}}.
+3. The Tenant's sister, {{PERSON:Kristina Savelyeva}}, may live in the flat. Guests may stay 14 nights.
+4. The deposit of £750 is held by a third party and returned within ten days of the keys.
+
+Landlord ____________ {{PERSON:R. A. Kinnersley}}, tel. {{PHONE:020 7946 0142}}
+Tenant ____________ {{PERSON:Y. Savelyeva}}, tel. {{PHONE:+375 29 385-61-04}}
+=== en-g04 | meeting
+Warehouse launch, Dayton
+
+In the room: {{PERSON:Andrea Vickery}}, {{PERSON:Lamont Greer}}, {{PERSON:Nicole Ostrander}}, {{PERSON:Omar Haddadin}}, {{PERSON:Julianne Sweeting}}, {{PERSON:Pearson}}
+On the phone: {{PERSON:Stephanie Kowalik}}
+Sick: {{PERSON:Russell Dunaway}}
+
+1. Racks. {{PERSON:Lamont}} says 64 sections of eighty are in. The rest is promised for February 9.
+2. People. We need 14 pickers. {{PERSON:Nicole}} has done the interviews and recommends {{PERSON:Ignacio Paredes}}, {{PERSON:Veronica Lathrop}} and {{PERSON:Tyrell Gaskins}}. {{PERSON:Haddadin}} spoke against {{PERSON:Gaskins}}: too little experience.
+3. Security. {{PERSON:Julianne}} will sign the contract at $9,450 a month before the end of the week.
+4. Badges. {{PERSON:Pearson}} prints them; get a signature sample from {{PERSON:Vickery}} first.
+
+Next meeting January 27, in {{PERSON:Vickery}}'s office.
+=== en-g05 | chat
+{{PERSON:marnie}} u there? {{PERSON:samuelson}} is asking for the archive key
+ask big {{PERSON:reggie}}, hes in till 6
+{{PERSON:reggie}}s been in tulsa since this morning lol
+ok then {{PERSON:natasha crewe}}, her cell is {{PHONE:918-555-0163}}
+no answer. does she have a desk phone?
+{{PHONE:918.555.0115}}, thats reception, ask for {{PERSON:zoe}}
+k thx. oh and {{PERSON:iggy}} says 3 boxes of the signed reports went to the wrong place
+where??
+{{ADDRESS:1400 lumber yard rd suite 306}}, {{PERSON:annie pohlman}} took them in and shes in shock
+tell {{PERSON:annie}} not to open anything, we pick them up jan 21
+=== en-g06 | claim
+To whom it may concern
+
+On 3 October 2026 I, {{PERSON:Arthur Zemskov}}, bought a laptop in your shop for £719.90. After 12 days it stopped switching on. {{PERSON:Valentine Burbidge}} at the service desk gave me a receipt but would not say how long the repair takes, and the shift manager, who called himself {{PERSON:Herman}}, told me to wait.
+
+I want my money back on the card I paid with, {{BANK:4917 6620 3148 9058}}. My passport, since you ask for it, is Russian, number {{DOC:22 14 690357}}. Please reply in writing to {{ADDRESS:Flat 9, 162 Newbold Terrace, Leicester LE2 7QF}}, or by phone to {{PHONE:07700 900418}}.
+
+My colleague {{PERSON:Philip Lazenby}} was with me, and so was {{PERSON:Rhiannon}}.
+
+{{PERSON:A. I. Zemskov}}
+=== en-g07 | long-table-tsv
+Kit to fetch from people who left in the autumn. Wave 1 is the van, wave 2 is the courier. Numbers are written the way people gave them; an empty cell means they gave none, so ring the bell.
+No	Person	Collect from	Call	Kit	Note
+1	{{PERSON:Alison Threadgold}}	{{ADDRESS:18 Quarry Hill Road, Flat 3, Leeds LS6 3JB}}	{{PHONE:0113 496 0127}}	laptop	ring twice, the bell sticks
+2	{{PERSON:Kwabena Asiedu-Boateng}}	{{ADDRESS:Flat 11, 240 Hyde Terrace, Leeds}}		laptop, badge	gate is locked
+3	{{PERSON:J. Rowntree}}	{{ADDRESS:7 Saddler Street, Unit 2, Durham DH1 3NP}}	{{PHONE:07700 900382}}	monitor	heavy, two of you
+4	{{PERSON:Ivy Marsh}}	{{ADDRESS:52 Cutlers Walk, Flat 8, Sheffield}}		laptop	
+5	{{PERSON:Declan Whitty}}	{{ADDRESS:Flat 4B, 9 Kelham Row, Sheffield S3 8RY}}		tablet	screen is cracked, fine
+6	{{PERSON:Marjorie Pickup}}	{{ADDRESS:113 Wollaton Vale, Flat 1, Nottingham}}	{{PHONE:+44 (0)115 496 0171}}	laptop	after 5 only
+7	{{PERSON:Saoirse Ó Faoláin}}	{{ADDRESS:36 Mansfield Grove, Flat 22, Nottingham NG7 1FD}}		headset	
+8	{{PERSON:T. K. Oyelaran}}	{{ADDRESS:Studio 5, 71 Friar Gate Yard, Derby}}		laptop, dock	dock may be lost
+9	{{PERSON:Frank Tanner}}	{{ADDRESS:2 Sadler Bridge Court, Flat 16, Derby DE1 3AF}}		laptop	leave a receipt
+10	{{PERSON:Cecily Hargrave}}	{{ADDRESS:Flat 7, 88 Highfields Lane, Leicester}}	{{PHONE:+44 7700 900256}}	phone	
+11	{{PERSON:Zsófia Kőszegi}}	{{ADDRESS:145 Unthank Close, Flat 2, Norwich NR2 2PE}}		laptop	her mother opens
+12	{{PERSON:Gareth Llewhellin}}	{{ADDRESS:Flat 30, 14 Tresillian Way, Cardiff}}		laptop, badge	
+13	{{PERSON:Robin Swallow}}	{{ADDRESS:61 Cowbridge Mews, Flat 9, Cardiff CF11 9AD}}		two monitors	bring the trolley
+14	{{PERSON:B. Nethercott}}	{{ADDRESS:3 Mumbles Parade, Flat 12, Swansea}}		laptop	
+15	{{PERSON:Harriet Lovelock}}	{{ADDRESS:Flat 1, 205 Bedminster Rise, Bristol BS3 4HX}}		camera bag	sign for the lens
+16	{{PERSON:Tjaart van Schalkwyk}}	{{ADDRESS:47 Whiteladies Yard, Flat 6, Bristol}}		laptop	
+17	{{PERSON:Leonard Spurling}}	{{ADDRESS:19 Heavitree Bank, Flat 5, Exeter EX1 2LJ}}		laptop	moves out in January
+18	{{PERSON:Dawn Fletcher}}	{{ADDRESS:Flat 14, 8 Citadel Steps, Plymouth}}		keys, badge	keys matter most
+19	{{PERSON:R. J. Maddocks}}	{{ADDRESS:22 Lemon Wharf, Unit 7, Truro TR1 2PU}}		laptop	
+20	{{PERSON:Constance Ferrier}}	{{ADDRESS:90 Byres Court, Flat 2/1, Glasgow}}		laptop, headset	entry from the lane
+21	{{PERSON:Aonghas MacIlleathain}}	{{ADDRESS:Flat 3/2, 416 Dumbarton Brae, Glasgow G11 6RX}}		tablet	
+22	{{PERSON:Heath Cooper}}	{{ADDRESS:15 Marchmont Loan, Flat 10, Edinburgh}}		laptop	dog, friendly
+23	{{PERSON:Alastair Dunnachie}}	{{ADDRESS:Flat 8, 33 Perth Causeway, Dundee DD2 1AW}}		laptop	
+24	{{PERSON:Naomi Westerfield}}	{{ADDRESS:1206 Linden Hollow Dr, Apt 210, Columbus, OH 43215}}	{{PHONE:(614) 555-0118}}	laptop	wave 2 from here on
+25	{{PERSON:Xiulan Ouyang}}	{{ADDRESS:845 Schiller Alley, Unit C, Columbus, OH}}		laptop	
+26	{{PERSON:M. Tedesco}}	{{ADDRESS:3310 Prospect Park Blvd, Apt 17, Cleveland, OH 44115}}	{{PHONE:216-555-0194}}	monitor	label is prepaid
+27	{{PERSON:Bradley Hutchens}}	{{ADDRESS:77 Lakeview Ct, Apt 5D, Erie, PA}}		laptop	
+28	{{PERSON:Grant Fields}}	{{ADDRESS:604 Peach St, Suite 12, Erie, PA 16501}}		laptop, dock	office hours
+29	{{PERSON:Tabitha Crenshaw}}	{{ADDRESS:1919 Butler Stairs, Apt 3, Pittsburgh, PA}}	{{PHONE:+1 412 555 0156}}	phone	
+30	{{PERSON:L. Quarles}}	{{ADDRESS:58 Carson Row, Apt 9B, Pittsburgh, PA 15203}}		laptop	the box is too small
+31	{{PERSON:Thandeka Mkhwanazi}}	{{ADDRESS:4021 Elmwood Pkwy, Apt 6, Buffalo, NY}}		laptop	
+32	{{PERSON:Clifton Barlowe}}	{{ADDRESS:230 Genesee Lofts, Apt 401, Rochester, NY 14604}}		badge	
+33	{{PERSON:Crystal Banks}}	{{ADDRESS:12 Salina Terrace, Apt 1A, Syracuse, NY}}	{{PHONE:315.555.0129}}	laptop	works nights
+34	{{PERSON:Rosemary Applegate}}	{{ADDRESS:366 Lark Hill St, Apt 2, Albany, NY 12210}}		laptop, mouse	the mouse is her own
+35	{{PERSON:P. D. Vandermeer}}	{{ADDRESS:9 Canal Basin Rd, Unit 31, Albany, NY}}		projector	
+36	{{PERSON:Dzmitry Shcharbakou}}	{{ADDRESS:vul. Nyamiha 5, kv. 42, Minsk}}	{{PHONE:+375 33 917-26-40}}	laptop	through the partner
+37	{{PERSON:Alesya Harbuz}}	{{ADDRESS:12 Kulman St., bldg. 2, apt. 77, Minsk, Belarus}}		laptop	
+38	{{PERSON:Hope Winters}}	{{ADDRESS:Leninsky Prospekt 63/2, bldg. 1, apt. 118, Moscow}}	{{PHONE:+7 (916) 204-58-31}}	laptop	pass at the gate
+39	{{PERSON:G. Yefimov}}	{{ADDRESS:ul. Bolshaya Gruzinskaya 39, kv. 204, Moscow, Russia}}		tokens	sealed bag
+40	{{PERSON:Pearl Mason}}	{{ADDRESS:Flat 6, 17 Bootham Garth, York YO30 7BZ}}		laptop	found late, was on sick leave
+41	{{PERSON:S.L. Whitcroft}}	{{ADDRESS:208 Holgate Rise, Flat 1, York}}		laptop, scanner	the scanner belongs to the archive
+42	{{PERSON:Ikechukwu Nwankwo-Bell}}	{{ADDRESS:29 Preston Candover Row, Flat 13, Brighton BN1 6SD}}		laptop	asks for a paper receipt
+43	{{PERSON:D. Aldwinckle}}	{{ADDRESS:5 Regent Foundry, Flat 24, Brighton}}		phone	charger can stay with him
+Van: {{PERSON:Terrell}} drives, {{PERSON:Judith Ackerley}} has the receipts. Courier: ask {{PERSON:Mirela}} for labels. Everything must be back on the shelf by 18 December, 43 sets in all.
+=== en-g08 | long-table-pipe
+Guest teachers and models, winter term. Each cell is copied from the form as the author wrote it; a dash means we are still waiting. Fees are fixed for the first twelve only.
+
+| Payee | Born | Passport or ID | Tax or insurance no. | Pay to | Lives at | Fee |
+|---|---|---|---|---|---|---|
+| {{PERSON:Ainsworth, Lydia}} | {{DOB:3 February 1984}} | — | — | — | {{ADDRESS:Flat 5, 27 Magdalen Rise, Oxford OX4 1RB}} | £420 |
+| {{PERSON:Barraclough, S.}} | — | — | — | {{BANK:4539 7081 2264 5195}} | {{ADDRESS:16 Jericho Wharf, Flat 9, Oxford OX2 6BU}} | £385 |
+| {{PERSON:Bekmukhanova, Aisulu}} | — | {{DOC:65 17 304928}} | — | — | {{ADDRESS:140 Cowley Yard, Flat 2, Oxford}} | £610 |
+| {{PERSON:Camberwell, Hugh}} | — | — | — | — | {{ADDRESS:Flat 31, 4 Osney Lock Row, Oxford}} | £297.50 |
+| {{PERSON:Carpenter, Joy}} | {{DOB:August 26, 1974}} | — | — | — | {{ADDRESS:811 Duke Hollow St, Apt 14, Durham, NC 27701}} | $540 |
+| {{PERSON:Drinkwater, Selina}} | — | — | {{DOC:744-311-485 82}} | — | — | £190 |
+| {{PERSON:Eastwell, C. P.}} | — | — | — | {{BANK:5457210088436904}} | {{ADDRESS:6 Castle Mill Lane, Flat 19, Reading}} | £420 |
+| {{PERSON:Fotheringham, Miles}} | — | — | — | — | {{ADDRESS:9 Blagrave Steps, Flat 2, Reading RG1 7PW}} | £761.50 |
+| {{PERSON:Gebremariam, Tsehaye}} | — | — | — | — | {{ADDRESS:Flat 40, 3 Kennet Wharf, Reading RG1 3EJ}} | £330 |
+| {{PERSON:Hathersage, Moira}} | — | — | {{DOC:456233719144}} | — | {{ADDRESS:Flat 6, 70 Bevois Hollow, Southampton}} | £420 |
+| {{PERSON:Ivory, Violet}} | — | — | — | — | {{ADDRESS:52 Ocean Village Row, Flat 7, Southampton}} | £515 |
+| {{PERSON:Jessop, D.}} | {{DOB:26/08/1991}} | — | — | — | {{ADDRESS:21 Canute Yard, Flat 18, Southampton SO14 3FD}} | £248 |
+| {{PERSON:Kaliada, Volha}} | — | {{DOC:MC 4150293}} | — | {{BANK:BY21ZPTK30140000009660750742}} | {{ADDRESS:Surhanava St. 28, apt. 56, Minsk}} | — |
+| {{PERSON:Lockyer, Bernard}} | — | — | — | — | {{ADDRESS:Flat 2, 118 Albert Strand, Portsmouth PO4 0JT}} | — |
+| {{PERSON:Mbatha-Kruger, Nomvula}} | — | — | — | — | {{ADDRESS:1030 Eno Trace, Apt 6B, Durham, NC}} | — |
+| {{PERSON:Nightingale, F. A.}} | — | — | — | — | {{ADDRESS:73 Kemp Steps, Flat 11, Brighton}} | — |
+| {{PERSON:Oldroyd, Winston}} | {{DOB:11/14/1968}} | — | — | — | {{ADDRESS:2905 Ashby Crest, Apt 8, Richmond, VA 23220}} | — |
+| {{PERSON:Parson, Dale}} | — | — | — | — | {{ADDRESS:Flat 10, 55 Southsea Row, Portsmouth PO5 2SP}} | — |
+| {{PERSON:Pavlenko, Roman}} | — | — | — | {{BANK:40817810395938216408}} | {{ADDRESS:Tverskaya ul. 18, korp. 1, kv. 73, Moscow}} | — |
+| {{PERSON:Quennell, Adele}} | — | — | — | — | {{ADDRESS:Flat 23, 9 Lewes Crescent Mews, Brighton BN2 1GS}} | — |
+| {{PERSON:Ragnarsdóttir, Þórunn}} | — | — | — | — | — | — |
+| {{PERSON:Rosewarne, K. T.}} | — | — | — | — | {{ADDRESS:31 Trelawny Hill, Flat 4, Plymouth}} | — |
+| {{PERSON:Siarheyeva, Hanna}} | — | {{DOC:4260883C019PB5}} | {{DOC:KB1890404}} | — | {{ADDRESS:Kalinouskaha St. 71, bldg. 1, apt. 8, Minsk}} | — |
+| {{PERSON:Singer, Rufus}} | — | — | — | — | {{ADDRESS:Flat 16, 240 Camp Dale, Hull HU5 2QX}} | — |
+| {{PERSON:Tattersall, Ernest}} | — | — | — | — | {{ADDRESS:13 Princes Dock Side, Flat 27, Hull HU1 2LQ}} | — |
+| {{PERSON:Upshaw, W.}} | — | — | — | — | {{ADDRESS:1507 Granby Quay, Apt 602, Norfolk, VA}} | — |
+| {{PERSON:Vaitkevičiūtė, Austėja}} | — | — | — | — | {{ADDRESS:Flat 9, 64 Spring Bank Row, Hull HU3 1BL}} | — |
+| {{PERSON:Kavalchuk, Anatol}} | — | {{DOC:KH2724802}} | — | {{BANK:BY11 RVBL 3014 0000 0005 0725 9961}} | {{ADDRESS:Independence Ave 95, bldg. 3, apt. 12, Minsk}} | — |
+| {{PERSON:Weaver, Lily}} | {{DOB:2002-04-09}} | — | — | — | {{ADDRESS:Flat 1, 101 Fossgate Row, York}} | — |
+| {{PERSON:Yardley, O. M.}} | — | — | — | — | {{ADDRESS:700 Shockoe Stairs, Apt 21, Richmond, VA 23223}} | — |
+| {{PERSON:Zeller, Augusta}} | — | — | — | — | {{ADDRESS:44 Micklegate Yard, Flat 3, York}} | — |
+| {{PERSON:Archer, Faith}} | — | — | — | — | {{ADDRESS:19 Marygate Loft, Flat 8, York YO30 1DR}} | — |
+| {{PERSON:Bellwether, J. J.}} | — | — | — | — | — | — |
+| {{PERSON:Csillag, Bálint}} | — | — | — | — | {{ADDRESS:350 Monument Bluff, Apt 33, Richmond, VA}} | — |
+| {{PERSON:Frost, Olive}} | — | — | — | — | {{ADDRESS:Flat 12, 5 Walmgate Court, York}} | — |
+| {{PERSON:Haldane, P. R.}} | — | — | — | — | — | — |
+| {{PERSON:Nwachukwu, Obiageli}} | — | — | — | — | {{ADDRESS:88 Beverley Dock, Flat 20, Hull HU17 8LN}} | — |
+| {{PERSON:Peacock, Basil}} | — | — | — | — | — | — |
+| {{PERSON:Stannard, E.}} | — | — | — | — | {{ADDRESS:1212 Colley Point Rd, Apt 5, Norfolk, VA 23517}} | — |
+
+The last eight forms came in late and stand outside the alphabet. Please do not fill an empty cell from memory: last winter {{PERSON:Gerard}} was paid into {{PERSON:Odette}}'s account, and it took until 14 May to put right.
+
+{{PERSON:Lydia}} will be paid in two parts. {{PERSON:Selina}} gave up her fee. {{PERSON:Volha}} and {{PERSON:Anatol}} are paid by the partner in Minsk. {{PERSON:Prudence Ollerton}} checks every line; when she is away, from 19 February, ask {{PERSON:Crispin}} or {{PERSON:Maribel}}. Without a ticket we give at most £25 a day for travel.
+=== en-g09 | chat-long
+Hi all! Robotics finals are in Lisbon, we fly 20 February. I need everybody's details here by Sunday: name as in the passport, date of birth, document. {{PERSON:Meredith}}
+morning. me first. {{PERSON:antonia sutcliffe-may}}, dob {{DOB:4 December 1986}}
+and my other half {{PERSON:kirk sutcliffe}}, born {{DOB:07/22/1984}}, he has the us passport so he writes it like that
+got you both
+do kids count?
+they do, need their birthdays too
+then {{PERSON:timmy}}, birthday {{DOB:July 23, 2017}}, and baby {{PERSON:edie}}, shes one and sits on my lap
+{{PERSON:edie}} flies free i think
+who else?
+not sure yet, have to ask mr {{PERSON:benning}} for the days off
+hes a softie, he let me go even tho we have an audit on 18 feb
+is {{PERSON:griff}} coming?
+{{PERSON:griff}}s out, {{PERSON:alessia}} is poorly
+shame. ill give his seat to {{PERSON:lex cornwell}} then, he missed out last time
+Good afternoon. Please add me: {{PERSON:Inga Prokhorenko}}, Russian passport {{DOC:29 11 422873}}, insurance number (SNILS) {{DOC:775-052-427 08}}. I pay for my own ticket and will send the bus money to {{PERSON:Janine}}.
+hi {{PERSON:Inga}}, done! this is {{PERSON:kath}} btw
+do we all need that insurance number??
+no only people with a russian one. uk lot need nothing
+how much are we each putting in?
+coach is £315 for all of us so about £17.50 each if its 18
+£35 sent, thats me and {{PERSON:vic nesbitt}}
+{{PERSON:nesbitt}} you could have written that yourself mate
+my phone died, im on my sisters
+where does the coach pick up? im at {{ADDRESS:47 mill bank rd flat 15 stockport}}
+you live as near the airport as {{PERSON:bill}}, and {{PERSON:bill}} walks 😂
+from the lab, {{ADDRESS:8 foundry lane, unit 12, stockport SK1 3AZ}}, 6.40 sharp. if you need a lift post your address
+pls get me, {{ADDRESS:21 tanpits row flat 9}}
+and us, {{ADDRESS:flat 74, 16 heaton view}}, its on the way. knock for nana {{PERSON:lou}}, she'll open
+is {{PERSON:lou}} coming too??
+no shes minding the little ones
+who's driving?
+{{PERSON:artie}}. his number is {{PHONE:07700 900731}}, only ring if ur late
+second driver is {{PERSON:rashid anwar}}, {{PHONE:+44 7700 900548}}
+thought he was off sick til 12 feb?
+hes back, i checked with {{PERSON:lillian}} in hr
+who booked the hotel
+me. 9 rooms, breakfast included. lady there is {{PERSON:graciela}}, and our travel agent is on {{PHONE:0161 496 0173}} or from abroad {{PHONE:+44 (0)161 496 0188}}
+{{PERSON:graciela}} says two of the names dont match the passports, can u all check pls
+its probably {{PERSON:pavel}}, he changed his. born {{DOB:1995-03-14}}, i copied that from his form
+pasting two more forms as they are
+name / date of birth / t-shirt
+{{PERSON:oleg drobot}} / {{DOB:06.01.1979}} / XL
+{{PERSON:marina choi}} / not given / S
+{{PERSON:Marina}} can you give us the date please, they wont insure you without it
+ive got 12 cats and thats all youre getting 😜
+{{PERSON:marina}} come ON
+fine, tonight. mail me or {{PERSON:summer}} at {{EMAIL:mchoi@tinworks.example}}, itll get lost in here
+copy me in too: {{EMAIL:kath.skinner+lisbon@tinworks.example}}
+are the minsk team flying with us?
+three of them yes! {{PERSON:raisa stankevich}}, {{PERSON:lev dubina}} and {{PERSON:yazep vaitseshyk}}
+{{PERSON:raisa}}s passport is {{DOC:MC5808323}}, phone {{PHONE:+375 44 781-55-06}}
+{{PERSON:lev}}s passport came through as {{DOC:MP 2740518}}, and he sent his personal number too, dunno why. {{DOC:3240591C084PB8}}
+{{PERSON:yazep}} says he'll bring it all himself, hes a paper man
+their moscow coach is on {{PHONE:+7 926 418 07 53}}, messages only
+they need somewhere to sleep the night before, train gets in at 23:15
+ive got a sofa. {{ADDRESS:85a station brow, flat 130}}, send {{PERSON:yazep}} to me
+the other two can go with {{PERSON:hope}} from planning, shes next to the station: {{ADDRESS:3 wellington steps, flat 27}}
+{{PERSON:hope}} you star
+id rather have a bonus than be a star))
+breakfast for everyone that morning? ill get 21 rolls from {{PERSON:olive}} in the canteen
+{{PERSON:olive}} wants two days notice, remember
+ok telling her 17 feb
+presents for the hosts?
+{{PERSON:vita}} is bringing 20 mugs with the logo, £3.90 each
+box is with {{PERSON:steph}} in the stores
+{{PERSON:steph}} left on 31 january didnt she
+then its whoever got her job. {{PERSON:murad}}? he knows, box has our name on it
+are we stopping in porto? my sister {{PERSON:evelina}} is there and wants to give you all tea
+if theres time. porto is 3 hrs from the venue tho
+who does first aid and water? need 30 bottles, about £12.60
+me, {{PERSON:heather}} and i drive past the cash and carry in warrington anyway
+oh and who has the spare motors, {{PERSON:dev}}? asking for {{PERSON:priti}}
+{{PERSON:dev}} has them
+sorted. im closing the list at 8 tonight
+last one on the coach buys the coffee 😂 remember {{PERSON:coleman}} running after it last year
+{{PERSON:coleman}} can see this!!
+sorry big {{PERSON:col}} 🙈
+=== en-g10 | handover-letter-long
+Dear {{PERSON:Imogen}},
+
+You take over my patch on Monday and I promised you a proper letter instead of a pile of stickers. Here it is.
+
+Start in Nottingham. The house everybody talks about is {{ADDRESS:Flat 2, 74 Lenton Sands, Nottingham NG7 2SD}}. {{PERSON:Beryl Hathaway}} has lived there since before the agency existed; she pays in cash and wants a receipt with a stamp. Next door but one, at {{ADDRESS:80 Lenton Sands, Flat 5, Nottingham}}, is {{PERSON:Curtis Maplethorpe}}, who shares it with {{PERSON:Shirin Vakili}}. The plumber I trust is {{PERSON:Desmond Ruddock}}, on {{PHONE:+44 7700 900605}}. He charges £65 a visit and his partners, {{PERSON:Emlyn Truscott}} and {{PERSON:Ahmed}}, charge the same.
+
+On the other side of the river you have {{ADDRESS:12 Embankment Gate, Apartment 41, West Bridgford NG2 6AU}}. The owner, {{PERSON:Lorraine Giddings}}, lives in Malaga and only writes. Her address is {{EMAIL:lorraine.giddings+flat@sunpost.example}}, and she reads it on Fridays. Her nephew {{PERSON:Quentin}} has a key, but please do not tell {{PERSON:Curtis Maplethorpe}} that.
+
+Derby is easier. {{ADDRESS:Unit 3, 19 Silk Mill Passage, Derby DE1 3BB}} is the framing shop of {{PERSON:Everard Tunnicliffe}}. The lease runs until 31 December 2028. He was born on the last day of the war and will mention it; I have it on the form too, in the box "date of birth": {{DOB:08/05/1945}}. Upstairs, in {{ADDRESS:19 Silk Mill Passage, Flat 1, Derby}}, there are two students, {{PERSON:Anjali}} and {{PERSON:Morwenna}}. {{PERSON:Anjali}}'s father, {{PERSON:Suresh Venkataramani}}, pays for both.
+
+Then the long drive. In Lincoln we look after three doors. {{ADDRESS:Flat 8, 33 Steep Hollow, Lincoln LN2 1LT}} stands empty: damp. {{ADDRESS:6 Brayford Lofts, Flat 17, Lincoln LN1 1YX}} is let to {{PERSON:Gwilym Pascoe}}, a night nurse, so ring his wife, {{PERSON:Tegan Pascoe}}. {{ADDRESS:141 Monks Row, Flat 4, Lincoln}} has been promised to {{PERSON:Theodora Blanchett}} from 1 March, and she has already paid the deposit, £825.
+
+Grantham is one building, {{ADDRESS:Flat 11, 2 Spittlegate Yard, Grantham NG31 6SF}}, and one worry. {{PERSON:Pascoe}}'s cousin used to live there and left owing us £1,140. {{PERSON:Rosalind Amory}} in legal has the file. She sits in the Leeds office, {{PHONE:+44 (0)113 496 0155}}. Her deputy is {{PERSON:Fergal Sheehy}}.
+
+Two of our owners are abroad. {{PERSON:Harlan Jessup}} bought {{ADDRESS:Flat 26, 7 Castle Meadow Quay, Nottingham NG2 1NJ}} from Denver without seeing it. You can reach him on {{PHONE:+1 303 555 0119}}, or ask his sister {{PERSON:Delphine}}. {{PERSON:Svetlana Morozova}} owns {{ADDRESS:9 Iron Gate Mews, Flat 6, Derby}}; her rent goes to a rouble account, number {{BANK:40817810113070024895}}, and the bank asks every year for her tax number, which is {{DOC:144814774859}}. She lives at {{ADDRESS:Leningradsky Ave. 26, bldg. 2, apt. 90, Moscow}} and picks up on {{PHONE:+7 (903) 516-28-40}}.
+
+Two more, new since the autumn. In Loughborough the agency took on {{ADDRESS:Flat 9, 15 Forest Road Mews, Loughborough LE11 3NP}} and, across the yard, {{ADDRESS:17 Forest Road Mews, Flat 2, Loughborough}}. The first is let to {{PERSON:Hester Colquhoun}}, who teaches and marks until midnight; the second to {{PERSON:Ambrose Tilling}}, who drums. The neighbour, {{PERSON:Norah Spalding}}, has written to us twice. In Newark there is {{ADDRESS:Flat 4, 60 Castlegate Wharf, Newark NG24 1BE}}. The tenant, {{PERSON:Verity Chadburn}}, is moving out on 30 January, and {{PERSON:Ambrose Tilling}} has asked for the place. I would say yes before {{PERSON:Hester}} does it for you.
+
+Now people in the office. Post is opened by {{PERSON:Winifred}} or {{PERSON:Lucian}}, the van is {{PERSON:Bogdan}}'s. Keys are signed out by {{PERSON:Tyrone}}, and if {{PERSON:Tyrone}} says a key is out, it is out. Invoices go to accounts, <{{EMAIL:ledger@brackenlets.example}}>, before the 25th. {{PERSON:Hortensia}} will invite you to join the lunch club: say yes, it is £4 and she cooks.
+
+Never carry more than 6 keys. Count them in the car, then count them again. Write down who opened the door; on {{ADDRESS:52 Forest Rise, Flat 3, Nottingham NG7 6JQ}} it was {{PERSON:Marcella Whitton}} in spring and {{PERSON:Leopold Strand}} in autumn, and both said they were the tenant. It took us 5 weeks to learn that they were married.
+
+My own number stays the same, and I am only in Buxton, with {{PERSON:Barney}} and {{PERSON:Clementine}}. Come and see us: {{ADDRESS:Flat 1, 38 Terrace Bank, Buxton SK17 6HN}}. We are making a chilli on 9 January and there is always too much.
+
+Good luck, and be kind to {{PERSON:Beryl}}.
+
+Yours,
+{{PERSON:Rosemarie Attwater}}
+
+P.S. The green folder is for {{PERSON:Imogen}}, the red one is for the auditors.
+=== en-g11 | json-crm
+{
+  "deal": 90633,
+  "stage": "quote_sent",
+  "contact": {
+    "full_name": "{{PERSON:Roxanne Delafield}}",
+    "dob": "{{DOB:02/17/1988}}",
+    "mobile": "{{PHONE:512.555.0138}}",
+    "office": "{{PHONE:(512) 555-0174}}",
+    "mail": "{{EMAIL:rdelafield@brightacre.example}}"
+  },
+  "ship_to": {"street": "{{ADDRESS:3408 Guadalupe Bend, Suite 210}}", "city": "{{GEO?:Austin}}", "zip": null},
+  "owner": "{{PERSON:Emmett Sorrell}}",
+  "timeline": [
+    {"by": "{{PERSON:Sorrell}}", "text": "Wants a quote for 120 seedlings, call after lunch. Her husband {{PERSON:Dwayne}} decides with her."},
+    {"by": "robot", "text": "Mail delivered"}
+  ],
+  "tags": ["wholesale", "spring-2027"],
+  "budget": "$8,400"
+}
+=== en-g12 | json-policy
+{"op": "policy.create", "plan": "travel-lite",
+ "insured": [
+  {"name": "{{PERSON:Bolotnikova Dana}}", "note": "date of birth {{DOB:30 May 2001}}, Russian citizen", "passport": "{{DOC:80 21 223053}}", "snils": "{{DOC:904-378-810 18}}"},
+  {"name": "{{PERSON:Leontiy Prilutsky}}", "tax_number": "{{DOC:905349108602}}", "phone": "{{PHONE:347-555-0162}}"},
+  {"name": "{{PERSON:Uladzislau Hrydziushka}}", "passport": "{{DOC:AB6702509}}", "note": "old passport was {{DOC:AB 2914406}}, void"}
+ ],
+ "from": "2027-02-12", "to": "2027-02-26",
+ "home": "{{ADDRESS:1650 Ocean Pkwy, Apt 7F, Brooklyn, NY 11223}}",
+ "agent": "{{PERSON:L. M. Vandiver}}",
+ "reply_to": "Harbor Policy Desk <{{EMAIL:policies@harbordesk.example}}>",
+ "premium": "$341.85"}
+=== en-g13 | json-payouts
+[
+  {"n": 1, "payee": "{{PERSON:Xenia Chubb}}", "card": "{{BANK:4817 3363 5615 0212}}", "sum": "1,520.00 GBP", "for": "catalogue shoot, Whitby"},
+  {"n": 2, "payee": "{{PERSON:Dennis Arkell}}", "card": "{{BANK:5204320165904736}}", "sum": "790.00 GBP", "for": "editing"},
+  {"n": 3, "payee": "{{PERSON:Arina Golovko}}", "account": "{{BANK:40817810914327971395}}", "sum": "22,650.00 RUB", "for": "make-up"},
+  {"n": 4, "payee": "{{PERSON:Kazimir Sidarovich}}", "iban": "{{BANK:BY57MLTB30140000004072487364}}", "unp": "{{DOC:HA8028680}}", "sum": "1,340.00 BYN", "for": "light hire, Grodno"},
+  {"n": 5, "payee": "{{PERSON:Veranika Rusak}}", "iban": "{{BANK:BY71 PRTK 3014 0000 0007 3825 9031}}", "sum": "980.00 BYN", "for": "voice-over", "hold": "until {{PERSON:Kazimir}} calls back"}
+]
+=== en-g14 | json-rows
+{"sheet": "Chess club, autumn", "columns": ["child", "date of birth", "parent", "phone", "group"],
+ "rows": [
+  ["{{PERSON:Elsie Savidge}}", "{{DOB:10/02/2018}}", "{{PERSON:Olwen Savidge}}", "{{PHONE:029 2018 0146}}", "beginners"],
+  ["{{PERSON:Myron Vedder}}", "", "{{PERSON:C. Vedder}}", "{{PHONE:+44 7700 900817}}", "beginners"],
+  ["{{PERSON:Robin Kitteridge}}", "", "{{PERSON:Willow Kitteridge}}", "{{PHONE:+1 929 555 0183}}", "tournament"]
+ ],
+ "updated_by": "{{PERSON:A.B. Lunn}}", "place": "{{ADDRESS:28 Cathays Row, Room 14, Cardiff CF24 4LR}}", "free": "6 places"}
+=== en-g15 | json-booking
+{
+  "booking": "HT-90417",
+  "hotel": "Quiet Shore House, Penzance",
+  "stay": "5 nights",
+  "guests": [
+    {"last": "{{PERSON:Kuntsevich}}", "first": "{{PERSON:Miraslava}}", "personal_no": "{{DOC:4120793H080PB3}}", "phone": "{{PHONE:+375 25 991-36-54}}"},
+    {"last": "{{PERSON:Penhallow}}", "first": "{{PERSON:Edwin}}", "born": "{{DOB:January 4, 1990}}", "phone": "{{PHONE:07700 900129}}"},
+    {"last": "{{PERSON:Poroshina}}", "first": "{{PERSON:Liana}}", "born": "{{DOB:1991-12-05}}", "phone": "{{PHONE:+7 985 340 77 16}}", "email": "{{EMAIL:liana.poroshina+hotel@mailarch.example}}"}
+  ],
+  "transfer": {"driver": "{{PERSON:Jago}}", "phone": "{{PHONE:+44 (0)20 7946 0817}}"},
+  "comment": "Early arrival for {{PERSON:Miraslava}}. No cot, please",
+  "arrival": "30 April 2027",
+  "deposit": "£210"
+}
+=== en-g16 | log-forms
+2026-12-08 09:01:12 INFO  form[331]: new entry name="{{PERSON:Millicent Crewdson}}" phone="{{PHONE:(803) 555-0159}}"
+2026-12-08 09:01:12 WARN  form[331]: second phone has no brackets: {{PHONE:803-555-0121}}, stored as {{PHONE:+1 803 555 0121}}
+2026-12-08 09:03:40 INFO  form[332]: name="{{PERSON:Akim Dubrovin}}" date of birth {{DOB:21 July 1969}} accepted
+2026-12-08 09:03:41 ERROR form[332]: passport "{{DOC:03 14 145790}}" not in the register, retry in 60 s
+2026-12-08 09:04:44 ERROR form[332]: SNILS {{DOC:216-153-280 32}} and tax number {{DOC:270998790309}} typed by operator {{PERSON:T. Lyndhurst}}
+2026-12-08 09:07:02 INFO  form[333]: birth={{DOB:2003-10-17}} city=Charleston plan=basic
+2026-12-08 09:07:09 INFO  form[333]: contract for $567.80 sent, rcpt <{{EMAIL:mcrewdson@saltmarsh.example}}>
+2026-12-08 09:11:30 INFO  scan: saved /data/scans/{{PERSON:crewdson}}_id_1.jpg, 2 pages
+2026-12-08 09:11:31 INFO  scan: saved /data/scans/{{PERSON:Dubrovin_Akim}}_form.pdf
+2026-12-08 09:15:58 INFO  courier: address "{{ADDRESS:371 Meeting House Ln, Apt 88, Charleston, SC 29403}}" parsed, zone 4
+=== en-g17 | log-terminal
+$ grep -rn "born" ./forms | head -3
+./forms/{{PERSON:Tetterington}}.txt:4:born {{DOB:September 13, 1981}} in Boston
+./forms/{{PERSON:yaskevich_o}}.txt:2:personal number {{DOC:4050485C072PB1}}, passport {{DOC:KB3189875}}
+./forms/{{PERSON:yaskevich_o}}.txt:3:previous passport {{DOC:KB 1804527}}, phone {{PHONE:+375 29 583-63-20}}
+$ psql -c "select name, birth_date, city from pilots limit 3"
+        name         | birth_date |   city
+---------------------+------------+-----------
+ {{PERSON:Mark Tetterington}}   | {{DOB:04/14/1992}} | Tucson
+ {{PERSON:Alimpiada Yaskevich}} |            | Polotsk
+ {{PERSON:Efraim Gavriushin}}   |            | Anapa
+(3 rows)
+$ ./sms --to {{PHONE:+7 918 457-03-26}} --text "{{PERSON:Efraim}}, your medical is at 9:30"
+ok, 1 message
+$ ./sms --to {{PHONE:520.555.0148}} --text "Flight moved to May 5"
+ok, 1 message
+$ git log -1 --format='%an %ae'
+{{PERSON:tetterington}} {{EMAIL:mtett@aeroclub.example}}
+$ whoami && ls ~/Mail
+{{PERSON:alimpiada}}
+in_{{PERSON:Gavriushin}}_2026-12.eml  draft_untitled.eml
+=== en-g18 | log-bank
+[13:20:07] acquiring  approved     card {{BANK:4201 3802 9914 6071}}  amount 249.90  receipt 004118
+[13:20:55] acquiring  declined 51  card {{BANK:5469538356751398}}     amount 1,187.00
+[13:24:31] transfer   order 77-15  payer {{PERSON:M. V. Zhurba}}  account {{BANK:40817810519020978171}}
+[13:31:18] swift      BY gateway   IBAN {{BANK:BY54DNPR30140000002497588659}}  UNP {{DOC:KM1664676}}
+[13:31:19] swift      BY gateway   IBAN {{BANK:BY54 DNPR 3014 0000 0002 7557 4739}}  payee {{PERSON:Yanina Khatskevich}}
+[13:38:44] helpline   callback to {{PHONE:0131 496 0165}}, no answer; to {{PHONE:07700 900964}}, answered
+[13:40:02] fx         exchange of 400 dollars, desk 2
+[13:41:27] helpline   branch line {{PHONE:+44 (0)131 496 0110}} busy, moved to {{PHONE:+44 7700 900372}}
+[13:44:50] notify     mail to {{EMAIL:marat.zhurba+bank@postbarn.example}} delivered
+[13:59:59] shift      till closed by {{PERSON:Philomena Rudd}}, difference 0.00 GBP
+=== en-g19 | mixed-mail
+Hi all, short notes after the call with our Moscow warehouse.
+Present: {{PERSON:Harriet Blackmore}}, {{PERSON:Marcus Adeyemi}}, from their side {{PERSON:Глафира Туманова}} and {{PERSON:Ростислав}}.
+1) Приёмка moves to 8 March, the warehouse in Podolsk can take 36 pallets.
+2) {{PERSON:Harriet}} asked for a new прайс, {{PERSON:Glafira}} prepares it by Wednesday.
+3) Claims now go through {{PERSON:Маркус}}, not through {{PERSON:Harriet}}. He is on site until 17:00, ask for {{PERSON:Adeyemi}}.
+The follow-up call is on {{PERSON:Rostislav Kim}}. Всем спасибо!
+=== en-g20 | mixed-chat
+{{PERSON:Денис}}, can you review my PR before lunch? {{PERSON:Priyanka}} уже поставила approve
+смотрю. {{PERSON:Joonas Virkkunen}} wanted the method renamed, did you see?
+yes, and fixed the tests. but {{PERSON:Настя Кох}} says staging лежит
+that's {{PERSON:Йоонас}}'s job, he changed the certificates yesterday
+ok, will ping him. кстати, who looks after the new designer? {{PERSON:Leila Haddadi}}, starts Monday, flies in to Yerevan
+I do. {{PERSON:Антон}} from IT orders the laptop, {{PERSON:Zhanar}} даст пропуск
+=== en-g21 | mixed-letter
+Estimada Sra. {{PERSON:Echeverría}},
+
+Gracias por su mensaje. Our editor, {{PERSON:Eudora Lansing}}, has entered all your corrections except page 14: el precio lo aprueba {{PERSON:Gordon Tewkesbury}}. Las muestras salieron ayer a nombre de {{PERSON:Beatriz Echeverría}}, and the tracking number will follow. The invoice for €2,310 is signed.
+
+Para el alemán, please write to {{PERSON:Lansing}}; she is in charge hasta fin de año. If you need a call with {{PERSON:Gordon}}, suggest a time after 11 January.
+
+Un cordial saludo,
+{{PERSON:Estefanía Yurrita}}
+Export Manager, Bilbao
+=== en-g22 | mixed-standup
+Standup, sprint 31, équipe Lyon + London
+- {{PERSON:Océane}}: import Excel terminé, today the report for {{PERSON:Phil}}
+- {{PERSON:Phil}}: blocked, attend un accès de {{PERSON:Thérèse Molinard}}
+- {{PERSON:Thérèse}}: gives out the rights cet après-midi, elle est à l'aéroport
+- {{PERSON:Azat}}: fixed the rounding bug, 7 tests added
+Actions: {{PERSON:Océane Huchet}} et {{PERSON:Azat}} prepare the demo, {{PERSON:Phil Romero-Lang}} validates the agenda avec {{PERSON:Solène}}.
+=== en-g23 | filenames
+Contents of the folder "New starters", exported for the check:
+1_Forms/{{PERSON:Aldersey}}_form.docx
+1_Forms/{{PERSON:Ryland_Kieron}}_form_fixed.docx
+1_Forms/form({{PERSON:Shoreham}}).pdf
+2_Passports/{{PERSON:aldersey}}_passport_p1-2.jpg
+2_Passports/{{PERSON:ryland-k}}.passport.png
+2_Passports/scan0047_{{PERSON:Shoreham}}.tif
+3_Contracts/EC_2026-118_{{PERSON:MAldersey}}.pdf
+3_Contracts/EC_2026-119_{{PERSON:Ryland K.A.}}.pdf
+3_Contracts/contract_template_v6.docx
+4_Other/photo {{PERSON:Marina Aldersey}} 35x45.jpg
+4_Other/rota_january_{{PERSON:Kieron}}.xlsx
+
+Only {{PERSON:Ryland}}'s tax form is missing, he promised it by 29 December. 11 files in all.
+=== en-g24 | filenames-disk
+Drive Z is nearly full. This is what I think can go, you decide:
+Z:\Legal\2023\claim_{{PERSON:Prowse}}_v_Ladybank_Ltd.doc
+Z:\Legal\2023\{{PERSON:prowse}}_v_ladybank\appendix 3.pdf
+Z:\Legal\2024\power-of-attorney-{{PERSON:OlgaSamarina}}-until-2025.pdf
+Z:\Accounts\travel\{{PERSON:hallworth}}_kazan_march.xls
+Z:\Accounts\travel\{{PERSON:Hallworth N}}_Derby_april.xls
+Z:\Video\call_with_{{PERSON:Boyd}}_20241105.mp4
+Z:\Video\20250214-interview-{{PERSON:glenn-ratcliff}}.mov
+Z:\Backup\{{PERSON:NRatcliff}}-laptop\Desktop\
+Z:\Backup\base_2024_12.bak
+Do not touch {{PERSON:Samarina}}'s folder: that case is still open. Nobody needs the rest, or so says {{PERSON:Euphemia Hallworth}}.
+=== en-g25 | upload-report
+Selected for the cloud: 10 documents
+✔ Reference_{{PERSON:Colton_Vera}}_2026.pdf
+✔ sick-note-{{PERSON:colton}}-december.jpg
+✔ {{PERSON:Meshaw}}.Appraisal.docx
+✔ leave_request_{{PERSON:meshaw_yuri}}.docx
+✔ IMG_7731.HEIC
+✘ Talk with {{PERSON:Meshaw}} 12-11.m4a: too large
+✔ diploma_{{PERSON:Stackpole-Lurie}}.pdf
+✔ {{PERSON:stackpole.lurie}}_cv_en.pdf
+✔ CV {{PERSON:Bronagh McAteer}} (1).docx
+✔ winter_prices_{{PERSON:jgoss}}.pdf
+One error. The files are visible to you and to {{PERSON:Yuri Meshaw}}. To let anyone else in, press Share.
+=== en-g26 | unicode-letter
+Good morning! I am copying this from an old PDF and the letters fall apart in places, sorry.
+Visitor list: {{PERSON:Zoë Hartnell}}, {{PERSON:Søren Ågesen}}, {{PERSON:Renée Coulthard}}, {{PERSON:Matías Peñalver}}, {{PERSON:Hugh Alan Cresswell}}.
+{{PERSON:Jürgen Brückner}} needs a separate pass, with parking. {{PERSON:Fair­weather-Dunn Nina}} drives.
+The signature on the scan is {{PERSON:A. J. Kitto}}. And again about {{PERSON:Chloë Winship}}: she will only be here on 16 January.
+=== en-g27 | unicode-chat
+sent the file from my mac, did the names break for you too?
+fine here, whats wrong
+{{PERSON:Dalibor Růžička}} and {{PERSON:Aimée Pritchett}} got glued into one line
+i see. and {{PERSON:Geor­gina Lantry}} has a hyphen right in the middle
+yeah thats left from the layout, {{PERSON:Lantry G.}} sent it like that herself
+retype them, its only 12 lines
+{{PERSON:Joël}} and {{PERSON:Agnès Zuiderent}} are broken too, fix them while youre there
+ok by tonight. give it to {{PERSON:Núria}}?
+{{PERSON:Núria Castellví}} has left, give it to me
+=== en-g28 | unicode-certificate
+CERTIFICATE No. 0718
+awarded for the course "Working Safely at Height" to
+{{PERSON:Night­shade Michael Andrew}}
+72 hours, Aberdeen, 25 November 2026
+Tutors: {{PERSON:Troyes E. P.}}, {{PERSON:Björn Skúlason}}
+A copy for the archive goes to {{PERSON:Maïa Skúlason}}, questions to {{PERSON:Mr­kvičková}}.
+Checked by {{PERSON:Anatole York}}, {{PERSON:R. M. Selkirk}}
+=== en-g29 | names-rare
+Session "Water and Soil", running order (15 minutes each):
+{{PERSON:Aidys Oorzhak}}, Kyzyl: draining flood plains
+{{PERSON:Joséphine Mbarga-Nkomo}}, Douala: salt
+{{PERSON:Sarantuyaa Choibalsan}}, Ulaanbaatar: farming on the move
+{{PERSON:Avtandil Gvarishvili}}, Kutaisi: terraces
+{{PERSON:Pak Chun Hwa}}, Incheon: rice paddies
+{{PERSON:Burulai Kydyralieva}}, Osh: glacier rivers
+
+We move {{PERSON:Oorzhak}} to the morning because of his flight. I write to {{PERSON:Sarantuyaa}} myself, and {{PERSON:Gvarishvili}} has asked to be met at the station. The university pays the interpreter for {{PERSON:Pak Chun Hwa}}, $2,700. The booklet is laid out by {{PERSON:Hippolyte Tchkartichvili-Brun}}.
+=== en-g30 | hr-letter
+To the personnel office
+
+Please register the new workers for the site in Swindon: {{PERSON:Shohjahon Rahmatullaev}}, {{PERSON:Lan Phuong Thi}} and {{PERSON:Abdujabbor Mirzokarimov}}. {{PERSON:Shohjahon}}'s papers are ready, the foreman {{PERSON:Vardges Ter-Avanesyan}} will bring them. The foreman was born on {{DOB:1972-04-26}} and has been with us for 11 years. For the payroll: his Russian insurance number is {{DOC:389-833-514 48}}. The crane driver, {{PERSON:Khazhmurat Dzakhmishev}}, holds a Belarusian passport, {{DOC:KH 5520917}}, and pays tax in Minsk under the number {{DOC:MB4182639}}.
+
+They all, and {{PERSON:Vardges}}'s son {{PERSON:Hrachya}}, sleep at {{ADDRESS:Room 12, 59 Drove Hostel Road, Swindon SN1 3AD}}.
+
+Site manager {{PERSON:Eluned Prytherch-Vaughan}} (for {{PERSON:I. Hartigan}}), cell {{PHONE:206.555.0171}}
+=== en-g31 | chat-wordlike
+Who's closing tonight? {{PERSON:Grace}} or {{PERSON:Miles}}?
+{{PERSON:Miles}} is ill, miles from any pharmacy too. {{PERSON:Tansy Birch}} closes
+{{PERSON:Birch}} has no till key, {{PERSON:Leo Hazel}} has it
+{{PERSON:Hazel}} put it in the safe, {{PERSON:Joy}} knows the code
+no joy there, she won't tell 😄
+she will. {{PERSON:Joy}}, is it 2 keys in there or one?
+one. {{PERSON:Victor Gale}} took the other to Tampa, and the gale caught him on the bridge
+=== en-g32 | letter-wordlike
+Dear Mr. {{PERSON:Miller}},
+
+The flour contract is signed and {{PERSON:August Finch}} will bring it. He was with you in August, together with {{PERSON:Goldie Sparrow}}. {{PERSON:Roman Hunger}} will take in the 8 tons, and {{PERSON:Hope Wheatley}} closes the delivery notes. We do hope that {{PERSON:Percy Baker}} agrees to wait until April 1: a baker without flour, as you know, bakes nothing.
+
+Payment questions, all $31,200 of them, go to {{PERSON:Penny}}.
+=== en-g33 | sticky-notes
+FRIDGE: the soup is {{PERSON:Bill}}'s. The bill for the soup is mine.
+DOOR: {{PERSON:Frank Stone}} has the spare key, be frank and ask him.
+WINDOW: open it for {{PERSON:Lily}}, shut it for the lily.
+PRINTER: {{PERSON:Mason}} fixed it. If it jams, call {{PERSON:Mason}}, not a mason.
+WALL: {{PERSON:Dean Pope}} and {{PERSON:Sunny Day}} are on earlies till 22 December.
+DESK 4: reserved for {{PERSON:Jade Cook}}
+COATS: {{PERSON:Hazel}}'s is the hazel one
+PLANTS: {{PERSON:Rusty}} waters them, {{PERSON:Skye Ford}} on Fridays
+=== en-g34 | table-small
+| Mailing list | Address for mail | Since |
+|---|---|---|
+| {{PERSON:Corinne Maddern}} | {{EMAIL:cmaddern@quillpost.example}} | May 2024 |
+| {{PERSON:Lachlan Priddy}} | {{EMAIL:lachlan.priddy+choir@quillpost.example}} | July 2025 |
+| {{PERSON:Yolanda Streeter}} | Choir office <{{EMAIL:office@singwell.example}}> | June 2026 |
+| {{PERSON:Noel Hathersall}} | none, send paper | June 2026 |
+| {{PERSON:Isla Pendry}} | same as {{PERSON:Noel}} | October 2026 |
+=== en-g35 | code
+# Copyright (c) 2026 {{PERSON:Barnaby Tolhurst}}
+# Rounding fix by {{PERSON:J. Amoah}}, tested by {{PERSON:Ottilie}}
+
+import pytest
+from billing import User, Tax
+
+@pytest.mark.parametrize("raw, short", [
+    ("{{PERSON:Winona Oakden}}", "{{PERSON:W. Oakden}}"),
+    ("{{PERSON:Ferdinand O'Malley}}", "{{PERSON:F. O'Malley}}"),
+])
+def test_short_name(raw, short):
+    assert User(raw).short_name() == short
+
+def test_tax():
+    # {{PERSON:Barnaby}} wants 20 here, {{PERSON:Ottilie}} wants 19. Ask {{PERSON:Tolhurst}} in person
+    assert Tax(1200, rate=20).amount == 200
+
+FIXTURE = """INSERT INTO clients (name, city) VALUES
+ ('{{PERSON:Agatha Crutchfield}}', 'Mobile'),
+ ('{{PERSON:Lowell Pettiford}}', 'Fresno');"""
+# log line kept for the parser test:
+LINE = '12:04:09 INFO kyc: client 7, date of birth {{DOB:06/30/1979}}, approved'
+=== en-g36 | graduation-list
+Commencement, reading order. Please say every name slowly. Seats in rows A to F, families behind.
+
+Room 101. {{PERSON:Abigail Thornquist}}, {{PERSON:Andre Whitlow}}, {{PERSON:Bianca Castellanos}}, {{PERSON:Brendan Heffernan}}, {{PERSON:Camille Desrosiers}}, {{PERSON:Carter Lindell}}, {{PERSON:Chloe Aldana}}, {{PERSON:Damon Prewett}}, {{PERSON:Diego Montalban}}, {{PERSON:Elise Van Horn}}
+Room 102. {{PERSON:Ethan Kowalczuk}}, {{PERSON:Fatima Benyahia}}, {{PERSON:Gavin Stroud}}, {{PERSON:Hailey Brockman}}, {{PERSON:Hector Villasenor}}, {{PERSON:Isaac Pomerantz}}, {{PERSON:Jada Whitcomb}}, {{PERSON:Jared Eastlake}}, {{PERSON:Jocelyn Tran}}, {{PERSON:Joel Hammersmith}}, {{PERSON:Kaitlyn Rausch}}
+Room 103. {{PERSON:Keisha Broadnax}}, {{PERSON:Landon Mayhew}}, {{PERSON:Leah Rosenthal}}, {{PERSON:Luis Echevarria}}, {{PERSON:Mackenzie Doyle}}, {{PERSON:Malik Sheffield}}, {{PERSON:Maya Subramanian}}, {{PERSON:Mitchell Overby}}, {{PERSON:Natalie Kirkendall}}, {{PERSON:Nolan Fitzsimmons}}
+Room 104. {{PERSON:Paige Underhill}}, {{PERSON:Quincy Dorsett}}, {{PERSON:Rafael Quintanilla}}, {{PERSON:Rebecca Sorensen}}, {{PERSON:Riley Hargrove}}, {{PERSON:Sabrina Colucci}}, {{PERSON:Shane Delacourt}}, {{PERSON:Sienna Blackwell}}, {{PERSON:Spencer Albrecht}}, {{PERSON:Tasha Mayfield}}
+Room 105. {{PERSON:Trent Gallardo}}, {{PERSON:Tristan Wexford}}, {{PERSON:Vanessa Oyelowo}}, {{PERSON:Wesley Cromartie}}, {{PERSON:William Tecumseh Barlow}}, {{PERSON:Yasmin Farahani}}, {{PERSON:Zachary Lindholm}}
+
+Speeches: {{PERSON:Maya Subramanian}}, then {{PERSON:Nolan Fitzsimmons}}, 4 minutes each. {{PERSON:Damon}} asked to be read as {{PERSON:Dee}}; the principal agreed.
+=== en-g37 | race-list
+RIVERBANK 10K, 18 October 2026, Shrewsbury. 212 finishers
+
+WOMEN
+1. {{PERSON:Jessica Ravensdale}} 36:41
+2. {{PERSON:Lorna McIlwraith}} 37:02
+3. {{PERSON:Emma Tregunna}} 37:55
+4. {{PERSON:Kirsty Dalgleish}} 38:10
+5. {{PERSON:Nkem Obiora}} 38:47
+6. {{PERSON:Alice Harcastle}} 39:20
+7. {{PERSON:Sophie Bloomfield}} 39:21
+8. {{PERSON:Gemma Riddlesden}} 40:08
+9. {{PERSON:Ruth Ackroyd}} 40:30
+10. {{PERSON:Hilary Swinburn}} 41:15
+
+MEN
+1. {{PERSON:Rhys Llewelfryn}} 32:12
+2. {{PERSON:Adam Braithwell}} 32:58
+3. {{PERSON:Lee Ormesher}} 33:40
+4. {{PERSON:Yusuf Demirel}} 33:41
+5. {{PERSON:Colin Raistrick}} 34:26
+6. {{PERSON:Ben Tattershall}} 35:00
+7. {{PERSON:Kenneth Obuasi}} 35:19
+8. {{PERSON:Mateusz Zawadzki}} 35:33
+9. {{PERSON:Stuart Pennington}} 36:04
+10. {{PERSON:Gareth Bowen-Price}} 36:50
+
+Over 70: {{PERSON:Cyril Hampshire}} 52:09, {{PERSON:Doreen Askwith}} 58:44. Not placed, shoe lost at the bridge: {{PERSON:Martin Duckworth}}.
+Timing: {{PERSON:Shirley Battersby}}, {{PERSON:Alec Monkhouse}}. Course measured by {{PERSON:H. Birkett}}. Doctor: {{PERSON:Z. Farooqi}}. Prizes, £100 and £50, were handed over by {{PERSON:Doreen}}'s daughter, {{PERSON:Philippa}}.
+=== en-g38 | chat-payments
+morning, need payment details for four people today, thursday 10 dec is the cutoff
+{{PERSON:lubomir}} wants it on his card, {{BANK:5536 4267 4640 2188}}
+{{PERSON:shona}}: {{BANK:4377720188354021}}, same bank as last time
+{{PERSON:halina}} has only an iban {{BANK:BY88PRTK30140000000518840263}} and the tax number (unp) {{DOC:AC5309182}}
+{{PERSON:nikolai}} sent his rouble account, {{BANK:40817810752070114386}}, and his tax no. is {{DOC:772831640504}}
+and one more iban, its {{PERSON:halina}}s mum: {{BANK:BY81 ALFA 3014 0000 0044 6019 2750}}
+total?
+£2,960, minus £18.40 for the bank
+bank says call them first, {{PHONE:(206) 555-0193}}, or from here {{PHONE:+1 206 555 0107}}
+done. send the slip to Payments Desk <{{EMAIL:slips@tallwharf.example}}>
+=== en-g39 | power-of-attorney
+LIMITED POWER OF ATTORNEY
+
+I, {{PERSON:Constance Mae Hollister}}, born {{DOB:December 21, 1964}}, of {{ADDRESS:408 Juniper Bend, Apt 12, Boise, Idaho 83702}}, appoint my son, {{PERSON:Tobiah Hollister}}, born {{DOB:05/03/1990}}, to do three things while I am in hospital:
+
+(a) collect my mail and sign for parcels;
+(b) pay the clinic, up to $6,000, with card {{BANK:4539148803436467}};
+(c) send $300 a month to my sister, {{PERSON:Ludmila Hollister}}, IBAN {{BANK:BY59 BLBB 3014 0000 0010 3375 9128}}.
+
+This power ends on June 30, 2027. Questions go to my neighbor {{PERSON:Percival}}, {{PHONE:208-555-0136}}.
+
+Signed: ____________ {{PERSON:C. M. Hollister}}
+Witness: ____________ {{PERSON:P. Nakagawa}}, {{PERSON:K. L. Bostwick}}
+=== en-g40 | theatre-credits
+THE GLASS ORCHARD
+A play in two acts. Pitlochry, from 4 May 2027
+
+CAST
+The Widow: {{PERSON:Henrietta Vauxhall}}
+Her sons: {{PERSON:Fergus Kinnaird}}, {{PERSON:Jonah Mapplebeck}}
+The Surveyor: {{PERSON:Aubrey Senanayake}}
+Maid: {{PERSON:Tilda Rosencrantz}}
+Postman: {{PERSON:Archibald Dunmore}}
+Children: {{PERSON:Poppy Galbraith}}, {{PERSON:Finlay Urquhart}}, {{PERSON:Esme Radcliffe-Boyle}}
+
+Understudies: {{PERSON:Cordelia Strachan}}, {{PERSON:Hamish Tulloch}}
+
+CREW
+Written by {{PERSON:Leontyne Marchbanks}}. Directed by {{PERSON:Bertrand Isherwood}}, assisted by {{PERSON:Saskia Verhoeven}}.
+Set {{PERSON:Magnus Thorvaldsen}}. Costumes {{PERSON:Delphine Aumont}}, {{PERSON:Rhoda Clutterbuck}}. Light {{PERSON:Ezra Fingleton}}. Sound {{PERSON:Winnie Achebe-Ross}}. Fights {{PERSON:Clive Hackenthorpe}}. Wigs {{PERSON:Bernadette Quigley}}. Prompt {{PERSON:Edith Smallwood}}.
+Front of house: {{PERSON:Moses Tremblay}}. Bar: {{PERSON:Gillian Peverell}}, {{PERSON:Stanley Ogilvie}}.
+
+Piano tuned by {{PERSON:Ralph Ingoldsby}}. Thanks to {{PERSON:Ralph}}, {{PERSON:Rosheen}} and {{PERSON:Mungo}} for the clock.
+=== en-g41 | acknowledgements
+Acknowledgements
+
+My first readers, {{PERSON:Alma Greaves}}, {{PERSON:Dominique Pelletier}} and {{PERSON:Walter Hebblethwaite}}, told me the truth. {{PERSON:Rosa Iannucci}} and {{PERSON:Cedric Boateng}} told me the rest. In the county archive I was rescued, more than once, by {{PERSON:Muriel Satterthwaite}}, {{PERSON:Jasper Lowndes}} and {{PERSON:Nora Fennimore}}. The maps are by {{PERSON:Kaspar Lindqvist}}, the index by {{PERSON:Theresa Mountjoy}}.
+
+For letters, photographs and jam I thank the families in Whitehaven: {{PERSON:Elspeth Tyson}}, {{PERSON:Wilfred Nicholson}}, {{PERSON:Annie Routledge}}, {{PERSON:Joseph Fearon}}, {{PERSON:Mabel Skelton}}, {{PERSON:Edgar Postlewaite}} and {{PERSON:Sidney Mossop}}. {{PERSON:Ada Winterburn}} did not live to see it finished; her son {{PERSON:Raymond Winterburn}} did.
+
+My editor, {{PERSON:Penelope Ashcombe}}, cut 90 pages and was right about eighty. {{PERSON:Gordon Achterlonie}} drew the cover on a train. And {{PERSON:Ursula}}, who heard every chapter twice: this one is yours.
+
+{{PERSON:J. H. Tarleton}}, Keswick
+=== en-g42 | ballot
+PARISH COUNCIL. List of candidates, 6 May 2027. Vote for no more than seven.
+
+[ ] {{PERSON:Barbara Ellen Tuffnell}}, retired
+[ ] {{PERSON:Christopher Noakes}}, farmer
+[ ] {{PERSON:Dilys Merriweather}}
+[ ] {{PERSON:Francis Xavier Gormley}}, builder
+[ ] {{PERSON:Harjit Dhillon}}, pharmacist
+[ ] {{PERSON:Janet Thistlethwaite}}
+[ ] {{PERSON:Keith Oakeshott}}, driver
+[ ] {{PERSON:Lynne Catherine Purdy}}, teacher
+[ ] {{PERSON:Michael Snodgrass}}
+[ ] {{PERSON:Olusegun Fashola-Reed}}, nurse
+[ ] {{PERSON:Patricia Wainfleet}}, baker
+[ ] {{PERSON:Roland Tideswell}}
+[ ] {{PERSON:Shirley Ruddlestone}}
+
+Proposers: {{PERSON:Alan Humberstone}}, {{PERSON:Denise Garland}}, {{PERSON:Maurice Pottinger}}. Returning officer: {{PERSON:S. E. Lillywhite}}, deputy {{PERSON:G. Copestake}}. Spoiled papers are kept 6 months.
+=== en-g43 | duty-list
+Christmas cover, all sites
+
+Thu 24: {{PERSON:Aaron Hollis}}, {{PERSON:Bridget Mahoney}}; on call {{PERSON:Charles Endicott}}
+Fri 25: {{PERSON:Deborah Nakashima}} alone, double pay, $410
+Sat 26: {{PERSON:Eric Stavros}}, {{PERSON:Gloria Pettigrew}}; on call {{PERSON:Harold Beckwith}}
+Sun 27: {{PERSON:Irene Castigliano}}, {{PERSON:Jamal Rutherford}}
+Mon 28: {{PERSON:Karen Westbury}}, {{PERSON:Leroy Abbott-Cole}}; on call {{PERSON:Monica Tillerson}}
+Tue 29: {{PERSON:Nathan Greenlaw}}, {{PERSON:Opal Jefferies}}
+Wed 30: {{PERSON:Preston Yarborough}}, {{PERSON:Rita Szymanski}}
+Thu 31: {{PERSON:Scott Lattimore}}, {{PERSON:Teresa Bohannon}}; on call {{PERSON:Upton Weatherby}}
+Fri 1: {{PERSON:Wanda Kessler}}, {{PERSON:Boyd Lassiter}}
+
+Keys: {{PERSON:Yvette Dombrowski}} in Omaha, {{PERSON:Zane Culpepper}} in Topeka. Swaps only through {{PERSON:Gloria}}, never through {{PERSON:Leroy}}.
+=== en-g44 | card-list
+Christmas cards. Second class stamps by 18 December, and do NOT write to both halves of a couple who split up.
+
+{{PERSON:Basil}} and {{PERSON:Norma}}: {{ADDRESS:Flat 3, 11 Quayside Row, Whitby YO21 1PU}}
+{{PERSON:Auberon}}, no longer with {{PERSON:Sylvie}}: {{ADDRESS:92 Mill Beck Lane, Flat 7, Malton}}
+{{PERSON:Sylvie}}, new address: {{ADDRESS:The Old Bakery, Flat 1, 5 Finkle Yard, Malton YO17 7LX}}
+Auntie {{PERSON:Winnie}}, large writing: {{ADDRESS:Room 16, 40 Beech Grange Drive, Pickering YO18 8AE}}
+{{PERSON:Horace}} next door: {{ADDRESS:29A Thorpe Bank, Flat 2}}, just push it through
+The twins, {{PERSON:Clover}} and {{PERSON:Bettany}}: {{ADDRESS:Flat 88, 3 Clarendon Yard, Leeds LS2 9NZ}}
+{{PERSON:Mordecai}} and his mother: {{ADDRESS:215 Fulton Reach, Apt 4C, Baltimore, MD 21230}}
+{{PERSON:Jemima}}, if she still likes us: {{ADDRESS:7 Harbour Steps, Flat 11, Scarborough}}
+{{PERSON:Aldous}}, {{PERSON:Peggy}} and the dog: {{ADDRESS:63 Ramshill Crest, Flat 5, Scarborough YO11 2LT}}
+Uncle {{PERSON:Cuthbert}}: {{ADDRESS:Flat 20, 118 Holderness Side, Beverley}}
+{{PERSON:Ingeborg}}, from the choir: {{ADDRESS:34 Westwood Row, Flat 9, Beverley HU17 8HB}}
+{{PERSON:Lionel}}: he is in Lima till Easter, send nothing
+{{PERSON:Thelma}} and {{PERSON:Oswald}}: {{ADDRESS:Flat 6, 2 Station Loft, Driffield}}
+{{PERSON:Rosamund}}, who never writes back: {{ADDRESS:81 Bridge Nook, Flat 13, Thirsk}}
+{{PERSON:Dimitri}}: {{ADDRESS:500 Fells Wharf, Apt 19, Baltimore, MD}}
+=== en-g45 | meter-round
+Meter readings, Tuesday round. Ring, wait 2 minutes, move on.
+08:30 {{PERSON:A. Whitmore}}, {{ADDRESS:Flat 1, 14 Orchard Gate, Stroud GL5 1QG}}
+08:50 {{PERSON:Bellamy, R.}}, {{ADDRESS:14 Orchard Gate, Flat 6, Stroud}}, meter in the loft
+09:20 {{PERSON:C. J. Dunstan}}, {{ADDRESS:3 Wallbridge Lock, Unit 9, Stroud GL5 3JS}}
+09:45 {{PERSON:Esterhuizen P.}}, {{ADDRESS:Flat 12, 77 Painswick Row, Gloucester}}
+10:15 {{PERSON:F. Goodchild}}, {{ADDRESS:26 Llanthony Wharf, Flat 34, Gloucester GL1 2EH}}
+10:40 {{PERSON:H. O. Iqbal}}, {{ADDRESS:26 Llanthony Wharf, Flat 35, Gloucester}}
+11:30 {{PERSON:Jephson, L. M.}}, {{ADDRESS:Flat 2, 9 Montpellier Rise, Cheltenham GL50 1SD}}, two meters
+11:50 {{PERSON:K. Lazarides}}, {{ADDRESS:41 Lansdown Yard, Flat 8, Cheltenham}}
+13:00 {{PERSON:Mottershead, V.}}, {{ADDRESS:Flat 15, 60 Suffolk Parade Mews, Cheltenham GL50 2AH}}
+13:25 {{PERSON:N. Oglethorpe}}, {{ADDRESS:5 Pittville Steps, Flat 3, Cheltenham}}
+14:10 {{PERSON:Q. Ransome}}, {{ADDRESS:Flat 7, 18 Abbey Barton, Tewkesbury GL20 5PB}}
+14:30 {{PERSON:S.B. Tranmer}}, {{ADDRESS:22 Mythe Row, Flat 4, Tewkesbury}}, refused last time
+=== en-g46 | team-sheets
+WALKING NETBALL, round 6, 23 January 2027
+
+Harbour Lights: {{PERSON:Marian Blenkinsop}} (captain), {{PERSON:Judy Fairhurst}}, {{PERSON:Olga Petrenko-Hill}}, {{PERSON:Stella Mankelow}}, {{PERSON:Vera Dockray}}, {{PERSON:Yvonne Tattersfield}}, {{PERSON:Lesley Okonedo}}
+Mill Street: {{PERSON:Brenda Culshaw}} (captain), {{PERSON:Dawn Ollerenshaw}}, {{PERSON:Eileen Fothergill}}, {{PERSON:Glenys Prosser}}, {{PERSON:Heather Laverick}}, {{PERSON:Kathleen Mulvaney}}, {{PERSON:Mary Ann Tunstall}}
+The Late Shift: {{PERSON:Anneka Rowbottom}} (captain), {{PERSON:Chitra Venkatesan}}, {{PERSON:Debbie Scholes}}, {{PERSON:Fiona Garlick}}, {{PERSON:Helga Brandvold}}, {{PERSON:Noreen Bukhari}}, {{PERSON:Tracey Hindmarsh}}
+Allotment Ladies: {{PERSON:Alexandra Tidswell}} (captain), {{PERSON:Connie Leadbetter}}, {{PERSON:Ethel Birkinshaw}}, {{PERSON:Jean Outhwaite}}, {{PERSON:Lilian Speight}}, {{PERSON:Molly Garside-Dean}}, {{PERSON:Susan Threlfall}}
+
+Umpires: {{PERSON:Geoffrey Lumb}}, {{PERSON:W. Atherley}}, {{PERSON:J. Pinnock}}. Oranges: {{PERSON:Connie}}.
+=== en-g47 | seating-plan
+Table 1. {{PERSON:Leonie Ashdown}}, {{PERSON:Hugo Ashdown}}, {{PERSON:Marguerite Fontaine}}, {{PERSON:Percy Allardyce}}, {{PERSON:Sheila Allardyce}}, {{PERSON:Bruno Castagna}}
+Table 2 (loud). {{PERSON:Dexter Malone}}, {{PERSON:Zadie Hopewell}}, {{PERSON:Rory Kincaid}}, {{PERSON:Amara Nwosu-Clarke}}, {{PERSON:Felix Underwood}}, {{PERSON:Tabitha Merrow}}
+Table 3 (quiet). {{PERSON:Agatha Pilkington}}, {{PERSON:Clarence Pilkington}}, {{PERSON:Mildred Oxley}}, {{PERSON:Ernest Woodruff}}, Father {{PERSON:Malachy Keogh}}
+Table 4. {{PERSON:Priya Ramanathan}}, {{PERSON:Glen Tolland}}, {{PERSON:Ulrike Baumgarten}}, {{PERSON:Simeon Radley}}, {{PERSON:Carmel Devlin}}, {{PERSON:Otis Ferrand}}
+Table 5. {{PERSON:Marcia Lovegrove}}, {{PERSON:Bertie Lovegrove}}, {{PERSON:Nina Castellow}}, {{PERSON:Ivor Trethewey}}, {{PERSON:Salma Yaqoob-Finch}}, {{PERSON:Gregory Hallam}}
+Children by the piano: {{PERSON:Monty}}, {{PERSON:Saffy}}, {{PERSON:Ludo}} and little {{PERSON:Bea}}. Cake at nine, £640 paid. Band: ask {{PERSON:Dexter Malone}} or {{PERSON:Cassius Thornley}}.
+=== en-g48 | court
+Case No. 26-cv-3187
+
+{{PERSON:Vernon Polk Whitaker}}, Plaintiff, v. HomeBuild Services LLC, Defendant.
+For Defendant: {{PERSON:Ruzanna Agajanova}}
+
+Plaintiff {{PERSON:Whitaker}} repeated his claim for $23,480. The witness, {{PERSON:R. O. Kimbrell}}, saw him at the gate on March 6. The Court finds Ms. {{PERSON:Agajanova}}'s argument unpersuasive in view of {{PERSON:Kimbrell}}'s testimony and of the letter from {{PERSON:Delbert Stokes}}.
+
+{{PERSON:E. V. Pendergraft}}, District Judge
+Clerk: {{PERSON:Lomeli, D.}}
+=== en-g49 | voice-transcript
+[00:04] Agent: Support line, {{PERSON:Violet}} speaking.
+[00:09] Caller: Hi, {{PERSON:Horatio Plumley}}. I'm at {{ADDRESS:640 Cedar Loop, Apt 3, Tacoma, WA 98402}}. It's about the family plan, $74 a month.
+[00:17] Agent: I see two people on it, Mr. {{PERSON:Plumley}}, you and {{PERSON:Julieta Plumley}}.
+[00:26] Caller: That's my wife. Leave {{PERSON:Julieta}}'s line, take off {{PERSON:Otto}}'s, he has his own now.
+[00:35] Agent: Done. Your new contract starts January 1. Anything else?
+[00:41] Caller: Say thanks to {{PERSON:Kendrick}}, and {{PERSON:Dolores}}.
+=== en-g50 | reviews
+★★★★★ "{{PERSON:Eddie}} built the kitchen in a day. Thank you, {{PERSON:Eddie}}!" ({{PERSON:Lyudmila K.}})
+★★☆☆☆ "The fitter, {{PERSON:Benny}}, came 3 hours late. {{PERSON:Sharon Millward}} in the office laughed." ({{PERSON:Patience}})
+★★★★☆ "Lovely wardrobe, wrong colour. {{PERSON:Amber}} swapped it, though not for amber" (anonymous)
+★☆☆☆☆ "MONEY BACK!! still waiting for {{PERSON:CLYBURN}} to call" ({{PERSON:B. Kh.}})
+★★★★★ "Ask for {{PERSON:Rodrigo Balcazar}}. {{PERSON:Ernest}} is good too, and {{PERSON:Art}}" ({{PERSON:T. McN.}})
+=== en-g51 | chat-courier
+where r u? mrs {{PERSON:doyle-ward}} is on the phone again
+{{ADDRESS:18 tanner st flat 6}}, nobody in. left it with {{PERSON:gus}} upstairs
+ok next is {{ADDRESS:unit 5, 230 canal rd}}, ask for {{PERSON:tariq}}
+then {{ADDRESS:9 priory ct flat 14 wakefield WF1 1JR}}, {{PERSON:josie lund}}, 2 parcels, she pays £11.20
+{{PERSON:josie}} not home, says take it to her nan, {{ADDRESS:flat 2, 57 kirkgate row wakefield}}
+nan = {{PERSON:doreen}}?
+yes. last one {{ADDRESS:77b wharf st, flat 3 dewsbury WF13 1LQ}}, {{PERSON:kev}}, mind the goose
+goose??
+{{ADDRESS:77b wharf st, flat 1}} has the goose. run
+=== en-g52 | helpdesk
+Ticket 30418, from {{PERSON:Leland Forsberg}}
+The third floor printer wants toner, but {{PERSON:Augie}} put a new one in yesterday. My son's screen name is broken as well, it should be {{PERSON:André Forsberg-Núñez}}; he is on my account.
+Attached: screen_{{PERSON:forsberg}}.png, badge_{{PERSON:Augustus Merrill}}.jpg
+---
+{{PERSON:Augustus Merrill}}: swapped it. The account goes to {{PERSON:Noor}}, she knows accents.
+{{PERSON:Noor}}: {{PERSON:André}} can log in again.
+---
+commit 4be19d07, {{PERSON:Noor Alibhai}}: fix accents, as {{PERSON:Forsberg}} asked. Reviewed by {{PERSON:Merrill}}
+=== en-g53 | letter-informal
+Dear {{PERSON:Teddy}},
+
+Your postcards came! Granny {{PERSON:Nell}} put the lighthouse on the piano. Uncle {{PERSON:Boris}} says he will visit, but you know {{PERSON:Boris}}. We have moved to {{ADDRESS:46 Freedom Row, Apartment 22, York YO1 7HH}}; {{PERSON:Caspian}} has our old place, {{ADDRESS:Flat 9, 3 Skelder Wharf, York}}. For parcels use the shop, {{ADDRESS:Unit 2, 71 Gillygate Court, York YO31 7EQ}}, and ask for {{PERSON:Sorcha Blenkiron}}.
+
+{{PERSON:Fabian}} and {{PERSON:Lottie}} got married on 7 November. {{PERSON:Tarquin Oakes}} sang. Say hi to {{PERSON:Christabel}} and {{PERSON:Rory}}!
+
+Hugs, {{PERSON:Lucy}}
+=== en-g54 | memo
+MEMO 94. Travel to the Perth plant, 18 to 22 January 2027
+
+Going: {{PERSON:Regina Sallow-Kemp}}, {{PERSON:Leo Dyachkov}}, {{PERSON:Winifred Osei}}. Tickets: {{PERSON:Marisol Pimentel}}, £1,260 in all, from {{ADDRESS:Flat 5, 90 Temple Yard, Leeds}}. The visitors' desk is at {{ADDRESS:12 Old Tannery Road, Suite 304, Perth}}; sleep at {{ADDRESS:Flat 7, 3 Shore Terrace, Perth}}. While {{PERSON:Regina}} is away, {{PERSON:Colette Fairweather}} signs.
+
+Read and signed: {{PERSON:Sallow-Kemp, R.}}, {{PERSON:Dyachkov, L.}}, {{PERSON:Osei W.}}, {{PERSON:M. Pimentel}}
+Order by {{PERSON:A. J. Krasnow}}, copy to {{PERSON:T. Ebersole}}
+=== en-g55 | newsletter
+STAFF NEWS
+
+Welcome to {{PERSON:Belinda Achterberg}} (stores), {{PERSON:Kofi Danquah}} (night shift) and {{PERSON:Lindsay Trevanion}}, who has come back to us from Boston. Goodbye to {{PERSON:Humphrey Stubbs}} after 31 years; {{PERSON:Humphrey}} leaves us his kettle. {{PERSON:Thelonius Marsden}} has a daughter, {{PERSON:Ottoline}}, 3.4 kg. {{PERSON:Gretchen Vogelsang}} ran a marathon, {{PERSON:Cormac Delahunty}} says he did too, and {{PERSON:Adaeze Umeh}} saw him.
+The raffle made £212. {{PERSON:Kofi}} won the ham, {{PERSON:Lindsay}} the soap, {{PERSON:Magda}} nothing. Thanks to {{PERSON:F. X. Doolan}}, {{PERSON:Beverley Tranter}} and {{PERSON:Ishaan Malhotra}} for the tea.
+=== en-g56 | note
+Flowers for {{PERSON:Edna}}, who leaves hospital on 14 January. Paid: {{PERSON:Viggo}}, {{PERSON:Marisa}}, {{PERSON:Bram Oosterhuis}}, {{PERSON:Callista}}, {{PERSON:Lettice Farrow}}, {{PERSON:Jolyon}}, {{PERSON:Kwame Ofori}}, {{PERSON:Perpetua}}; £36 so far. Not yet: {{PERSON:Rufus}}, {{PERSON:Ione Castlebury}}, {{PERSON:Dov Abramowitz}}, {{PERSON:Olive}} from the canteen. Send 24 tulips to {{ADDRESS:Flat 10, 6 Almond Court, Ripon}}; {{PERSON:Edna}}'s sister {{PERSON:Maud Elderkin}} will open. {{PERSON:P. J. Rooke}}
+=== en-g61 | clean-chat
+morning all, who was last out yesterday? the alarm wasnt set
+not me, i left at 5.45
+heating is stuck on 26 again, its like a greenhouse in here
+engineer comes thursday between 8 and 1, somebody has to let him in
+i can do till 10
+delivery note 7741 doesnt match the order btw. says 36 boxes, i count 34
+count again, two may have gone out with the Leeds pallet
+yep there they are. sending them back on the next van
+great. dont backdate the form pls, auditors hate that
+does anyone know where the label printer went?
+meeting room, under the projector. its out of labels tho
+new roll is in the blue cupboard, second shelf
+found it, ta
+stocktake question: do damaged ones count?
+separately. rack G, red sticker
+and if the box is ripped but the thing inside is fine?
+outlet shelf, minus 20%
+ok ill put it in the sheet, tab "Outlet", column F
+and the date please, last time we spent half a day looking for it
+friday we close at 4, bank holiday weekend 🎉
+then cake goes out at lunch not at 3
+whos bringing plates
+nobody. napkins it is
+and pls buy candles, there were none last yr
+=== en-g62 | clean-chat
+is the server down or is it just me
+works here but slow
+reconnect the vpn, theyve been working on it since 6
+that did it. where do i put the november report?
+folder "Reports 2026", next to october
+no access
+try now
+im in, thanks. total with VAT or without?
+without, VAT goes on its own line or the sums never agree
+ok i get 41,830, last month was less
+normal for the season, december will be bigger still
+wait, delivery is in there twice. rows 14 and 41
+good eye. kill 41
+done, it recalculated
+send it before accounts go home
+sent. attachment wont open on my side, says file damaged
+zip it, happens with big sheets
+zipped, 6 MB, try again
+opens 👌 font is tiny though
+landscape, scale 85%, fits one page
+fits. pinning it to the board
+who has the Costco card? we are out of coffee
+top drawer, next to the stapler. get the dark roast, not the hazelnut one
+and milk
+oat or normal
+both, theres a war on about it
+lol ok. back in 40 min
+=== en-g63 | clean-json
+{
+  "invoice": {"number": "INV-2026-3391", "issued": "2026-12-07", "currency": "USD"},
+  "lines": [
+    {"sku": "LMP-OLIVIA-40", "title": "Desk lamp Olivia", "qty": 12, "price": 18.90, "tax": 0.07},
+    {"sku": "WDR-VERONA-3", "title": "Wardrobe Verona, three doors", "qty": 1, "price": 345.00, "tax": 0.07},
+    {"sku": "RUG-AURORA-160", "title": "Rug Aurora, 160x230", "qty": 2, "price": 74.20, "tax": 0.07},
+    {"sku": "DLV-2026", "title": "Delivery and stairs", "qty": 1, "price": 23.00, "tax": 0}
+  ],
+  "warehouse": {"code": "HOU-2", "city": "Houston", "gate": 4},
+  "discount": {"type": "season", "percent": 7, "until": "2026-12-31"},
+  "status": "awaiting_payment",
+  "history": [
+    {"at": "2026-12-07T09:14:22Z", "event": "created", "source": "web"},
+    {"at": "2026-12-07T09:20:05Z", "event": "reserved", "source": "stock-service"}
+  ],
+  "packages": [{"n": 1, "kg": 6.2}, {"n": 2, "kg": 48.0, "fragile": true}],
+  "comment": "Do not lay the glass flat. Unloading 9 to 5 on weekdays"
+}
+=== en-g64 | clean-json
+{"service": "tide-widget", "version": "3.8.1", "locale": "en-GB",
+ "units": {"height": "m", "wind": "knots", "pressure": "hPa"},
+ "ports": ["Dover", "Aberdeen", "Holyhead"],
+ "forecast": [
+  {"day": "mon", "low": 0.9, "high": 6.1, "sky": "rain", "wind": 21},
+  {"day": "tue", "low": 1.1, "high": 5.8, "sky": "clear", "wind": 9},
+  {"day": "wed", "low": 1.4, "high": 5.5, "sky": "cloud", "wind": 14}
+ ],
+ "alerts": [{"level": "yellow", "text": "Spray over the harbour wall", "hours": 18}],
+ "cache": {"ttl": 900, "key": "t:51:01:en", "hit": true},
+ "texts": {"empty": "No data for this hour", "stale": "This forecast is old, reload the page"},
+ "theme": {"name": "Polar Night", "accent": "#3A5FCD", "radius": 8},
+ "features": {"radar": false, "moon": true, "surf": false},
+ "limits": {"requests_per_minute": 60, "burst": 10},
+ "fallback": {"source": "cache", "max_age_hours": 6, "banner": "Live data is delayed, showing the last forecast"},
+ "build": "b7e2f90c-1204", "updated": "2026-12-09T06:00:00Z"}
+=== en-g65 | clean-log
+2026-12-10 03:00:00 INFO  cron: start nightly-report
+2026-12-10 03:00:01 INFO  report: reading sales_2026, 184220 rows
+2026-12-10 03:00:19 WARN  report: 14 rows without a SKU, skipped
+2026-12-10 03:00:41 INFO  report: 11 regions, largest is Midwest
+2026-12-10 03:00:44 INFO  pdf: 27 pages, font Georgia
+2026-12-10 03:00:45 ERROR smtp: connection to mx1 timed out, try 1 of 5
+2026-12-10 03:01:15 ERROR smtp: connection to mx1 timed out, try 2 of 5
+2026-12-10 03:01:46 INFO  smtp: accepted, queue 9F3C21
+2026-12-10 03:15:00 INFO  cleanup: 312 files removed, 14.7 GB freed
+2026-12-10 03:15:02 WARN  cleanup: /var/tmp/render is busy, skipped
+2026-12-10 03:30:00 INFO  certbot: certificate is valid for 61 days
+2026-12-10 03:45:12 INFO  kernel: usb 2-1: device disconnected
+2026-12-10 04:00:00 INFO  import: ECB rates loaded, 43 currencies
+2026-12-10 04:00:07 WARN  import: row 118 repeated, item KR-77-B
+2026-12-10 04:05:31 INFO  import: 2 suppliers sent nothing, old prices are kept
+2026-12-10 04:10:00 INFO  jenkins: job deploy-docs queued behind 2 others
+=== en-g66 | clean-log
+$ docker compose ps
+NAME        STATUS          PORTS
+api         Up 6 days       8080/tcp
+postgres    Up 6 days       5432/tcp
+redis       Restarting (1)  6379/tcp
+$ docker compose logs --tail 3 redis
+redis  | * Ready to accept connections
+redis  | # Background saving error
+redis  | # Can't save in background: fork: Cannot allocate memory
+$ free -m | head -2
+        total   used   free
+Mem:     7961   7544    102
+$ sudo systemctl restart nginx && echo ok
+ok
+$ df -h /srv
+Filesystem  Size  Used Avail Use%
+/dev/vda2    80G   71G  5.1G  94%
+$ ping -c 1 10.20.0.7
+64 bytes from 10.20.0.7: icmp_seq=1 ttl=63 time=0.61 ms
+$ crontab -l | grep -v '^#'
+0 3 * * *   /srv/bin/nightly-report --lang en
+30 5 * * 1  /srv/bin/rotate-logs --keep 14
+$ kubectl get nodes
+apollo-1   Ready      v1.34.2
+apollo-2   NotReady   v1.34.2
+$ tail -2 /srv/deploy.log
+[deploy] release 2026.12.2 is live, site Frankfurt
+[deploy] no rollback needed, 0 errors in 15 minutes
+=== en-g67 | clean-manual
+Maestro 400 coffee machine: first use
+
+1. Peel the film off the tray and the tank. The tank holds 1.8 litres; never fill it above the MAX line.
+2. Plug the machine into an earthed socket. A blue light comes on.
+3. Put a cup under the spout and press Rinse. Water runs through twice.
+4. Pour in the beans. The ring sets the grind: 1 is fine, 7 is coarse. Turn the ring only while the mill is running.
+5. Choose a drink. Espresso is 30 ml, Americano is 120 ml, Latte needs the milk hose.
+
+If the red drop blinks, add water. If the key is lit, it is time to descale: dissolve one tablet in a litre of water and start programme C3. It takes 25 minutes and must not be interrupted.
+
+Wash the milk hose after every working day: stand it in a glass of warm water and press Latte twice. Once a month take out the brewing unit; it slides to the right. It does not belong in the dishwasher, the seals dry out. Before a holiday, empty the tank and leave the lid open.
+=== en-g68 | clean-manual
+Changing the battery in the Hilti drill, short version
+
+You need a small Phillips screwdriver, a cloth and ten minutes. Do not use an Allen key: the screws look similar, but the heads will strip.
+
+Switch the drill off and take out the bit. Lay the tool on the cloth with the grip towards you. Press both side buttons at once and pull the pack straight down. If it sticks, do not lever it out with a blade; warm it in your hands and try again.
+
+Wipe the contacts dry. Slide the new pack in until it clicks twice. One click means it is only half seated and may fall out at height. The display should show four bars. Three are fine too, zero means the pack needs an hour on the charger.
+
+Old packs never go in the household bin. Tape over the contacts and hand them in at any shop that sells batteries. Store a spare pack half charged, in a dry place at 5 to 25 degrees, and top it up every 3 months; an empty one fails over a winter. See page 14 for torque, page 15 for noise and vibration, and Table 6 for the full list of error codes, E1 to E9.
+=== en-g69 | clean-minutes
+Quarterly review, short notes
+
+1. Revenue is $18.4M, 103% of plan. Two regions are below it, the reasons are known: a late catalogue and one lost tender.
+2. Marketing asks for $40K for Google and LinkedIn. Agreed for one quarter, then we look at the cost of a lead again.
+3. The new price list goes live on the first working day of the month. Old quotes stay valid for 30 days.
+4. Returns: 4.2%, up from 3.6%. Most of them are the grey sofa. The supplier blames the fabric, we blame the photos. Decision: new photos first.
+5. The move of the archive is on hold until the lift is repaired. The boxes stay in the corridor, but not in front of the fire door.
+6. Salesforce licences: 14 are not used by anybody. Cancel ten, keep four in reserve.
+
+Open questions: who pays for the pallets, and do we need a stand at the spring fair in Birmingham? The deadline for booking is close. Next review in Everest, the small room, as the big one is being painted.
+=== en-g70 | clean-minutes
+Notes from the safety walk, hall 3
+
+The walk took fifty minutes and started at the loading ramp. The yellow lines are worn away between gates 2 and 5 and have to be repainted before the winter stock comes in. The fire door by the canteen was propped open with a crate again. The crate is gone, the habit is not. A sign will go up before next Monday.
+
+Good news: all nine extinguishers are in date, the eyewash was refilled, and the new lamps over the packing tables work. The forklift charger got its own socket at last.
+
+To do: order twelve pairs of cut-proof gloves, size L; hang a mirror on the blind corner by rack 14; ask Bosch about the noise from the band saw, which is above 85 dB when it starts. Until then ear protection is required inside the red line.
+
+The Heinrich triangle was mentioned, as every year, and nobody could say what the bottom row was. Somebody will look it up. The canteen asked for a second bin for glass, which costs little and was agreed on the spot. The next walk is planned for the week after the stocktake, in hall 1.
+=== en-g71 | clean-nature
+The heath in April
+
+The first weeks of April belong to the gorse. It flowers in every sheltered hollow, smells of coconut, and hides the nests of linnets and stonechats. Adders come out to lie on warm sand before the bracken grows; keep your dog on a lead, because they bite only when they are stepped on. On a still evening you may hear a nightjar, though most of them arrive in May.
+
+The ponds are fuller than they look. Palmate newts, water beetles and the larvae of the emperor dragonfly all share one small pool by the north gate. In dry years the smallest pool dries by June, and the newts walk to the next one, at night and only in rain. Please do not let children move the frogspawn from one pond to another: that is how disease travels.
+
+Birch and Scots pine would take over the whole heath within twenty years if nobody cut them. So every winter some of them come down, and in summer ponies do the rest. The path is a loop of 7 km with blue arrows. Holly, rowan and a few old junipers stand along the last part, where it is always windy.
+=== en-g72 | clean-nature
+Why does a pond turn green?
+
+By August the water in a shallow pond has warmed to 24 degrees, and algae double in a day or two. A film spreads over the surface like spilt paint. At night the algae use up oxygen, and the fish rise to gulp air: first perch, then roach. Carp and tench can stand it longest.
+
+Plants at the edge help. Reeds, iris and water lilies pull phosphorus out of the water, and young fish hide among the stems. That is why mowing the bank down to bare soil does harm. Swan mussels are useful too; one of them filters up to forty litres a day. Fertiliser from the fields works the other way.
+
+In winter the trouble is ice. If snow lies on it for weeks, no light gets in and the plants stop working. Sweeping a few strips clear helps more than breaking holes. Herons, grebes and the first martins return as soon as the thaw is over, and the whole story starts again. The Thomson effect has nothing to do with it, whatever the sign says.
+=== en-g73 | clean-news
+New electric trains will run between Carlisle and Newcastle from the spring. The trip will take 1 hour 10 minutes instead of an hour and a half. Each train has five cars, room for bicycles, and sockets at every seat. A single ticket will cost £9.40, and students pay half.
+
+At first there will be two trains a day; by summer the operator promises twice as many. A sixth car is added at rush hour. Platforms are being raised along the line, because the old ones were lower than the doors and anybody with a pram had to ask for help.
+
+Last year 740,000 passengers used the line. The buses stay, but their times will move so that they meet the trains. Old season tickets are valid until the end of the year and can then be exchanged at the counter free of charge.
+
+Siemens built the trains, and Stagecoach runs the buses. Thirty-eight kilometres of track and two bridges were renewed in the autumn. Work on the stations begins when the floods are over. Until then passengers for the two smallest stops must change to a bus at the depot, free of charge.
+=== en-g74 | clean-news
+The city ice rink has opened a week early, thanks to the frost. The ice is 12 cm thick, as it was last year, and the rink is open from 10 in the morning to 11 at night; on Mondays it stays closed until noon. Hiring skates costs $6 an hour, and bringing your own is free. Sizes run from a child's 9 to a men's 14.
+
+There is a heated changing room for 80 people this season, and a café run by Tim Hortons. Saturdays are for disco on ice. During the holidays teams can sign up for broomball, which needs no skates at all.
+
+Meanwhile the railway museum has a new show, "The Night Mail". It has lamps, tickets, a sorting table and a model depot that took eight years to build. The model works: fourteen trains run on it, and visitors change the signals. Entry is free on the last Sunday of the month.
+
+Forecasters expect snow by the weekend. Drivers are asked not to leave cars on Lincoln Avenue and Jackson Street overnight, when the ploughs come through.
+=== en-g75 | clean-product
+Ranger 45, a backpack for two or three days
+
+It holds 45 litres and weighs 1.3 kg. The cloth is coated nylon, 420D, and it stands an hour of rain; for a real downpour there is a cover in the bottom pocket. The back adjusts for people from 160 to 195 cm. The belt has two pockets: a phone goes in one, a torch and a snack in the other.
+
+The straps come off and can be washed alone. The lid unclips and becomes a waist bag. There are loops for poles at the sides and a net in front for wet things. The zips have two pulls each, big enough for gloves.
+
+Colours: moss, graphite, cranberry. Wash by hand at 30 degrees, do not wring, dry it open.
+
+Price: $129. Free delivery over $75. The seams are guaranteed for five years, the buckles for two. You can send it back within 30 days if the tag is still on. If you carry less, look at the Ranger 30; if you carry a tent, at the Denali 70. Both fit the same rain cover and the same belt.
+=== en-g76 | clean-product
+Dinner set "Charlotte", 24 pieces
+
+Six deep plates, six flat ones, six salad bowls and six mugs of 350 ml. The glaze is free of lead. The pattern, a ring of daisies, lies under the glaze, so it does not wash off in the dishwasher.
+
+The set is safe in the microwave and in the oven up to 180 degrees, but not on an open flame. Do not move a plate from the fridge straight into a hot oven: it may crack.
+
+It comes in two boxes with cardboard between the plates, 11.4 kg in all. If something breaks on the way, photograph the box and the piece, and we send a new one at our cost, usually within a week.
+
+The mugs stack in threes, the bowls in sixes, and the whole set fits on a shelf 60 cm wide and 35 cm deep, with doors closed. Pieces are sold singly as well: a mug is £4.90, a plate from £5.40. The tureen and the milk jug from the "Meadow" series go with it. If you like plain things, choose "Charlotte" in cream, without the pattern. A ribbon and a card are included. Item numbers: CHR-24, CHR-24W. Not to be confused with the older "Carlotta", which is no longer made.
+=== en-g77 | clean-table
+| Flight | From | To | Leaves | Aircraft |
+|---|---|---|---|---|
+| NB-114 | Portland | Seattle | 06:40 | Q400 |
+| NB-115 | Seattle | Portland | 09:55 | Q400 |
+| NB-230 | Denver | Phoenix | 11:20 | A320 |
+| NB-231 | Phoenix | Denver | 15:05 | A320 |
+| NB-308 | Billings | Helena | 12:10 | PC-12 |
+| NB-309 | Helena | Billings | 14:00 | PC-12 |
+| NB-412 | Austin | San Antonio | 17:45 | ATR 72 |
+| NB-413 | San Antonio | Austin | 20:30 | ATR 72 |
+| NB-520 | St. Louis | Louisville | 08:15 | 737-800 |
+| NB-521 | Louisville | St. Louis | 13:25 | 737-800 |
+
+Times are local. One bag of up to 10 kg is included; skis cost $25. Check-in closes 40 minutes before departure. On the PC-12 hand luggage is limited to 5 kg, and prams are handed in at the steps. Water on every flight, a hot meal on none.
+
+Seats can be chosen at the desk or on the site, free of charge; the front row costs $8 more and is not sold to children under the age of 9. The timetable is valid until the end of March. From April NB-308 and NB-309 fly daily. NB-412 is often late in winter because of fog.
+=== en-g78 | clean-table
+code,variety,type,height_cm,price,stock
+RZ-01,Rose Gloria,hybrid tea,90,6.40,58
+RZ-02,Rose Aurora,climbing,220,7.10,17
+RZ-07,Rose Snow White,ground cover,50,5.90,0
+PN-11,Peony Admiral,herbaceous,85,11.50,24
+PN-14,Peony Northern Morning,tree,140,29.00,6
+SR-03,Lilac Moscow Evening,common,300,13.50,12
+SR-05,Lilac Dream,Hungarian,350,9.80,31
+GR-20,Hydrangea Vanilla,panicle,180,12.40,44
+GR-22,Hydrangea Annabelle,smooth,130,11.00,9
+LV-08,Lavender Provence,true,45,3.20,203
+KL-31,Clematis Victoria,large-flowered,280,8.70,15
+TJ-40,Thuja Smaragd,western,120,16.90,76
+MJ-02,Juniper Archer,rock,160,21.50,8
+EL-05,Spruce Conica,white,70,19.80,22
+BR-12,Barberry Admiration,garden,50,6.90,41
+HS-09,Hosta Patriot,hybrid,55,4.50,62
+FL-25,Phlox Success,garden,70,3.60,49
+total,17 varieties,,,,677
+Height is for a grown plant. Zero stock means we expect more in spring. Wholesale from 50 plants, 12% off, collection from greenhouse 3 on weekdays
+=== en-g79 | clean-mixed
+Release 7.3 is out
+
+What is new: import from SAP and QuickBooks, Zebra label printers, and a Gantt chart in the reports. The search now forgives one typo per word. Bug 4417, which kept delivery notes dated 12/31 out of the archive, is fixed.
+
+    stock --import orders.csv --dry-run
+    3 warnings, 0 errors
+
+Почему это важно: импорт больше не останавливается на первой ошибке. Каждая строка с ошибкой попадает в отдельный файл.
+
+Needs Windows 11, macOS 15 or Ubuntu 26.04, and 8 GB of memory. The Docker image is based on Debian 13. Licences: $249 per seat a year, or $1,990 for ten. Support answers from 9 to 6 on weekdays, in English and Polish. SLA 99.95%.
+
+Known problem: on a Dell with two screens the report opens on the wrong one. Drag it over once and it remembers. The old Lotus format is not read any more; convert the files first. Next release: 7.4, with a dark theme and nothing else, so that we can sleep.
+=== en-g80 | clean-mixed
+FAQ for the school kitchen
+
+Q: When is lunch?
+A: 11:45 for years 1 to 3, 12:30 for the rest. On Fridays everyone eats at noon.
+
+Q: What does it cost?
+A: £2.85 a day, or £13.50 for the week. Free meals are arranged at the office, nobody in the queue will know.
+
+| Day | Main | No meat |
+|---|---|---|
+| Mon | Shepherd's pie | Lentil pie |
+| Tue | Chicken Kiev | Halloumi wrap |
+| Wed | Caesar salad with bacon | Caesar salad |
+| Thu | Beef Stroganoff | Mushroom Stroganoff |
+| Fri | Fish and chips | Pizza Margherita |
+
+Q: ¿Se puede traer comida de casa?
+A: Sí, pero sin frutos secos. No nuts, please, not even in cake.
+
+Q: My child is allergic to milk. What now?
+A: Send the doctor's note. The kitchen marks the tray with a blue band. Earl Grey and coffee are for staff only.
+
+Water is free. Bring your own bottle with its lid, 500 ml at most. Second helpings are for anyone who asks, once everybody has had a first one, and pudding is fruit three days out of five. Trays go back to the hatch, spoons into the grey tub. Leftovers go to the compost behind the gym, not to the gulls.

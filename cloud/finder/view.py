@@ -9,6 +9,7 @@ import re
 import unicodedata
 from array import array
 from bisect import bisect_left
+from weakref import WeakKeyDictionary
 
 ESCAPE = re.compile(
     r"\\(?:u([dD][89abAB][0-9a-fA-F]{2})\\u([dD][c-fC-F][0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|([\"/\\bfntr]))"
@@ -23,6 +24,26 @@ SIGNS |= {"n": "\ud800", "t": "\ud801", "r": "\ud802"}
 AS_SPACE = str.maketrans("\ud800\ud801\ud802", "   ")
 AS_BREAK = str.maketrans("\ud800\ud801\ud802", "\n\t\r")
 AS_END = str.maketrans("\ud800\ud801\ud802", "\r\t\r")
+
+
+def _signs(category):
+    return [c for c in map(chr, range(0x1_0000)) if unicodedata.category(c) == category]
+
+
+# A rule reads one space, one hyphen and one end of a line (`clean`): what it takes, guards against and is cut at is then
+# the same for all of them. The long dashes are signs of a sentence and stay what they are.
+SPACES = re.compile(rf"[{''.join(_signs('Zs'))}]|\r(?=\r?\n)")
+HYPHENS = re.compile(
+    rf"[\u2212{''.join(c for c in _signs('Pd') if c not in '-\u2015' and 'EM DASH' not in unicodedata.name(c))}]"
+)
+CLEAN = WeakKeyDictionary()  # every rule asks for it; it goes with its view
+
+
+def clean(view):
+    """The rows of a view with one sign for every space, hyphen and end of a line; each place stays what it was."""
+    if view not in CLEAN:
+        CLEAN[view] = HYPHENS.sub("-", SPACES.sub(" ", view.rows)).replace("\r", "\n")
+    return CLEAN[view]
 
 
 def _read(m):

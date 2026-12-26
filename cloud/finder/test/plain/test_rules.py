@@ -88,6 +88,24 @@ def spots(word, number, space, hyphen):
 
 
 class Rules(unittest.TestCase):
+    def test_array_and_slash_columns(self):
+        for text, expected in [
+            ('{"columns":["ref","dob","phone"],"rows":[[1,"12.08.2001","32-41-89"]]}', ["12.08.2001", "32-41-89"]),
+            ('{"headers":["id","memo","тел"],"index":[1],"data":[[2, "Hall, rear", "71-04-29"]]}', ["71-04-29"]),
+            (r'{"values":[["ref","phone"],["hall \"blue, rear\"", "24-89-17"]]}', ["24-89-17"]),
+            ('{"values":[["дата рождения","код"],\n["04.03.1998", 5]]}', ["04.03.1998"]),
+            (r'{"cols":["ref","phone"],"errors":[],"data":[["", "54\u002d31-19"]]}', ["54-31-19"]),
+            ('[{"cols":["phone","id"]},{"notes":["31-48-04","no"]}]', []),
+            ("фио / дата рождения / размер перчаток\nмельник ева / 03.02.1991 / M", ["мельник ева", "03.02.1991"]),
+            ("Ref / DOB / Seats\nwest / 07/03/1981 / 12\nnorth / 02/11/1980 / 4", ["07/03/1981", "02/11/1980"]),
+            ("Ref / Phone / Number of seats in the hall by the door\nwest / 37-45-09", []),
+            ("Ref / Phone / Number of seats in the hall by the door\nwest / 37-45-09 / 2", ["37-45-09"]),
+        ]:
+            with self.subTest(text=text):
+                view = View(text)
+                self.assertEqual([view.rows[a:b] for a, b, _ in rules.tables(view)], expected)
+        self.assertIn("32-41-89", cut("ref / phone\n32-41-89 / no"))
+
     def test_every_format_in_every_place(self):
         missed = []
         for lang, cases in (("ru", formats.RU), ("en", formats.EN)):

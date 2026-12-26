@@ -60,6 +60,20 @@ class Learned(unittest.TestCase):
             yield {"text": written, "label": label}
             yield '{"n":17,"%s":"%s"}' % (label, written)
 
+    def test_address_repeats_with_and_without_its_completion(self):
+        for address, piece in [
+            ("Suite 6, 42 Flint Rd", "42 Flint Rd"),
+            ("71 Cliff St, Austin, TX 78701", "71 Cliff St, Austin, TX"),
+            ("16 Blue Rd, Bath BA1 6RG", "16 Blue Rd, Bath BA1"),
+            ("ул. Утиная, д. 3, комн. 17", "ул. Утиная, д. 3"),
+            ("Лунный б-р, д. 71", "б-р, д. 71"),
+        ]:
+            engine = finder.Finder(StandIn(streets=[piece]))
+            for cache in ("cold", "warm"):
+                with self.subTest(address=address, cache=cache):
+                    got = ask(engine, address, *({"text": s, "identifier": True} for s in (piece, address)))
+                    self.assertEqual(got, [f"‹{address}›", f"‹{piece}›", f"‹{address}›"])
+
     def test_a_number_with_spaced_hyphens(self):
         for number in ("234 - 56 - 78", "8 029 123 - 45 - 67", "987 \u2013 97 \u2013 30"):
             for source in self.fields("phone", f"29 611 22 33⏎{number}"):

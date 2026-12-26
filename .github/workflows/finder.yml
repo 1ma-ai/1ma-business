@@ -57,6 +57,9 @@ jobs:
             /opt/1ma-finder/python/bin/python -B "cloud/finder/test/models/test_$test.py" || failed=1
           done
           exit "$failed"
+      - name: Score the first set in both languages
+        if: ${{ !cancelled() }}
+        run: /opt/1ma-finder/python/bin/python -B cloud/finder/score.py cloud/finder/test/texts/set1 "$FINDER_MODELS" "$RUNNER_TEMP/misses.tsv"
       - name: The unit has no network, no file, no key
         if: ${{ !cancelled() }}
         run: sudo /opt/1ma-finder/python/bin/python -B cloud/finder/test/unit/test_unit.py

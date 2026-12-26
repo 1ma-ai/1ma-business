@@ -83,6 +83,37 @@ class Names(unittest.TestCase):
 
 
 class Addresses(unittest.TestCase):
+    def test_completion_at_the_edges_of_model_pieces(self):
+        for text, pieces in [
+            ("Flat 4/6, 42 Flint Rd", ["42 Flint Rd"]),
+            ("Unit 9A, 81 Ash Walk", ["81 Ash Walk"]),
+            ("Studio 8, 24 Pine Mews", ["24 Pine Mews"]),
+            ("Room 21, 61 Cotton Lane", ["61 Cotton Lane"]),
+            ("Suite #7, 14B Cliff St", ["14B Cliff St"]),
+            ("Apt. 5C, 41 Clay St", ["41 Clay St"]),
+            ("Apartment 7C, 43 Mint Ave", ["7C, 43 Mint Ave"]),
+            ("42 Flint Rd, Salem, OR 97301-2004", ["42 Flint Rd, Salem, OR"]),
+            ("82 Ash Way, Buffalo, New York 14202", ["82 Ash Way, Buffalo"]),
+            ("12 Holly Ln, Reno, NV 89501-3028", ["12 Holly Ln, Reno, NV 89501"]),
+            ("45 Cotton Rd, York YO1 8AB", ["45 Cotton Rd, York YO1"]),
+            ("15 Fern Walk, Bath ba1 6rg", ["15 Fern Walk"]),
+            ("12 Stone St, Exeter eX48Hu", ["12 Stone St, Exeter"]),
+            ("Orlov Ave 51, bldg. 7, apt. 43", ["Orlov Ave 51", "7, apt. 43"]),
+            ("Ozernaya St 12, kv. 33", ["Ozernaya St 12", "33"]),
+            ("ул. Еловая, д. 4, каб. 23Б", ["ул. Еловая, д. 4"]),
+            ("ул. Заречная, д. 8, комн. №12", ["ул. Заречная, д. 8"]),
+            ("ул. Летняя, д. 7, кабинет 18", ["ул. Летняя, д. 7, кабинет"]),
+            ("Липовый б-р, 4", ["б-р, 4"]),
+            ("2-й Верхне-Лесной пер., д. 27", ["д. 27"]),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(hidden(text, *pieces, kind="ADDRESS"), [text])
+        for sign in BREAKS:
+            self.assertEqual(hidden(f"Room 8,{sign}42 Flint Rd{sign}OR 97301", "42 Flint Rd", kind="ADDRESS"), ["42 Flint Rd"])
+        for end in ("York 12500", "York 12500 items", "New York 12500", "fee 12000", "York, in 12500 units"):
+            self.assertEqual(hidden(f"Order 6, 42 Flint Rd, {end}", "42 Flint Rd", kind="ADDRESS"), ["42 Flint Rd"])
+        self.assertEqual(hidden("ул. Еловая, д. 4, каб. 7, 150000 руб.", "ул. Еловая, д. 4", kind="ADDRESS"), ["ул. Еловая, д. 4, каб. 7"])
+
     def test_pieces_become_the_whole_address(self):
         for text, pieces, whole in [
             ("Живёт: ул. Лесная, д. 5, кв. 12.", ["Лесная", "5"], "Лесная, д. 5, кв. 12"),

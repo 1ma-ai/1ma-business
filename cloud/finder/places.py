@@ -40,6 +40,22 @@ AFTER = re.compile(
       | (?:,{CITY}){{0,4}},?[ ]?(?<=[ ,])\d{{6}})(?![^\W_])""",
     re.X,
 )
+FRONT = re.compile(
+    r"""\b(?:(?i:flat|apt|apartment|unit|suite|ste|room|studio)\.?[ #]{1,3}
+    (?:\d{1,4}(?:/\d{1,3})?[a-zA-Z]?|[A-Z]),?[ ]{1,3}\d{1,5}[a-zA-Z]?(?=[ ][a-zA-Z])
+    |(?:\d{1,2}-[йя][ ])?(?:[А-ЯЁ][а-яё-]+[ ])?[А-ЯЁ][А-Яа-яЁё-]+[ ]
+    (?:б-р|бульвар|пер|переулок|пр-т|пр-кт|проспект)\.?,?[ ]{1,3}(?:д\.?[ ]?)?\d{1,4})""", re.X
+)
+ROOM = re.compile(r"\b(?:комн(?:ата)?|каб(?:инет)?|bldg|korp|kv)\.?[ №#]{0,3}\d{1,4}[^\W\d_]?\b", re.I)
+STATE = r"""AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY
+    |Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|District[ ]of[ ]Columbia|Florida|Georgia|Hawaii
+    |Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri
+    |Montana|Nebraska|Nevada|New[ ](?:Hampshire|Jersey|Mexico|York)|(?:North|South)[ ](?:Carolina|Dakota)|Ohio|Oklahoma|Oregon
+    |Pennsylvania|Rhode[ ]Island|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West[ ]Virginia|Wisconsin|Wyoming"""
+POST = re.compile(
+    rf"""\b(?:(?P<state>{STATE})[ ,]{{1,3}}\d{{5}}(?:-\d{{4}})?|(?i:[A-Z]{{1,2}}\d[A-Z\d]?[ ]?\d[A-Z]{{2}}))\b""", re.X
+)
+LOCALITY = re.compile(rf"[ ,]{{0,3}}(?:{CITY})?[ ,]{{0,3}}")
 
 INITIALS = rf"(?P<i>[А-ЯЁІЎA-Z]\.(?:{S}{{0,2}}[А-ЯЁІЎA-Z]\.)?)"
 BEFORE_NAME = re.compile(rf"(?<![^\W_]){INITIALS}{S}{{0,3}}\Z")
@@ -84,7 +100,27 @@ def _initials(rows, a, b):
     return a, b
 
 
-def _addresses(rows, pieces):
+def _complete(rows, a, b, address):
+    """A unit, street or postcode may straddle the edge of a model hit."""
+    for front in FRONT.finditer(rows, max(0, a - 70), min(len(rows), a + 70)):
+        if front.start() < a < front.end():
+            a, address = front.start(), True
+            break
+    if not address:
+        return
+    for room in ROOM.finditer(rows, max(a, b - 14), min(len(rows), b + 40)):
+        if room.end() > b and not rows[b : room.start()].strip(" ,"):
+            b = room.end()
+    for post in POST.finditer(rows, max(a, b - 30), min(len(rows), b + 80)):
+        if post["state"] and len(post["state"]) > 2 and "," not in rows[a : post.start()].rstrip(" ,"):
+            continue  # “New York” alone may be the city
+        if post.end() > b and LOCALITY.fullmatch(rows[b : post.start()]):
+            b = post.end()
+            break
+    return a, b, "ADDRESS"
+
+
+def _addresses(rows, pieces, extra):
     whole = []
     for a, b in sorted(pieces):
         if whole and (a <= whole[-1][1] or (a - whole[-1][1] < 40 and BETWEEN.fullmatch(rows, whole[-1][1], a))):
@@ -96,6 +132,8 @@ def _addresses(rows, pieces):
         words = [w for w in re.findall(r"[^\W\d_]+", value) if len(w) > 2 or w.isupper()]
         # A city alone stays; a bare number is no address.
         if not (re.search(r"\d", value) or IS_STREET.search(value)) or not (words or IS_UNIT.search(value)):
+            if more := _complete(rows, a, b, False):
+                extra.append(more)
             continue
         while tail := TAIL.match(rows, b):
             b = tail.end()
@@ -104,6 +142,9 @@ def _addresses(rows, pieces):
         if after := AFTER.match(rows, b):
             b = after.end()
         yield a, b, "ADDRESS"
+        more = _complete(rows, a, b, True)
+        if more[:2] != (a, b):
+            extra.append(more)
 
 
 def merge(places):
@@ -119,11 +160,12 @@ def merge(places):
     return [(a, b, kind) for a, b, kind, _ in out]
 
 
-def final(view, names, numbers):
+def final(view, names, numbers, repeats=None):
     """What the models found (names) and what the rules found (numbers), as it will be hidden."""
     rows = view.rows
     out = [(*widen(rows, a, b), kind) for a, b, kind in numbers]
-    out += _addresses(rows, [(a, b) for a, b, kind in names if kind == "ADDRESS"])
+    extra = []
+    out += _addresses(rows, [(a, b) for a, b, kind in names if kind == "ADDRESS"], extra)
     for a, b, kind in names:
         if kind == "PERSON":
             while a < b and not _alnum(rows[a]):
@@ -132,6 +174,9 @@ def final(view, names, numbers):
                 b -= 1
             if a < b:
                 out.append((*_initials(rows, *widen(rows, a, b)), kind))
+    if extra and repeats is not None:
+        repeats.learn(view, merge((*widen(rows, a, b), kind) for a, b, kind in out))
+    out += extra
     return merge((*widen(rows, a, b), kind) for a, b, kind in out)
 
 
