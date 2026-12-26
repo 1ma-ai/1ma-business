@@ -189,8 +189,7 @@ class Handler(BaseHTTPRequestHandler):
         return self.server.store.undo(self.caller(), self.asked.get("since", ""), self.asked.get("run"))
 
     def delete(self):
-        self.server.store.delete(self.caller(), self.asked.get("path", ""))
-        return {}
+        return {"item": self.server.store.delete(self.caller(), self.asked.get("path", ""))}
 
 
 class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):

@@ -93,6 +93,29 @@ describe("the page's calls", () => {
     expect(await host.harness.behavior.callRpc("list", { path: "", after: null })).toEqual(list);
   });
 
+  const saved = { version: "2", size: 3, time: "t", who: null };
+  const path = "A/x",
+    item = "id",
+    from = "1",
+    to = "B/x",
+    after = "next";
+  const removed = { name: "x", folder: false, path, item, time: "t", who: null };
+  it.each([
+    ["remove", { path }, "DELETE /item", { item }],
+    ["trash", { after }, "GET /trash", { items: [removed], next: null }],
+    ["untrash", { item }, "POST /untrash", { path }],
+    ["versions", { path }, "GET /versions", { versions: [saved] }],
+    ["restore", { path, from, version: "0" }, "POST /restore", { version: "3" }],
+    ["move", { path, to }, "POST /move", {}],
+    ["move", { path, to, from }, "POST /move", { code: "exists", ...saved }],
+  ] as const)("passes %s through with its facts", async (method, input, call, json) => {
+    answer = () => ({ status: "code" in json ? 409 : 200, json });
+    expect(await host.harness.behavior.callRpc(method, input)).toEqual(json);
+    const op = call.startsWith("GET") ? {} : { op: expect.stringMatching(/^[0-9a-f]{32}$/) };
+    expect(asked[0]?.call).toBe(call);
+    expect(asked[0]?.query).toEqual({ ...input, ...op });
+  });
+
   it("answers unavailable when the service is not there", async () => {
     await stop();
     stop = async () => {};

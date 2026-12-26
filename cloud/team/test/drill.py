@@ -159,7 +159,7 @@ def way_back():
     assert ask(ANNA, "POST", "/move", path="Offers/price.txt", to="2027/Prices/price.txt") == {}
     seen = rows(ANNA, "2027/Prices")["price.txt"]["version"]
     ask(ANNA, "PUT", "/file", b"two", path="2027/Prices/price.txt", **{"from": seen})
-    assert ask(ANNA, "DELETE", "/item", path="Offers/old.txt") == {}
+    assert "item" in ask(ANNA, "DELETE", "/item", path="Offers/old.txt")
     assert ask(ANNA, "POST", "/move", path="Offers/plan.docx", to="Offers/Plan.docx", **{"from": "1-00000000"})["code"] == "exists"
     assert ask(ANNA, "POST", "/move", path="Offers/plan.docx", to="Offers/Plan.docx") == {}
     ask(BORIS, "PUT", "/file", b"of Boris", path="2027/boris.txt")
@@ -286,7 +286,7 @@ def to_the_last(limit):
 
     def undo(_):
         since = now()
-        assert ask(ANNA, "DELETE", "/item", path=f"{limit}.txt") == {}
+        assert "item" in ask(ANNA, "DELETE", "/item", path=f"{limit}.txt")
         return ask(ANNA, "POST", "/undo", since=since)
 
     for act, share in ((folder, 1), (move, 0.5), (restore, 0.5), (untrash, 0.5), (undo, 0.5)):
@@ -309,7 +309,7 @@ def to_the_last(limit):
                 with open(filler / "bytes", "ab") as file:
                     file.write(bytes(MB))
         assert answer.get("code") == "full" and number, (limit, act.__name__, number, answer)
-        assert ask(ANNA, "DELETE", "/item", path=f"Spare/{limit} {act.__name__}") == {}
+        assert "item" in ask(ANNA, "DELETE", "/item", path=f"Spare/{limit} {act.__name__}")
         print("  ", limit, act.__name__, number, flush=True)
     shutil.rmtree(filler)
 
@@ -328,7 +328,7 @@ def after_thirty_days(block, kept, count):
     assert len(list((ROOT / "versions").glob("*/*"))) == kept - count + 1
     assert [row["name"] for row in ask(ANNA, "GET", "/trash")["items"] if row["name"].startswith("big ")] == []
     assert ask(ANNA, "GET", "/versions", path="twice.txt")["versions"] == before
-    assert ask(ANNA, "DELETE", "/item", path="new.bin") == {}
+    assert "item" in ask(ANNA, "DELETE", "/item", path="new.bin")
 
 
 def limits():
@@ -372,7 +372,7 @@ def limits():
     )
     assert past.stdout.decode().strip() in ("ENOSPC", "EDQUOT"), past
     for number in range(len(saved)):
-        assert ask(ANNA, "DELETE", "/item", path=f"big {number}.bin") == {}
+        assert "item" in ask(ANNA, "DELETE", "/item", path=f"big {number}.bin")
     assert len(list((ROOT / "versions").glob("*/*"))) == kept, "a delete removed a version"
     after_thirty_days(block, kept, len(saved))
 
@@ -385,7 +385,7 @@ def limits():
     assert answer == {"code": "full"} and number > 20, (answer, number)
     assert os.statvfs(ROOT / "files").f_favail >= 100
     to_the_last("ihard")
-    assert ask(ANNA, "DELETE", "/item", path="many") == {}
+    assert "item" in ask(ANNA, "DELETE", "/item", path="many")
     assert "many" not in rows()
     quota("ihard=20000")
     assert "version" in ask(ANNA, "PUT", "/file", b"x", path="again.txt")
@@ -411,4 +411,4 @@ if __name__ == "__main__":
             part()
             print("ok", part.__name__, flush=True)
         for name in rows():
-            assert ask(ANNA, "DELETE", "/item", path=name) == {}
+            assert "item" in ask(ANNA, "DELETE", "/item", path=name)

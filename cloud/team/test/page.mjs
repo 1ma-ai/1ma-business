@@ -383,10 +383,105 @@ async function visit(browser, { width }) {
     await button("More: Client docs").click();
     await sheet("Client docs");
     await page.getByRole("menuitem").first().waitFor();
-    assert.deepEqual(await page.getByRole("menuitem").allInnerTexts(), ["Delete"]);
-    await page.getByRole("menuitem").click();
+    assert.deepEqual(await page.getByRole("menuitem").allInnerTexts(), ["Rename", "Delete"]);
+    await page.getByRole("menuitem", { name: "Delete" }).click();
     await text("Client docs moved to Trash").waitFor();
     assert.ok(!listed().some(({ name }) => ["notes.txt", "Client docs"].includes(name)));
+  });
+
+  const name = `Prices-${width}.txt`;
+  const fits = async (box) => {
+    await box.waitFor();
+    assert.ok(await box.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  };
+  await step("rename and move", async () => {
+    await page.reload();
+    const rename = async (before, after) => {
+      await menu(before, "Rename");
+      await dialog.getByLabel("Name").fill(after);
+      if (after === name) await shot("rename");
+      await button("Save").click();
+      await row(after).waitFor();
+    };
+    await rename("Photos", "Album");
+    await row("Album").click();
+    await rename("a.txt", name);
+    await menu(name, "Move");
+    const select = page.getByRole("combobox", { name: "Folder" });
+    await select.click();
+    const option = page.getByRole("option", { name: "Album / 2026" });
+    await option.waitFor();
+    await fits(option);
+    await shot("move");
+    await page.keyboard.press("Escape");
+    await option.waitFor({ state: "hidden" });
+    await fits(select);
+    await select.click();
+    await option.click();
+    await button("Move").click();
+    await row("2026").click();
+    await menu(name, "Move");
+    await button("Move").click();
+    await row(name).waitFor({ state: "hidden" });
+    await page.goto(server.url + PAGE);
+    await row(name).waitFor();
+    assert.equal(readFileSync(company + name, "utf8"), "a");
+  });
+
+  await step("versions", async () => {
+    const save = (i) => boris("PUT", "/file", { path: name, from: versionOf(name) }, String(i));
+    for (let i = 1; i < 12; i++) save(i);
+    await menu(name, "Versions");
+    await dialog.getByText("Current").waitFor();
+    save(12);
+    const restore = dialog.getByRole("button", { name: "Restore" }).last();
+    await restore.click();
+    await dialog.getByText(/^Last saved by Boris/).waitFor();
+    await fits(dialog);
+    await fits(button("Upload new version"));
+    await shot("versions");
+    await restore.click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(readFileSync(company + name, "utf8"), "a");
+    await menu(name, "Versions");
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      button("Upload new version").click(),
+    ]);
+    await chooser.setFiles(local({ "other.txt": "new" }));
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(readFileSync(company + name, "utf8"), "new");
+  });
+
+  await step("Undo and Trash", async () => {
+    await menu(name, "Delete");
+    await row(name).waitFor({ state: "hidden" });
+    await button("Undo").click();
+    await row(name).waitFor();
+    await menu(name, "Delete");
+    await row(name).waitFor({ state: "hidden" });
+    await button("Trash").click();
+    const item = page.getByRole("listitem").filter({ has: text(name) });
+    await fits(item);
+    await shot("trash");
+    await item.getByRole("button", { name: "Restore" }).click();
+    await item.waitFor({ state: "hidden" });
+    assert.equal(readFileSync(company + name, "utf8"), "new");
+    await page.route(
+      "**/rpc/trash*",
+      async (route) => {
+        const response = await route.fetch();
+        const body = JSON.stringify(await response.json(), (_, v) =>
+          v?.items ? { items: [], next: null } : v,
+        );
+        await route.fulfill({ response, body });
+      },
+      { times: 1 },
+    );
+    await page.reload();
+    await text("Trash is empty").waitFor();
+    await shot("trash-empty");
+    await page.goto(server.url + PAGE);
   });
 
   await step("every reason to stay out", async () => {

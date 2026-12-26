@@ -20,41 +20,46 @@ import {
 import { ResourceToolbar } from "../components/ui/resource/toolbar.js";
 import { refusal, strings } from "../strings.js";
 import { changed, useChanges } from "./changes.js";
-import type { filesRpc, Row } from "./contract.js";
-import { day, folderOf, join, size } from "./format.js";
+import type { filesRpc, Row, Deleted } from "./contract.js";
+import { day, folderOf, join, size, parent, place, TRASH } from "./format.js";
+import { FileDialog, Restore, type Edit } from "./dialogs.js";
+import { operation } from "./limits.js";
+import { SettingsListItem, SettingsListRows } from "../components/ui/settings-section.js";
 import { Buttons, FILE_URL, PANEL } from "./toolbar.js";
 
-type Shown = { folder: string; rows: Row[] } | { folder: string; code: string };
+type Shown = { folder: string; rows: (Row | Deleted)[] } | { folder: string; code: string };
 
 /** How soon the list looks again while the text of one of its documents is being read. */
 const AGAIN = 5000;
 
 /** The rows of one folder, read again after every change and when the window comes back. */
-function useRows(folder: string): Shown | null {
+function useRows(folder: string) {
   const rpc = useRpc<typeof filesRpc>();
   const call = useRef(rpc.call);
   useEffect(() => {
     call.current = rpc.call;
   });
   const count = useChanges();
+  const readRoot = useRef<() => Promise<Shown>>(null);
   const [shown, setShown] = useState<Shown | null>(null);
 
   useEffect(() => {
     let late = false;
-    const read = async () => {
-      const rows: Row[] = [];
+    const read = async (path = folder) => {
+      const rows: (Row | Deleted)[] = [];
       let after: string | null = null;
       do {
-        const page: Awaited<ReturnType<typeof rpc.call<"list">>> = await call.current("list", {
-          path: folder,
-          after,
-        });
+        const page: Awaited<ReturnType<typeof rpc.call<"list" | "trash">>> =
+          path === TRASH
+            ? await call.current("trash", { after })
+            : await call.current("list", { path, after });
         if ("code" in page) return { folder, code: page.code };
         rows.push(...page.items);
         after = page.next;
-      } while (after && !late);
+      } while (after && (path !== folder || !late));
       return { folder, rows };
     };
+    readRoot.current = () => read("");
     read()
       .catch(() => ({ folder, code: "unavailable" }))
       .then((next) => late || setShown(next));
@@ -63,12 +68,12 @@ function useRows(folder: string): Shown | null {
 
   useEffect(() => {
     if (!shown || !("rows" in shown)) return;
-    if (!shown.rows.some((row) => !row.folder && row.text === "waiting")) return;
+    if (!shown.rows.some((row) => "text" in row && row.text === "waiting")) return;
     const timer = setTimeout(changed, AGAIN);
     return () => clearTimeout(timer);
   }, [shown]);
 
-  return shown?.folder === folder ? shown : null;
+  return { shown: shown?.folder === folder ? shown : null, readRoot };
 }
 
 export function FilesPage({ subPath }: PluginNavPanelProps) {
@@ -77,10 +82,10 @@ export function FilesPage({ subPath }: PluginNavPanelProps) {
   return (
     <div className="h-full overflow-y-auto p-4 md:p-5">
       <div className="mx-auto w-full max-w-3xl space-y-3">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Icon name={EVERYONE} aria-hidden className="size-4 shrink-0" />
-            {strings.everyone}
+            {folder !== TRASH && <Icon name={EVERYONE} aria-hidden className="size-4 shrink-0" />}
+            {folder === TRASH ? strings.kept : strings.everyone}
           </p>
           {compact && <Buttons folder={folder} />}
         </div>
@@ -93,7 +98,18 @@ export function FilesPage({ subPath }: PluginNavPanelProps) {
 
 function Folder({ folder }: { folder: string }) {
   const navigate = useBbNavigate();
-  const shown = useRows(folder);
+  const { shown, readRoot } = useRows(folder);
+  const rpc = useRpc<typeof filesRpc>();
+  const [dialog, setDialog] = useState<Edit | null>(null);
+  const trash = folder === TRASH;
+  async function back({ item, path }: Pick<Deleted, "item" | "path">) {
+    const reply = await rpc.call("untrash", { item }).catch(unavailable);
+    if ("path" in reply) {
+      if (parent(path) !== parent(reply.path))
+        toast.success(strings.moved(place(parent(reply.path))));
+    } else if (reply.code !== "missing") toast.error(refusal(reply.code));
+    changed();
+  }
   const [search, setSearch] = useState("");
   const gone = shown !== null && "code" in shown && shown.code === "missing" && folder !== "";
 
@@ -101,6 +117,19 @@ function Folder({ folder }: { folder: string }) {
     if (gone) navigate.toPluginPanel(PANEL, { subPath: "", replace: true });
   }, [gone, navigate]);
 
+  const folders = (rows: (Row | Deleted)[]) =>
+    rows.filter((row) => row.folder).map((row) => row.name);
+  const children = shown && "rows" in shown ? folders(shown.rows) : [];
+  const Panel = trash ? SettingsListRows : ResourceListPanel;
+  async function roots() {
+    const root = await readRoot.current!();
+    if ("code" in root) throw new Error(root.code);
+    return folders(root.rows);
+  }
+  function edit(row: Row, kind: Edit["kind"]) {
+    setDialog({ kind, row, id: operation(), children, folder, roots });
+  }
+  const close = () => setDialog(null);
   const wanted = search.trim().toLowerCase();
   const rows =
     shown && "rows" in shown
@@ -108,11 +137,13 @@ function Folder({ folder }: { folder: string }) {
       : null;
   return (
     <>
-      <ResourceToolbar
-        searchValue={search}
-        searchPlaceholder={strings.search}
-        onSearchChange={setSearch}
-      />
+      {!trash && (
+        <ResourceToolbar
+          searchValue={search}
+          searchPlaceholder={strings.search}
+          onSearchChange={setSearch}
+        />
+      )}
       {!shown && (
         <DelayedLoading>
           <ResourceListState state="loading" message={strings.loading} />
@@ -124,31 +155,59 @@ function Folder({ folder }: { folder: string }) {
       {rows?.length === 0 && (
         <ResourceListState
           state="empty"
-          message={wanted ? strings.nothingFound : strings.noFiles}
+          message={trash ? strings.emptyTrash : wanted ? strings.nothingFound : strings.noFiles}
         />
       )}
       {rows && rows.length > 0 && (
-        <ResourceListPanel>
-          {rows.map((row) => (
-            <FileRow key={row.name} row={row} path={join(folder, row.name)} />
-          ))}
-        </ResourceListPanel>
+        <Panel>
+          {rows.map((row) =>
+            "item" in row ? (
+              <SettingsListItem
+                key={row.item}
+                title={row.name}
+                leading={<Icon name={row.folder ? "Folder" : "File"} />}
+                description={row.who ? `${row.who}, ${day(row.time)}` : day(row.time)}
+                control={<Restore onClick={() => void back(row)} />}
+              />
+            ) : (
+              <FileRow
+                key={row.name}
+                row={row}
+                path={join(folder, row.name)}
+                back={back}
+                canMove={!!folder || children.length > 0}
+                edit={(kind) => edit(row, kind)}
+              />
+            ),
+          )}
+        </Panel>
       )}
+      {dialog && <FileDialog key={dialog.id} {...dialog} close={close} />}
     </>
   );
 }
 
-function FileRow({ row, path }: { row: Row; path: string }) {
+const unavailable = () => ({ code: "unavailable" });
+
+function FileRow(props: {
+  row: Row;
+  path: string;
+  back(value: Pick<Deleted, "item" | "path">): Promise<void>;
+  canMove: boolean;
+  edit(kind: Edit["kind"]): void;
+}) {
+  const { row, path, back, canMove, edit } = props;
   const rpc = useRpc<typeof filesRpc>();
   const navigate = useBbNavigate();
 
   const remove = async () => {
-    const { code } = await rpc
-      .call("remove", { path })
-      .catch((): { code?: string } => ({ code: "unavailable" }));
-    // Already gone: the list shows it.
-    if (!code) toast.success(strings.trashed(row.name));
-    else if (code !== "missing") toast.error(refusal(code));
+    const reply = await rpc.call("remove", { path }).catch(unavailable);
+    if ("item" in reply)
+      toast.success(strings.trashed(row.name), {
+        duration: 5000,
+        action: { label: strings.undo, onClick: () => back({ item: reply.item, path }) },
+      });
+    else if (reply.code !== "missing") toast.error(refusal(reply.code));
     changed();
   };
 
@@ -160,7 +219,12 @@ function FileRow({ row, path }: { row: Row; path: string }) {
       items={[
         ...(row.folder
           ? []
-          : [{ label: strings.download, icon: "Download", onSelect: download } as const]),
+          : [
+              { label: strings.download, icon: "Download", onSelect: download } as const,
+              { label: strings.versions, onSelect: () => edit("versions") },
+            ]),
+        { label: strings.rename, onSelect: () => edit("rename") },
+        ...(!row.folder && canMove ? [{ label: strings.move, onSelect: () => edit("move") }] : []),
         {
           label: strings.delete,
           icon: "Trash2",

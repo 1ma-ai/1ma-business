@@ -32,8 +32,8 @@ import { SettingsListItem, SettingsListRows } from "../components/ui/settings-se
 import { cn } from "../lib/utils.js";
 import { refusal, strings } from "../strings.js";
 import { changed } from "./changes.js";
-import type { Checked, filesRpc } from "./contract.js";
-import { day, folderOf, join, placeFrom } from "./format.js";
+import type { Checked, filesRpc, Row } from "./contract.js";
+import { day, folderOf, join, placeFrom, TRASH } from "./format.js";
 import { operation } from "./limits.js";
 import { upload, type Conflict, type NotAdded, type Picked } from "./upload.js";
 
@@ -44,6 +44,7 @@ export const FILE_URL = "/api/v1/plugins/1ma-team/http/file";
 export function PathLine({ subPath }: PluginNavPanelProps) {
   const navigate = useBbNavigate();
   const parts = folderOf(subPath).split("/").filter(Boolean);
+  if (parts[0] === TRASH) parts[0] = strings.trash;
   const steps = [strings.title, ...parts];
   return (
     <Breadcrumb className="min-w-0">
@@ -89,59 +90,88 @@ export function Toolbar({ subPath }: PluginNavPanelProps) {
 
 /** New folder and Upload. */
 export function Buttons({ folder }: { folder: string }) {
+  const navigate = useBbNavigate();
+  const [opening, setOpening] = useState("");
+  if (folder === TRASH) return null;
+  const trash = () => navigate.toPluginPanel(PANEL, { subPath: TRASH });
   return (
-    <div className="flex items-center gap-2">
-      <NewFolder folder={folder} />
+    <div className="flex flex-wrap items-center gap-2">
+      {!folder && (
+        <Button size="sm" variant="outline" onClick={trash}>
+          {strings.trash}
+        </Button>
+      )}
+      <NameDialog key={opening} folder={folder} close={() => setOpening(operation())} />
       <Upload folder={folder} />
     </div>
   );
 }
 
-function NewFolder({ folder }: { folder: string }) {
-  const rpc = useRpc<typeof filesRpc>();
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
+export function useWrite(close: () => void) {
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  function finish(code?: string, success?: string) {
+    setBusy(false);
+    if (!code && success) toast.success(success);
+    if (code && !here.current) toast.error(refusal(code));
+    if (code && code !== "missing") return setProblem(refusal(code));
+    if (here.current) close();
+    changed();
+  }
+  return { busy, setBusy, problem, setProblem, finish, here };
+}
 
-  const show = (next: boolean) => {
-    setOpen(next);
-    if (next) {
-      setName("");
-      setProblem(null);
-    }
-  };
+export function NameDialog(props: { folder: string; row?: Row; close(): void }) {
+  const { folder, row, close } = props;
+  const original = row?.name ?? "";
+  const select = useRef(!!row);
+  const [open, setOpen] = useState(!!row);
+  const rpc = useRpc<typeof filesRpc>();
+  const [name, setName] = useState(original);
+  const { busy, setBusy, problem, setProblem, finish } = useWrite(close);
   const create = async (event: FormEvent) => {
     event.preventDefault();
     const wanted = name.trim();
     if (!wanted || busy) return;
     setBusy(true);
     // A "/" would make two folders of one name.
-    const { code } = wanted.includes("/")
-      ? { code: "name" }
-      : await rpc
-          .call("createFolder", { path: join(folder, wanted) })
-          .catch((): { code?: string } => ({ code: "unavailable" }));
-    setBusy(false);
-    if (code) return setProblem(refusal(code));
-    show(false);
-    changed();
+    if (wanted.includes("/")) return finish("name");
+    const path = join(folder, wanted);
+    const call = original
+      ? rpc.call("move", { path: join(folder, original), to: path })
+      : rpc.call("createFolder", { path });
+    finish((await call.catch(() => ({ code: "unavailable" }))).code);
   };
 
   return (
     <>
-      <Button type="button" variant="outline" size="sm" onClick={() => show(true)}>
-        {strings.newFolder}
-      </Button>
-      <Dialog open={open} onOpenChange={show}>
+      {!row && (
+        <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
+          {strings.newFolder}
+        </Button>
+      )}
+      <Dialog open={open} onOpenChange={close}>
         <DialogContent className="sm:max-w-sm" aria-describedby={undefined}>
           <form className="grid gap-4" onSubmit={create}>
             <DialogHeader>
-              <DialogTitle>{strings.newFolder}</DialogTitle>
+              <DialogTitle>{original ? strings.rename : strings.newFolder}</DialogTitle>
             </DialogHeader>
             <div className="space-y-2">
               <Input
                 autoFocus
+                onFocus={({ currentTarget }) => {
+                  if (!select.current) return;
+                  select.current = false;
+                  const dot = row?.folder ? -1 : original.lastIndexOf(".");
+                  // The dialog selects the whole input at the end of its focus handler.
+                  const end = dot < 0 ? original.length : dot;
+                  queueMicrotask(() => currentTarget.setSelectionRange(0, end));
+                }}
                 aria-label={strings.name}
                 aria-invalid={problem !== null}
                 placeholder={strings.name}
@@ -158,11 +188,11 @@ function NewFolder({ folder }: { folder: string }) {
               )}
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => show(false)}>
+              <Button type="button" variant="outline" disabled={busy} onClick={close}>
                 {strings.cancel}
               </Button>
               <Button type="submit" disabled={busy}>
-                {strings.create}
+                {original ? strings.save : strings.create}
               </Button>
             </DialogFooter>
           </form>
@@ -343,7 +373,11 @@ function Names({ folder, rows }: { folder: string; rows: { path: string; about: 
   );
 }
 
-async function send({ path, file }: Picked, from: string | undefined, op: string) {
+export async function send(
+  { path, file }: Picked,
+  from: string | undefined,
+  op: string,
+): Promise<Checked> {
   const query = new URLSearchParams({ path, op, ...(from ? { from } : {}) });
   try {
     const answer = await fetch(`${FILE_URL}?${query}`, {

@@ -26,6 +26,8 @@ If it is cut off, the same command goes on.
 
 Agents get one instruction about the folder and the text of its documents (`strings.ts`).
 
+On the page, rename files and folders, move files, restore versions and undo a deletion or restore from Trash.
+
 A document without readable text says "Text not readable" on its row. While the service still reads
 one of the open folder, the page looks again every 5 seconds.
 
