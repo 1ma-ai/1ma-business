@@ -4,12 +4,17 @@ set -euo pipefail
 test "$GITHUB_ACTIONS" = true
 artifact=$RUNNER_TEMP/company
 root=/opt/company/service
+# The layout of a server: one release, and the links that lead to it.
+release=/opt/company/releases/drill
 sudo groupadd --system 1ma-worker
 sudo useradd --system cloud-service
 sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin 1ma-proxy
-sudo install -d "$root" /var/lib/1ma-backup /opt/1ma-worker
+sudo install -d "$release/service" /var/lib/1ma-backup /opt/1ma-worker
+sudo ln -s "$release" /opt/company/current
+sudo ln -s "$release" /opt/company/people
+sudo ln -s current/service current/worker /opt/company/
 sudo tar --no-same-owner -xzf "$artifact/company.tgz" -C "$root"
-sudo install -d -m 750 -g 1ma-worker /opt/company/worker
+sudo install -d -m 750 -g 1ma-worker "$release/worker"
 sudo install -m 755 "$artifact/opencode" /opt/company/worker/opencode
 echo '{"key":"key-of-the-bots","limit":{"context":32768,"output":8192}}' |
   sudo install -m 600 /dev/stdin /opt/1ma-worker/proxy.json
@@ -18,11 +23,12 @@ sudo apt-get update -qq
 sudo apt-get install -y --no-install-recommends nftables quota dnsmasq-base
 sudo systemctl enable --now nftables
 sudo sed -i '/^mib=\$(( mib/c mib=8192' "$root/cloud/people/install"
-sudo "$root/cloud/people/install"
 # The company files' service does not start before the first person's 1ma has been in use.
 sudo install -d /etc/systemd/system/1ma-team.service.d
 printf '[Unit]\nConditionPathExists=/run/drill-files\n' |
   sudo tee /etc/systemd/system/1ma-team.service.d/drill.conf >/dev/null
+sudo "$root/cloud/provision/units" link
+sudo "$root/cloud/people/install"
 sudo "$root/team/install"
 # No company and no bots share this machine, so the people get their memory.
 sudo systemctl set-property --runtime 1ma-people.slice MemoryMax=6G

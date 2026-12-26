@@ -5,8 +5,8 @@
 command are the plugin [`1ma-team`](../../plugins/1ma-team/README.md).
 
 `install` runs once, at the first boot of a company server, after `cloud/people/install`, which makes
-the disk, the group `1ma-people` and the names file. An update brings new programs and restarts the
-service, but no units, mounts or users.
+the disk, the group `1ma-people` and the names file. An update brings new programs and units and
+restarts the service, but makes no mounts or users.
 
 A person's unit (`cloud/people/1ma-person@.service`) binds `files/` as `/company` and `text/` as
 `/company-text`, both read-only and `noexec`, and `/run/1ma-team`. Their directories exist without the

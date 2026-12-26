@@ -1,6 +1,6 @@
 # Company VM health
 
-The verified service bundle includes the root-owned health code and configuration. Provisioning enables the minute timer. Diagnostics includes the timer and oneshot service. Restore-settings repairs both unit files and enables a stopped timer. Nothing here opens a listener or sends a heartbeat.
+The verified service bundle includes the root-owned health code and configuration. The release links and enables the minute timer. Diagnostics includes the timer and oneshot service. Restore-settings puts both links back and starts a stopped timer. Nothing here opens a listener or sends a heartbeat.
 
 The timer runs the bundle's Node as root. It starts the Telegram reader directly under the non-root UID and GID of the provisioned service home. The reader checks both real and effective IDs and rejects extra groups before loading the local SDK. The server must answer on `/health`. The proxy rejects a GET with 405 before dispatch. No credentials or model traffic are needed for these two probes. The private proxy config supplies the reservation size and limit. A read-only ledger query counts all costs this UTC month, including outstanding reservations. It also checks the latest non-reserved row in dispatch order. Older ledgers work as-is. Historical generic refusals cannot identify a rejected key.
 

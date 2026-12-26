@@ -15,7 +15,9 @@ chmod 755 "$out/opencode"
 install -m755 "$(command -v node)" "$root/bin/"
 cp manifest.mjs person.mjs policy.mjs provider.mjs service.mjs "$root/"
 mkdir -p "$root/cloud/"{proxy,health,backup,provision,web}
-cp ../provision/{release,release-check.mjs} "$root/cloud/provision/"
+cp ../provision/{units,release,release-check.mjs,vm.mjs,operations.mjs,stage.sh,start,launcher,limits,company.service} \
+  install.sh "$root/cloud/provision/"
+chmod 755 "$root/cloud/provision/"{units,release,start,launcher,limits}
 cp -a ../backup/{backup,restore,askpass,install,paths.json,restore.conf,*.service,*.timer} "$root/cloud/backup/"
 # Same Caddy build as core/plugins/1ma-gateway/src/binaries.ts.
 caddy=$RUNNER_TEMP/caddy.tar.gz

@@ -69,7 +69,47 @@ export async function exerciseUpdates(controller, request, telegram, first, next
     assert.equal(system("is-active", "1ma-team.service"), "active");
     const files = system("show", "-p", "MainPID", "--value", "1ma-team.service");
     assert.equal(sudo("readlink", "-f", "/proc/" + files + "/cwd"), selected() + "/service/team");
+    const web = system("show", "-p", "MainPID", "--value", "1ma-web.service");
+    assert.equal(
+      sudo("readlink", "-f", "/proc/" + web + "/exe"),
+      selected() + "/service/cloud/web/caddy",
+    );
   };
+  const fixture = (...args) => sudo("bash", "cloud/provision/update-fixture", ...args);
+  const persons = () =>
+    system("list-units", "--plain", "--no-legend", "--state=active", "1ma-person@*.service")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => line.split(" ")[0]);
+  // Both parts of a person's 1ma, by where their process has them mounted from.
+  const runsFrom = (unit) => {
+    const pid = system("show", "-p", "MainPID", "--value", unit);
+    const mounts = sudo("cat", "/proc/" + pid + "/mountinfo").split("\n");
+    return ["/opt/1ma", "/opt/1ma-opencode"].map((place) => {
+      const [, , , from] = mounts.map((line) => line.split(" ")).find((row) => row[4] === place);
+      return from;
+    });
+  };
+  const everybodyRunsFrom = (release) => {
+    const units = persons();
+    assert.ok(units.length);
+    for (const unit of units)
+      assert.deepEqual(runsFrom(unit), [release + "/service", release + "/worker/opencode"]);
+  };
+  // The second release has two timers more, one timer less and another limit for the proxy.
+  const units = (second) => {
+    const isActive = (unit) =>
+      system("list-units", "--plain", "--no-legend", unit).includes(" active ");
+    for (const unit of ["1ma-next.timer", "1ma-people-next.timer"]) {
+      assert.equal(isActive(unit), second, unit);
+      sudo("test", ...(second ? [] : ["!"]), "-L", "/etc/systemd/system/" + unit);
+    }
+    assert.equal(isActive("1ma-backup.timer"), !second);
+    const tasks = system("show", "-p", "TasksMax", "--value", "1ma-proxy.service");
+    assert.equal(tasks, second ? "65" : "64");
+    assert.equal(sudo("readlink", "-f", root + "people"), selected());
+  };
+  const releases = () => sudo("ls", root + "releases").split("\n");
   let active = 0,
     peak = 0;
   const observe = ({ request, response }) => {
@@ -81,6 +121,8 @@ export async function exerciseUpdates(controller, request, telegram, first, next
   events.subscribe(observe);
   try {
     pages();
+    units(false);
+    everybodyRunsFrom(old);
     assert.equal(record("before"), "before");
     sudo("-u", "1ma-worker", "touch", "/var/lib/1ma-worker/update-retained");
     const order = controller.get("lipa");
@@ -90,12 +132,18 @@ export async function exerciseUpdates(controller, request, telegram, first, next
       assert.equal((await request("update")).reason, "release_invalid"),
     );
     assert.equal(selected(), old);
-    sudo("bash", "cloud/provision/update-fixture", "observe");
+    fixture("observe");
+    const unused = root + "releases/" + "f".repeat(64);
+    sudo("mkdir", unused);
     const update = await request("update");
     assert.equal(update.result, "updated", JSON.stringify(update));
     await check();
     assert.equal(selected(), root + "releases/" + target.serviceDigest);
     pages();
+    units(true);
+    everybodyRunsFrom(selected());
+    assert.equal(releases().length, 2);
+    assert.equal(fixture("checkpoints"), "1");
     sudo("test", "-d", old);
     sudo("test", "-f", "/var/lib/1ma-worker/update-retained");
     assert.equal(record(), "before");
@@ -103,6 +151,8 @@ export async function exerciseUpdates(controller, request, telegram, first, next
     assert.equal((await request("update")).result, "skipped");
     console.log("Verified second release and retained the prior release and record");
     record("later");
+    assert.equal((await request("rollback")).reason, "no_previous");
+    fixture("nobody");
     await refuse(first, async () =>
       assert.equal((await request("rollback")).reason, "release_invalid"),
     );
@@ -115,8 +165,17 @@ export async function exerciseUpdates(controller, request, telegram, first, next
     }
     assert.equal(record(), "later");
     system("stop", "1ma-team.service");
+    const [person] = persons();
+    fixture("person", person);
     const rollback = await request("rollback");
+    fixture("nobody-back");
     assert.equal(rollback.result, "rolled_back", JSON.stringify(rollback));
+    // One person could not restart, so nothing that may still be used is deleted.
+    assert.equal(releases().length, 2);
+    sudo("test", "-f", "/var/lib/1ma-backup/people-moved");
+    fixture("person-back", person);
+    units(false);
+    everybodyRunsFrom(old);
     await check("paused");
     assert.equal(selected(), old);
     pages();
@@ -129,27 +188,35 @@ export async function exerciseUpdates(controller, request, telegram, first, next
       "Rejected missing promotion and tampering, restored previous release and data on hold",
     );
     record("last");
-    sudo("bash", "cloud/provision/update-fixture", "entrance");
+    fixture("units");
+    assert.equal((await request("update")).reason, "update_failed");
+    fixture("units-back");
+    await check();
+    assert.equal(selected(), old);
+    units(false);
+    pages();
+    console.log("A candidate whose units cannot be linked returns to the old release");
+    fixture("entrance");
     assert.throws(() => sudo("/opt/company/bootstrap"));
     assert.equal((await request("update")).reason, "update_failed");
     await check();
     assert.equal(selected(), old);
     assert.equal(record(), "last");
-    sudo("bash", "cloud/provision/update-fixture", "entrance-back");
+    fixture("entrance-back");
     sudo("/opt/company/bootstrap");
     pages();
     console.log(
       "Without its pages a server is not ready and a candidate returns to the old release",
     );
-    sudo("bash", "cloud/provision/update-fixture", "files");
+    fixture("files");
     assert.equal((await request("update")).reason, "update_failed");
-    sudo("bash", "cloud/provision/update-fixture", "files-back");
+    fixture("files-back");
     await check();
     assert.equal(selected(), old);
     assert.equal(record(), "last");
     pages();
     console.log("So does a candidate whose company files do not answer, and the old ones do");
-    sudo("bash", "cloud/provision/update-fixture", "fail");
+    fixture("fail", person);
     controller.db.prepare("insert into orders values(?,?,?)").run(
       "other",
       "another",
@@ -163,6 +230,9 @@ export async function exerciseUpdates(controller, request, telegram, first, next
     const failed = await controller.request({ op: "rollout" });
     assert.equal(sudo("cat", "/run/update-migrated"), "yes");
     console.log("The candidate dropped the table and failed startup");
+    assert.equal(sudo("cat", "/run/update-restarted"), "yes");
+    everybodyRunsFrom(old);
+    units(false);
     assert.equal(system("is-active", "1ma-health.timer"), "active");
     assert.deepEqual(failed.results, [{ company: "lipa", result: "update_failed" }]);
     controller.db.prepare("delete from orders where id='other'").run();
@@ -171,7 +241,7 @@ export async function exerciseUpdates(controller, request, telegram, first, next
     pages();
     assert.equal(record(), "last");
     sudo("test", "!", "-e", "/var/lib/1ma-backup/unproven");
-    sudo("bash", "cloud/provision/update-fixture", "verify");
+    fixture("verify");
     const replies = () =>
       telegram
         .sent()

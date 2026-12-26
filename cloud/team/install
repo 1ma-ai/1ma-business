@@ -20,6 +20,4 @@ mount /srv/company
 # There before the service first runs, and kept over its restarts.
 echo 'd /run/1ma-team 0750 1ma-team 1ma-people -' >/etc/tmpfiles.d/1ma-team.conf
 systemd-tmpfiles --create /etc/tmpfiles.d/1ma-team.conf
-install -m 644 *.socket *.service /etc/systemd/system/
-systemctl daemon-reload
-systemctl enable --now 1ma-read.socket 1ma-team.service
+systemctl start 1ma-read.socket 1ma-team.service
