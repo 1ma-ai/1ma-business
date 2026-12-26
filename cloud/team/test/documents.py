@@ -133,7 +133,7 @@ def whole_company():
 def compare(path, want, state, seen):
     head, *lines = seen.split("\n")
     sha256 = hashlib.sha256((COMPANY / path).read_bytes()).hexdigest()
-    first = re.fullmatch(r"File ([0-9a-f]{8})[0-9a-f]{24}, version 1-\1, sha256 ([0-9a-f]{8}), saved 20\d\d-\d\d-\d\d", head)
+    first = re.fullmatch(r"File ([0-9a-f]{8})[0-9a-f]{24}, version 1-\1-([0-9a-f]{8}), sha256 \2, saved 20\d\d-\d\d-\d\d", head)
     assert first and first[2] == sha256[:8], head
     if not want["readable"]:
         assert (state, lines) == ("unreadable", [UNREADABLE, ""]), state
