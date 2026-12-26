@@ -55,8 +55,9 @@ export function FileDialog(props: Edit & { close(): void }) {
       setBusy(false);
     }
   }
+  const initial = useRef(() => load().catch(() => finish("unavailable")));
   useEffect(() => {
-    void load().catch(() => finish("unavailable"));
+    void initial.current();
   }, []);
   if (kind === "rename") return <NameDialog folder={folder} row={row} close={close} />;
   async function save(value: string | File) {
