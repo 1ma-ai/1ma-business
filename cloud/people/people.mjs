@@ -405,7 +405,7 @@ const unitState = (slug) =>
 function personal(slug) {
   const unit = unitState(slug);
   // While it is activating, the main process may not be in its sandbox yet.
-  requireThat(unit.ActiveState === "active");
+  requireThat(unit.ActiveState !== "activating");
   return [
     "nsenter",
     "-t",
