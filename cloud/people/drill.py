@@ -771,6 +771,8 @@ db.close()
             assert (target/"sparse").stat().st_blocks < 1000
             for name in ("full", "closed/book", "clone", "hidden", "sparse", "data/local-access-token"):
                 assert (target/name).read_bytes() == (data/name).read_bytes()
+            # Opening the restored database needs room to recreate SQLite's shared-memory index.
+            user("drill", "rm", target/"full")
             user("drill", "python3", "-c", """
 import sqlite3
 db = sqlite3.connect("live")
