@@ -393,15 +393,15 @@ function asPerson(slug) {
     account(slug),
   ];
 }
-// The person's agent has the same uid as this process: it can stop it and see
-// the server the way it does through /proc. So the process gets no more than the
-// unit's own view of the server, and five seconds.
 const unitState = (slug) =>
   Object.fromEntries(
     system("show", "-p", "ActiveState", "-p", "NRestarts", "-p", "MainPID", server(slug))
       .split("\n")
       .map((line) => line.split("=")),
   );
+// The person's agent has the same uid as this process: it can stop it and see
+// the server the way it does through /proc. So the process gets no more than the
+// unit's own view of the server, and five seconds.
 function personal(slug) {
   const unit = unitState(slug);
   // While it is activating, the main process may not be in its sandbox yet.

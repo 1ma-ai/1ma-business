@@ -58,8 +58,11 @@ exports.BBSdk = class {
     callRpc: async ({method, input}) => {
     if (method === "automations_overview")
       return {automations:[{project:{id:"p"},automation:{id:"a",execution:{mode:"script"}}}]};
-    if (method === "automations_runs")
-      return input.cursor ? {runs:[{status:first}]} : {runs:[{status:"skipped"}],nextCursor:"older"};
+    if (method === "automations_runs") {
+      if (input.cursor || input.limit !== 200) throw Error("expected one page of 200");
+      const runs = [...Array(20).fill({status:"skipped"}), {status:first}];
+      return {runs,nextCursor:"older"};
+    }
     if (method === "bots.v2.setIntake") {
       require("node:fs").writeFileSync("intake", String(input.paused));
       return input;

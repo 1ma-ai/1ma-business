@@ -75,12 +75,8 @@ export async function switches(authorized) {
     for (const { project, automation } of automations) {
       if (automation.execution?.mode !== "script") continue;
       const ids = { projectId: project.id, automationId: automation.id };
-      let cursor;
-      do {
-        const page = await call("runs", { ...ids, cursor });
-        if (page.runs.some((run) => run.status === "running")) return false;
-        cursor = page.nextCursor;
-      } while (cursor);
+      const { runs } = await call("runs", { ...ids, limit: 200 });
+      if (runs.some((run) => run.status === "running")) return false;
     }
     await enable(jobs, false);
   }
