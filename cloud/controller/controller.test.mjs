@@ -98,7 +98,7 @@ test("a restart keeps both releases until a lost update is settled", async (t) =
   assert.equal(next.get("lipa").changing.target.release, c.desired.release);
   next.apply = t.mock.fn(async () => ({ reason: "update_failed" }));
   assert.equal((await s.request("rollback")).reason, "update_failed");
-  assert.deepEqual(next.apply.mock.calls.map((call) => call.arguments[2]), ["settle"]);
+  assert.equal(next.apply.mock.calls.map((call) => call.arguments[2]).join(), "settle");
   const { serviceDigest: b, previous: a, changing } = next.get("lipa");
   assert.deepEqual([b, a.serviceDigest, changing], ["b".repeat(64), "a".repeat(64), undefined]);
 });
