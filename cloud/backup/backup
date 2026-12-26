@@ -73,15 +73,15 @@ def command_line(env, command, *args):
     return ["restic", command, *ssh, *args]
 
 
-def restic(env, command, *args, cwd=None, stdin=subprocess.DEVNULL):
+def restic(env, command, *args, cwd=None, stdin=subprocess.DEVNULL, silent=False):
     with errors(command + "-failed"):
         output = subprocess.PIPE if command == "dump" or "--json" in args else subprocess.DEVNULL
         result = subprocess.run(
             command_line(env, command, *args), env=env, cwd=cwd, check=True,
-            stdin=stdin, stdout=output, stderr=subprocess.PIPE if command == "prune" else subprocess.DEVNULL,
+            stdin=stdin, stdout=output, stderr=subprocess.PIPE if silent else subprocess.DEVNULL,
         )
         if result.stderr:
-            sys.exit("prune-failed")
+            sys.exit(command + "-failed")
         return result.stdout
 
 
@@ -311,8 +311,8 @@ def metadata(env, tag, data):
                                tag + ".json", "--tag", tag, stdin=source))
 
 
-def inventory(env):
-    rows = json.loads(restic(env, "snapshots", "--json"))
+def inventory(env, *, silent=False):
+    rows = json.loads(restic(env, "snapshots", "--json", silent=silent))
     if any(not re.fullmatch("[0-9a-f]{64}", row["id"]) for row in rows):
         sys.exit("snapshot-invalid")
     rows.sort(key=lambda row: datetime.fromisoformat(row["time"]), reverse=True)
@@ -346,11 +346,11 @@ def nights(env, rows):
 
 def forget(env, ids):
     if ids:
-        restic(env, "forget", "--retry-lock", "3h", *sorted(ids))
+        restic(env, "forget", "--retry-lock", "3h", *sorted(ids), silent=True)
 
 
 def prune(env):
-    restic(env, "prune", "--retry-lock", "3h", "--max-unused", "0")
+    restic(env, "prune", "--retry-lock", "3h", "--max-unused", "0", silent=True)
 
 
 def backup(env, roots, state):
@@ -358,8 +358,8 @@ def backup(env, roots, state):
     service = root / "opt/company/service"
     restic(env, "unlock")
     company = upload(env, roots, state, TAG)
-    raw = subprocess.check_output([service / "bin/node", service / "cloud/people/people.mjs", "backup"],
-                                  stderr=subprocess.DEVNULL)
+    helper = [service / "bin/node", service / "cloud/people/people.mjs"]
+    raw = subprocess.check_output([*helper, "backup"], stderr=subprocess.DEVNULL)
     registry = metadata(env, "1ma-registry", raw)
     if restic(env, "dump", registry, "1ma-registry.json") != raw:
         sys.exit("registry-invalid")
@@ -367,6 +367,10 @@ def backup(env, roots, state):
     people = json.loads(raw)["people"]
     path = state / "homes.json"
     homes = json.loads(path.read_bytes()) if path.exists() else {}
+    erasing = [s for s, p in people.items() if p["state"] == "erasing"]
+    tags = {"1ma-person-" + s for s in erasing}
+    for slug in erasing:
+        homes.pop(slug, None)
     eligible = [s for s, p in people.items() if p["state"] not in ("erasing", "erased")
                 and (root / "var/lib/1ma-homes" / s).is_dir()]
     for slug in eligible:
@@ -384,28 +388,33 @@ def backup(env, roots, state):
     first = publish()
     failed = None
     try:
-        rows = inventory(env)
+        rows = inventory(env, silent=True)
         records, unreadable = nights(env, rows)
         if unreadable or records.get(company, (None,))[0] != first:
             sys.exit("night-invalid")
         forget(env, {key for key, row in rows.items() if
                      ("1ma-registry" in row.get("tags", []) and key != registry) or
                      (TAG in row.get("tags", []) and key not in records)})
-        restic(env, "forget", "--retry-lock", "3h", "--tag", TAG, "--group-by", "tags", "--keep-daily", "14")
-        rows = inventory(env)
+        restic(env, "forget", "--retry-lock", "3h", "--tag", TAG, "--group-by", "tags",
+               "--keep-daily", "14", silent=True)
+        rows = inventory(env, silent=True)
         keep = {h.get("id") for h in homes.values()}
         for key, (night, record) in records.items():
             if key in rows:
                 keep.add(night)
                 keep.update(h["id"] for h in record["homes"].values())
-        forget(env, {key for key, row in rows.items() if key not in keep and
-                     any(t == "1ma-night" or t.startswith("1ma-person-") for t in row.get("tags", []))})
+        forget(env, {key for key, row in rows.items() if
+                     any(t in tags or (key not in keep and (t == "1ma-night" or t.startswith("1ma-person-")))
+                         for t in row.get("tags", []))})
     except SystemExit as error:
         if error.code == "interrupted":
             raise
         failed = error
     try:
         prune(env)
+        if not failed and erasing:
+            with errors("erased-failed"):
+                subprocess.run([*helper, "erased", *erasing], check=True, stderr=subprocess.DEVNULL)
     except SystemExit as error:
         if error.code == "interrupted":
             raise

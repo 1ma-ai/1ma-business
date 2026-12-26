@@ -7,6 +7,7 @@ import {
   closeSync,
   existsSync,
   fsyncSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readdirSync,
@@ -766,15 +767,13 @@ async function removals() {
   }
   requireThat(!failed);
 }
-function eraseBackups() {
-  return false; // Package 7: only forget followed by successful prune counts.
-}
 async function erase(slug, person) {
-  await change((db) => {
-    const p = lookup(db, slug);
-    p.state = "erasing";
-    delete p.name;
-  });
+  if (person.state !== "erasing")
+    await change((db) => {
+      const p = lookup(db, slug);
+      p.state = "erasing";
+      delete p.name;
+    });
   await shut(slug, person);
   command("mountpoint", "-q", homes);
   const path = home(slug);
@@ -786,10 +785,6 @@ async function erase(slug, person) {
   const user = account(slug);
   if (status("id", user) === 0) command("userdel", user);
   if (status("getent", "group", user) === 0) command("groupdel", user);
-  if (eraseBackups(slug))
-    await change((db) => {
-      lookup(db, slug).state = "erased";
-    });
 }
 async function sweep() {
   const all = read(registry).people;
@@ -840,7 +835,7 @@ async function dispatch(req, root, sender) {
   // and stops waiting when the sender has gone. What has begun is finished.
   return locked(links + ".lock", ["-w", String(turn)], operate, sender);
 }
-async function main(mode, slug) {
+async function main(mode, ...slugs) {
   requireThat(process.getuid() === 0);
   process.umask(0o077);
   if (mode === "init") {
@@ -856,10 +851,29 @@ async function main(mode, slug) {
     const bytes = readFileSync(registry);
     requireThat(unused(JSON.parse(bytes).people) === 0);
     process.stdout.write(bytes);
+  } else if (mode === "erased") {
+    const complete = await change((db) => {
+      command("mountpoint", "-q", homes);
+      let done = true;
+      for (const slug of slugs) {
+        const person = lookup(db, slug);
+        if (
+          person.state === "erasing" &&
+          !lstatSync(home(slug), { throwIfNoEntry: false }) &&
+          status("getent", "passwd", account(slug)) === 2 &&
+          status("getent", "group", account(slug)) === 2
+        )
+          person.state = "erased";
+        else done = false;
+      }
+      return done;
+    });
+    requireThat(complete);
   } else if (mode === "sweep") await dispatch({ verb: "sweep" }, true);
   else if (mode === "removals") await removals();
   else if (mode === "web") await publish();
   else if (["number", "run", "door"].includes(mode)) {
+    const [slug] = slugs;
     const person = lookup(read(registry), slug);
     if (mode !== "number") requireThat(allowed(person, mode === "door" ? "door" : "run"));
     if (mode === "number") console.log(person.n);
