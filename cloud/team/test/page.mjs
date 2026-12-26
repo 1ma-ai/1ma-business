@@ -531,8 +531,8 @@ async function visit(browser, { width }) {
       assert.equal(boris("POST", "/untrash", { item }).path, folder);
     }
     await page.reload();
-    await row("Estimates").locator('svg rect[y="11"]').waitFor({ state: "attached" });
-    await row("Decisions").locator('svg rect[y="11"]').waitFor({ state: "attached" });
+    await row("Estimates").locator('[data-icon="Lock"]').waitFor();
+    await row("Decisions").locator('[data-icon="Lock"]').waitFor();
     assert.equal(await button("More: Estimates").count(), 0);
     await button("More: Decisions").waitFor();
     await row("Estimates").click();

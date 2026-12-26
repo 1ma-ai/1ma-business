@@ -80,28 +80,20 @@ function useRows(folder: string) {
   return { shown: shown?.folder === folder ? shown : null, readRoot };
 }
 
-const lock = (
-  <svg aria-hidden viewBox="0 0 24 24" className="size-4 shrink-0 fill-none stroke-current">
-    <g strokeWidth="1.6">
-      <rect x="5" y="11" width="14" height="9" rx="2" />
-      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-    </g>
-  </svg>
-);
-
 export function FilesPage({ subPath }: PluginNavPanelProps) {
   const folder = folderOf(subPath);
   const compact = useIsCompactViewport();
   const data = useRows(folder);
   const ready = data.shown && "rows" in data.shown && data.shown;
   const people = ready && ready.people;
-  const all = <Icon name={EVERYONE} aria-hidden className="size-4 shrink-0" />;
   return (
     <div className="h-full overflow-y-auto p-4 md:p-5">
       <div className="mx-auto w-full max-w-3xl space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            {folder !== TRASH && ready && (people ? lock : all)}
+            {folder !== TRASH && ready && (
+              <Icon name={people ? "Lock" : EVERYONE} aria-hidden className="size-4 shrink-0" />
+            )}
             {folder === TRASH
               ? strings.kept
               : ready && (people ? people.join(", ") : strings.everyone)}
@@ -257,14 +249,12 @@ function FileRow(props: {
     <div className={OFF_SCREEN}>
       <ResourceRow
         leading={
-          (row.folder && row.locked && lock) || (
-            <Icon
-              name={row.folder ? "Folder" : "File"}
-              fallback="FileText"
-              aria-hidden
-              className="size-4 text-subtle-foreground"
-            />
-          )
+          <Icon
+            name={row.folder ? (row.locked ? "Lock" : "Folder") : "File"}
+            fallback="FileText"
+            aria-hidden
+            className="size-4 text-subtle-foreground"
+          />
         }
         title={row.name}
         description={
