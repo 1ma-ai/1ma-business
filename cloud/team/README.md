@@ -42,8 +42,12 @@ Root lists live top folders with `GET /rights` and requests immediate applicatio
 `POST /rights?unit=…`. The service checks independently every second.
 A reduction restricts every directory in both trees and exchanges them for new directories.
 If space runs out, new names wait until replacement succeeds. Old open files retain their bytes.
-A closed folder keeps its top names through renames and trash. Moves between different units
-where either is restricted return `apart`. Undo and restore never cross that boundary.
+A closed folder keeps its top names through renames and trash. Between different units where
+either is restricted, moving a folder returns `apart`. Moving a file requires access to both places
+and the current `from` label. The named version becomes version 1 of a new file, with its own text
+copy. Its journal row names the original in `old_item`. The original goes to its own trash with all
+its versions. An interruption between these changes leaves both files in place.
+Undo and restore never cross that boundary.
 Files directly in the company folder belong to the unit `root`, which is always open. All of this
 holds for `text/` too.
 
@@ -181,8 +185,8 @@ size, time and author), `taken`, `name`, `type`, `archive`, `skipped`, `size`, `
 file.
 
 `from` is what the person saw at that place: the version of a file, or of a folder as `/list` gives
-it. A move without it takes what is there now. What comes back from the trash goes to its folder, or
-to the nearest one above that is still there.
+it. A move without it takes the current version unless it crosses rights. What comes back from
+the trash goes to its folder, or to the nearest one above that is still there.
 
 A restricted top row has `locked` and `canOpen`. Inside, `/list` includes the names in `people`.
 A row of `/list` has `text`: `waiting`, `unreadable`, or nothing for a file that has its text or
@@ -206,6 +210,9 @@ time instead.
 The answer's `run` is its number. `POST /undo?run` takes back that undo and nothing else, for the same
 person and as long: whatever anybody changed since, this person's other chats too, stays and is named.
 It is an undo with a number of its own.
+
+To undo a move across rights, the original returns before the new file leaves. If the original
+cannot return, both stay and `skipped` names the new file once with the reason.
 
 Each file is brought to its state by the ordinary changes that are missing: its place, then its content,
 compared by SHA-256. What was in the trash lies there again with its old content and its old place, or,

@@ -295,7 +295,7 @@ with open(sys.argv[2], "rb") as old:
             decide({board: {"who": [1, 3]}})
         access(False)
         path = folder + "/later/new.docx"
-        assert "version" in ask(ANNA, "PUT", "/file", b"new", path=path)
+        version = ask(ANNA, "PUT", "/file", b"new", path=path)["version"]
         for w in watchers:
             w.communicate("done\n", timeout=10)
             assert w.returncode == 0
@@ -304,6 +304,10 @@ with open(sys.argv[2], "rb") as old:
             for uid in (BORIS, UNKNOWN):
                 assert run(uid, "cat", ROOT / tree / name).returncode != 0
         assert ask(BORIS, "GET", "/file", path=path) == {"code": "who" if action == "remove" else "missing"}
+        if action == "reduce":
+            assert ask(ANNA, "POST", "/move", path=path, to="shared.txt", **{"from": version}) == {}
+            assert run(BORIS, "cat", ROOT / "files/shared.txt").stdout == b"new"
+            assert path in {row["path"] for row in ask(ANNA, "GET", "/trash")["items"]}
         assert "item" in ask(ANNA, "DELETE", "/item", path=folder + "/later")
         if action != "remove":
             assert all(not row["path"].startswith(folder) for row in ask(BORIS, "GET", "/trash")["items"])
