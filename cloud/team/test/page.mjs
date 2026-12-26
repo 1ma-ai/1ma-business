@@ -524,6 +524,34 @@ async function visit(browser, { width }) {
     await page.unroute("**" + FILE + "?*");
   });
 
+  await step("two closed folders", async () => {
+    const trash = boris("GET", "/trash", {}).items;
+    for (const folder of ["Estimates", "Decisions"]) {
+      const { item } = trash.find((entry) => entry.name === folder);
+      assert.equal(boris("POST", "/untrash", { item }).path, folder);
+    }
+    await page.reload();
+    await row("Estimates").locator('svg rect[y="11"]').waitFor({ state: "attached" });
+    await row("Decisions").locator('svg rect[y="11"]').waitFor({ state: "attached" });
+    assert.equal(await button("More: Estimates").count(), 0);
+    await button("More: Decisions").waitFor();
+    await row("Estimates").click();
+    await shot("locked");
+    await titled("Company files");
+    assert.equal(await text("sample.txt").count(), 0);
+    const cwd = mkdtempSync(path.join(root, "agent-"));
+    assert.throws(
+      () => server.bb(["files", "get", "Estimates/sample.txt"], { cwd }),
+      /There is no/,
+    );
+    await row("Decisions").click();
+    await text("Anna, Boris").waitFor();
+    await row("sample.txt").waitFor();
+    assert.equal(await text("Everyone").count(), 0);
+    await shot("chosen");
+    await page.goto(server.url + PAGE);
+  });
+
   await step("no error in the page", async () => assert.deepEqual(problems, []));
   for (const { name } of listed()) boris("DELETE", "/item", { path: name });
   return { context, page };

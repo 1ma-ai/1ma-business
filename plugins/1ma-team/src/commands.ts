@@ -133,7 +133,7 @@ export const filesCommands = (service: Service) =>
               op: operation(),
               chat: ctx.threadId,
             }),
-            { missing: agent.missing(from), exists: agent.notMoved(from) },
+            { missing: agent.missing(from), exists: agent.notMoved(from), apart: agent.apart },
           );
           return { exitCode: 0, stdout: agent.moved(from, to) };
         },

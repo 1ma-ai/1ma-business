@@ -4,6 +4,7 @@
 so many files and takes it all back.
 """
 import errno
+import fcntl
 import grp
 import http.client
 import json
@@ -127,7 +128,7 @@ def answers():
 
 
 def rows(uid=ANNA, path=""):
-    return {row["name"]: row for row in ask(uid, "GET", "/list", path=path)["items"]}
+    return {row["name"]: row for row in ask(uid, "GET", "/list", path=path)["items"] if row.get("canOpen", True)}
 
 
 def two_people():
@@ -223,11 +224,98 @@ def rights():
     for tree in ("files", "text"):
         assert run(BORIS, "ls", ROOT / tree / "Board").returncode != 0, tree
         assert run(NO_GROUP, "ls", ROOT / tree).returncode != 0, tree
-    assert "Board" not in rows(BORIS)
+    assert {"name": "Board", "folder": True, "locked": True, "canOpen": False} in ask(BORIS, "GET", "/list")["items"]
     assert ask(BORIS, "GET", "/file", path="Board/2026/May/offer.txt") == {"code": "missing"}
     assert ask(BORIS, "DELETE", "/item", path="Board") == {"code": "missing"}
     assert run(BORIS, "cat", ROOT / "files/top.txt").stdout == b"at the top"
     assert ask(ANNA, "POST", "/folder", path="Knowledge") == {"code": "name"}
+    assert edit("INSERT INTO rights SELECT unit, 'everyone' FROM item WHERE name = 'Board'") == 1
+
+
+def chosen():
+    file = NAMES.with_name("rights.json")
+    assert json.loads(file.read_text()) == {} and file.stat().st_uid == 0
+    units = {row["name"]: row["unit"] for row in ask(0, "GET", "/rights")["items"]}
+    board = units["Board"]
+    for method in ("GET", "POST"):
+        assert ask(ANNA, method, "/rights", unit=board) == {"code": "who"}
+
+    def decide(grants):
+        with open(NAMES.with_name("lock")) as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            fresh = file.with_suffix(".new")
+            fresh.write_text(json.dumps(grants))
+            fresh.rename(file)
+
+    def access(allowed):
+        for _ in range(50):
+            if all((run(BORIS, "ls", ROOT / tree / "Board").returncode == 0) == allowed for tree in ("files", "text")):
+                return
+            time.sleep(0.1)
+        raise AssertionError("folder permissions")
+
+    folder = "Board/2026/May"
+    script = """
+import ctypes, os, sys
+os.chdir(sys.argv[1])
+lib = ctypes.CDLL(None)
+watch = lib.inotify_init1(os.O_NONBLOCK)
+assert lib.inotify_add_watch(watch, b".", 0x180) >= 0
+directory = os.open(".", os.O_DIRECTORY)
+with open(sys.argv[2], "rb") as old:
+    data = old.read()
+    print("ready", flush=True)
+    input()
+    assert "later" not in os.listdir(directory)
+    try:
+        assert b"later" not in os.read(watch, 65536)
+    except BlockingIOError:
+        pass
+    old.seek(0)
+    assert old.read() == data
+    try:
+        os.stat("later")
+    except (PermissionError, FileNotFoundError):
+        sys.exit(0)
+    sys.exit(1)
+"""
+    group = grp.getgrnam("1ma-people").gr_gid
+    for action in ("close", "reduce", "remove"):
+        decide({board: "everyone" if action == "close" else {"who": [1, 2]}})
+        access(True)
+        watchers = [
+            subprocess.Popen(["python3", "-I", "-c", script, ROOT / tree / folder, name], user=BORIS, group=BORIS,
+                             extra_groups=[group], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            for tree, name in (("files", "offer.txt"), ("text", "offer.docx/text.txt"))
+        ]
+        assert all(w.stdout.readline() == "ready\n" for w in watchers)
+        if action == "remove":
+            people(_2="removed")
+        else:
+            decide({board: {"who": [1, 3]}})
+        access(False)
+        path = folder + "/later/new.docx"
+        assert "version" in ask(ANNA, "PUT", "/file", b"new", path=path)
+        for w in watchers:
+            w.communicate("done\n", timeout=10)
+            assert w.returncode == 0
+        for tree, name in (("files", path), ("text", path + "/text.txt")):
+            assert run(ANNA, "cat", ROOT / tree / name).returncode == 0
+            for uid in (BORIS, UNKNOWN):
+                assert run(uid, "cat", ROOT / tree / name).returncode != 0
+        assert ask(BORIS, "GET", "/file", path=path) == {"code": "who" if action == "remove" else "missing"}
+        assert "item" in ask(ANNA, "DELETE", "/item", path=folder + "/later")
+        if action != "remove":
+            assert all(not row["path"].startswith(folder) for row in ask(BORIS, "GET", "/trash")["items"])
+    people()
+    access(True)
+    service("restart")
+    assert json.loads(file.read_text())[board] == {"who": [1, 2]}
+    file.unlink()
+    assert ask(ANNA, "GET", "/list") == {"code": "unavailable"}
+    decide({board: "everyone"})
+    assert ask(0, "POST", "/rights", unit=board) == {}
+    decide({board: {"who": []}})
 
 
 def killed():
@@ -407,7 +495,7 @@ if __name__ == "__main__":
         CALLER = Path(__file__).read_text()
         people()
         service("start")
-        for part in (two_people, way_back, only_employees, rights, killed, limits, one_command):
+        for part in (two_people, way_back, only_employees, rights, chosen, killed, limits, one_command):
             part()
             print("ok", part.__name__, flush=True)
         for name in rows():

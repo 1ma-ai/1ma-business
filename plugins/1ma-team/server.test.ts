@@ -266,6 +266,7 @@ describe("the agents' way back", () => {
   it.each([
     ["exists", "/company/A was changed since that version. Nothing was moved."],
     ["missing", "There is no /company/A."],
+    ["apart", "This folder can't be moved there"],
     ["taken", refusal("taken")],
     ["full", refusal("full")],
   ])("says why nothing was moved: %s", async (code, sentence) => {
@@ -409,6 +410,8 @@ describe("the agents' way back", () => {
   });
 
   it("is in the agents' instruction", () => {
+    expect(agent.instruction).toContain("only selected people can open restricted folders");
+    expect(agent.put).toBe("Save a file to the company folder");
     for (const command of ["mv", "undo --since"])
       expect(agent.instruction).toContain(`1ma files ${command}`);
   });

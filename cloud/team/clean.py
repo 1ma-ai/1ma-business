@@ -80,6 +80,9 @@ def once(store):
             removed = db.execute(ITEMS, (before, PIECE)).rowcount
             db.execute("DELETE FROM rights WHERE unit <> 'root' AND unit NOT IN (SELECT id FROM item)")
     leave(store, REPLACED, before, over)
+    with store.held():
+        if store.db.execute("SELECT 1 FROM applied WHERE old").fetchone():
+            store.apply()
 
 
 def run(store):
