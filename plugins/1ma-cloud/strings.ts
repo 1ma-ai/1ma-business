@@ -87,6 +87,33 @@ export const strings = {
     snapshots: "List company backup IDs and Unix times, newest first.",
     recover_data: `First ask the owner in 1ma to approve replacing the named company's current data. State the backup time and that later data will be lost. Prefer a full ID from cloud_snapshots. Defaults to latest. ${afterRecovery}`,
   },
+  uncertainUpdate:
+    "The outcome is not known. Run the same command again with the same words: it finds out and does not repeat the change.",
+  lastChange: (item: { op: string; release: string; time: number; result: string }) =>
+    `Last change: ${item.op} to ${item.release}, ${item.result} ${new Date(item.time).toISOString()}. `,
+  outcome(
+    result?: string,
+    { busy, skipped, closed }: Partial<Record<"busy" | "skipped" | "closed", number>> = {},
+  ) {
+    if (result === "no_copy")
+      return "The copy before the update could not be made. Nothing has changed. Check the free space on the server and the storage box, and the 1ma-backup lines in diagnostics.";
+    if (result === "turns_busy") {
+      const who = busy
+        ? `${busy} people are busy, or their 1ma does not answer.`
+        : "The company's own 1ma is busy.";
+      return (
+        who + " Nobody was interrupted and nothing has changed. Run the same command again later."
+      );
+    }
+    if (result === "unavailable") return this.uncertainUpdate;
+    if (result === "updated" && (skipped || closed))
+      return [
+        skipped && `${skipped} people could not be checked: look at their 1ma.`,
+        closed && `${closed} people are not open again yet; the server repeats it daily.`,
+      ]
+        .filter(Boolean)
+        .join(" ");
+  },
   reasons: {
     key_refused: "key_refused",
     limit_reached: "limit_reached",

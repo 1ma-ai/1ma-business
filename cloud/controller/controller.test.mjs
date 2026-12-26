@@ -81,6 +81,27 @@ test("server cap includes unmanaged provider servers", async (t) => {
   assert.equal((await s.create()).reason, "cap");
   assert.equal(s.purchases(), 0);
 });
+test("a restart keeps both releases until a lost update is settled", async (t) => {
+  const s = setup(t);
+  await s.create();
+  await s.tick();
+  const c = s.controller();
+  c.save({ ...c.get("lipa"), previous: { ...desired, serviceDigest: "a".repeat(64) } });
+  c.desired = { ...desired, release: "d".repeat(40), serviceDigest: "d".repeat(64) };
+  c.apply = () => Promise.reject(Error());
+  assert.equal((await s.request("update")).reason, "unavailable");
+  s.restart();
+  const next = s.controller();
+  assert.equal(next.get("lipa").release, desired.release);
+  next.apply = async () => ({ reason: "busy" });
+  assert.equal((await s.request("rollback")).reason, "busy");
+  assert.equal(next.get("lipa").changing.target.release, c.desired.release);
+  next.apply = t.mock.fn(async () => ({ reason: "update_failed" }));
+  assert.equal((await s.request("rollback")).reason, "update_failed");
+  assert.equal(next.apply.mock.calls.map((call) => call.arguments[2]).join(), "settle");
+  const { serviceDigest: b, previous: a, changing } = next.get("lipa");
+  assert.deepEqual([b, a.serviceDigest, changing], ["b".repeat(64), "a".repeat(64), undefined]);
+});
 test("a lost response, delayed label and restart never buy twice", async (t) => {
   const s = setup(t, 1);
   s.fake.loseResponse = true;

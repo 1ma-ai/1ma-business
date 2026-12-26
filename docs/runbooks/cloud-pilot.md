@@ -78,6 +78,10 @@ Use an owner task. Commands below follow `1ma cloud`. Keep evidence private.
 - With separate deletion approval, `delete test-b`. After seven days from shutdown check final removal, including VM, IPv4, DNS, sub-account and backup directory.
 - **Gate C requires a tested private controller backup.** Before real data, restore a consistent encrypted copy of `/var/lib/1ma-control` in isolation. Verify the database, keys and ability to read a test copy without starting a second controller. Also meet the [pilot gates](../plan/2026-12-19-1ma-cloud-ready-bots.md#gates).
 
+**Updating everyone.** Run `update <company>` or `rollout`. On `turns_busy`, wait for the work to finish and repeat. On `no_copy`, check free space on the server and storage box. A script that starts between the last check and disabling automations, or keeps running after its automation is deleted, can still be interrupted.
+If the reply is lost, repeat the same update. The controller checks the recorded decision first. Check `lastChange` in `status` for the release, result, time and counts. Check anyone skipped or still closed. The server tries closed places again daily. A personal space prevents manual rollback.
+Slack retries messages for about six minutes. A longer pause can lose messages. Button presses are never retried. Ask staff to check for a reply.
+
 **Company folder.** A server made before the company folder is rebuilt; an update does not add it.
 On the company server, check that `timedatectl show -p NTPSynchronized --value` prints `yes`. Cleanup waits until the clock is synchronized.
 

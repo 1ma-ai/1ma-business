@@ -150,8 +150,10 @@ export async function promoted(store, expected) {
 export async function apply({ ssh, releases, current = releases }, order, target, op) {
   let dir;
   try {
-    await promoted(current, order);
-    dir = await promoted(releases, target);
+    if (op !== "settle") {
+      await promoted(current, order);
+      dir = await promoted(releases, target);
+    }
   } catch {
     return { reason: "release_invalid" };
   }
@@ -181,7 +183,15 @@ export async function apply({ ssh, releases, current = releases }, order, target
       }),
       output(),
     ]);
-    if (result === (op === "update" ? "updated" : "rolled_back")) return { result };
+    if (op !== "rollback") {
+      const match = /^updated (1[0-5]|[0-9]) (1[0-5]|[0-9])$/.exec(result);
+      if (match) return { result: "updated", counts: { skipped: +match[1], closed: +match[2] } };
+      if (op === "update" && /^turns_busy (1[0-5]|[1-9])$/.test(result))
+        return { reason: "turns_busy", counts: { busy: Number(result.split(" ")[1]) } };
+    }
+    if (result === (op === "rollback" ? "rolled_back" : "updated")) return { result };
+    if (op === "settle" && !["busy", "update_failed", "recovery_failed"].includes(result))
+      throw Error();
     if (
       [
         "release_invalid",

@@ -441,6 +441,30 @@ async function fleetFixture(t) {
   return controller;
 }
 
+test("settling an older pilot never counts for the new rollout", async (t) => {
+  const c = await fleetFixture(t);
+  const calls = [];
+  const counts = { busy: 2 };
+  c.apply = async (_, target, op) => {
+    calls.push([op, target.serviceDigest]);
+    if (calls.length === 1) return { reason: "recovery_failed" };
+    return op === "settle" ? { result: "updated" } : { reason: "turns_busy", counts };
+  };
+  const old = c.desired.serviceDigest;
+  await c.request({ op: "update", company: "pilot" });
+  const next = "e".repeat(64);
+  c.desired.serviceDigest = next;
+  const { results } = await c.request({ op: "rollout" });
+  assert.deepEqual(results, [{ company: "pilot", result: "turns_busy", counts }]);
+  assert.deepEqual(calls, [
+    ["update", old],
+    ["settle", old],
+    ["update", next],
+  ]);
+  assert.equal(c.get("pilot").serviceDigest, old);
+  assert.deepEqual((await c.request({ op: "status", company: "pilot" })).lastChange.counts, counts);
+});
+
 test("rollout starts with the configured canary and visits only active companies in series, preserving pause", async (t) => {
   const c = await fleetFixture(t);
   const calls = [];
@@ -552,11 +576,13 @@ test("startup prunes obsolete promotions but keeps configured, active, powered-o
     previous: { ...desired, release: "d".repeat(40) },
   });
   c.save({ ...c.get("paused"), state: "deleted", release: "e".repeat(40) });
+  const changing = { op: "update", target: { ...desired, release: "f".repeat(40) } };
+  c.save({ ...c.get("pilot"), changing });
   mkdirSync(join(store, ".promote-staging"));
   c.pruneReleases(store);
   assert.deepEqual(readdirSync(store).sort(), [
     ".promote-staging",
-    ...["a", "b", "c", "d"].map((n) => n.repeat(40)),
+    ...["a", "b", "c", "d", "f"].map((n) => n.repeat(40)),
   ]);
 });
 

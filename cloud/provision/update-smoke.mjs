@@ -99,7 +99,7 @@ export async function exerciseUpdates(controller, request, telegram, first, next
   if (process.env.UPDATES === "people") {
     const { exercisePause } = await import("./people-update-smoke.mjs");
     controller.desired = { ...controller.desired, ...target };
-    const vm = { fixture, system, sudo, request };
+    const vm = { fixture, system, sudo, request, telegram };
     return exercisePause(vm, controller, old, everybodyRunsFrom);
   }
   // The second release has two timers more, one timer less and another limit for the proxy.

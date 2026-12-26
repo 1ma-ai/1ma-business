@@ -1,3 +1,4 @@
+import { BOT_USER } from "../../core/e2e/bots/telegram.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -181,6 +182,7 @@ export async function exercisePause(vm, controller, old, everybodyRunsFrom) {
   await attempt("pause");
   await until("sweep after pause", () => !present(path + "/held.json"));
   original();
+  assert.equal((await request("update")).reason, "update_failed");
   sudo("-u", "1ma-p-" + b, "touch", home(b) + "/broken");
   await attempt("person", "update_failed");
   assert.ok(!present(path + "/blocked") && !present(path + "/update.json"));
@@ -235,7 +237,57 @@ export async function exercisePause(vm, controller, old, everybodyRunsFrom) {
   system("start", "1ma-people-sweep");
   assert.equal(system("show", "-p", "MainPID", "--value", unit(b)), "0");
   assert.equal(fixture("checkpoints"), "0");
+  const { telegram } = vm;
+  const due = new Date(Math.ceil((Date.now() + 60000) / 60000) * 60000);
+  const schedule = `
+    const bots = (verb,input) => call("1ma-bots","bots.v2."+verb,input);
+    const execution = {providerId:"acp-opencode",model:"acp-default",reasoningLevel:"medium"};
+    const {botId} = await bots("importPackage",{package:"team-assistant",
+      newChat:{projectId,execution,permissionMode:"accept-edits",workplace:"folder"}});
+    const pkg = await bots("exportPackage",{botId});
+    pkg.version++;
+    pkg.routines.push({key:"due",name:"Due",message:"How many minutes in two hours?",
+      cron:"${due.getUTCMinutes()} ${due.getUTCHours()} * * *",timezone:"UTC"});
+    await bots("importPackage",{package:pkg});
+    const routineId = (await bots("routines",{botId})).routines[0].id;
+    await bots("setRoutineEnabled",{routineId,enabled:true});
+    console.log(routineId);`;
+  const routine = inside(a, schedule);
+  const startAt = telegram.sent().length;
+  const lost = attempt("commit", "unavailable");
+  await until("stopped", () => present("/run/paused"));
+  assert.ok(Date.now() < due.getTime());
+  telegram.sendIn(
+    { id: -555, type: "group", title: "Team" },
+    { id: 5006, is_bot: false, first_name: "Staff", language_code: "en" },
+    "@" + BOT_USER.username + " How many minutes in two hours?",
+  );
+  await sleep(due.getTime() - Date.now());
+  sudo("touch", "/run/due");
+  await lost;
+  assert.ok(controller.get("lipa").changing);
+  await polling();
+  assert.equal((await request("update")).result, "updated");
+  assert.equal((await request("status")).lastChange.result, "updated");
+  assert.equal((await request("update")).result, "skipped");
+  everybodyRunsFrom("/opt/company/releases/" + controller.desired.serviceDigest);
+  assert.equal(fixture("checkpoints"), "1");
+  const replies = () =>
+    telegram
+      .sent()
+      .slice(startAt)
+      .filter(({ params }) => params.chat_id === -555 && params.text?.includes("120 minutes"));
+  await until("Telegram", () => replies().length > 0);
+  const history = `
+    const {runs} = await call("1ma-bots","bots.v2.routine",{routineId:"${routine}"});
+    console.log(runs.map(r=>r.status).join(","));`;
+  await until("routine", () => inside(a, history) === "succeeded");
+  assert.equal(replies().length, 1);
   fixture("trials-back", b);
+  // Only the first bundle has the timer that the backup drill needs.
+  Object.assign(controller.desired, controller.get("lipa").previous);
+  assert.equal((await request("update")).result, "updated");
+  await polling();
   const { invite } = team("link");
   assert.ok(invite);
   appendFileSync(links, invite + "\n");
