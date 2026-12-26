@@ -43,6 +43,7 @@ CREATE INDEX IF NOT EXISTS item_trashed ON item (trashed, id) WHERE trashed IS N
 CREATE TABLE IF NOT EXISTS version (
   item TEXT NOT NULL, number INTEGER NOT NULL, sha256 TEXT NOT NULL, size INTEGER NOT NULL,
   time TEXT NOT NULL, actor TEXT NOT NULL, PRIMARY KEY (item, number));
+CREATE INDEX IF NOT EXISTS version_content ON version (sha256);
 CREATE TABLE IF NOT EXISTS cited (item TEXT NOT NULL, number INTEGER NOT NULL, PRIMARY KEY (item, number));
 CREATE TABLE IF NOT EXISTS gone (item TEXT NOT NULL, number INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS applied (unit TEXT PRIMARY KEY, who TEXT, old INTEGER NOT NULL);
@@ -55,6 +56,7 @@ CREATE TABLE IF NOT EXISTS journal (
 CREATE INDEX IF NOT EXISTS journal_op ON journal (op);
 CREATE INDEX IF NOT EXISTS journal_actor ON journal (actor, time);
 CREATE INDEX IF NOT EXISTS journal_item ON journal (item, number);
+CREATE INDEX IF NOT EXISTS journal_old ON journal (old_item) WHERE old_item IS NOT NULL;
 CREATE TABLE IF NOT EXISTS text (
   item TEXT PRIMARY KEY, version INTEGER NOT NULL, unit TEXT NOT NULL, state TEXT NOT NULL,
   tries INTEGER NOT NULL DEFAULT 0);

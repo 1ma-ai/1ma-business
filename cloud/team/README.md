@@ -94,6 +94,7 @@ in the background.
 ## Permanent erasure
 
 Only uid 0 can call `GET /erase?item=<id>` and `POST /erase`. Preview each file separately.
+Select files linked by a move together because an older copy may hold the file under either id.
 GET returns `item`, `path`, `trash`, `versions` (number, time, size), `others` and a token.
 Each other file shares content or a move across rights. Its `equal` pairs give the selected
 and other version numbers, in that order. A folder or unknown id returns `missing`.

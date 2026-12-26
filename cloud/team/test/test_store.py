@@ -1696,7 +1696,14 @@ class Rights(Base):
         version = self.save(store, "middle", b"edit", module.label(store.find("middle")))
         store.move(ANNA, "middle", "A/end", version)
         c = store.find("A/end")["id"]
+        statements = []
+        store.db.set_trace_callback(statements.append)
         preview = store.preview(c)
+        store.db.set_trace_callback(None)
+        plan = "\n".join(row[3] for sql in statements for row in store.db.execute("EXPLAIN QUERY PLAN " + sql))
+        self.assertIn("journal_old", plan)
+        self.assertIn("version_content", plan)
+        self.assertNotIn("AUTOMATIC", plan)
         self.assertEqual({r["item"]: r["equal"] for r in preview["others"]}, {a: [], b: [(1, 2)]})
         store.db.execute("UPDATE item SET trashed=? WHERE id=?", (module.days_ago(31), a))
         clean.once(store)
