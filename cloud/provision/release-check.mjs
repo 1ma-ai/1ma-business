@@ -98,13 +98,5 @@ if (action === "switches") {
   } else if (action === "reopen") {
     // The old release must keep serving even during an external outage.
     await intake(false);
-  } else if (action === "resume") {
-    await intake(false);
-    for (;;) {
-      const status = await state();
-      if (status === "polling") break;
-      if (status !== "starting" && status !== "network") throw Error();
-      await sleep(500);
-    }
   } else throw Error();
 }

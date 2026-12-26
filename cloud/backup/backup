@@ -1,6 +1,6 @@
 #!/usr/bin/python3 -I
 """Nightly company backup and offline recovery on the company VM."""
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, ExitStack
 from datetime import datetime
 import fcntl
 import grp
@@ -155,11 +155,17 @@ def mark(path, value):
             file.flush()
             os.fsync(file.fileno())
             os.replace(file.name, path)
-            folder = os.open(path.parent, os.O_DIRECTORY)
-            os.fsync(folder)
-            os.close(folder)
+            flush(path.parent)
         finally:
             Path(file.name).unlink(missing_ok=True)
+
+
+def flush(path):
+    folder = os.open(path, os.O_DIRECTORY)
+    try:
+        os.fsync(folder)
+    finally:
+        os.close(folder)
 
 
 def stage_worker(source, folder, owners):
@@ -220,7 +226,7 @@ def checkpoint(env, roots, state):
 
 
 def forget_checkpoints(env, keep):
-    rows = json.loads(restic(env, "snapshots", "--json", "--tag", PRE_UPDATE))
+    rows = json.loads(restic(env, "snapshots", "--json", "--tag", PRE_UPDATE, silent=True))
     ids = [row["id"] for row in rows if PRE_UPDATE in row["tags"]]
     if keep is not None and keep not in ids:
         raise ValueError()
@@ -229,7 +235,7 @@ def forget_checkpoints(env, keep):
     obsolete = [item for item in ids if item != keep]
     if obsolete:
         # The nightly prune reclaims data blocks after these IDs are forgotten.
-        restic(env, "forget", *obsolete)
+        restic(env, "forget", *obsolete, silent=True)
 
 
 def unit(slug, action, *args):
@@ -246,9 +252,15 @@ def unit(slug, action, *args):
         "ProtectClock=yes", "ProtectHostname=yes", "RestrictAddressFamilies=AF_UNIX",
         "SystemCallArchitectures=native", "LimitCORE=0",
     )
-    return ["systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--slice=1ma-people",
+    name = ["--unit=1ma-unpack-" + slug] if action == "restore" else []
+    return ["systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--slice=1ma-people", *name,
             "--uid=1ma-p-" + slug, *("--property=" + p for p in properties),
             "/usr/bin/python3", "-I", "/opt/1ma/cloud/backup/home", action, *args, home]
+
+
+def bound(root):
+    blocks, files = map(int, (root / "var/lib/1ma-people/quota").read_text().split())
+    return blocks * 1024 + files * 2048
 
 
 def save(env, tag, command, bound):
@@ -423,7 +435,7 @@ def backup(env, roots, state):
         mark(state / "last-success", int(time.time()))
 
     if eligible:
-        blocks, files = map(int, (root / "var/lib/1ma-people/quota").read_text().split())
+        maximum = bound(root)
         built = json.loads((root / "opt/company/people/service/manifest.json").read_bytes())["built"]
     todo = sorted(eligible, key=lambda s: homes[s].get("tried", 0))
     changed = False
@@ -434,7 +446,7 @@ def backup(env, roots, state):
             entry["tried"] = int(time.time())
             mark(path, json.dumps(homes))
             try:
-                key = save(env, "1ma-person-" + slug, unit(slug, "save"), blocks * 1024 + files * 2048)
+                key = save(env, "1ma-person-" + slug, unit(slug, "save"), maximum)
             except (OSError, ValueError) as error:
                 reason = str(error) if str(error) in ("database", "size", "time") else "unreadable"
                 print(slug, reason, file=sys.stderr)
@@ -542,7 +554,11 @@ def restore(env, roots, state, requested, tag=TAG, *, live_proxy=None, proven=Fa
         if dest.resolve() != dest or dest.is_symlink() or (dest.exists() and any(dest.iterdir())):
             sys.exit("target-not-empty")
     snapshot = requested if tag == TAG else snapshot_id(env, requested, tag)
-    with errors("restore-failed"), tempfile.TemporaryDirectory(dir=state) as folder:
+    with errors("restore-failed"), ExitStack() as cleanup:
+        folder = state / "restoring"
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(mode=0o700)
+        cleanup.callback(shutil.rmtree, folder)
         restic(env, "restore", snapshot, "--target", folder, "--verify")
         owners = json.loads((Path(folder) / "owners.json").read_text())
         users = {uid: pwd.getpwnam(name).pw_uid for uid, name in owners["users"].items()}
@@ -586,10 +602,13 @@ def hold(home):
 
 
 def save_trees(roots, previous):
-    previous.mkdir(mode=0o700)
+    previous.mkdir(mode=0o700, exist_ok=True)
     for name, path in roots.items():
         if path.exists():
-            path.rename(previous / name)
+            if (previous / name).is_dir():
+                shutil.rmtree(path)
+            else:
+                path.rename(previous / name)
 
 
 def restore_saved(env, roots, state, requested, tag=TAG, *, can_revert, proven=False):
@@ -622,9 +641,15 @@ def recover(env, roots, state, requested):
         system("stop", "1ma-health.service")
         mark(blocked, 1)
         stop_writers()
-        if not retry:
-            save_trees(roots, previous)
+        save_trees(roots, previous)
         restored = restore_saved(env, roots, state, requested, can_revert=not retry)
+        held = state / "held.json"
+        if restored and held.exists() and "company" in (saved := json.loads(held.read_bytes())):
+            del saved["company"]
+            if saved:
+                mark(held, json.dumps(saved))
+            else:
+                held.unlink()
         blocked.unlink()
         system("start", *reversed(SERVICES))
         system("is-active", "--quiet", "company.service")
@@ -681,6 +706,8 @@ def run(action, args, root):
         try:
             lock = fcntl.LOCK_SH if action == "backup" else fcntl.LOCK_EX
             fcntl.flock(fd, lock | fcntl.LOCK_NB)
+            if (state / "update.json").exists():
+                sys.exit("busy")
             if action == "backup":
                 if (state / "blocked").exists():
                     sys.exit("recovery-incomplete")

@@ -187,6 +187,8 @@ const refusals = {
 };
 export const priorities = ["emergency", "alert", "critical", "error"];
 export function receipt(input, value) {
+  if (value.reason === "busy" && !["status", "diagnostics", "snapshots"].includes(input.op))
+    return { reason: "busy" };
   if (refusals[input.op]?.includes(value.reason)) return { reason: value.reason };
   switch (input.op) {
     case "snapshots":

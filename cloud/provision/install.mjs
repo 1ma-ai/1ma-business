@@ -185,6 +185,8 @@ export async function apply({ ssh, releases, current = releases }, order, target
     if (
       [
         "release_invalid",
+        "busy",
+        "no_copy",
         "turns_busy",
         "no_previous",
         "telegram_unavailable",

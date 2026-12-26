@@ -5,6 +5,7 @@ import runpy
 import sqlite3
 import subprocess
 import sys
+from unittest import TestCase
 from unittest.mock import patch
 
 root = Path(sys.argv[1])
@@ -85,18 +86,26 @@ if scenario == "stopped":
 
 def command(*args, **options):
     global running
+    if args[0] == base / "service/bin/node":
+        action = args[2]
+        checks.append((current.resolve().name[0], action, options["timeout"]))
+        if action == "pause":
+            (state / "held.json").write_text('{"company":{"paused":false}}')
+            return b'{"skipped":[]}'
+        if action == "backup":
+            return b'{"people":{}}'
+        if action == "putback":
+            assert not (state / "update.json").exists()
+            (current / "intake").write_text("false")
+        return b'[]'
     if args[0] == base / "service/cloud/provision/units":
         links.append((args[1], current.resolve().name[0], people.resolve().name[0]))
         if scenario in ("units", "waiting") and current.resolve() == location(new) or scenario == "idle" and args[1] == "start":
             raise subprocess.CalledProcessError(1, args)
         return
-    if args[0] == "systemctl" and args[1] == "list-units":
-        return b"1ma-person@ann.service loaded active running\n1ma-person@bob.service loaded active running\n"
     if args[0] == "systemctl":
         units.append(args[1:])
-        if scenario == "files" and "1ma-team.service" in args and current.resolve() == location(old):
-            raise subprocess.CalledProcessError(1, args)
-        if scenario == "person" and args[1:] == ("try-restart", "1ma-person@ann.service"):
+        if scenario == "files" and args[1] != "stop" and "1ma-team.service" in args and current.resolve() == location(old):
             raise subprocess.CalledProcessError(1, args)
         if "company.service" in args:
             running = args[1] == "start"
@@ -120,7 +129,7 @@ def command(*args, **options):
             (root.parent / "fail-restore").touch()
             (root / "var/lib/1ma/migrated").touch()
             raise ValueError()
-        status = "paused"
+        status = "network" if scenario == "outage" and current.resolve() == location(new) else "paused"
     else:
         status = "polling" if scenario in ("retention", "rollback", "failed-rollback", "pages", "files",
                                                     "people", "units", "waiting", "idle", "person") else "network"
@@ -134,8 +143,9 @@ def stop(*extra):
     command("systemctl", "stop", "company.service")
 
 
-paths = root / "opt/1ma-backup/paths.json"
+paths = location(old) / "service/cloud/backup/paths.json"
 paths.parent.mkdir()
+(location(new) / "service/cloud/backup").symlink_to(paths.parent)
 paths.write_text(json.dumps({key: str(root / path.lstrip("/"))
                              for key, path in json.loads(Path("cloud/backup/paths.json").read_text()).items()}))
 
@@ -147,20 +157,47 @@ def local(path):
 
 
 backup["stop_writers"] = stop
-with patch.dict(transaction.__globals__, BASE=base, CURRENT=current, STATE=state,
+with patch("os.sync"), patch.dict(transaction.__globals__, BASE=base, CURRENT=current, STATE=state,
                 BLOCKED=state / "blocked", PREVIOUS=state / "rollback.json",
-                PEOPLE=people, MOVED=state / "people-moved", REGISTRY=registry,
+                PEOPLE=people, UPDATE=state / "update.json", HELD=state / "held.json", REGISTRY=registry,
                 Path=local, run=command, verify=location), patch.object(runpy, "run_path", return_value=backup):
-    if scenario == "waiting":
-        (state / "people-moved").touch()
     if scenario in ("rollback", "failed-rollback", "people"):
         assert release["change"]("update", old, new) == "updated"
-        release["move_people"](backup, location(new))
         header.write_text(json.dumps(dict(op="rollback", source=new, target=old)))
         if scenario == "failed-rollback":
             (root.parent / "fail-restore").touch()
         ledger = sqlite3.connect(root / "var/lib/1ma-proxy/usage.db")
         ledger.executescript("create table usage(cost integer); insert into usage values(42);")
         ledger.close()
+    if scenario == "retry":
+        scenario = "outage"
+        previous, restoring, update = (state / name for name in ("previous", "restoring", "update.json"))
+        def attempt():
+            return release["change"]("update", old, new)
+        previous.mkdir()
+        (previous / "original").write_bytes(b"manual")
+        assert attempt() == "release_invalid"
+        assert (previous / "original").read_bytes() == b"manual"
+        previous.rename(root / "manual")
+        unlink = Path.unlink
+        for after in (False, True):
+            def cut(path, **kw):
+                if path != update or after:
+                    unlink(path, **kw)
+                if path == update:
+                    raise KeyboardInterrupt
+            with patch.object(Path, "unlink", cut), TestCase().assertRaises(KeyboardInterrupt):
+                attempt()
+            assert restoring.exists() and not previous.exists() and update.exists() != after
+            if not after:
+                data = root / "var/lib/1ma/data/company-ready"
+                usage = root / "var/lib/1ma-proxy/usage.db"
+                data.write_text("changed")
+                usage.write_bytes(b"42")
+                assert attempt() == "update_failed"
+                assert not any(p.exists() for p in (previous, restoring, update))
+                assert data.read_text() == "configured\n" and usage.read_bytes() == b"42"
+        scenario = "retry"
     result = transaction(header)
+    assert not (state / "restoring").exists()
 print(json.dumps(dict(result=result, running=running, units=units, links=links, checks=checks)))

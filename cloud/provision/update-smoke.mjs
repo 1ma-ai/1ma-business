@@ -76,10 +76,6 @@ export async function exerciseUpdates(controller, request, telegram, first, next
     );
   };
   const fixture = (...args) => sudo("bash", "cloud/provision/update-fixture", ...args);
-  if (process.env.UPDATES === "people") {
-    const { exercisePause } = await import("./people-update-smoke.mjs");
-    return exercisePause({ fixture, system, sudo, request });
-  }
   const persons = () =>
     system("list-units", "--plain", "--no-legend", "--state=active", "1ma-person@*.service")
       .split("\n")
@@ -100,6 +96,12 @@ export async function exerciseUpdates(controller, request, telegram, first, next
     for (const unit of units)
       assert.deepEqual(runsFrom(unit), [release + "/service", release + "/worker/opencode"]);
   };
+  if (process.env.UPDATES === "people") {
+    const { exercisePause } = await import("./people-update-smoke.mjs");
+    controller.desired = { ...controller.desired, ...target };
+    const vm = { fixture, system, sudo, request };
+    return exercisePause(vm, controller, old, everybodyRunsFrom);
+  }
   // The second release has two timers more, one timer less and another limit for the proxy.
   const units = (second) => {
     const isActive = (unit) =>
@@ -169,15 +171,10 @@ export async function exerciseUpdates(controller, request, telegram, first, next
     }
     assert.equal(record(), "later");
     system("stop", "1ma-team.service");
-    const [person] = persons();
-    fixture("person", person);
     const rollback = await request("rollback");
     fixture("nobody-back");
     assert.equal(rollback.result, "rolled_back", JSON.stringify(rollback));
-    // One person could not restart, so nothing that may still be used is deleted.
-    assert.equal(releases().length, 2);
-    sudo("test", "-f", "/var/lib/1ma-backup/people-moved");
-    fixture("person-back", person);
+    assert.equal(releases().length, 1);
     units(false);
     everybodyRunsFrom(old);
     await check("paused");
@@ -220,7 +217,7 @@ export async function exerciseUpdates(controller, request, telegram, first, next
     assert.equal(record(), "last");
     pages();
     console.log("So does a candidate whose company files do not answer, and the old ones do");
-    fixture("fail", person);
+    fixture("fail");
     controller.db.prepare("insert into orders values(?,?,?)").run(
       "other",
       "another",
@@ -234,7 +231,6 @@ export async function exerciseUpdates(controller, request, telegram, first, next
     const failed = await controller.request({ op: "rollout" });
     assert.equal(sudo("cat", "/run/update-migrated"), "yes");
     console.log("The candidate dropped the table and failed startup");
-    assert.equal(sudo("cat", "/run/update-restarted"), "yes");
     everybodyRunsFrom(old);
     units(false);
     assert.equal(system("is-active", "1ma-health.timer"), "active");

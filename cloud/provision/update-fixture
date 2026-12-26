@@ -27,6 +27,47 @@ hold)
 state)
   setpriv --reuid=cloud-service --regid=cloud-service --clear-groups env BB_DATA_DIR=/var/lib/1ma/data /opt/company/service/bin/node /opt/company/release-check.mjs state
   ;;
+fault) echo "$2" >/run/cut ;;
+trials)
+  cd /opt/company
+  mv release release.saved
+  sed '/^    select(CURRENT, path)/a\    if Path("/run/cut").read_text().strip() == "select": os.kill(os.getpid(), 9)
+       /pause = json.loads(people("pause"))/i\                Path("/run/closing").touch()
+       /pause = json.loads(people("pause"))/a\                if Path("/run/cut").read_text().strip() == "pause": os.kill(os.getpid(), 9)' release.saved >release
+  chmod 755 release
+  cat >/usr/local/bin/restic <<'SH'
+#!/bin/bash
+set -eu
+fault=$(cat /run/cut)
+if [[ $fault = full && $1 = backup && " $* " = *" --stdin "* ]]; then exit 3; fi
+if [[ $fault = damaged && $1 = dump && " $* " = *" $(cat /run/damaged) "* ]]; then
+  /usr/bin/restic "$@"
+  echo damaged >&2
+  exit 1
+fi
+if [[ $fault = empty && $1 = restore ]]; then touch /run/restored; fi
+if [[ $fault = moved && $1 = restore || $fault = empty && $1 = dump && -e /run/restored ]]; then
+  systemctl kill -s SIGKILL 1ma-apply
+fi
+exec /usr/bin/restic "$@"
+SH
+  chmod 755 /usr/local/bin/restic
+  touch /srv/company/files/kept
+  for slug in "$2" "$3"; do runuser -u "1ma-p-$slug" -- touch "/var/lib/1ma-homes/$slug/original"; done
+  dir=/run/systemd/system/1ma-person@$3.service.d
+  install -d "$dir"
+  cat >"$dir/update.conf" <<'UNIT'
+[Service]
+ExecStartPre=/bin/sh -c 'if test -f /opt/1ma/build-id; then rm /var/lib/1ma-homes/%i/original && echo migrated >&2; exit 1; fi'
+UNIT
+  systemctl daemon-reload
+  ;;
+migrated) journalctl -b -u "$2" -o cat | grep -x migrated >/dev/null ;;
+trials-back)
+  mv -T /opt/company/release.saved /opt/company/release
+  rm /usr/local/bin/restic "/run/systemd/system/1ma-person@$2.service.d/update.conf"
+  systemctl daemon-reload
+  ;;
 observe)
   # Observe restic's actual invocation and let the packaged binary do the work.
   cat >/usr/local/bin/restic <<'SH'
@@ -58,22 +99,12 @@ db.execute("drop table records")
 db.commit()
 PY
   echo yes >/run/update-migrated
-  # Someone's own server ends while the candidate is tried, and systemd starts it again.
-  unit=$(cat /run/update-person)
-  first=$(systemctl show -p MainPID --value "$unit")
-  systemctl kill -s KILL "$unit"
-  for i in {1..60}; do
-    sleep 0.5
-    now=$(systemctl show -p MainPID --value "$unit")
-    if test "$now" != 0 && test "$now" != "$first"; then echo yes >/run/update-restarted; break; fi
-  done
   exit 1
 fi
 SH
   systemctl daemon-reload
   ;;
 fail)
-  echo "$2" >/run/update-person
   touch /run/fail-next
   ;;
 units) mkdir /etc/systemd/system/1ma-next.timer ;;
@@ -91,17 +122,32 @@ person-back)
 nobody)
   # A company without people, for as long as it takes to go back to the old release.
   cd /var/lib/1ma-people
+  systemctl stop "1ma-person@*.service"
   mv registry.json registry.held
   echo '{"next":1,"people":{},"admin":null}' >registry.json
   ;;
-nobody-back) mv /var/lib/1ma-people/registry.{held,json} ;;
-checkpoints)
-  python3 -I - <<'PY'
-import json, runpy
+nobody-back) mv /var/lib/1ma-people/registry.{held,json}; systemctl start 1ma-people-sweep ;;
+checkpoints|search)
+  python3 -I - "$@" <<'PY'
+import json, runpy, subprocess, sys
 from pathlib import Path
 backup = runpy.run_path("/opt/1ma-backup/backup")
 env = backup["credentials"](Path("/etc/1ma-backup.env"))
-print(len(json.loads(backup["restic"](env, "snapshots", "--json", "--tag", backup["PRE_UPDATE"]))))
+if sys.argv[1] == "checkpoints":
+    print(len(json.loads(backup["restic"](env, "snapshots", "--json", "--tag", backup["PRE_UPDATE"]))))
+    sys.exit(0)
+state = Path("/var/lib/1ma-backup")
+record = state / "update.json"
+search = ["bash", "cloud/provision/links-absent", sys.argv[2]]
+subprocess.run([*search, record, state / "held.json"], check=True)
+for slug, key in json.loads(record.read_bytes())["snapshots"].items():
+    path = state / "dump"
+    with path.open("wb") as target:
+        subprocess.run(backup["command_line"](env, "dump", key, "/" if slug == "company" else "home.tar"),
+                       stdout=target, stderr=subprocess.DEVNULL, env=env, check=True)
+    subprocess.run([*search, path], check=True)
+    path.unlink()
+Path("/run/damaged").write_text(key)
 PY
   ;;
 entrance)
