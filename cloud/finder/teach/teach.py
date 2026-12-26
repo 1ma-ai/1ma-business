@@ -128,7 +128,14 @@ def train(lang, smoke, output, state, deadline):
     import build
     from models import Model
 
-    spec = build.MODELS[lang]
+    if lang == "big":
+        spec = dict(build.MODELS["ru"], repository="Tamarillo/pii-secrets-guard-base",
+                    revision="2bac21ff0575710d7ffc570a7f33f85018a0990d", source={
+                        "model.safetensors": "e10cebe74f55b4ee2a490981223bea219ca938b52f6b1d64aebadf4389a980fc",
+                        "config.json": "67ee809df17d9e99b49063882facae5dc6a052cfdfafbf69d64041e61e1bb6f2",
+                        "tokenizer.json": "992d4f4bd7d886d3c195679bad91c2bf8fa769271b73171a2e40b223eb0e6590"})
+    else:
+        spec = build.MODELS[lang]
     if lang == "en":
         spec["source"].pop("onnx/model.onnx")
         spec["source"]["model.safetensors"] = "026ba83dfd0a7f656d92451fd19d3ce5dcc2c0b27f21fb72c23e4c3f6b37766e"
@@ -138,8 +145,8 @@ def train(lang, smoke, output, state, deadline):
     tokenizer = Tokenizer.from_file(str(source / "tokenizer.json"))
     tokenizer.no_padding()
     tokenizer.no_truncation()
-    data, check = read(lang)
-    if smoke:
+    data = read("ru")[0] + read("en")[0] if lang == "big" else read(lang)[0]
+    if smoke and lang != "big":
         for language in ("ru", "en"):
             for item in read(language)[0]:
                 list(aligned(item, tokenizer, spec))
@@ -161,7 +168,8 @@ def train(lang, smoke, output, state, deadline):
 
         def on_step_end(self, args, state, control, **kwargs):
             if state.global_step == 2:
-                print("step seconds", time.monotonic() - self.start, flush=True)
+                seconds = time.monotonic() - self.start
+                print("step seconds", seconds, "projected minutes", seconds * ((len(rows)+3)//4) * 3 / 60, flush=True)
             if (smoke and state.global_step == 2) or time.time() >= deadline:
                 control.should_save = control.should_training_stop = True
 
@@ -177,12 +185,13 @@ def train(lang, smoke, output, state, deadline):
             assert trainer.state.global_step == (3 if previous else 2)
     if trainer.state.global_step < trainer.state.max_steps:
         return
+    del trainer
     net.eval().save_pretrained(source)
     build.export(source)
     target = Path(output) / lang
     target.mkdir(parents=True)
     build.quantize(source / "model.onnx", target)
-    for name in ("config.json", "tokenizer.json", "LICENSE", *(["NOTICE"] if lang == "en" else [])):
+    for name in ("config.json", "tokenizer.json", *(n for n in spec["source"] if n in ("LICENSE", "NOTICE"))):
         (target / name).write_bytes((source / name).read_bytes())
     for file in sorted(target.iterdir()):
         print(lang, file.name, build.digest(file))

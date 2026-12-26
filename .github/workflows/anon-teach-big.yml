@@ -1,0 +1,100 @@
+name: Teach one multilingual reader
+on:
+  push:
+    branches: [trial/anon-teach-big]
+    paths: ["cloud/finder/teach/**", ".github/workflows/anon-teach-big.yml"]
+permissions: {contents: read}
+jobs:
+  half:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    outputs: {more: "${{ steps.train.outputs.more }}"}
+    steps: &training
+      - id: clock
+        run: echo "deadline=$(( $(date +%s) + 18000 ))" >> "$GITHUB_OUTPUT"
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: &paths |
+            /cloud/finder/
+            !/cloud/finder/test/texts/
+      - &python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with: {python-version: "3.12"}
+      - &install
+        run: |
+          trap 'echo "install rc=$?"' EXIT
+          python -m venv env
+          env/bin/pip install -q --disable-pip-version-check --require-hashes --only-binary=:all: -r cloud/finder/teach/requirements.txt
+      - if: github.job == 'resume'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {name: "state-${{ github.sha }}", path: "state-${{ github.sha }}"}
+      - id: train
+        run: |
+          trap 'echo "train rc=$?"' EXIT
+          env/bin/python -B cloud/finder/teach/teach.py big half trained "state-$GITHUB_SHA" "${{ steps.clock.outputs.deadline }}"
+          if [ -d trained ]; then
+            cp /usr/share/common-licenses/Apache-2.0 trained/big/LICENSE
+            echo "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  trained/big/LICENSE" | sha256sum -c -
+            echo "Fine-tuned and converted to INT8. Source and changes at $GITHUB_SHA." > trained/big/CHANGES
+          else
+            test "${{ github.job }}" = half
+            echo "more=resume" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ steps.train.outputs.more && 'state' || 'trained' }}-${{ github.sha }}
+          path: ${{ steps.train.outputs.more && format('state-{0}', github.sha) || 'trained' }}
+          if-no-files-found: error
+          retention-days: 1
+  resume:
+    if: needs.half.outputs.more == 'resume'
+    needs: half
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps: *training
+  compare:
+    needs: [half, resume]
+    if: "!cancelled() && !failure() && needs.half.result == 'success'"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - *checkout
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          path: base
+          ref: 24e60aec4fae81060f6a1559c48f3f6558a4612b
+          sparse-checkout-cone-mode: false
+          sparse-checkout: *paths
+      - *python
+      - *install
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {name: "trained-${{ github.sha }}", path: trained}
+      - run: |
+          trap 'echo "compare rc=$?"' EXIT
+          env/bin/python -B base/cloud/finder/build.py stock
+          echo "stock build rc=$?"
+          for path in stock/ru stock/en trained/big; do
+            env/bin/python -B - "$path" <<'PY'
+          import sys, resource, time
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          sys.path.insert(0, ("base/" if path.name != "big" else "") + "cloud/finder")
+          from models import Model, SPECS, THREADS
+          sys.path.insert(0, "cloud/finder")
+          from teach.teach import finder, read, View
+          rows = [View(x["text"]).rows for lang in ("ru", "en") for x in read(lang)[1]]
+          reader = Model(path, SPECS["ru" if path.name == "big" else path.name])
+          start = time.perf_counter()
+          n = sum(len(reader.find(s[a:b])) for s in rows for a,b in finder.windows(s))
+          size = sum((path/name).stat().st_size for name in ("config.json", "model.onnx", "model.data", "tokenizer.json"))
+          print(path, THREADS, "threads", len(rows), "texts", n, "spans", time.perf_counter()-start, "s", size, "bytes", resource.getrusage(0).ru_maxrss, "KiB peak")
+          PY
+            echo "measure rc=$?"
+          done
+          ln -s big trained/ru && ln -s big trained/en
+          env/bin/python -B cloud/finder/teach/teach.py count trained
