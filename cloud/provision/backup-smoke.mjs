@@ -228,13 +228,10 @@ export async function exerciseBackup(controller, fake, request, { telegram, enro
     const later = "/var/lib/1ma-homes/" + person + "/later";
     sudo("-u", "1ma-p-" + person, "touch", later);
     const manifest = "/opt/company/service/manifest.json";
-    const original = sudo("cat", manifest);
     const pid = () => system("show", "-p", "MainPID", "--value", "company.service");
     const running = pid();
+    sudo("sed", "-E", "-i.original", 's/"built": *[0-9]+/"built": 1/', manifest);
     try {
-      execFileSync("sudo", ["tee", manifest], {
-        input: JSON.stringify({ ...JSON.parse(original), built: 1 }),
-      });
       const refusal = await controller.request({
         company: "lipa",
         op: "recover_data",
@@ -243,7 +240,7 @@ export async function exerciseBackup(controller, fake, request, { telegram, enro
       assert.equal(refusal.reason, "newer_copy");
       assert.equal(pid(), running);
     } finally {
-      execFileSync("sudo", ["tee", manifest], { input: original + "\n" });
+      sudo("mv", manifest + ".original", manifest);
     }
     sudo("bash", "cloud/provision/storage-fixture", "isolation");
     console.log("SFTP isolation verified");
