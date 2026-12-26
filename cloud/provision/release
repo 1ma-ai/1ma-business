@@ -68,7 +68,7 @@ def units(verb):
 
 def people(action, *slugs):
     return run(BASE / "service/bin/node", BASE / "service/cloud/people/people.mjs",
-               action, *slugs, timeout=2400 if action == "start" else 360, capture=True)
+               action, *slugs, timeout=2400 if action in ("start", "putback") else 360, capture=True)
 
 
 def check(action):
@@ -153,7 +153,7 @@ def change(op, source, target):
             else:
                 pause = json.loads(people("pause"))
                 if "result" in pause:
-                    return pause["result"]
+                    return pause["result"] + (" " + str(pause["busy"]) if "busy" in pause else "")
         except Exception:
             if not manual:
                 people("putback")
@@ -272,15 +272,32 @@ def transaction(header):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         return "busy"
-    if UPDATE.exists():
-        saved = json.loads(UPDATE.read_bytes())
-        request = {key: saved[key] for key in ("op", "source", "target")}
-    result = change(**request)
+    if request["op"] == "settle" and not UPDATE.exists():
+        current = CURRENT.resolve(strict=True)
+        if current == release(request["source"]):
+            return "update_failed"
+        saved = json.loads(PREVIOUS.read_bytes())
+        if (current != release(request["target"]) or saved["op"] != "update"
+                or any(saved[k] != request[k] for k in ("source", "target"))):
+            return "recovery_failed"
+        result = "updated"
+    else:
+        if UPDATE.exists():
+            saved = json.loads(UPDATE.read_bytes())
+            if any(saved[k] != request[k] for k in ("source", "target")):
+                return "recovery_failed"
+            request["op"] = saved["op"]
+        result = change(**request)
     if result in ("updated", "rolled_back", "update_failed", "no_copy", "rollback_failed"):
         # A committed switch must still reach the controller if cleanup fails.
         try:
             units("start")
-            people("putback", *json.loads(people("backup"))["people"])
+            failed = json.loads(people("putback", *json.loads(people("backup"))["people"]))
+            if result == "updated":
+                skipped = json.loads(PREVIOUS.read_bytes())["answer"]["skipped"]
+                closed = len(set(failed) - {"company"})
+                if skipped or closed:
+                    result += f" {skipped} {closed}"
             if result in ("no_copy", "rollback_failed"):
                 return result
             build = request["source" if result == "update_failed" else "target"]
@@ -302,10 +319,12 @@ def receive():
     source, target, op = request["source"], request["target"], request["op"]
     release(source)
     release(target)
-    if op not in ("update", "rollback"):
+    if op not in ("update", "rollback", "settle"):
         raise ValueError()
     with open("/run/company-install.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if op == "settle" and not subprocess.call(["systemctl", "is-active", "1ma-apply"], **SILENT):
+            return "busy"
         driver = BASE / "release"
         if UPDATE.exists():
             driver = verify(json.loads(UPDATE.read_bytes())["source"]) / "service/cloud/provision/release"
@@ -336,14 +355,19 @@ def receive():
         with tempfile.NamedTemporaryFile(mode="w", dir="/run") as header:
             json.dump(request, header)
             header.flush()
-            return run("systemd-run", "--wait", "--pipe", "--quiet", "--collect",
-                       "--unit=1ma-apply", SWEEP, driver, header.name,
-                       capture=True, timeout=23000).decode().strip()
+            try:
+                return run("systemd-run", "--wait", "--pipe", "--quiet", "--collect",
+                           "--unit=1ma-apply", SWEEP, driver, header.name,
+                           capture=True, timeout=23000).decode().strip()
+            except (OSError, subprocess.SubprocessError, UnicodeError):
+                return ""
 
 
 if __name__ == "__main__":
     os.umask(0o077)
     try:
         print(receive() if len(sys.argv) == 1 else transaction(sys.argv[1]))
+    except BlockingIOError:
+        print("busy")
     except (Exception, SystemExit):
-        print("release_invalid")
+        print("release_invalid" if len(sys.argv) == 1 else "")

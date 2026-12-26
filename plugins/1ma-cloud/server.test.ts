@@ -395,11 +395,13 @@ it("update and rollback accept only a company and rollout returns bounded per-co
     pluginId: "1ma-cloud",
     settings: { url: "http://127.0.0.1:18442", token: "scope" },
   });
+  const counts = { skipped: 3, closed: 2 };
   const send = vi.fn(async (_url: string, init: RequestInit) => {
     const { op } = JSON.parse(String(init.body));
     const entry = {
       company: "lipa",
       result: op === "rollback" ? "rolled_back" : "updated",
+      counts,
       extra: "SENTINEL",
     };
     return Response.json(op === "rollout" ? { results: [entry] } : entry);
@@ -416,11 +418,18 @@ it("update and rollback accept only a company and rollout returns bounded per-co
       expect(tool).toMatchObject({ isError: false });
       expect(JSON.stringify([tool, cli])).not.toContain("SENTINEL");
       expect(cli.stdout).toContain(op === "rollback" ? "rolled_back" : "updated");
+      if (op !== "rollback") expect(cli.stdout).toMatch(/3 people could not.*2 people are not/);
       expect((await harness.behavior.runCli([...argv, "arbitrary-release"])).exitCode).toBe(1);
       for (const [, init] of send.mock.calls.slice(-2))
         expect(JSON.parse(String(init.body))).toEqual({ op, ...args });
     }
     expect(send).toHaveBeenCalledTimes(6);
+    const failed = { company: "lipa", reason: "no_copy" };
+    send.mockResolvedValueOnce(Response.json(failed));
+    expect((await harness.behavior.runCli(["update", "lipa"])).stderr).toContain("storage box");
+    const results = [{ company: "lipa", result: failed.reason }];
+    send.mockResolvedValueOnce(Response.json({ results, reason: failed.reason }));
+    expect((await harness.behavior.runCli(["rollout"])).stderr).toContain("storage box");
     send.mockResolvedValueOnce(Response.json({ company: "lipa", reason: "telegram_unavailable" }));
     const refusal = await harness.behavior.runCli(["update", "lipa"]);
     expect(refusal.exitCode).toBe(1);

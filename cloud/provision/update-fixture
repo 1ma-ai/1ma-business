@@ -31,7 +31,8 @@ fault) echo "$2" >/run/cut ;;
 trials)
   cd /opt/company
   mv release release.saved
-  sed '/^    select(CURRENT, path)/a\    if Path("/run/cut").read_text().strip() == "select": os.kill(os.getpid(), 9)
+  sed '/UPDATE.replace(PREVIOUS)/a\            if Path("/run/cut").read_text().strip() == "commit": os.kill(os.getpid(), 9)
+       /^    select(CURRENT, path)/a\    if Path("/run/cut").read_text().strip() == "select": os.kill(os.getpid(), 9)
        /pause = json.loads(people("pause"))/i\                Path("/run/closing").touch()
        /pause = json.loads(people("pause"))/a\                if Path("/run/cut").read_text().strip() == "pause": os.kill(os.getpid(), 9)' release.saved >release
   chmod 755 release
@@ -39,6 +40,10 @@ trials)
 #!/bin/bash
 set -eu
 fault=$(cat /run/cut)
+if [[ $fault = commit && $1 = backup ]]; then
+  touch /run/paused
+  while [[ ! -f /run/due ]]; do sleep 1; done
+fi
 if [[ $fault = full && $1 = backup && " $* " = *" --stdin "* ]]; then exit 3; fi
 if [[ $fault = damaged && $1 = dump && " $* " = *" $(cat /run/damaged) "* ]]; then
   /usr/bin/restic "$@"

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { pins } from "../provision/install.mjs";
 import { Watcher } from "./watch.mjs";
 import { chmodSync, readdirSync, lstatSync, rmSync } from "node:fs";
@@ -179,6 +180,7 @@ export class Controller {
     const keep = new Set([this.desired?.release]);
     for (const order of this.fleet()) {
       keep.add(order.release);
+      if (order.changing) keep.add(order.changing.target.release);
       if (order.previous) keep.add(order.previous.release);
     }
     for (const entry of readdirSync(store, { withFileTypes: true })) {
@@ -217,6 +219,7 @@ export class Controller {
       if (op === "status") {
         answer.freeTokens = this.free();
         const current = this.get(company);
+        if (current.changed) answer.lastChange = current.changed;
         if (current.state === "active" && current.pairCode) {
           answer.pairCode = current.pairCode;
           answer.username = current.username;
@@ -297,7 +300,9 @@ export class Controller {
           order.generation !== row.generation
             ? { reason: "inactive" }
             : await this.remote(order, { op: "update" });
-        results.push({ company, result: answer.reason ?? answer.result });
+        const rowResult = { company, result: answer.reason ?? answer.result };
+        if (answer.counts) rowResult.counts = answer.counts;
+        results.push(rowResult);
         if (answer.reason) return { results, reason: answer.reason };
       }
       return { results };
@@ -312,26 +317,41 @@ export class Controller {
     delete order.pollAt;
   }
   async changeRelease(order, op) {
-    const target = op === "rollback" ? order.previous : this.desired;
+    const desired = this.desired && pins(this.desired);
+    if (order.changing) {
+      const { target } = order.changing;
+      const settled = await this.applyChange(order, target, "settle");
+      if (order.changing || (op === "update" && isDeepStrictEqual(target, desired))) return settled;
+    }
+    const target = op === "rollback" ? order.previous : desired;
     if (!target) return { reason: op === "rollback" ? "no_previous" : "no_release" };
-    if (
-      op === "update" &&
-      order.release === target.release &&
-      order.serviceDigest === target.serviceDigest &&
-      order.workerDigest === target.workerDigest
-    )
-      return { result: "skipped" };
+    if (op === "update" && isDeepStrictEqual(pins(order), target)) return { result: "skipped" };
+    if (op === "update") {
+      order.changing = { op, target };
+      this.save(order);
+    }
+    return this.applyChange(order, pins(target), op);
+  }
+  async applyChange(order, target, op) {
     this.sessions.get(order.generation)?.close();
     this.sessions.delete(order.generation);
-    const answer = await this.apply(order, pins(target), op);
-    if (answer.reason) return answer;
-    if (answer.result !== (op === "update" ? "updated" : "rolled_back")) throw Error();
-    if (op === "update") order.previous = pins(order);
-    else {
-      delete order.previous;
-      this.restored(order);
+    const answer = await this.apply(order, target, op);
+    const rollback = op === "rollback";
+    const { reason, counts } = answer;
+    if (reason === "recovery_failed" || (op === "settle" && reason === "busy")) return answer;
+    if (rollback && reason) return answer;
+    if (!reason) {
+      if (answer.result !== (rollback ? "rolled_back" : "updated")) throw Error();
+      if (rollback) {
+        delete order.previous;
+        this.restored(order);
+      } else order.previous = pins(order);
+      Object.assign(order, target);
     }
-    Object.assign(order, pins(target));
+    delete order.changing;
+    const result = reason ?? answer.result;
+    const { release } = target;
+    order.changed = { op: rollback ? op : "update", release, result, counts, time: this.now() };
     this.save(order);
     return answer;
   }

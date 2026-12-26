@@ -124,6 +124,37 @@ const health = z.object({
   }),
   lastRepair: z.object({ unit, time: count, fixed: z.boolean().nullable() }).nullable(),
 });
+const reason = z.enum([
+  "busy",
+  "unavailable",
+  "inactive",
+  "no_previous",
+  "no_copy",
+  "no_release",
+  "canary_unavailable",
+  "release_invalid",
+  "turns_busy",
+  "telegram_unavailable",
+  "update_failed",
+  "rollback_failed",
+  "recovery_failed",
+]);
+const success = z.enum(["updated", "rolled_back", "skipped"]);
+const places = count.max(15).optional();
+const counts = z.object({ busy: places, skipped: places, closed: places }).optional();
+const outcome = z.union([success, reason]);
+const change = z
+  .object({
+    op: z.enum(["update", "rollback"]),
+    result: outcome,
+    release: z.string().regex(/^[a-f0-9]{40}$/),
+    time: count,
+    counts,
+  })
+  .transform((item) => ({
+    ...item,
+    message: strings.lastChange(item) + (strings.outcome(item.result, item.counts) ?? ""),
+  }));
 const row = z.object({
   company,
   size: z.literal("CX33"),
@@ -362,26 +393,16 @@ export default function plugin(bb: BbPluginApi) {
         return { text: JSON.stringify(result), error: "reason" in result };
       }
       if (op === "rollout" || op === "update" || op === "rollback") {
-        const reason = z.enum([
-          "busy",
-          "unavailable",
-          "inactive",
-          "no_previous",
-          "no_release",
-          "canary_unavailable",
-          "release_invalid",
-          "turns_busy",
-          "telegram_unavailable",
-          "update_failed",
-          "rollback_failed",
-          "recovery_failed",
-        ]);
-        const success = z.enum(["updated", "rolled_back", "skipped"]);
         if (op === "rollout") {
           const result = z
             .object({
               results: z
-                .array(z.object({ company, result: z.union([success, reason]) }))
+                .array(
+                  z.object({ company, result: outcome, counts }).transform((item) => ({
+                    ...item,
+                    message: strings.outcome(item.result, item.counts),
+                  })),
+                )
                 .max(500)
                 .optional(),
               reason: reason.optional(),
@@ -391,7 +412,7 @@ export default function plugin(bb: BbPluginApi) {
           return { text: JSON.stringify(result), error: !!result.reason };
         }
         const result = z
-          .object({ company, result: success.optional(), reason: reason.optional() })
+          .object({ company, result: success.optional(), reason: reason.optional(), counts })
           .parse(data);
         if (
           !("company" in payload) ||
@@ -399,7 +420,11 @@ export default function plugin(bb: BbPluginApi) {
           (!result.result && !result.reason)
         )
           throw Error();
-        return { text: JSON.stringify(result), error: !!result.reason };
+        const message =
+          op === "update"
+            ? strings.outcome(result.reason ?? result.result, result.counts)
+            : undefined;
+        return { text: JSON.stringify({ ...result, message }), error: !!result.reason };
       }
       if (op === "list" || op === "token_add") {
         const pool = z.object({ freeTokens: count });
@@ -434,6 +459,7 @@ export default function plugin(bb: BbPluginApi) {
         op === "status"
           ? row
               .extend({
+                lastChange: change.optional(),
                 pairCode: code,
                 username: z
                   .string()
@@ -453,6 +479,8 @@ export default function plugin(bb: BbPluginApi) {
         ? { text: strings.reasons[result.reason], error: true }
         : { text: JSON.stringify(result), error: false };
     } catch {
+      if (op === "update" || op === "rollout")
+        return { text: strings.uncertainUpdate, error: true };
       return { text: unclear ? strings.reasons.unknown : strings.unavailable, error: true };
     }
   }
