@@ -1,4 +1,4 @@
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawn, spawnSync } from "node:child_process";
 import { randomBytes, randomInt, createHash, timingSafeEqual } from "node:crypto";
 import { once } from "node:events";
 import {
@@ -23,6 +23,7 @@ import {
 import { request } from "node:http";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { promisify } from "node:util";
 
 const state = "/var/lib/1ma-people";
 const backup = "/var/lib/1ma-backup";
@@ -395,33 +396,35 @@ function asPerson(slug) {
 // The person's agent has the same uid as this process: it can stop it and see
 // the server the way it does through /proc. So the process gets no more than the
 // unit's own view of the server, and five seconds.
-function api(slug, action) {
-  const unit = Object.fromEntries(
-    system("show", "-p", "ActiveState", "-p", "MainPID", server(slug))
+const unitState = (slug) =>
+  Object.fromEntries(
+    system("show", "-p", "ActiveState", "-p", "NRestarts", "-p", "MainPID", server(slug))
       .split("\n")
       .map((line) => line.split("=")),
   );
+function personal(slug) {
+  const unit = unitState(slug);
   // While it is activating, the main process may not be in its sandbox yet.
-  requireThat(unit.ActiveState !== "activating");
-  return execFileSync(
+  requireThat(unit.ActiveState === "active");
+  return [
     "nsenter",
-    [
-      "-t",
-      unit.MainPID,
-      "-m",
-      "-n",
-      ...asPerson(slug),
-      "/opt/1ma/bin/node",
-      "/opt/1ma/cloud/people/access.mjs",
-      action,
-    ],
-    {
-      stdio: ["ignore", "pipe", "ignore"],
-      encoding: "utf8",
-      timeout: Math.min(5000, left() ?? 5000),
-      killSignal: "SIGKILL",
-    },
-  );
+    "-t",
+    unit.MainPID,
+    "-m",
+    "-n",
+    ...asPerson(slug),
+    "/opt/1ma/bin/node",
+    "/opt/1ma/cloud/people/access.mjs",
+  ];
+}
+function api(slug, action) {
+  const [program, ...args] = personal(slug);
+  return execFileSync(program, [...args, action], {
+    stdio: ["ignore", "pipe", "ignore"],
+    encoding: "utf8",
+    timeout: Math.min(5000, left() ?? 5000),
+    killSignal: "SIGKILL",
+  });
 }
 async function answers(slug, action) {
   for (; left() > 1; await sleep(250)) {
@@ -512,6 +515,129 @@ function issueKey(slug, person) {
   if (!existsSync(key(slug))) save(key(slug), value, uid(person));
   if (!existsSync(join(payers, name))) save(join(payers, name), slug, gateway);
 }
+const held = backup + "/held.json";
+const originals = () => (existsSync(held) ? read(held) : {});
+function remember(slug, entry) {
+  const all = originals();
+  if (entry) all[slug] = entry;
+  else delete all[slug];
+  save(held, JSON.stringify(all));
+  if (!Object.keys(all).length) rmSync(held);
+}
+const company = [
+  "setpriv",
+  "--reuid=cloud-service",
+  "--regid=cloud-service",
+  "--clear-groups",
+  "env",
+  "-i",
+  "PATH=/usr/bin:/bin",
+  "HOME=/var/lib/1ma",
+  "BB_DATA_DIR=/var/lib/1ma/data",
+  "/opt/company/service/bin/node",
+  "/opt/company/release-check.mjs",
+];
+async function switches(slug, action, entry = {}) {
+  const [program, ...args] = slug === "company" ? company : personal(slug);
+  const { stdout } = await promisify(execFile)(
+    program,
+    [...args, "switches", action, JSON.stringify(entry)],
+    { timeout: Math.min(5000, left() ?? 5000), killSignal: "SIGKILL" },
+  );
+  return JSON.parse(stdout);
+}
+async function original(slug) {
+  const saved = originals()[slug];
+  if (saved) return saved;
+  const { bots, paused, jobs, enabled } = await switches(slug, "original");
+  requireThat([bots, paused, jobs, enabled].every((v) => typeof v === "boolean"));
+  const entry = { bots, paused, jobs, enabled };
+  remember(slug, entry);
+  return entry;
+}
+async function restore(slug) {
+  const entry = originals()[slug];
+  if (!entry) return;
+  if (slug === "company" && ["unproven", "rebuilt"].some((f) => existsSync(backup + "/" + f)))
+    entry.paused = true;
+  requireThat((await switches(slug, "putback", entry)) === true);
+  remember(slug);
+}
+const live = () => everybody(read(registry).people).filter(([, p]) => allowed(p, "run"));
+async function putback() {
+  const failed = [];
+  for (const [slug, person] of [["company"], ...live()]) {
+    try {
+      await restore(slug);
+      if (person?.state === "active") system("start", door(slug) + ".socket");
+    } catch {
+      failed.push(slug);
+    }
+  }
+  return failed;
+}
+async function pause() {
+  const all = read(registry).people;
+  requireThat(!unused(all));
+  await original("company");
+  const starts = new Map();
+  for (const [slug] of live()) {
+    closeDoor(slug);
+    starts.set(slug, Number(unitState(slug).NRestarts));
+  }
+  const waiting = new Set(["company", ...starts.keys()]);
+  const draining = new Set();
+  async function ask(slug) {
+    try {
+      if (!draining.has(slug)) {
+        const entry = await original(slug);
+        const limit = await switches(slug, "limit", entry);
+        requireThat(limit === null || (Number.isInteger(limit) && limit >= 0 && limit <= 10000));
+        if (!("limit" in entry)) remember(slug, { ...entry, limit });
+        const idle = await switches(slug, "hold", originals()[slug]);
+        draining.add(slug);
+        return idle === true;
+      }
+      return (await switches(slug, "drain")) === true;
+    } catch {
+      return false;
+    }
+  }
+  for (const seconds of [limits.start, 120]) {
+    const end = Date.now() + seconds * 1000;
+    while (waiting.size && Date.now() < end) {
+      await Promise.all(
+        [...waiting].map(async (slug) => {
+          if (await ask(slug)) waiting.delete(slug);
+        }),
+      );
+      if (seconds === limits.start && [...waiting].every((slug) => draining.has(slug))) break;
+      if (waiting.size) await sleep(1000);
+    }
+    for (const slug of waiting) if (!draining.has(slug)) waiting.delete(slug);
+  }
+  const busy = [],
+    skipped = [];
+  await Promise.all(
+    ["company", ...live().map(([slug]) => slug)].map(async (slug) => {
+      if (await ask(slug)) return;
+      if (slug !== "company" && !originals()[slug]) {
+        const { ActiveState, NRestarts } = unitState(slug);
+        if (["inactive", "failed"].includes(ActiveState) || NRestarts - starts.get(slug) >= 2) {
+          skipped.push(slug);
+          return;
+        }
+        console.error("No answer from " + slug);
+      }
+      busy.push(slug);
+    }),
+  );
+  if (!busy.length) return { skipped };
+  await putback();
+  const count = busy.filter((slug) => slug !== "company").length;
+  return { result: "turns_busy", busy: count || undefined };
+}
+
 async function start(slug, person) {
   requireThat(allowed(person, "run"));
   // The root-owned sign-in lock holds from the first second, so an active
@@ -536,7 +662,7 @@ async function start(slug, person) {
   });
   await within(limits.start, async () => {
     system("start", server(slug));
-    if (closed) await answers(slug, "health");
+    if (closed || originals()[slug]) await answers(slug, "health");
   });
   if (renewed) await within(limits.signIns, () => answers(slug, "revoke"));
   await within(limits.finish, async () => {
@@ -550,6 +676,7 @@ async function start(slug, person) {
         delete current.eraseAt;
       });
     }
+    await restore(slug);
     system("start", door(slug) + ".socket");
   });
 }
@@ -782,6 +909,7 @@ async function erase(slug, person) {
     command(...asPerson(slug), "find", path, "-mindepth", "1", "-delete");
     rmdirSync(path);
   }
+  if (originals()[slug]) remember(slug);
   const user = account(slug);
   if (status("id", user) === 0) command("userdel", user);
   if (status("getent", "group", user) === 0) command("groupdel", user);
@@ -790,6 +918,11 @@ async function sweep() {
   const all = read(registry).people;
   const people = everybody(all);
   let failed = unused(all) > 0;
+  try {
+    await restore("company");
+  } catch {
+    failed = true;
+  }
   // Nobody waits for a person whose private start is slow.
   people.sort(([, a], [, b]) => (b.state === "active") - (a.state === "active"));
   for (const [slug, person] of people) {
@@ -869,13 +1002,16 @@ async function main(mode, ...slugs) {
       return done;
     });
     requireThat(complete);
-  } else if (mode === "sweep") await dispatch({ verb: "sweep" }, true);
+  } else if (mode === "pause") console.log(JSON.stringify(await pause()));
+  else if (mode === "putback") console.log(JSON.stringify(await putback()));
+  else if (mode === "sweep") await dispatch({ verb: "sweep" }, true);
   else if (mode === "removals") await removals();
   else if (mode === "web") await publish();
   else if (["number", "run", "door"].includes(mode)) {
     const [slug] = slugs;
     const person = lookup(read(registry), slug);
     if (mode !== "number") requireThat(allowed(person, mode === "door" ? "door" : "run"));
+    if (mode === "door") requireThat(!originals()[slug]);
     if (mode === "number") console.log(person.n);
   } else {
     // On the socket the end of the input means that the sender has gone. On a pipe

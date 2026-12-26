@@ -76,6 +76,10 @@ export async function exerciseUpdates(controller, request, telegram, first, next
     );
   };
   const fixture = (...args) => sudo("bash", "cloud/provision/update-fixture", ...args);
+  if (process.env.UPDATES === "people") {
+    const { exercisePause } = await import("./people-update-smoke.mjs");
+    return exercisePause({ fixture, system, sudo, request });
+  }
   const persons = () =>
     system("list-units", "--plain", "--no-legend", "--state=active", "1ma-person@*.service")
       .split("\n")

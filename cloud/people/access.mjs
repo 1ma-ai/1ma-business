@@ -36,7 +36,15 @@ async function list() {
 }
 
 try {
-  if (action === "health") {
+  if (action === "switches") {
+    const { switches } = await import("../provision/release-check.mjs");
+    const result = await switches((url, init) => {
+      const headers = new Headers(init.headers);
+      headers.set("authorization", "Bearer bbl_" + secret.trim());
+      return fetch(url, { ...init, headers, redirect: "error" });
+    });
+    console.log(JSON.stringify(result));
+  } else if (action === "health") {
     // person.mjs writes this file when its start is complete.
     statSync("/tmp/1ma-ready");
     if ((await call("GET", "session")).via !== "local") throw new Error();
