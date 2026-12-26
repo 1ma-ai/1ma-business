@@ -41,6 +41,32 @@ def fill(body, changes):
     return dict(text=text, marks=marks, **rows)
 
 
+def is_list(text):
+    return len(text.splitlines()) >= 3 or text.count("|") >= 2 or text.count("\t") >= 2
+
+
+def cells(data):
+    groups = {(lo, form): [] for lo in (0, 60, 150, 350, 700) if lo <= finder.WINDOW for form in (False, True)}
+    for x in data:
+        table = x.get("listed", False) or is_list(x["text"])
+        groups[max(lo for lo, _ in groups if lo <= len(x["text"])), table].append(x)
+    return groups
+
+
+def guard(lang, data):
+    used = Counter(i for x in data for i in x.get("sources", ()))
+    print(lang, "max uses", max(used.values(), default=0), "from/list/total/one/2-4/5+/names/addresses/sources")
+    valid = True
+    for (lo, table), rows in cells(data).items():
+        n = Counter(min(5, len(x["marks"])) for x in rows)
+        density = n[1], n[2]+n[3]+n[4], n[5]
+        unique = [len({r["value"] for x in rows for r in x[k]}) for k in ("labels", "addresses")]
+        print(lang, lo, int(table), len(rows), *density, *unique, len({i for x in rows for i in x.get("sources", ())}))
+        valid &= 0 < 0.4*len(rows) <= sum(density) <= 0.7*len(rows) and (lo < 350 or all(density))
+    if not valid:
+        raise ValueError("unbalanced training texts")
+
+
 def samples(bodies, check, draws=5, pools=None):
     groups = defaultdict(dict)
     reserved = {r["value"] for item in check for key in score.LISTS for r in item[key]}
