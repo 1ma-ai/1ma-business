@@ -388,7 +388,8 @@ before = (state/"links.json").read_text()
 request("admin",name="B",user=2,refused=True)
 assert (state/"links.json").read_text() == before
 session = request("redeem", invite=admin["invite"])["session"]
-b = request("add",session=session,name="B")["slug"]
+copy_name = "Example-Nightly-Removal"
+b = request("add",session=session,name=copy_name)["slug"]
 print("two people",flush=True)
 assert http(a,"health") == http(b,"health") == "ok"
 isolation()
@@ -524,6 +525,7 @@ def model_keys():
     settled()
     assert ask(key) == 403
     assert paired(a) == first
+    return c
 
 
 backup = runpy.run_path(str(root / "cloud/backup/backup"))
@@ -714,7 +716,7 @@ interruptions_of_copies()
 cut_night()
 os.umask(original_mask)
 
-model_keys()
+c = model_keys()
 
 
 def full_home():
@@ -842,6 +844,113 @@ def no_access(slug):
     silent(slug)
 
 
+def erase_copies():
+    print("nightly erasure", flush=True)
+    success = file.with_name("last-success")
+    marker = b"private-home-marker-for-erasure"
+    user(b, "tee", home(b)/"private", input=marker.decode())
+    execute = subprocess.run
+    busy = []
+
+    def observe(args, **kw):
+        if phase == "seed" and args[:2] == ["restic", "backup"] and "1ma-nightly" in args:
+            # Keep a record from another day through all of today's runs.
+            args = [*args[:2], "--time", "2020-01-01 12:00:00", *args[2:]]
+        pruning = args[:2] == ["restic", "prune"]
+        if pruning and phase == "fail":
+            raise subprocess.CalledProcessError(1, args)
+        start = time.monotonic()
+        result = execute(args, **kw)
+        if phase == "registry" and args[:2] == ["restic", "dump"] and args[-1] == "1ma-registry.json":
+            result.stdout = b""
+        if pruning:
+            print("prune seconds", time.monotonic()-start, flush=True)
+            if phase == "busy":
+                busy.append((result.returncode, bool(result.stderr), pack.exists()))
+        return result
+
+    def pending(slug):
+        return json.loads((state/"registry.json").read_text())["people"][slug]["state"] == "erasing"
+
+    phase = "seed"
+    with patch.object(subprocess, "run", observe):
+        old = night()
+        rows = backup["inventory"](env)
+        registry, = [k for k, row in rows.items() if "1ma-registry" in row["tags"]]
+        assert copy_name.encode() in backup["restic"](env, "dump", registry, "/")
+        assert marker in backup["restic"](env, "dump", old[b]["id"], "/")
+        for slug in (b, c):
+            if slug == c:
+                data = Path(env["RESTIC_REPOSITORY"])/"data"
+                before = set(data.glob("*/*"))
+                user(c, "dd", "if=/dev/urandom", "of="+str(home(c)/"pad"), "bs=1M", "count=1", "status=none")
+                backup["save"](env, "1ma-person-"+c, copy_unit(c, "save"), bound)
+                pack = max(set(data.glob("*/*")) - before, key=lambda p: p.stat().st_size)
+            change("registry",lambda db: db["people"][slug].update(eraseAt=0))
+            if slug == b:
+                request("link",session=session,slug=b,standing="removed",refused=True)
+                (payers / digest("left behind")).write_text(b)
+            sweep()
+            assert pending(slug)
+            success.write_text("123\n")
+            if slug == b:
+                phase = "registry"
+                try:
+                    night()
+                    raise AssertionError()
+                except SystemExit as error:
+                    assert error.code == "registry-invalid"
+                assert pending(b) and rows.keys() <= backup["inventory"](env).keys()
+                phase = "fail"
+            else:
+                account = "1ma-p-"+c
+                run("useradd", "-M", "-N", "-g", "nogroup", account)
+                assert subprocess.run([*node, "erased", c]).returncode and pending(c)
+                run("userdel", account)
+                home(c).mkdir()
+                assert subprocess.run([*node, "erased", c]).returncode and pending(c)
+                home(c).rmdir()
+                phase = "busy"
+                run("mount", "--bind", pack, pack)
+            try:
+                night()
+                raise AssertionError()
+            except SystemExit as error:
+                assert error.code == "prune-failed"
+            finally:
+                if phase == "busy":
+                    run("umount", pack)
+            if phase == "busy":
+                assert busy == [(0, True, True)]
+            assert pending(slug) and success.read_text() == "123\n"
+            failed = json.loads(file.read_text())
+            assert slug not in failed and failed[a]["id"] != old[a]["id"]
+            rows = backup["inventory"](env)
+            assert all("1ma-person-"+slug not in row["tags"] for row in rows.values())
+            phase = "retry"
+            old = night()
+            assert int(success.read_text()) > 123
+            assert json.loads((state/"registry.json").read_text())["people"][slug]["state"] == "erased"
+            dry = run("restic", "prune", "--max-unused", "0", "--dry-run", env=env)
+            assert "total prune: 0 blobs / 0 B" in " ".join(dry.split())
+            if slug == c:
+                assert not pack.exists()
+                break
+            rows = backup["inventory"](env)
+            records, bad = backup["nights"](env, rows)
+            assert not bad
+            retained, = [k for k, row in rows.items() if "1ma-nightly" in row["tags"] and row["time"].startswith("2020-")]
+            record, previous = records[retained]
+            assert previous["homes"][b]["id"] not in rows
+            for key, row in rows.items():
+                contents = backup["restic"](env, "dump", key, "/")
+                assert marker not in contents and copy_name.encode() not in contents
+                allowed = key == record or "1ma-registry" in row["tags"]
+                assert contents.count(b.encode()) == int(allowed)
+            restore(old[a])
+            assert (target/"recent").exists()
+
+
 def life():
     global session
     print("expiry, reuse, reset",flush=True)
@@ -933,17 +1042,16 @@ def life():
     old = relink(b)
     request("remove",session=session,slug=b)
     request("redeem",invite=old,refused=True)
-    change("registry",lambda db: db["people"][b].update(eraseAt=0))
-    request("link",session=session,slug=b,standing="removed",refused=True)
-    (payers / digest("left behind")).write_text(b)
-    sweep()
+    mask = os.umask(0o077)
+    erase_copies()
+    os.umask(mask)
     assert not mapped(b)
     assert not home(b).exists()
     assert subprocess.run(["id","1ma-p-"+b]).returncode
     assert Path("/opt/company/marker").read_text() == "outside"
     tombstone = json.loads((state/"registry.json").read_text())["people"][b]
-    assert tombstone["state"] == "erasing" and "name" not in tombstone
-    assert request("add",session=session,name="B")["slug"] != b
+    assert tombstone["state"] == "erased" and "name" not in tombstone
+    assert request("add",session=session,name=copy_name)["slug"] != b
     request("admin",clear=True)
     request("list",session=session,refused=True)
     session = request("redeem",invite=request("admin",user=1)["invite"])["session"]

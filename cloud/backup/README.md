@@ -14,6 +14,9 @@ The service holds a shared lock on its state directory. It saves the registry se
 
 `homes.json` records attempts and the last complete copy of each home. The service tries the least recently attempted home first and retries failed homes once at the end. A failed home keeps its last good copy. The journal identifies it by slug and reason. A final night record includes newly saved homes. Only company IDs with readable night records are offered for recovery. A record and its home entries carry the respective release commit times.
 
+People marked `erasing` in the verified registry leave `homes.json` before the first record. Cleanup forgets every snapshot with their exact personal tag, including IDs in retained records. Those records remain readable.
+Cleanup requires silent error channels from its inventories, forgets and `prune --max-unused 0`. After cleanup the service marks each person whose home and account are gone `erased` before updating `last-success`. A failed cleanup or incomplete erasure leaves that timestamp unchanged. Other homes are still copied and pending erasures are tried again the next night.
+
 Restoring an empty, stopped home temporarily raises its installed space and file limits by one eighth for XFS reservations and resets them on exit, so repeat an interrupted restore from the start before starting the home.
 
 ## Recovery on the current VM

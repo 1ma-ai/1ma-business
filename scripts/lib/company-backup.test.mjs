@@ -36,10 +36,14 @@ base = Path(__file__).parent
 command, *args = sys.argv[1:]
 with (base/"calls").open("a") as log:
     print(json.dumps(sys.argv[1:]), file=log)
+warning = base/"warning"
+count = sum(json.loads(line)[0] == command for line in (base/"calls").read_text().splitlines())
+warn = warning.exists() and warning.read_text() == command + str(count)
 for key in ["RESTIC_REPOSITORY", "RESTIC_PASSWORD", "AWS_SECRET_ACCESS_KEY"]:
     assert "${sentinel}" in os.environ[key]
     if command != "dump" and "--json" not in args: print(os.environ[key])
-    if command != "prune" or (base/"noisy").exists(): print(os.environ[key], file=sys.stderr)
+    if command not in ("prune", "forget", "snapshots") or warn or (command == "prune" and (base/"noisy").exists()):
+        print(os.environ[key], file=sys.stderr)
 if command == "backup" and "--stdin" not in args:
     assert args[-1] == "." and Path.cwd().stat().st_mode & 0o777 == 0o700
     (base/"stage").write_text(str(Path.cwd()))
@@ -73,8 +77,9 @@ elif command == "snapshots":
         return dict(id=letter*64, time=f"2026-09-{day}T00:00:00Z",tags=[tag])
     print(json.dumps([
         row("b",11,"1ma-nightly"),row("a",10,"1ma-nightly"),row("f",10,"1ma-night"),
-        row("c",12,"1ma-nightly"),row("1",11,"1ma-registry"),row("2",11,"1ma-person-aaaaaaaa")
-    ] + ([row("d",11,"1ma-night")] if (base/"1ma-night").exists() else [])))
+        row("c",12,"1ma-nightly"),row("2",11,"1ma-person-aaaaaaaa")
+    ] + ([] if warn else [row("1",11,"1ma-registry")])
+      + ([row("d",11,"1ma-night")] if (base/"1ma-night").exists() else [])))
 elif command == "restore":
     assert "--verify" in args
     target = Path(args[args.index("--target")+1])
@@ -306,6 +311,35 @@ test("a failed copy, upload or prune keeps last-success and removes private stag
   assert.equal(Number(readFileSync(marker, "utf8")), time);
   assert.deepEqual(readdirSync(join(root, state)).sort(), ["homes.json", "last-success"]);
 });
+
+for (const fault of ["snapshots2", "snapshots3", "forget1", "forget2", "forget3", "erased"]) {
+  test(`nightly cleanup requires a complete result from ${fault}`, (t) => {
+    const { dir, root, marker, calls, run } = fixture(t);
+    writeFileSync(marker, "123\n");
+    writeFileSync(join(dir, "warning"), fault);
+    const complete = join(dir, "complete");
+    writeFileSync(
+      join(root, "opt/company/service/bin/node"),
+      `#!/bin/sh
+if [ "$2" = backup ]; then
+  echo '{"people":{"aaaaaaaa":{"state":"erasing"}}}'
+else
+  echo "$2 $3" > "${complete}"
+  exit 1
+fi
+`,
+    );
+    run("backup", [], fault.replace(/\d$/u, "") + "-failed");
+    assert.equal(readFileSync(marker, "utf8"), "123\n");
+    if (fault === "erased") assert.equal(readFileSync(complete, "utf8"), "erased aaaaaaaa\n");
+    else assert.ok(!existsSync(complete));
+    if (fault.startsWith("snapshots"))
+      assert.equal(
+        calls().filter(([op]) => op === "forget").length,
+        fault === "snapshots2" ? 0 : 2,
+      );
+  });
+}
 
 test("recovery checks the recorded build before stopping any service", (t) => {
   const { dir, root, target, run, calls } = fixture(t);
