@@ -69,6 +69,11 @@ is then not carried out, and one that has begun is finished. The entry ends it
 when the browser's request ends; Caddy notices a connection that was lost
 without a word after a minute.
 
+With the backup lock held exclusively, root can run `pause` to close the doors
+and hold intake, turns and automations. A busy reply restores the switches.
+`putback` and the sweep restore the originals from `/var/lib/1ma-backup/held.json`
+before opening each door. A new pause keeps any outstanding originals.
+
 The boot and daily sweep completes unfinished transitions. Removals are also
 completed every minute (`1ma-people-removals.timer`). That run needs no turn, starts
 nobody's 1ma and reloads no addresses, because a reload closes everybody's

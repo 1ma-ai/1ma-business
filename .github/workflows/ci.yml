@@ -357,12 +357,16 @@ jobs:
           retention-days: 1
 
   company-vm:
-    name: Provision the company VM
+    name: Provision the company VM (${{ matrix.updates }})
+    strategy:
+      fail-fast: false
+      matrix:
+        updates: [company, people]
     needs: company-attest
     permissions:
       contents: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -389,6 +393,8 @@ jobs:
         # goes to the homes, so the health check would rightly report it low.
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache/CodeQL
       - name: Create a company, answer staff and exercise watch and repair
+        env:
+          UPDATES: ${{ matrix.updates }}
         run: node core/scripts/lib/test-temp-dir.mjs bash cloud/provision/smoke.sh
       - name: Let the agent of the person added there answer
         run: sudo env GITHUB_ACTIONS=true "$(command -v node)" cloud/people/test/person.mjs company "$RUNNER_TEMP/employee"

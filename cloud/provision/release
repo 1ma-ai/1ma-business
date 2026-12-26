@@ -22,6 +22,8 @@ PREVIOUS = STATE / "rollback.json"
 BLOCKED = STATE / "blocked"
 SERVICES = ("company.service", "1ma-proxy.service")
 HEALTH = "1ma-health.timer"
+SWEEP = ("--property=ExecStopPost=/bin/sh -c 'if test -f /var/lib/1ma-backup/held.json; "
+         "then systemctl start --no-block 1ma-people-sweep; fi'")
 FILES = "1ma-team.service"
 WEB = "1ma-web.service"
 HOME = "/var/lib/1ma"
@@ -294,7 +296,7 @@ def receive():
             json.dump(request, header)
             header.flush()
             return run("systemd-run", "--wait", "--pipe", "--quiet", "--collect",
-                       "--unit=1ma-apply", BASE / "release", header.name,
+                       "--unit=1ma-apply", SWEEP, BASE / "release", header.name,
                        capture=True, timeout=23000).decode().strip()
 
 

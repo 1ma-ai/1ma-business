@@ -2,6 +2,31 @@
 set -euo pipefail
 drop=/run/systemd/system/company.service.d/update.conf
 case "$1" in
+inside)
+  home=/var/lib/1ma-homes/$2
+  pid=$(systemctl show -p MainPID --value "1ma-person@$2")
+  nsenter -t "$pid" -m -n env -i -C /opt/1ma PATH=/opt/1ma/bin:/usr/bin:/bin \
+    HOME="$home" BB_DATA_DIR="$home/data" setpriv --no-new-privs --clear-groups \
+    --reuid "1ma-p-$2" --regid "1ma-p-$2" node --input-type=module -e "$3"
+  ;;
+pause|putback)
+  flock -xn /var/lib/1ma-backup /opt/company/service/bin/node /opt/company/service/cloud/people/people.mjs "$1"
+  ;;
+hold)
+  hook=$(python3 -I -c 'import runpy; print(runpy.run_path("/opt/company/release")["SWEEP"])')
+  systemd-run --quiet --collect --unit=1ma-apply "$hook" flock -xn /var/lib/1ma-backup bash -ec '
+    cd /var/lib/1ma-backup
+    for i in 1 2; do
+      answer=$(/opt/company/service/bin/node /opt/company/service/cloud/people/people.mjs pause)
+      test "$answer" = "{\"skipped\":[]}"
+      if ((i==1)); then cp held.json /run/first-hold; else cmp held.json /run/first-hold; fi
+    done
+    touch unproven /run/held
+    exec sleep 120'
+  ;;
+state)
+  setpriv --reuid=cloud-service --regid=cloud-service --clear-groups env BB_DATA_DIR=/var/lib/1ma/data /opt/company/service/bin/node /opt/company/release-check.mjs state
+  ;;
 observe)
   # Observe restic's actual invocation and let the packaged binary do the work.
   cat >/usr/local/bin/restic <<'SH'

@@ -50,8 +50,19 @@ package.mkdir(parents=True)
 process.getgroups = () => [];
 globalThis.fetch = async () => ({ok:true});
 let [first, later] = process.argv.slice(3);
+if (first === "drain") first = process.argv[5];
 exports.BBSdk = class {
-  plugins = {callRpc: async ({method, input}) => {
+  plugins = {
+    list: async () => ({plugins:[{id:"automations", enabled:true}]}),
+    disable: async () => { if (first === "running") throw Error(); },
+    callRpc: async ({method, input}) => {
+    if (method === "automations_overview")
+      return {automations:[{project:{id:"p"},automation:{id:"a",execution:{mode:"script"}}}]};
+    if (method === "automations_runs") {
+      if (input.cursor || input.limit !== 200) throw Error("expected one page of 200");
+      const runs = [...Array(20).fill({status:"skipped"}), {status:first}];
+      return {runs,nextCursor:"older"};
+    }
     if (method === "bots.v2.setIntake") {
       require("node:fs").writeFileSync("intake", String(input.paused));
       return input;
@@ -61,9 +72,15 @@ exports.BBSdk = class {
     first = later;
     return [{state}];
   }};
-  threads = {list: async () => []};
+  threads = {list: async () => [{activity:{[first]:1}}]};
 };
 """)
+
+
+if scenario == "stopped":
+    for activity in ("running", "activeBackgroundAgentCount", "activeBackgroundCommandCount", "activeWorkflowCount", "idle"):
+        output = subprocess.check_output([node, base / "release-check.mjs", "switches", "drain", "{}", activity])
+        assert json.loads(output) == (activity == "idle"), activity
 
 
 def command(*args, **options):
