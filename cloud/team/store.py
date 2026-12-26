@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS journal (
   number INTEGER PRIMARY KEY AUTOINCREMENT, time TEXT NOT NULL, op TEXT NOT NULL,
   action TEXT NOT NULL, actor TEXT NOT NULL, behalf TEXT NOT NULL, chat TEXT, item TEXT NOT NULL,
   unit TEXT NOT NULL, old_path TEXT, new_path TEXT, old_version INTEGER, new_version INTEGER,
-  old_parent TEXT);
+  old_parent TEXT, old_item TEXT);
 CREATE INDEX IF NOT EXISTS journal_op ON journal (op);
 CREATE INDEX IF NOT EXISTS journal_actor ON journal (actor, time);
 CREATE INDEX IF NOT EXISTS journal_item ON journal (item, number);
@@ -71,7 +71,7 @@ INSERT OR IGNORE INTO rights VALUES ('root', 'everyone');
 ITEM = "INSERT INTO item (id, folder, parent, name, folded, unit, version) VALUES (?, ?, ?, ?, ?, ?, ?)"
 JOURNAL = (
     "INSERT INTO journal (time, op, action, actor, behalf, chat, item, unit, old_path, new_path,"
-    " old_version, new_version, old_parent) "
+    " old_version, new_version, old_parent, old_item) "
 )
 # What starts as {} says, and all that is in it and not in the trash by itself; folders come before their contents.
 TREE = """
@@ -181,12 +181,12 @@ class Change:
     def add(self, sql, *values):
         self.rows.append([sql, values])
 
-    def journal(self, action, item, unit, old=(None, None, None), new=(None, None)):
+    def journal(self, action, item, unit, old=(None, None, None), new=(None, None), old_item=None):
         """`old` is path, version and parent: the path alone is wrong once a folder above is renamed."""
         self.add(
-            JOURNAL + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            JOURNAL + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             self.time, self.caller.op, action, self.actor, self.actor, self.caller.chat, item, unit,
-            old[0], new[0], old[1], new[1], old[2],
+            old[0], new[0], old[1], new[1], old[2], old_item,
         )
 
 
@@ -639,7 +639,7 @@ class Store:
             os.link(self.versions / item["id"] / str(old["number"]), tree / parts[-1])
             return self.next_version(change, stage, "restore", item, parts, parts[-1:], old["sha256"], old["size"])
 
-    def next_version(self, change, stage, action, item, parts, inside, sha256, size):
+    def next_version(self, change, stage, action, item, parts, inside, sha256, size, old_item=None):
         """What lies in the stage's tree becomes the present version of the file."""
         key, number, path = item["id"], (item["version"] or 0) + 1, path_of(parts)
         old = (path, item["version"], item["parent"]) if item["version"] else (None, None, None)
@@ -647,7 +647,7 @@ class Store:
         change.add(
             "INSERT INTO version VALUES (?, ?, ?, ?, ?, ?)", key, number, sha256, size, change.time, change.actor
         )
-        change.journal(action, key, item["unit"], old, (path, number))
+        change.journal(action, key, item["unit"], old, (path, number), old_item)
         words = self.queue(change, key, number, item["unit"], parts[-1], sha256, change.time)
         change.copies = words and (item["unit"], words)
         self.carry_out(change, stage, new=parts, inside=inside, version=f"{key}/{number}", made=True)
@@ -683,15 +683,32 @@ class Store:
         if self.db.execute("SELECT 1 FROM applied WHERE old").fetchone():
             self.apply()
 
+    def apart(self, source, unit):
+        return source != unit and (self.grant(source) is not None or self.grant(unit) is not None)
+
     def move(self, caller, path, to, start=None):
         """Another name or place. `start` is the label the person saw there."""
         with self.held(caller):
             self.settle()
             item = self.find(path)
-            if start and start != label(item):
-                raise Refused("exists", **self.saved(item, self.names))
             parts = names.check(to, bool(item["folder"]))
+            found = self.walk(parts)
+            cross = not item["folder"] and self.apart(item["unit"], found[-1]["unit"] if found else ROOT)
+            if (start or cross) and start != label(item):
+                raise Refused("exists", **self.saved(item, self.names))
             if path_of(parts) == self.place_of(item):
+                return
+            if cross:
+                found, new = self.place(parts, folder=True)
+                version = self.version(item, item["version"])
+                with self.room(0, places(parts), HALF), self.staging() as (stage, tree), self.change(caller) as change:
+                    parent, unit = self.new_folders(change, parts, found, new[:-1], tree)
+                    key = secrets.token_hex(16)
+                    change.add(ITEM, key, 0, parent, parts[-1], names.folded(parts[-1]), unit, None)
+                    os.link(self.versions / item["id"] / str(item["version"]), tree.joinpath(*new))
+                    self.next_version(change, stage, "save", {"id": key, "version": None, "unit": unit},
+                                      parts, new, version["sha256"], version["size"], item["id"])
+                self.delete(caller, path)
                 return
             if len(self.free(item, parts, "apart")) < len(parts) - 1:
                 with self.room(0, 2 * places(parts), HALF):
@@ -730,7 +747,7 @@ class Store:
                 unit = source
             elif self.grants.get(item["id"]) is not None:
                 raise Refused(refusal)
-        if source != unit and (self.grant(source) is not None or self.grant(unit) is not None):
+        if self.apart(source, unit):
             raise Refused(refusal)
         self.new_name(unit if found else ROOT, parts[0], item["id"])
         longest = max(len(one["path"]) for one in self.db.execute(WHOLE, (item["id"],)))
@@ -1103,12 +1120,17 @@ class Store:
     def result(self, run):
         with self.turn:
             run = self.fresh(run)
-            rows = self.db.execute("SELECT * FROM undo_item WHERE run = ? ORDER BY path", (run["id"],)).fetchall()
+            rows = self.db.execute(
+                "SELECT undo_item.*, old_item FROM undo_item JOIN journal ON number = first WHERE run = ? ORDER BY path",
+                (run["id"],),
+            ).fetchall()
+        paired = {row["old_item"] for row in rows if row["result"]}
         return {
             "run": run["id"], "finished": run["finished"],
             "left": sum(row["result"] is None for row in rows),
             "undone": sum(row["result"] == "" for row in rows),
-            "skipped": [{"path": row["path"], "code": row["result"]} for row in rows if row["result"]],
+            "skipped": [{"path": row["path"], "code": row["result"]} for row in rows
+                        if row["result"] and row["item"] not in paired],
         }
 
     def deleted(self, run, first, folders):
@@ -1142,6 +1164,14 @@ class Store:
         if was == "none":
             if not live:
                 return False
+            # Bring the original back under this same lock before taking its new copy away.
+            if not item["folder"]:
+                original = self.db.execute(
+                    "SELECT undo_item.* FROM undo_item JOIN journal ON old_item = undo_item.item"
+                    " WHERE number = ? AND run = ? AND was = 'live'", (first, run["id"]),
+                ).fetchone()
+                if original and self.step(caller, run, original, last):
+                    return True
         elif placed and same and bool(item["trashed"]) == lay and (lay or all(row["again"] for row in above)):
             return False
         if item["folder"] and not (was == "live" and placed) and self.db.execute(

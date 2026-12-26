@@ -1608,8 +1608,9 @@ class Rights(Base):
         self.choose(**{key: {"who": [1]} for key in (a, b)})
         result = store.undo(ANNA, since)
         self.assertEqual(result["skipped"], [{"path": "B/b.txt", "code": "missing"}])
-        for path, dest in [("A", "B/A"), ("A/Sub", "Sub"), ("A/Sub", "B/Sub"), ("A/b.txt", "New/b.txt")]:
+        for path, dest in [("A", "B/A"), ("A/Sub", "Sub"), ("A/Sub", "B/Sub")]:
             self.refused("apart", store.move, ANNA, path, dest)
+        self.refused("exists", store.move, ANNA, "A/b.txt", "New/b.txt")
         self.assertFalse((store.files / "New").exists())
         store.move(ANNA, "A/Sub", "A/Inside")
         keys = [store.delete(ANNA, name) for name in ("A/b.txt", "A/Inside", "A")]
@@ -1619,6 +1620,103 @@ class Rights(Base):
         for key in keys[:2]:
             store.untrash(ANNA, key)
         self.agree(store)
+
+    def test_crossing(self):
+        for source, dest in (("A/x.docx", "New/y.docx"), ("x.docx", "A/Sub/y.docx")):
+            with self.subTest(source=source):
+                store = self.make(source[0])
+                store.make_folder(ANNA, "A")
+                first = self.save(store, source)
+                second = self.save(store, source, b"two", first, MAX)
+                old = store.find(source)["id"]
+                self.choose(**{store.find("A")["unit"]: {"who": [1]}})
+                self.fill(store)
+                before, rows = on_disk(store), journal(store)
+                for start in (first, None):
+                    facts = self.refused("exists", store.move, ANNA, source, dest, start)
+                    self.assertEqual(facts, store.versions_of(source)["versions"][0])
+                self.assertEqual((on_disk(store), journal(store)), (before, rows))
+                store.move(ANNA, source, dest, second)
+                new = store.find(dest)["id"]
+                self.assertNotEqual(old, new)
+                self.assertTrue((store.versions / old / "2").samefile(store.versions / new / "1"))
+                [version] = store.versions_of(dest)["versions"]
+                self.assertEqual((version["version"], version["who"]), ("1-" + new[:8], "Anna"))
+                self.refused("missing", store.restore, ANNA, dest, first, version["version"])
+                self.assertEqual(store.trash()["items"][0]["item"], old)
+                self.assertEqual((store.versions / old / "1").read_bytes(), b"one")
+                saved, deleted = journal(store)[-2:]
+                self.assertEqual((saved["old_item"], saved["op"], deleted["op"]), (old, ANNA.op, ANNA.op))
+                row, path, file = store.waiting()
+                with file:
+                    self.assertEqual((row["item"], path, file.read()), (new, dest, b"two"))
+                self.agree(store)
+
+    def test_crossing_requires_both_places(self):
+        store = self.make()
+        x = self.save(store, "A/x.txt")
+        y = self.save(store, "y.txt")
+        self.choose(**{store.find("A")["unit"]: {"who": [1]}})
+        before = on_disk(store), journal(store)
+        for source, dest, version in (("A/x.txt", "out.txt", x), ("y.txt", "A/new.txt", y)):
+            with self.subTest(source=source):
+                for start in ("old", version):
+                    self.assertEqual(self.refused("missing", store.move, MAX, source, dest, start), {})
+        self.assertEqual((on_disk(store), journal(store)), before)
+
+    def test_undo_crossings(self):
+        for reason in ("taken", "gone", "missing"):
+            with self.subTest(reason=reason):
+                store = self.make(reason)
+                a = self.save(store, "A/a.txt")
+                b = self.save(store, "b.txt")
+                store.make_folder(ANNA, "B")
+                first, second = [store.find(name)["unit"] for name in ("A", "B")]
+                self.choose(**{first: {"who": [1, 2]}, second: {"who": [1, 2]}})
+                since = self.now()
+                store.move(ANNA, "A/a.txt", "out.txt", a)
+                store.move(ANNA, "b.txt", "B/in.txt", b)
+                if reason == "taken":
+                    self.save(store, "A/a.txt", b"other", caller=MAX)
+                elif reason == "gone":
+                    store.delete(MAX, "A")
+                else:
+                    self.choose(**{first: {"who": [2]}, second: {"who": [1, 2]}})
+                result = store.undo(ANNA, since)
+                self.assertEqual(result["skipped"], [{"path": "out.txt", "code": reason}])
+                self.assertEqual((result["left"], result["undone"]), (0, 2))
+                self.assertEqual(module.label(store.find("b.txt")), b)
+                self.assertFalse((store.files / "B/in.txt").exists())
+                self.assertEqual((store.files / "out.txt").read_bytes(), b"one")
+                with store.held(MAX):
+                    self.assertIn("A/a.txt", [r["path"] for r in store.trash()["items"]])
+                self.agree(store)
+
+    def test_cut_between_save_and_delete(self):
+        for n in itertools.count(1):
+            name = str(n)
+            store = self.make(name)
+            version = self.save(store, "A/x.txt")
+            self.choose(**{store.find("A")["unit"]: {"who": [1]}})
+            store.db.close()
+
+            def work(arm):
+                opened = self.make(name)
+                arm()
+                opened.move(ANNA, "A/x.txt", "out.txt", version)
+
+            self.assertTrue(self.dies(n, work))
+            db = sqlite3.connect(self.folder / name / "journal.sqlite")
+            saved = db.execute("SELECT 1 FROM journal WHERE old_item IS NOT NULL").fetchone()
+            db.close()
+            store = self.make(name)
+            self.agree(store)
+            if saved:
+                for path in ("A/x.txt", "out.txt"):
+                    with store.read(path)[0] as file:
+                        self.assertEqual(file.read(), b"one")
+                break
+            store.db.close()
 
     def test_list_changed_while_in_trash(self):
         store = self.make()
