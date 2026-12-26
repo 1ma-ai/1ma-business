@@ -14,10 +14,16 @@ import tempfile
 BASE = Path("/opt/company")
 STATE = Path("/var/lib/1ma-backup")
 CURRENT = BASE / "current"
+# The release that people run from. Until MOVED is gone, some may still run from another.
+PEOPLE = BASE / "people"
+MOVED = STATE / "people-moved"
+REGISTRY = Path("/var/lib/1ma-people/registry.json")
 PREVIOUS = STATE / "rollback.json"
 BLOCKED = STATE / "blocked"
 SERVICES = ("company.service", "1ma-proxy.service")
 HEALTH = "1ma-health.timer"
+FILES = "1ma-team.service"
+WEB = "1ma-web.service"
 HOME = "/var/lib/1ma"
 SILENT = dict(stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
 
@@ -47,11 +53,15 @@ def verify(pins):
     return path
 
 
-def select(path):
-    link = BASE / "current.new"
-    link.unlink(missing_ok=True)
-    link.symlink_to(path)
-    link.replace(CURRENT)
+def select(link, path):
+    new = link.with_name(link.name + ".new")
+    new.unlink(missing_ok=True)
+    new.symlink_to(path)
+    new.replace(link)
+
+
+def units(verb):
+    run(BASE / "service/cloud/provision/units", verb)
 
 
 def check(action):
@@ -66,13 +76,30 @@ def check(action):
 
 def stop(backup):
     backup["mark"](BLOCKED, 1)
-    backup["stop_writers"]("1ma-setup.service")
+    backup["stop_writers"]()
 
 
 def start(paused, *, candidate=False):
     BLOCKED.unlink()
     run("systemctl", "start", *reversed(SERVICES))
+    # The pages are read once, when their service starts. The next visitor starts it again.
+    run("systemctl", "stop", "1ma-entry.service")
+    # These run from the selected release, also when they had failed or stood still.
+    for action in ("reset-failed", "restart"):
+        try:
+            run("systemctl", action, FILES, WEB)
+        except subprocess.SubprocessError:
+            if candidate:
+                raise
     check("ready")
+    # Only a candidate is judged by its files, any answer will do, and by its pages.
+    if candidate:
+        run("curl", "-qs", "--retry", "10", "--retry-delay", "1", "--retry-all-errors", "--max-time", "5",
+            "-o", "/dev/null", "--unix-socket", "/run/1ma-team/sock", "http://localhost/")
+    if candidate and run("curl", "-qs", "--max-time", "60", "-o", "/dev/null", "-w", "%{http_code}",
+                         "--unix-socket", "/run/1ma-entry.sock", "http://localhost/join",
+                         capture=True) != b"200":
+        raise ValueError()
     if not paused:
         check("resume" if candidate else "reopen")
 
@@ -83,13 +110,16 @@ def recover(backup, env, roots, snapshot, path, manual, paused):
     backup["save_trees"](roots, previous)
     if not manual:
         # A later nightly retry must boot the known-good release too.
-        select(path)
+        select(CURRENT, path)
+        units("link")
+    # The copy of an update that has just failed is minutes old, so nobody else can be
+    # responsible since.
     if not backup["restore_saved"](env, roots, STATE, snapshot, backup["PRE_UPDATE"],
-                                   can_revert=manual):
+                                   can_revert=manual, proven=not manual):
         raise ValueError()
     if manual:
-        backup["hold"](roots["service"])
-        select(path)
+        select(CURRENT, path)
+        units("link")
     start(manual or paused)
     shutil.rmtree(previous)
 
@@ -100,6 +130,9 @@ def change(op, source, target):
         return "release_invalid"
     manual = op == "rollback"
     if manual:
+        # Their homes are not in the copy, so they never go back to an older 1ma.
+        if json.loads(REGISTRY.read_text())["people"]:
+            return "no_previous"
         saved = json.loads(PREVIOUS.read_text())
         if saved["source"] != target or saved["target"] != source:
             return "release_invalid"
@@ -131,8 +164,9 @@ def change(op, source, target):
             return "rolled_back"
         snapshot = backup["checkpoint"](env, roots, STATE)
         verify(target)
-        select(new)
+        select(CURRENT, new)
         try:
+            units("link")
             start(paused, candidate=True)
             backup["mark"](PREVIOUS, json.dumps(dict(source=source, target=target, snapshot=snapshot)))
             return "updated"
@@ -153,14 +187,44 @@ def change(op, source, target):
             stop(backup)
             return "recovery_failed"
     finally:
-        run("systemctl", "start", HEALTH)
+        # The release is decided, whatever a unit says.
+        try:
+            units("start")
+        except subprocess.SubprocessError:
+            print("release-units-failed", file=sys.stderr)
+
+
+def timers(path):
+    return {file.name: file.read_bytes() for place in ("cloud/*", "team")
+            for file in path.glob(f"service/{place}/*.timer")}
+
+
+def move_people(backup, path):
+    before = timers(PEOPLE.resolve(strict=True))
+    backup["mark"](MOVED, 1)
+    select(PEOPLE, path)
+    units("link")
+    units("start")
+    for name, text in timers(path).items():
+        if before.get(name, text) != text:
+            run("systemctl", "restart", name)
+    failed = False
+    for line in run("systemctl", "list-units", "--plain", "--no-legend", "1ma-person@*.service",
+                    capture=True).decode().splitlines():
+        try:
+            run("systemctl", "try-restart", line.split()[0])
+        except subprocess.SubprocessError:
+            failed = True
+    if failed:
+        raise ValueError()
+    MOVED.unlink()
 
 
 def prune(backup, env, current):
     releases = BASE / "releases"
-    if CURRENT.resolve(strict=True) != current or current.parent != releases:
+    if CURRENT.resolve(strict=True) != current or current.parent != releases or MOVED.exists():
         raise ValueError()
-    keep = {current}
+    keep = {current, PEOPLE.resolve(strict=True)}
     snapshot = None
     if PREVIOUS.exists():
         saved = json.loads(PREVIOUS.read_text())
@@ -186,6 +250,8 @@ def transaction(header):
         try:
             build = request["source" if result == "update_failed" else "target"]
             backup = runpy.run_path("/opt/1ma-backup/backup")
+            if result != "update_failed":
+                move_people(backup, release(build))
             prune(backup, backup["credentials"](Path("/etc/1ma-backup.env")), release(build))
         except (Exception, SystemExit):
             print("release-cleanup-failed", file=sys.stderr)

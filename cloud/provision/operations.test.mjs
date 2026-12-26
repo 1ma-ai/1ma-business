@@ -58,6 +58,7 @@ test("typed fleet operations reject unknown fields on both sides, including mana
     { op: "restart", unit: "other" },
     { op: "change_responsible", phone: "bad" },
     { op: "change_responsible", phone: "+10000000000", timezone: "UTC" },
+    { op: "change_responsible", phone: "+10000000000", request: 5 },
     { op: "access", port: 80 },
     { op: "diagnostics", lines: 51 },
     { op: "pause", paused: false },
@@ -115,7 +116,7 @@ test("controller binds the host and generation, bounds results, audits once even
         errors: [{ unit: "company.service", code: "error", text: "MESSAGE_SENTINEL" }],
       };
     if (body.op === "change_responsible") return { pairCode: "pair 123456" };
-    if (body.op === "restore_settings") return { changed: ["template"] };
+    if (body.op === "restore_settings") return { changed: ["template", "people-units"] };
     return { ok: true };
   });
   await create();
@@ -128,7 +129,7 @@ test("controller binds the host and generation, bounds results, audits once even
   assert.equal(logs.errors.length, 1);
   assert.doesNotMatch(JSON.stringify([result, logs]), /SENTINEL/);
   for (const op of ["pause", "resume"]) assert.equal((await request(op)).ok, true);
-  assert.deepEqual((await request("restore_settings")).changed, ["template"]);
+  assert.deepEqual((await request("restore_settings")).changed, ["template", "people-units"]);
   assert.equal(
     (await request("change_responsible", { phone: "+10000000000" })).pairCode,
     "pair 123456",
@@ -320,6 +321,31 @@ test("phone handoff uses only the plugin's protected ticket and fresh form forma
   });
   assert.equal(existsSync(file), false);
 });
+for (const [name, owner, code, state, expected] of [
+  ["is connected", { name: "Anna" }, false, "polling", { reachable: true, paused: false }],
+  ["is connected and paused", { name: "Anna" }, false, "paused", { reachable: true, paused: true }],
+  ["waits for its pairing", null, true, "polling", { reachable: true, paused: false }],
+  ["has stopped", null, false, "error", { reachable: false, paused: false }],
+  ["has stopped while paused", null, false, "paused", { reachable: false, paused: true }],
+])
+  test("the server says whom its bot answers and whether it can: the bot " + name, async () => {
+    const { manage } = await import("./vm.mjs");
+    const answers = {
+      list: () => ({ bots: [{ id: "fixture" }] }),
+      telegramOwner: () => owner,
+      telegramCode: () => {
+        if (!code) throw Error("No code");
+        return { pairCode: "pair 123456" };
+      },
+      telegramHealth: () => [{ state }],
+    };
+    const sdk = {
+      plugins: {
+        callRpc: async ({ method }) => answers[method.replace("bots.v2.", "")](),
+      },
+    };
+    assert.deepEqual(await manage({ op: "responsible" }, sdk), { owner, ...expected });
+  });
 test("access is closed on replacement and shutdown, and calls share one audit trail", async (t) => {
   let closed = 0;
   const { controller, create, request } = setup(t, () => ({ ok: true }));
@@ -563,16 +589,17 @@ for (const [status, reason] of [
   test(
     "ai_key projects the private socket result " + status + " and never records the credential",
     async (t) => {
-      const { saveAiKey } = await import("./vm.mjs");
+      const { alone } = await import("./vm.mjs");
       const { mkdtempSync } = await import("node:fs");
-      const path = join(mkdtempSync(join(tmpdir(), "admin-")), "key.sock");
+      const state = mkdtempSync(join(tmpdir(), "admin-"));
+      const path = join(state, "key.sock");
       const key = "fixture-vendor-never-disclose";
-      let received;
+      const received = [];
       if (status) {
         const server = createServer(async (req, res) => {
           let body = "";
           for await (const part of req) body += part;
-          received = [req.url, req.method, JSON.parse(body)];
+          received.push([req.url, req.method, JSON.parse(body)]);
           res.writeHead(status);
           res.end(key);
         });
@@ -580,10 +607,13 @@ for (const [status, reason] of [
         await once(server, "listening");
         t.after(() => server.close());
       }
-      const { request, controller, create } = setup(t, (_, body) => saveAiKey(body.key, path));
+      const { request, controller, create } = setup(t, (_, { request, ...body }) =>
+        alone(body, request, { state, gateway: path }),
+      );
       await create();
       const result = await request("ai_key", { key });
-      if (status) assert.deepEqual(received, ["/key", "POST", { key }]);
+      const saved = status === 204 ? [["/key", "POST", { key }]] : [];
+      if (status) assert.deepEqual(received, [["/check", "POST", { key }], ...saved]);
       assert.equal(result.reason, reason);
       if (!reason) assert.equal(result.ok, true);
       for (const item of [
@@ -595,17 +625,17 @@ for (const [status, reason] of [
     },
   );
 
-test("failed key link reports VM units and port without links or credentials", async (t) => {
-  const { keyLinkFailure } = await import("./onboarding.mjs");
+test("a link that was not sent reports VM units and port without links or credentials", async (t) => {
+  const { linkFailure } = await import("./onboarding.mjs");
   const calls = [];
   const output = [];
   t.mock.method(console, "error", (...args) => output.push(args.join(" ")));
   const secret = "a".repeat(64);
-  keyLinkFailure(Error("SSH failed"), (cmd, args) => {
+  linkFailure("not_sent", (cmd, args) => {
     calls.push([cmd, ...args]);
     return {
       stdout:
-        "unit failure\nhttps://fixture.example/setup/" +
+        "unit failure\nhttps://fixture.example/join#" +
         secret +
         "\n" +
         secret +
@@ -613,15 +643,126 @@ test("failed key link reports VM units and port without links or credentials", a
       stderr: "port failure",
     };
   });
-  const units = ["1ma-setup.service", "1ma-gate.socket", "1ma-gate@*.service", "1ma-proxy.service"];
+  const units = ["1ma-web.service", "1ma-entry.service", "1ma-people.socket", "1ma-proxy.service"];
   assert.deepEqual(calls, [
     ["sudo", "systemctl", "status", "--no-pager", "--full", ...units],
     ["sudo", "journalctl", "--no-pager", "-n", "50", ...units.flatMap((unit) => ["-u", unit])],
     ["sudo", "ss", "-ltnp", "sport", "=", ":443"],
   ]);
   const log = output.join("\n");
-  assert.match(log, /SSH failed/u);
+  assert.match(log, /not_sent/u);
   assert.match(log, /unit failure/u);
   assert.match(log, /port failure/u);
-  assert.doesNotMatch(log, /https|setup\/|a{64}|fixture-vendor/u);
+  assert.doesNotMatch(log, /https|join|a{64}|fixture-vendor/u);
+});
+test("the search for links reads every place and ends as failed on a link or a missing place", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { mkdtempSync } = await import("node:fs");
+  const dir = mkdtempSync(join(tmpdir(), "links-"));
+  const file = (name, text) => (writeFileSync(join(dir, name), text), join(dir, name));
+  const links = file("links", "a".repeat(64) + "\n" + "b".repeat(64) + "\n");
+  const search = (...places) =>
+    spawnSync("bash", ["cloud/provision/links-absent", links, ...places]).status;
+  const clean = file("clean", "\0nothing\n" + "c".repeat(64));
+  assert.equal(search(clean, file("empty", "")), 0);
+  assert.equal(search(clean, file("table", "\0\x01" + "b".repeat(64) + "\0")), 1);
+  assert.equal(search(join(dir, "missing"), clean), 1);
+});
+
+// What the bots' server says about who is enrolled, and the people helper's answers.
+const owner = { user: 987654, name: " Anna ", language: "ru" };
+const invite = "5e".repeat(32);
+const refusal = (error) => () => ({ error });
+for (const [name, enrolled, helper, reason] of [
+  ["nobody is enrolled", null, undefined, "not_enrolled"],
+  ["the person has no name", { ...owner, name: "  " }, undefined, "name_missing"],
+  ["a copy or an update runs", owner, refusal("Updating, try again in a few minutes"), "busy"],
+  ["the administrator is somebody else", owner, refusal("Another person"), "other_person"],
+  ["there is no place", owner, refusal("Full"), "full"],
+  ["the helper refuses", owner, refusal("Unavailable"), "not_sent"],
+  [
+    "the helper ends without an answer",
+    owner,
+    () => {
+      throw Error(invite);
+    },
+    "not_sent",
+  ],
+])
+  test("admin_link sends nothing and says so when " + name, async () => {
+    const { adminLink } = await import("./vm.mjs");
+    const { forced, receipt } = await import("./operations.mjs");
+    const unexpected = () => assert.fail("asked");
+    const answer = await adminLink(enrolled, helper ?? unexpected, "/nonexistent");
+    assert.deepEqual(answer, { reason });
+    assert.deepEqual(receipt(forced({ op: "admin_link" }), answer), { reason });
+  });
+for (const [status, answer] of [
+  [204, { ok: true }],
+  [409, { reason: "not_sent" }],
+  [502, { reason: "unknown" }],
+  [500, { reason: "unknown" }],
+  ["cut", { reason: "unknown" }],
+])
+  test("admin_link gives the invite to the gateway alone, answer " + status, async (t) => {
+    const { adminLink } = await import("./vm.mjs");
+    const { mkdtempSync } = await import("node:fs");
+    const path = join(mkdtempSync(join(tmpdir(), "admin-")), "admin.sock");
+    const received = [];
+    const server = createServer(async (req, res) => {
+      let body = "";
+      for await (const part of req) body += part;
+      received.push([req.method, req.url, JSON.parse(body)]);
+      if (status === "cut") return req.socket.destroy();
+      res.writeHead(status);
+      res.end(invite);
+    });
+    server.listen(path);
+    await once(server, "listening");
+    t.after(() => server.close());
+    const asked = [];
+    const helper = (line) => (asked.push(line), { slug: "person00", invite });
+    const { request, controller, create } = setup(t, () => adminLink(owner, helper, path));
+    await create();
+    const order = controller.get(company);
+    delete order.pairCode;
+    controller.save(order);
+    const { ok, reason } = await request("admin_link");
+    assert.deepEqual({ ok, reason }, { ok: undefined, reason: undefined, ...answer });
+    assert.deepEqual(asked, [{ verb: "admin", name: "Anna", user: 987654 }]);
+    assert.deepEqual(received, [
+      ["POST", "/invite", { user: 987654, language: "ru", slug: "person00", invite }],
+    ]);
+  });
+test("the answer of admin_link has no other field, on the server and in the controller", async (t) => {
+  const { forced, receipt } = await import("./operations.mjs");
+  const answer = { ok: true, invite, slug: "person00", user: 987654, name: "Anna" };
+  assert.deepEqual(receipt(forced({ op: "admin_link" }), answer), { ok: true });
+  assert.throws(() => receipt(forced({ op: "admin_link" }), { reason: invite }));
+  const { request, controller, create } = setup(t, () => answer);
+  await create();
+  const order = controller.get(company);
+  delete order.pairCode;
+  controller.save(order);
+  const result = await request("admin_link");
+  assert.equal(result.ok, true);
+  const tables = ["audit", "orders", "alerts"].map((table) =>
+    controller.db.prepare("select * from " + table).all(),
+  );
+  assert.doesNotMatch(JSON.stringify([result, tables]), /5e5e|person00|Anna|987654/);
+});
+test("each limit is above the sum of what runs inside it, and a slow answer is kept alive", async () => {
+  const { parts } = await import("./vm.mjs");
+  const { deadlines } = await import("./transport.mjs");
+  const { slow } = await import("../controller/http.mjs");
+  const plugin = readFileSync("plugins/1ma-cloud/server.ts", "utf8");
+  const wait = (op) => Number(new RegExp(op + ": ([\\d_]+),").exec(plugin)[1].replaceAll("_", ""));
+  const { service, helper, send, check, save } = parts;
+  assert.ok(service + helper + send < deadlines.admin_link);
+  assert.ok(service + helper + service < deadlines.change_responsible);
+  assert.ok(check + save < 300);
+  for (const [op, seconds] of Object.entries(deadlines).filter(([, s]) => s > 300)) {
+    assert.ok(seconds * 1000 < wait(op), op);
+    assert.ok(slow.includes(op), op);
+  }
 });

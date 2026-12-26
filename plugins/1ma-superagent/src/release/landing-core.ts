@@ -17,6 +17,18 @@ export const SCAN_LIMIT = 5;
 export const REPORT_LIMIT = 3;
 export const MERGEABLE_STATES: readonly string[] = ["clean", "unstable", "has_hooks"];
 
+// The checks of the head the service reads itself: nothing else keeps a red head off main in a
+// repository without branch protection.
+const CHECKS = { red: "checks_red", running: "checks_running", none: "checks_none" } as const;
+
+export function withChecks(mergeable: string, verdict: BuildVerdict): string {
+  return verdict === "green" ? mergeable : CHECKS[verdict];
+}
+
+export function isBlocked(mergeable: string): boolean {
+  return mergeable === "blocked" || Object.values<string>(CHECKS).includes(mergeable);
+}
+
 export type StopReason =
   | { kind: "ended_without_result"; commit: string }
   | { kind: "not_restored"; commit: string; plugins: readonly string[] };
@@ -391,7 +403,7 @@ function skipReason(pr: ReadyPr, detail: PrDetail | undefined): SkipReason | nul
   if (detail.base !== "main") return "base";
   if (detail.head !== pr.head) return "head_changed";
   if (detail.mergeable === "dirty") return "conflict";
-  if (detail.mergeable === "blocked") return "blocked";
+  if (isBlocked(detail.mergeable)) return "blocked";
   if (!MERGEABLE_STATES.includes(detail.mergeable)) return "unknown_mergeability";
   return null;
 }

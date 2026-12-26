@@ -15,7 +15,9 @@ backup = runpy.run_path("cloud/backup/backup")
 release = runpy.run_path("cloud/provision/release")
 transaction = release["transaction"]
 current = base / "current"
+people = base / "people"
 units = []
+links = []
 checks = []
 running = True
 
@@ -30,8 +32,15 @@ def location(build):
 
 old, new, stale = map(pins, "abc")
 for build in (old, new, stale):
-    location(build).mkdir(parents=True)
+    (location(build) / "service/cloud/health").mkdir(parents=True)
+    (location(build) / "service/team").mkdir()
+    (location(build) / "service/cloud/health/same.timer").write_text("same")
+    (location(build) / "service/team/changed.timer").write_text(build["release"])
+(location(new) / "service/team/new.timer").touch()
 current.symlink_to(location(old))
+people.symlink_to(location(old))
+registry = root / "registry.json"
+registry.write_text(json.dumps(dict(people=dict(ann={}) if scenario == "people" else {})))
 header = root / "header"
 header.write_text(json.dumps(dict(op="update", source=old, target=new)))
 (base / "release-check.mjs").write_bytes(Path("cloud/provision/release-check.mjs").read_bytes())
@@ -59,11 +68,31 @@ exports.BBSdk = class {
 
 def command(*args, **options):
     global running
+    if args[0] == base / "service/cloud/provision/units":
+        links.append((args[1], current.resolve().name[0], people.resolve().name[0]))
+        if scenario in ("units", "waiting") and current.resolve() == location(new) or scenario == "idle" and args[1] == "start":
+            raise subprocess.CalledProcessError(1, args)
+        return
+    if args[0] == "systemctl" and args[1] == "list-units":
+        return b"1ma-person@ann.service loaded active running\n1ma-person@bob.service loaded active running\n"
     if args[0] == "systemctl":
         units.append(args[1:])
+        if scenario == "files" and "1ma-team.service" in args and current.resolve() == location(old):
+            raise subprocess.CalledProcessError(1, args)
+        if scenario == "person" and args[1:] == ("try-restart", "1ma-person@ann.service"):
+            raise subprocess.CalledProcessError(1, args)
         if "company.service" in args:
             running = args[1] == "start"
         return
+    if args[0] == "curl" and "/run/1ma-team/sock" in args:
+        checks.append((current.resolve().name[0], "files", options.get("timeout")))
+        if scenario == "files":
+            raise subprocess.CalledProcessError(7, args)
+        return
+    if args[0] == "curl":
+        assert args[-1] == "http://localhost/join"
+        checks.append((current.resolve().name[0], "page", options.get("timeout")))
+        return b"204" if scenario == "pages" else b"200"
     assert args[0] == "setpriv"
     action = args[-1]
     checks.append((current.resolve().name[0], action, options["timeout"]))
@@ -76,7 +105,8 @@ def command(*args, **options):
             raise ValueError()
         status = "paused"
     else:
-        status = "polling" if scenario in ("retention", "rollback", "failed-rollback") else "network"
+        status = "polling" if scenario in ("retention", "rollback", "failed-rollback", "pages", "files",
+                                                    "people", "units", "waiting", "idle", "person") else "network"
     later = "polling" if scenario == "retry" else status
     return subprocess.run([node, base / "release-check.mjs", action, status, later],
                           check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -102,9 +132,13 @@ def local(path):
 backup["stop_writers"] = stop
 with patch.dict(transaction.__globals__, BASE=base, CURRENT=current, STATE=state,
                 BLOCKED=state / "blocked", PREVIOUS=state / "rollback.json",
+                PEOPLE=people, MOVED=state / "people-moved", REGISTRY=registry,
                 Path=local, run=command, verify=location), patch.object(runpy, "run_path", return_value=backup):
-    if scenario in ("rollback", "failed-rollback"):
+    if scenario == "waiting":
+        (state / "people-moved").touch()
+    if scenario in ("rollback", "failed-rollback", "people"):
         assert release["change"]("update", old, new) == "updated"
+        release["move_people"](backup, location(new))
         header.write_text(json.dumps(dict(op="rollback", source=new, target=old)))
         if scenario == "failed-rollback":
             (root.parent / "fail-restore").touch()
@@ -112,4 +146,4 @@ with patch.dict(transaction.__globals__, BASE=base, CURRENT=current, STATE=state
         ledger.executescript("create table usage(cost integer); insert into usage values(42);")
         ledger.close()
     result = transaction(header)
-print(json.dumps(dict(result=result, running=running, units=units, checks=checks)))
+print(json.dumps(dict(result=result, running=running, units=units, links=links, checks=checks)))

@@ -25,7 +25,7 @@ bash "$installer" service "$artifact" "$work/service" "$revision" "$service" >&2
 bash "$installer" worker "$artifact" "$work/worker" "$revision" "$worker" >&2
 node -e '
   const manifest = JSON.parse(require("node:fs").readFileSync(process.argv[1]));
-  if (manifest.opencodeSha256 !== process.argv[2]) process.exit(1);
+  if (manifest.opencodeSha256 !== process.argv[2] || !/^[a-f0-9]{64}$/.test(manifest.firstBoot)) process.exit(1);
 ' "$artifact/manifest.json" "$worker"
 printf '{"release":"%s","serviceDigest":"%s","workerDigest":"%s"}\n' "$revision" "$service" "$worker" > "$artifact/promotion.json"
 if [[ -d $root/$revision ]]; then

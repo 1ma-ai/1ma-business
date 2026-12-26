@@ -38,8 +38,10 @@ test("the release rules the plugin reads with are those the release writes with"
 test("every test command runs with its own temporary folder", async () => {
   const commands = testCommands(root);
   assert.deepEqual(commands.map(({ name }) => name).toSorted(), [
+    "cloud/web/pages test",
     "plugins/1ma-cloud test",
     "plugins/1ma-superagent test",
+    "plugins/1ma-team test",
     "test:scripts",
   ]);
   for (const item of commands) assert.equal(await withoutOwnTempDir(item), null, item.name);

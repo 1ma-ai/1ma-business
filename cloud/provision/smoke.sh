@@ -9,7 +9,7 @@ verify_host() {
 }
 if verify_host; then exit 1; fi
 bash cloud/provision/fixtures.sh
-if ! node cloud/provision/simulation.mjs; then
+if ! node cloud/provision/simulation.mjs 2>&1 | tee "$TMPDIR/output"; then
   sudo journalctl -u 1ma-proxy --no-pager -o cat | grep -E '^Model response [0-9]{3}$' || true
   # The fixture contains private credentials. Only emit fixed labels and counts.
   sudo python3 -I - <<'PY'
@@ -32,8 +32,10 @@ with sqlite3.connect("file:/var/lib/1ma/data/bb.db?mode=ro", uri=True) as db:
         if db.execute("select 1 from events where data like ? limit 1", ("%" + flag + "%",)).fetchone():
             print("event contains", flag)
 PY
+  if [[ -s $TMPDIR/links ]]; then bash cloud/provision/search-run; fi
   exit 1
 fi
+bash cloud/provision/search-run
 sudo journalctl -u company -u 1ma-proxy -u ssh --no-pager >"$TMPDIR/journal"
 grep -q 'Model response 200$' "$TMPDIR/journal"
 if grep -E 'Model response [0-9]{3}$' "$TMPDIR/journal" | grep -v 'Model response 200$'; then exit 1; fi

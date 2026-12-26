@@ -132,9 +132,9 @@ test("reject other routes, models and credentials and strip routing and billing 
     stream_options: { include_usage: true },
   });
 });
-test("setup rejects an invalid key and records only the refusal", async () => {
+test("a check refuses an invalid key and records only the refusal", async () => {
   const { gateway, db } = setup(async () => new Response(vendor, { status: 401 }));
-  assert.equal(await gateway.verify(vendor), false);
+  assert.equal(await gateway.probe(vendor), 422);
   assert.equal(db.prepare("select outcome from usage").get().outcome, "key-refused");
 });
 for (const status of [307, 401, 402, 403, 429, 503])
@@ -188,7 +188,7 @@ test("ambiguous charges survive restart and upstream failures cannot echo creden
   );
 });
 
-test("failed, incomplete or malformed success replies cannot pass the setup probe", async () => {
+test("failed, incomplete or malformed success replies cannot pass the check of a key", async () => {
   await Promise.all(
     [
       { choices: [{ message: {} }], usage },
@@ -199,7 +199,7 @@ test("failed, incomplete or malformed success replies cannot pass the setup prob
       { ...response, error: { message: "denied" } },
     ].map(async (invalid) => {
       const { gateway, upstream } = setup(async () => stream(invalid));
-      assert.equal(await gateway.verify(vendor), false);
+      assert.equal(await gateway.probe(vendor), 503);
       assert.equal(upstream.mock.callCount(), 1);
     }),
   );
@@ -243,6 +243,22 @@ test("a 95-second completion settles once before the worker deadline", async (t)
   );
   const [timeout] = deadline.mock.calls[0].arguments;
   assert.ok(timeout < 300000 && model(gateway).timeout > timeout);
+});
+
+test("opaque DNS record and separate VM-scoped keys", () => {
+  const host = "a".repeat(32) + ".setup.example";
+  const input = {
+    host,
+    bot: "42:fixture",
+    company: "Lipa",
+    policy: { provider: "Example", context: 8192 },
+  };
+  const first = provision(input);
+  assert.equal(first.config.host, host);
+  assert.notEqual(first.worker.key, provision(input).worker.key);
+  assert.deepEqual(Object.keys(first.worker).toSorted(), ["key", "limit", "model", "port"]);
+  for (const name of ["*.example", "human.example", host + "\nX=yes"])
+    assert.throws(() => provision({ ...input, host: name }));
 });
 
 test("worker limits and vendor requests use the same output cap, independent of price", async () => {

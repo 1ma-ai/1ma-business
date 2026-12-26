@@ -4,6 +4,7 @@ import Database from "better-sqlite3";
 import { describe, expect, it, vi } from "vitest";
 import { MIGRATIONS } from "../schema.js";
 import type { PullRequest } from "../github/reader.js";
+import type { TaskActivity } from "../observation.js";
 import { PrStore } from "../pr-store.js";
 import { createLocalExecutor } from "../executors/local.js";
 import { createRemoteHttpExecutor } from "../executors/remote-http.js";
@@ -79,6 +80,8 @@ function fixture(mode: "live" | "shadow" = "live") {
     links.observeChatModel("a/b", 1, { serverId: "linux", threadId, providerId }, model, 1);
   const gap = (providerId: string, threadId: string) =>
     links.markChatModelGap("a/b", 1, { serverId: "linux", threadId, providerId });
+  const unread = (providerId: string, threadId: string) =>
+    links.expectChatModel("a/b", 1, { serverId: "linux", threadId, providerId });
   const io = {
     warn: vi.fn(),
     prepare: vi.fn(async (_row: { pr: number }) => ({
@@ -103,6 +106,12 @@ function fixture(mode: "live" | "shadow" = "live") {
     ),
     clean: vi.fn(async () => {}),
     resume: vi.fn(async () => {}),
+    activity: vi.fn(
+      async (_author: { server_id: string; thread_id: string }): Promise<TaskActivity | null> => ({
+        busy: false,
+        lastActiveAt: 1,
+      }),
+    ),
     send: vi.fn(async (_message: unknown, _row: unknown) => "queued" as const),
     language: async () => "en" as const,
   };
@@ -144,6 +153,7 @@ function fixture(mode: "live" | "shadow" = "live") {
     record,
     observe,
     gap,
+    unread,
     io,
     reviews,
     rows,
@@ -336,6 +346,75 @@ it("retries unknown delivery after a minute, then flags a silent author after an
   await f.pass();
   expect(f.rows()[0]?.owner_attention).toBe("author_silent");
   expect(f.io.send).toHaveBeenCalledTimes(2);
+});
+describe("an author who has not answered for an hour", () => {
+  const unanswered = async () => {
+    const f = fixture();
+    await f.pass();
+    await f.reviews.verdict("reviewer", result);
+    await f.pass();
+    f.advance(60);
+    return { f, attention: () => f.rows()[0]?.owner_attention };
+  };
+  const minute = 60_000;
+
+  it("is not silent while its task runs or waits, and is an hour after it stops", async () => {
+    const { f, attention } = await unanswered();
+    f.io.activity.mockResolvedValueOnce({ busy: true, lastActiveAt: 1 });
+    await f.pass();
+    expect(f.io.activity).toHaveBeenCalledWith({ server_id: "linux", thread_id: "author" });
+    expect(attention()).toBeNull();
+    f.advance(59);
+    await f.pass();
+    expect(attention()).toBeNull();
+    f.advance(1);
+    await f.pass();
+    expect(attention()).toBe("author_silent");
+    expect(f.io.activity).toHaveBeenCalledTimes(2);
+  });
+
+  it("counts the hour from what its task last did", async () => {
+    const { f, attention } = await unanswered();
+    f.io.activity.mockResolvedValue({ busy: false, lastActiveAt: 2 + 50 * minute });
+    await f.pass();
+    expect(attention()).toBeNull();
+    f.advance(49);
+    await f.pass();
+    expect(attention()).toBeNull();
+    f.advance(1);
+    await f.pass();
+    expect(attention()).toBe("author_silent");
+  });
+
+  it("is silent when its task is gone, and undecided while the task cannot be read", async () => {
+    const { f, attention } = await unanswered();
+    f.io.activity.mockRejectedValueOnce(Error("offline"));
+    await f.pass();
+    expect(attention()).toBeNull();
+    f.io.activity.mockRejectedValueOnce(Object.assign(Error("gone"), { status: 404 }));
+    await f.pass();
+    expect(attention()).toBe("author_silent");
+  });
+
+  it("is not asked about while several tasks claim the pull request", async () => {
+    const { f, attention } = await unanswered();
+    f.conflict();
+    await f.pass();
+    expect(f.io.activity).not.toHaveBeenCalled();
+    expect(attention()).toBeNull();
+  });
+
+  it("marks nothing once the pass lost its admission", async () => {
+    const { f, attention } = await unanswered();
+    let admitted = true;
+    f.io.activity.mockImplementationOnce(async () => {
+      admitted = false;
+      return null;
+    });
+    await f.reviews.pass(2, () => admitted);
+    expect(f.io.activity).toHaveBeenCalledOnce();
+    expect(attention()).toBeNull();
+  });
 });
 it("delivers a landing message that has no review row", async () => {
   const f = fixture();
@@ -718,6 +797,26 @@ it("waits for the model of a new task on a provider whose earlier task was read"
   expect(f.spawned()).toEqual([{ ...opus, reasoningLevel: "high" }]);
 });
 
+it("waits for the model of a second claimant, not only of the linked task", async () => {
+  const f = family([opus, astra, glm]);
+  f.observe("claude-code", "claude-opus-5-5", "author");
+  f.unread("acp-opencode", "second");
+  await f.pass();
+  expect(f.rows()[0]).toMatchObject({ state: "queued", owner_attention: null });
+  expect(f.io.prepare).not.toHaveBeenCalled();
+  f.observe("acp-opencode", "gpt-6.2-astra", "second");
+  await f.pass();
+  expect(f.spawned()).toEqual([{ ...glm, reasoningLevel: "high" }]);
+});
+
+it("counts an unread claimant of a one-family provider as an author without waiting", async () => {
+  const f = family([opus, astra, glm]);
+  f.observe("claude-code", "claude-opus-5-5", "author");
+  f.unread("codex", "second");
+  await f.pass();
+  expect(f.spawned()).toEqual([{ ...glm, reasoningLevel: "high" }]);
+});
+
 it("starts no review when a co-author trailer leaves too few families for an unknown author", async () => {
   const f = family([opus, astra]);
   f.claimant("acp-opencode");
@@ -733,7 +832,7 @@ it("starts no review for a pull with a gap stored before tasks were told apart",
   const f = family([opus, astra, glm, deepseek]);
   f.db
     .prepare(
-      "INSERT INTO pr_claimant_reads VALUES ('a/b', 1, '', 'provider:acp-opencode', 'acp-opencode', 1)",
+      "INSERT INTO pr_claimant_reads VALUES ('a/b', 1, '', 'provider:acp-opencode', 'acp-opencode', 1, 0)",
     )
     .run();
   f.claimant("codex", "second");
@@ -750,7 +849,7 @@ it("releases a pull whose gap stored before tasks were told apart names a one-fa
   const f = family([opus, astra, glm]);
   f.io.prepare.mockResolvedValue({ path: "/tree", families: [] });
   f.db
-    .prepare("INSERT INTO pr_claimant_reads VALUES ('a/b', 1, '', 'provider:codex', 'codex', 1)")
+    .prepare("INSERT INTO pr_claimant_reads VALUES ('a/b', 1, '', 'provider:codex', 'codex', 1, 0)")
     .run();
   f.claimant("claude-code", "second");
   f.record({}, "second");
@@ -1080,6 +1179,7 @@ it("keeps each gap stored before tasks were told apart as an author of its provi
       thread_id: "provider:acp-opencode",
       provider_id: "acp-opencode",
       gap: 1,
+      pending: 0,
     },
   ]);
 });

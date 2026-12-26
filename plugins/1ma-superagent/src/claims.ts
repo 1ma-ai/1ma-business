@@ -73,7 +73,11 @@ export function checkClaim(
   if (isExcludedRepo(policy, claim.repo)) {
     return { ok: false, problem: "the pull request is in an excluded project" };
   }
-  if (chat.projectRepo !== claim.repo && !(chat.projectRepo === null && claim.checkoutConfirmed)) {
+  // A chat of a folder project or of another watched repository claims with a confirmed checkout.
+  const confirmed =
+    claim.checkoutConfirmed === true &&
+    (chat.projectRepo === null || isWatchedRepo(policy, chat.projectRepo));
+  if (chat.projectRepo !== claim.repo && !confirmed) {
     return { ok: false, problem: "the chat's project is not the pull request's repository" };
   }
   if (!isWatchedRepo(policy, claim.repo)) {

@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { coreCommit } from "./core.mjs";
 import { digest, inventory, json } from "./manifest.mjs";
+import { firstBoot } from "../provision/init.mjs";
 import { registrations } from "./policy.mjs";
 
 const [root, provenance, tarball, opencode, checksum, executable] = process.argv.slice(2);
@@ -52,6 +53,7 @@ const manifest = {
   opencode,
   opencodeArchiveSha256: checksum,
   opencodeSha256: digest(readFileSync(executable)),
+  firstBoot,
   files: inventory(root),
 };
 writeFileSync(join(root, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");

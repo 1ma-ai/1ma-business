@@ -10,6 +10,10 @@
     {
       "name": "1ma-cloud",
       "source": "./plugins/1ma-cloud"
+    },
+    {
+      "name": "1ma-team",
+      "source": "./plugins/1ma-team"
     }
   ]
 }

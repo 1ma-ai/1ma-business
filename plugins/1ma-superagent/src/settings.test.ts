@@ -35,7 +35,7 @@ const target = (id: string, repo: string, landing: Landing) => ({
 const config = (
   targets: object[],
   usedLandings: ReadonlyMap<string, ReadonlySet<Landing>> = new Map(),
-  recordPath: string | null = RECORD,
+  recordPath: (repo: string) => string | null = () => RECORD,
   usedRepos: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
 ) =>
   toConfig(
@@ -80,7 +80,7 @@ describe("toConfig", () => {
         target("fresh", "o/d", "github"),
       ],
       new Map([["moved", new Set<Landing>(["push"])]]),
-      RECORD,
+      () => RECORD,
       new Map([
         ["moved", new Set(["o/old"])],
         ["same", new Set(["o/c"])],
@@ -98,7 +98,7 @@ describe("toConfig", () => {
         target("ok", "o/c", "push"),
       ],
       new Map([["landing", new Set<Landing>(["push"])]]),
-      RECORD,
+      () => RECORD,
       new Map([["moved", new Set(["o/old"])]]),
     );
     expect(result.refusedTargets.size).toBe(2);
@@ -109,8 +109,26 @@ describe("toConfig", () => {
     const other = { ...target("other", "o/a", "github"), installRecord: "/var/lib/record.json" };
     const result = config([other, target("same", "o/b", "github"), target("app", "o/c", "push")]);
     expect(result.refusedTargets).toEqual(new Map([["other", "install_record"]]));
-    expect(config([target("gh", "o/a", "github")], new Map(), null).refusedTargets).toEqual(
+    expect(config([target("gh", "o/a", "github")], new Map(), () => null).refusedTargets).toEqual(
       new Map([["gh", "install_record"]]),
+    );
+  });
+
+  it("two GitHub targets each keep the record of their own repository", () => {
+    const records: Record<string, string> = { "o/a": "/data/a.json", "o/b": "/data/b.json" };
+    const at = (id: string, repo: string, installRecord: string) => ({
+      ...target(id, repo, "github"),
+      installRecord,
+    });
+    const refused = (a: string, b: string) =>
+      config([at("a", "o/a", a), at("b", "o/b", b)], new Map(), (repo) => records[repo] ?? null)
+        .refusedTargets;
+    expect(refused("/data/a.json", "/data/b.json")).toEqual(new Map());
+    expect(refused("/data/b.json", "/data/a.json")).toEqual(
+      new Map([
+        ["a", "install_record"],
+        ["b", "install_record"],
+      ]),
     );
   });
 

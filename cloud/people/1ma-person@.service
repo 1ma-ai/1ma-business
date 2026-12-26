@@ -1,12 +1,14 @@
 [Unit]
 BindsTo=1ma-person-net@%i.service 1ma-person-model@%i.socket
 After=1ma-person-net@%i.service 1ma-person-model@%i.socket
-RequiresMountsFor=/var/lib/1ma-homes
+RequiresMountsFor=/var/lib/1ma-homes /srv/company
 
 [Service]
 # Started means that the sandbox is in place: the helper enters it.
 Type=exec
 User=1ma-p-%i
+# The company's files, only from inside this unit: the account is not in the group.
+SupplementaryGroups=1ma-people
 Slice=1ma-people.slice
 ExecStart=/opt/1ma/bin/node /opt/1ma/service.mjs person /var/lib/1ma-homes/%i
 Restart=always
@@ -27,8 +29,9 @@ PrivateIPC=yes
 ProtectProc=invisible
 TemporaryFileSystem=/var:ro /opt:ro /run:ro /srv:ro /mnt:ro /media:ro /tmp:mode=1777 /var/tmp:mode=1777 /dev/shm:mode=1777
 BindPaths=/var/lib/1ma-homes/%i
-BindReadOnlyPaths=/opt/company/service:/opt/1ma /opt/company/worker/opencode:/opt/1ma-opencode /run/1ma-keys/%i:/run/1ma-model.key /etc/1ma-people/resolv.conf:/run/systemd/resolve/stub-resolv.conf
-InaccessiblePaths=-/etc/1ma-proxy.json -/etc/1ma-setup -/etc/1ma-backup.env -/etc/1ma-backup.hosts -/boot
+BindReadOnlyPaths=/opt/company/people/service:/opt/1ma /opt/company/people/worker/opencode:/opt/1ma-opencode /run/1ma-keys/%i:/run/1ma-model.key /etc/1ma-people/resolv.conf:/run/systemd/resolve/stub-resolv.conf
+BindReadOnlyPaths=/srv/company/files:/company /srv/company/text:/company-text /run/1ma-team
+InaccessiblePaths=-/etc/1ma-proxy.json -/etc/1ma-backup.env -/etc/1ma-backup.hosts -/boot
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 RestrictSUIDSGID=yes

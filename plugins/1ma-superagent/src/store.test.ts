@@ -40,6 +40,45 @@ describe("Store.applySnapshot", () => {
     });
   });
 
+  it("lists every thread, and says which are the owner's chats", () => {
+    const target = store();
+    const listed = () =>
+      Object.fromEntries(target.threadsSeen("mac").map((t) => [t.threadId, t.ownerChat]));
+    const owner = threadSummary({ threadId: "thr_owner" });
+    const child = threadSummary({ threadId: "thr_child", parentThreadId: "thr_owner" });
+    apply(target, snapshot([owner, child], "complete", 1));
+    expect(listed()).toEqual({ thr_owner: true, thr_child: false });
+    apply(target, snapshot([owner], "partial", 2));
+    expect(listed()).toEqual({ thr_owner: true, thr_child: false });
+    apply(target, snapshot([owner], "complete", 3));
+    expect(listed()).toEqual({ thr_owner: true });
+    expect(target.chatSeen("mac", "thr_child")).toMatchObject({ state: "closed" });
+  });
+
+  it("keeps listing a chat that became a child task, though its work is closed", () => {
+    const target = store();
+    const chat = threadSummary({ threadId: "thr_1", status: "active" });
+    apply(target, snapshot([chat], "complete", 1));
+    apply(target, snapshot([{ ...chat, parentThreadId: "thr_p" }], "complete", 2));
+    expect(target.getWork("work_mac_thr_1")?.state).toBe("closed");
+    expect(target.threadsSeen("mac")).toMatchObject([{ threadId: "thr_1", ownerChat: false }]);
+    expect(target.chatSeen("mac", "thr_1")).toMatchObject({ state: "active" });
+  });
+
+  it("finds the top task at any depth and ends on a loop", () => {
+    const target = store();
+    const task = (threadId: string, parentThreadId: string | null) =>
+      threadSummary({ threadId, parentThreadId });
+    const deep = Array.from({ length: 6 }, (_, i) => task(`thr_${i + 1}`, `thr_${i}`));
+    const loop = [task("thr_a", "thr_b"), task("thr_b", "thr_a")];
+    apply(target, snapshot([task("thr_0", null), ...deep, ...loop], "complete", 1));
+    const tops = target.topTasks("mac");
+    expect(tops.get("thr_6")).toBe("thr_0");
+    expect(tops.get("thr_1")).toBe("thr_0");
+    expect(tops.has("thr_0")).toBe(false);
+    expect(tops.get("thr_a")).toBe("thr_b");
+  });
+
   it("bumps the version only when the state changes", () => {
     const target = store();
     apply(target, snapshot([threadSummary({ threadId: "thr_1" })], "complete", 1));

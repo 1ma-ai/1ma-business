@@ -9,7 +9,7 @@ export const usage = {
   token_prepare: "",
   token_add: " <ticket>",
   ai_key: " <company>",
-  key_link: " <company>",
+  admin_link: " <company>",
   status: " <company>",
   create: " <company> <request-id> <monthly-cents> <phone> [time-zone]",
   delete: " <company>",
@@ -22,11 +22,11 @@ export const usage = {
   pause: " <company>",
   resume: " <company>",
   restore_settings: " <company>",
-  change_responsible: " <company> <phone>",
+  change_responsible: " <company> <phone> [address]",
   access: " <company>",
 };
 const afterRecovery =
-  "If the responsible person changed since the copy, run cloud_change_responsible while paused. Get the owner's approval and run cloud_resume. Then have the current responsible person check /people and group membership.";
+  "Get the owner's approval and run cloud_resume. If it answers that the responsible person has to be confirmed, ask the company who that is, run cloud_change_responsible with their number and then cloud_resume again. Then have the current responsible person check /people and group membership.";
 const retryPurchase =
   "CX33 may be sold out. Tell the owner once and retry every few minutes with a fresh request ID at the approved price. Ask again if the price changes.";
 
@@ -64,18 +64,19 @@ export const strings = {
       "Apply the owner-promoted release to active companies. Start with the configured test company and stop at the first failure.",
     restart: "Stop the company service and start it again.",
     pause: "Pause new Telegram work and routines. Active turns finish.",
-    resume: "Resume Telegram intake and routines.",
+    resume:
+      "Resume Telegram intake and routines. After a recovery or an interrupted change of the responsible person it can refuse until cloud_change_responsible has run.",
     restore_settings:
       "Restore the managed template, plugin settings and service files. Return changed components.",
     change_responsible:
-      "Use only if the owner explicitly requested the change in this conversation and specified both the company and the new phone number. This revokes the current responsible person's approvals and issues a new pairing code for the specified number (international format starting with +). Give the pairing code only to the owner.",
+      "Use only if the owner explicitly requested the change in this conversation and specified both the company and the new phone number. This revokes the current responsible person's approvals, signs them out of the Team page and issues a new pairing code for the specified number (international format starting with +). They stay an ordinary employee. If the new responsible person already has their own 1ma in this company, pass its address: only the address of this same person's own 1ma. If the outcome is uncertain, run it again. Give the pairing code only to the owner.",
     access: "Access cannot be used yet. No operation issues the required company sign-in.",
     list: "List company servers and the number of free bot tokens.",
     token_prepare:
       "Ask the owner first. For a fresh BotFather bot run `1ma secret request TELEGRAM_BOT_TOKEN --write-env <file>` with the returned file. Never read the file or ask for the token in chat. Call cloud_token_add with the ticket.",
     token_add: "Register the bot using only the single-use ticket from cloud_token_prepare.",
-    key_link:
-      "Send a new model key link to the enrolled responsible person after the previous link expires.",
+    admin_link:
+      "Let the company bot send the responsible person a new private link to the Team page. The link works once within seven days. It ends the previous link and signs out a responsible person who has already joined, so on unknown ask them first whether the message arrived.",
     status:
       "Check a company server or get a quote for a new one. Give the pairing code only to the owner. Prices are monthly euro cents including IPv4, excluding VAT.",
     create: `First use cloud_status and ask the owner in 1ma to approve the purchase. Name the company, Hetzner CX33 size and monthly price including IPv4, excluding VAT. Only after approval, send that price in euro cents and a fresh request ID. Supply the international phone number (starting with +) the owner gave for the responsible person. Give the IANA time zone of the company’s country in timezone (defaults to Europe/Berlin). Reuse that ID if the outcome is uncertain. Only on provider_refused, follow these steps. ${retryPurchase}`,
@@ -93,7 +94,20 @@ export const strings = {
     unavailable: "unavailable",
     no_token: "Add a fresh Telegram bot before purchasing a server.",
     not_enrolled: "The responsible person has not enrolled yet.",
-    link_active: "Wait until the current link window expires.",
+    not_sent: "The administrator link was not sent. Check the server and run admin-link again.",
+    unknown:
+      "It is not known whether the administrator link arrived. Ask the responsible person before running admin-link again.",
+    name_missing:
+      "The bot does not know the responsible person's name yet. Ask them to write to the bot once, then run admin-link again.",
+    other_person:
+      "The administrator is another person than the one enrolled with the bot. Run change-responsible.",
+    unknown_person:
+      "Nobody in this company has a 1ma at that address. Run change-responsible with the address of the person's own 1ma, or without one.",
+    full: "All 15 places are taken. The administrator removes somebody first, or change-responsible gets the address of a person who already works there.",
+    paused: "Messages are paused. Run resume, then admin-link again.",
+    confirm_responsible:
+      "It is not certain who is responsible. Ask the company and run change-responsible with that person's number.",
+    bot_stopped: "The company bot is not connected. Nothing has changed.",
     busy: "busy",
     inactive: "inactive",
     cap: "The controller's server limit has been reached. No server was purchased.",
@@ -101,7 +115,8 @@ export const strings = {
     provider_refused: `The provider refused the purchase. ${retryPurchase}`,
     request_conflict: "This request ID belongs to another order.",
     expired: "The 7-day restore window has closed.",
-    no_release: "No verified server release is configured.",
+    no_release:
+      "No verified server release matches this controller. Promote the build of the controller's own commit. If the promoted build is newer, update the controller.",
   },
   unavailable: "Cloud request failed. Check the controller settings and company ID.",
   usage:
@@ -123,12 +138,16 @@ export const notices = {
           return "Server deletion requested. It can be restored until " + deadline(since) + ".";
         case "server.removing":
           return "Permanent removal of the server and backups has started.";
+        case "server.missing":
+          return "The provider no longer has this server. Its names are deleted, the backups are kept. Follow the runbook page Lost server. Running delete removes the backups after seven days.";
         case "provision.failed":
           return "Server setup failed. Check the company status. Billing may continue.";
         case "provision.unconfirmed":
           return "The purchase is still unconfirmed after 15 minutes. Check the hosting account before retrying.";
-        case "setup.unavailable":
-          return "The setup link failed three times. Check the server and request a new link.";
+        case "admin-link.unsent":
+          return "The administrator link was not sent. Run admin-link: it sends the link or says what to do first.";
+        case "admin-link.unknown":
+          return "It is not known whether the administrator link arrived. Ask the responsible person first: a link that arrived works for seven days, and a new one signs out somebody who has already joined.";
         default:
           return undefined;
       }
@@ -146,12 +165,16 @@ export const notices = {
           return "Запрошено удаление сервера. Его можно восстановить до " + deadline(since) + ".";
         case "server.removing":
           return "Началось окончательное удаление сервера и резервных копий.";
+        case "server.missing":
+          return "У хостера больше нет этого сервера. Его имена удалены, копии сохранены. Действуйте по странице инструкции «Lost server». Команда delete удалит копии через семь дней.";
         case "provision.failed":
           return "Не удалось настроить сервер. Проверьте состояние компании. Плата за сервер может начисляться дальше.";
         case "provision.unconfirmed":
           return "Покупка сервера не подтверждена за 15 минут. Перед повторной попыткой проверьте её у хостера.";
-        case "setup.unavailable":
-          return "Трижды не удалось выдать ссылку для ввода ключа. Проверьте сервер и запросите новую ссылку.";
+        case "admin-link.unsent":
+          return "Ссылка администратора не отправлена. Запустите admin-link: команда отправит её или скажет, что сделать сначала.";
+        case "admin-link.unknown":
+          return "Неизвестно, дошла ли ссылка администратора. Сначала спросите ответственного: дошедшая работает семь дней, а новая завершит сеанс того, кто уже вошёл.";
         default:
           return undefined;
       }

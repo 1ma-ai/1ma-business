@@ -1,0 +1,10 @@
+#!/bin/bash
+# Run as root after cloud/people/install.
+set -euo pipefail
+cd "$(dirname "$0")"
+umask 022
+# The pages name the company. The file it comes from is private.
+python3 -I -c 'import json; print(json.load(open("/etc/1ma-proxy.json"))["company"])' >/etc/1ma-people/company
+systemctl start 1ma-entry.socket
+install -d -m 750 -g 1ma-web /etc/1ma-web
+../../bin/node ../people/people.mjs web

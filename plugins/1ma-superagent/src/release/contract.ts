@@ -26,6 +26,8 @@ const targetObject = z
     id: name,
     repo: name.toLowerCase().refine(isRepoName),
     repoPath: z.string().startsWith("/").max(4096),
+    // The 1ma project of another repository, for a repository without a project of its own.
+    projectId: name.optional(),
     reviewModels: z
       .array(
         z

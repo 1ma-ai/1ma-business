@@ -25,13 +25,7 @@ export class Watcher {
   async read(order) {
     const { company, generation } = order;
     const c = this.controller;
-    const operation = c.busy.get(company);
-    if (
-      order.state !== "active" ||
-      (operation && operation !== "enrollment") ||
-      this.pending.has(company)
-    )
-      return;
+    if (order.state !== "active" || c.owned(company) || this.pending.has(company)) return;
     // An owner operation starting during SSH invalidates this sample, even if it
     // also finishes before SSH returns. Owner calls never wait for the reader.
     const token = {};
@@ -47,7 +41,7 @@ export class Watcher {
     this.pending.delete(company);
     const current = c.get(company);
     if (current.generation !== generation || current.state !== "active") return;
-    c.transaction(() => this.record(order, sample));
+    return c.transaction(() => this.record(order, sample));
   }
 
   open(company, checks) {
@@ -96,5 +90,6 @@ export class Watcher {
       latest,
       opened,
     );
+    return misses;
   }
 }

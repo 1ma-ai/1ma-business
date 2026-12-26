@@ -115,11 +115,33 @@ export interface Executor {
   taskOutcome(threadId: string, signal: AbortSignal): Promise<TaskOutcome | null>;
   queuedWaits(threadId: string, signal: AbortSignal): Promise<QueuedWait[]>;
   threadStatus(threadId: string, signal: AbortSignal): Promise<string>;
+  // null: this server has no such live task.
+  taskActivity(threadId: string, signal: AbortSignal): Promise<TaskActivity | null>;
+}
+
+// `busy`: the task runs, or waits for something other than itself: the owner's answer, a usage
+// limit, a free machine.
+export interface TaskActivity {
+  readonly busy: boolean;
+  readonly lastActiveAt: number;
 }
 
 export interface QueuedWait {
   readonly retry: boolean;
   readonly waitingOn: { readonly kind: string; readonly pluginId?: string } | null;
+}
+
+// bb keeps a retry that a newer turn overtook, or that failed for good, in the queue; neither runs.
+export function isLiveRetry(row: {
+  payload: { kind: string };
+  state: string;
+  waitingOn: { kind: string } | null;
+}): boolean {
+  return (
+    row.payload.kind === "retry" &&
+    row.state !== "failed_exhausted" &&
+    row.waitingOn?.kind !== "superseded"
+  );
 }
 
 export type WaitingReason = "owner" | "limit" | "machine";
@@ -140,6 +162,16 @@ export function waitingReasonOf(
     return "machine";
   }
   return null;
+}
+
+export function activityOf(
+  thread: Pick<ThreadSummary, "status" | "hasPendingInteraction" | "updatedAt">,
+  waits: readonly QueuedWait[],
+): TaskActivity {
+  return {
+    busy: isRunningStatus(thread.status) || waitingReasonOf(thread, waits) !== null,
+    lastActiveAt: thread.updatedAt,
+  };
 }
 
 export type TaskOutcomeKind = "done" | "question" | "failed" | "stopped";

@@ -12,4 +12,6 @@ Two exceptions:
 2. Third-party code keeps its own license and notices. The component copies in
    plugins/1ma-superagent/components/ui and plugins/1ma-superagent/lib come from
    bb (https://github.com/get-bb/bb), MIT. The submodule core is the public
-   repository under its own license.
+   repository under its own license. The sign-in pages (cloud/web/pages) are
+   built with components of bb and other packages; their build writes the
+   notices of all of them into one file that is served with the pages.

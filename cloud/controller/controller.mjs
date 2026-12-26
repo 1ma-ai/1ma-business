@@ -2,12 +2,12 @@ import { pins } from "../provision/install.mjs";
 import { Watcher } from "./watch.mjs";
 import { chmodSync, readdirSync, lstatSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { lifetime } from "../setup/links.mjs";
 import { addToken, tokenFormat, validateProfile } from "./pool.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes } from "node:crypto";
-import { forced, receipt } from "../provision/operations.mjs";
-import { PurchaseRefused } from "../provision/hetzner.mjs";
+import { forced, numbered, receipt } from "../provision/operations.mjs";
+import { PurchaseRefused, ttl } from "../provision/hetzner.mjs";
+import { firstBoot } from "../provision/init.mjs";
 
 const available = (order) => ["absent", "deleted", "rejected"].includes(order.state);
 const week = 7 * 86400000;
@@ -114,9 +114,20 @@ export class Controller {
     const selected = this.db.prepare("SELECT pins FROM selection WHERE id=1").get();
     if (selected) this.desired = { ...desired, ...pins(JSON.parse(selected.pins)) };
     this.watcher = new Watcher(this);
+    for (const order of this.fleet().filter((o) => o.sending)) {
+      delete order.sending;
+      this.notify(order, "admin-link.unknown");
+    }
   }
   async watch() {
-    await Promise.all(this.fleet().map((order) => this.watcher.read(order)));
+    await Promise.all(
+      this.fleet().map(async (order) => {
+        const misses = await this.watcher.read(order);
+        // Whether a server that does not answer is still there.
+        if (order.state === "failed" || (misses >= 3 && !this.owned(order.company)))
+          await this.reconcile(order);
+      }),
+    );
   }
   transaction(run) {
     this.db.exec("BEGIN IMMEDIATE");
@@ -182,6 +193,10 @@ export class Controller {
   }
   sessions = new Map();
   busy = new Map();
+  // Whether an owner's operation runs. The enrolment that runs by itself is none.
+  owned(company) {
+    return this.busy.has(company) && this.busy.get(company) !== "enrollment";
+  }
   async request(input) {
     let args;
     try {
@@ -213,53 +228,59 @@ export class Controller {
       this.db.prepare("UPDATE audit SET result=? WHERE rowid=?").run(code, row);
     }
   }
-  async closeWindow(order) {
-    if (order.until === undefined) return;
-    await this.hosting.https(order, false);
-    delete order.until;
-    if (order.state === "stopping" && this.get(order.company).restoreRequested)
-      order.restoreRequested = true;
+  // The server takes these commands in the order of their numbers. The clock keeps the
+  // order for a controller that came back from a copy of its own.
+  number(order) {
+    order.request = Math.max(this.now(), (order.request ?? 0) + 1);
     this.save(order);
+    return order.request;
   }
+  // A new link signs out whoever joined with the last one. So the order says that a
+  // try has left, and one whose answer was lost is never repeated by itself. The
+  // caller saves what follows from the answer: a reason, or none when it was sent.
   async issue(order) {
-    if (order.until !== undefined) {
-      if (this.now() < order.until) return { reason: "link_active" };
-      await this.closeWindow(order);
-    }
-    // Persist before any external write, including a lost firewall response.
-    order.until = this.now() + lifetime * 1000;
-    this.save(order);
+    delete order.pollAt;
+    order.sending = true;
+    const input = forced({ op: "admin_link" });
+    const request = this.number(order);
+    let reason = "unknown";
     try {
-      await this.hosting.https(order, true);
-      order.until = this.now() + lifetime * 1000;
-      this.save(order);
-      const input = forced({ op: "key_link" });
-      const result = receipt(input, await this.execute(order, input));
-      delete order.pollAt;
+      ({ reason } = receipt(input, await this.execute(order, { ...input, request })));
+    } catch {}
+    delete order.sending;
+    if (!reason) {
       delete order.linkFailures;
-      this.save(order);
-      return result;
-    } catch {
-      order.until = this.now();
-      order.linkFailures = (order.linkFailures ?? 0) + 1;
-      if (order.linkFailures === 3) {
-        delete order.pollAt;
-        this.notify(order, "setup.unavailable");
-      } else this.save(order);
-      throw Error("Setup unavailable");
+      delete order.pairCode;
     }
+    return reason;
+  }
+  // The server can be found gone while its enrolment is under way.
+  unchanged(order) {
+    if (this.get(order.company).state !== order.state) throw Error();
   }
   async poll(order) {
+    this.unchanged(order);
     order.pollAt = this.now() + 60000;
     this.save(order);
     if (order.pairCode) {
       const check = forced({ op: "enrollment" });
       const result = receipt(check, await this.execute(order, check));
+      this.unchanged(order);
       if (result.enrolled) delete order.pairCode;
       else order.pairCode = result.pairCode;
       this.save(order);
     }
-    if (!order.pairCode) await this.issue(order);
+    if (order.pairCode) return;
+    const reason = await this.issue(order);
+    this.unchanged(order);
+    if (reason === "not_sent") order.linkFailures = (order.linkFailures ?? 0) + 1;
+    if (["busy", "paused"].includes(reason) || (reason === "not_sent" && order.linkFailures < 3))
+      order.pollAt = this.now() + 60000;
+    else if (reason) {
+      delete order.linkFailures;
+      return this.notify(order, "admin-link." + (reason === "unknown" ? "unknown" : "unsent"));
+    }
+    this.save(order);
   }
   async rollout() {
     if (this.rolling || this.promoting) return { reason: "busy" };
@@ -284,6 +305,12 @@ export class Controller {
       this.rolling = false;
     }
   }
+  // The data is older now. The code of a pairing that was asked for since is none any more.
+  restored(order) {
+    order.paused = true;
+    delete order.pairCode;
+    delete order.pollAt;
+  }
   async changeRelease(order, op) {
     const target = op === "rollback" ? order.previous : this.desired;
     if (!target) return { reason: op === "rollback" ? "no_previous" : "no_release" };
@@ -294,7 +321,6 @@ export class Controller {
       order.workerDigest === target.workerDigest
     )
       return { result: "skipped" };
-    await this.closeWindow(order);
     this.sessions.get(order.generation)?.close();
     this.sessions.delete(order.generation);
     const answer = await this.apply(order, pins(target), op);
@@ -303,7 +329,7 @@ export class Controller {
     if (op === "update") order.previous = pins(order);
     else {
       delete order.previous;
-      order.paused = true;
+      this.restored(order);
     }
     Object.assign(order, pins(target));
     this.save(order);
@@ -317,22 +343,18 @@ export class Controller {
     this.busy.set(company, input.op);
     const state = input.op === "status" ? { vm: "unknown" } : {};
     try {
-      if (input.op === "enrollment" && order.until <= this.now()) {
-        await this.closeWindow(order);
-        return status(order);
-      }
       const vm = await this.hosting.find(order);
       if (!vm || vm.id !== order.vm || vm.ip !== order.ip || !order.hostKey) throw Error();
       if (input.op === "status" && ["running", "off", "starting", "stopping"].includes(vm.status))
         state.vm = vm.status;
       if (vm.status !== "running") throw Error();
-      if (input.op === "key_link") {
-        if (order.pairCode) return status(order, "not_enrolled");
-        if (order.linkFailures >= 3) {
-          delete order.linkFailures;
-          order.pollAt = this.now() + 60000;
-        }
-        return { ...status(order), ...(await this.issue(order)) };
+      if (input.op === "admin_link") {
+        const { pollAt } = order;
+        const reason = await this.issue(order);
+        // A pending try stays only if this one certainly sent nothing.
+        if (reason && reason !== "unknown") order.pollAt = pollAt;
+        this.save(order);
+        return reason ? status(order, reason) : { ...status(order), ok: true };
       }
       if (input.op === "enrollment") {
         await this.poll(order);
@@ -340,9 +362,6 @@ export class Controller {
       }
       if (["update", "rollback"].includes(input.op))
         return { ...status(order), ...(await this.changeRelease(order, input.op)) };
-      if (["change_responsible", "recover_data"].includes(input.op) && order.until !== undefined) {
-        await this.closeWindow(order);
-      }
       if (input.op === "recover_data") {
         this.sessions.get(generation)?.close();
         this.sessions.delete(generation);
@@ -352,17 +371,15 @@ export class Controller {
           ? { ...input, settings: order.settings, template: order.template }
           : input,
       );
-      const response = receipt(body, await this.execute(order, body));
-      if (body.op === "recover_data" && response.ok) {
-        delete order.pairCode;
-        delete order.pollAt;
+      const line = numbered.includes(body.op) ? { ...body, request: this.number(order) } : body;
+      const response = receipt(body, await this.execute(order, line));
+      if (response.reason) return status(order, response.reason);
+      if (["pause", "resume"].includes(body.op)) {
+        order.paused = body.op === "pause";
+        this.save(order);
       }
-      if (
-        body.op === "pause" ||
-        body.op === "resume" ||
-        (body.op === "recover_data" && response.ok)
-      ) {
-        order.paused = body.op !== "resume";
+      if (body.op === "recover_data") {
+        this.restored(order);
         this.save(order);
       }
       if (body.op === "change_responsible") {
@@ -420,12 +437,17 @@ export class Controller {
     if (op === "create") return this.create({ company, ...input });
     if (!["delete", "restore"].includes(op)) return this.remote(order, input);
     if (this.busy.has(company)) return status(order, "busy");
-    if (op === "delete" && ["active", "failed"].includes(order.state)) {
+    if (op === "delete" && ["active", "failed", "gone"].includes(order.state)) {
       this.sessions.get(order.generation)?.close();
       this.sessions.delete(order.generation);
       this.watcher.pending.delete(company);
-      order.beforeStop = order.state;
-      order.state = "stopping";
+      if (order.state === "gone") {
+        order.state = "off";
+        order.removeAt = this.now() + week;
+      } else {
+        order.beforeStop = order.state;
+        order.state = "stopping";
+      }
       this.notify(order, "server.deleting");
       await this.advance(order);
     } else if (op === "restore" && ["stopping", "off"].includes(order.state)) {
@@ -452,7 +474,7 @@ export class Controller {
         : status(initial, "request_conflict");
     }
     if (!available(initial)) return status(initial);
-    if (!this.desired) return status(initial, "no_release");
+    if (this.desired?.firstBoot !== firstBoot) return status(initial, "no_release");
     if (this.fleet().length >= this.cap) return status(initial, "cap");
     if (!this.free()) return status(initial, "no_token");
     const order = {
@@ -512,11 +534,54 @@ export class Controller {
     Object.assign(order, { vm: vm.id, ip: vm.ip, state: "installing", started: this.now() });
     this.save(order);
   }
+  // The names go before the address does: others may keep them for their whole time.
+  // `namesGoneAt` says that they were deleted and that nothing made them since.
+  async removeNames(order) {
+    if (order.namesGoneAt !== undefined) return;
+    if (order.zone) await this.hosting.dns(order, false);
+    order.namesGoneAt = this.now() + ttl * 1000;
+    // A restore can have been asked for meanwhile.
+    this.save({ ...this.get(order.company), namesGoneAt: order.namesGoneAt });
+  }
   async removeBackup(order) {
     if (!order.backup) return;
     await this.storage.remove(order);
     delete order.backup;
     this.save(order);
+  }
+  startRemoval(order) {
+    if (order.state === "removing") return;
+    order.state = "removing";
+    delete order.namesGoneAt;
+    this.notify(order, "server.removing");
+  }
+  // No server has the label of this order. It is gone only if none has its number either.
+  async missing({ company, state, vm, removeAt, namesGoneAt }) {
+    const ending = ["off", "removing"].includes(state);
+    if (state === "off" && namesGoneAt !== undefined && this.now() < removeAt) return;
+    if (await this.hosting.exists({ vm })) throw Error();
+    await this.removeNames(this.get(company));
+    const order = this.get(company);
+    if (order.state !== state || this.owned(company)) return;
+    if (!ending) {
+      order.state = "gone";
+      delete order.sending;
+      delete order.restoreRequested;
+      delete order.phone;
+      this.notify(order, "server.missing");
+      return;
+    }
+    if (this.now() < removeAt) return;
+    this.startRemoval(order);
+    await this.removeBackup(order);
+    order.state = "deleted";
+    delete order.pairCode;
+    delete order.username;
+    delete order.phone;
+    this.transaction(() => {
+      this.db.prepare("UPDATE tokens SET token=NULL WHERE orderId=?").run(order.requestId);
+      this.save(order);
+    });
   }
   async advance(order) {
     if (this.inFlight.has(order.requestId)) return;
@@ -530,7 +595,6 @@ export class Controller {
         order.unconfirmed = true;
         this.notify(order, "provision.unconfirmed");
       }
-      if (order.state === "stopping") await this.closeWindow(order);
       const vm = await this.hosting.find(order);
       if (order.state === "buying") {
         if (
@@ -541,19 +605,8 @@ export class Controller {
           this.accept(order, vm);
         return;
       }
-      if (order.state === "removing" && !vm && !(await this.hosting.exists(order))) {
-        await this.removeBackup(order);
-        order.state = "deleted";
-        delete order.pairCode;
-        delete order.username;
-        delete order.phone;
-        this.transaction(() => {
-          this.db.prepare("UPDATE tokens SET token=NULL WHERE orderId=?").run(order.requestId);
-          this.save(order);
-        });
-        return;
-      }
-      if (!vm || vm.id !== order.vm || vm.ip !== order.ip) throw Error();
+      if (!vm) return await this.missing(order);
+      if (vm.id !== order.vm || vm.ip !== order.ip) throw Error();
       if (this.get(order.company).state !== order.state) return;
       switch (order.state) {
         case "installing": {
@@ -563,6 +616,8 @@ export class Controller {
           }
           const hostKey = await this.register(order);
           if (!hostKey) return;
+          delete order.namesGoneAt;
+          this.save(order);
           await this.hosting.dns(order, true);
           order.hostKey = hostKey;
           order.state = "provisioning";
@@ -623,12 +678,9 @@ export class Controller {
         case "off":
           if (this.now() < order.removeAt) return;
           if (vm.status !== "off") throw Error();
-          if (order.state !== "removing") {
-            order.state = "removing";
-            this.notify(order, "server.removing");
-          }
-          await this.removeBackup(order);
-          if (order.zone) await this.hosting.dns(order, false);
+          this.startRemoval(order);
+          await this.removeNames(order);
+          if (this.now() < order.namesGoneAt) return;
           await this.hosting.remove(order);
           return;
         default:
@@ -645,18 +697,20 @@ export class Controller {
   async tick() {
     await Promise.all(
       this.fleet().map(async (order) => {
-        if (order.state === "failed") return;
+        if (["failed", "gone"].includes(order.state)) return;
         if (order.state === "active") {
-          if (order.until <= this.now() || order.pollAt <= this.now())
-            await this.remote(order, { op: "enrollment" });
+          if (order.pollAt <= this.now()) await this.remote(order, { op: "enrollment" });
           return;
         }
-        try {
-          await this.advance(order);
-        } catch {
-          console.error("Company reconciliation failed");
-        }
+        await this.reconcile(order);
       }),
     );
+  }
+  async reconcile(order) {
+    try {
+      await this.advance(order);
+    } catch {
+      console.error("Company reconciliation failed");
+    }
   }
 }

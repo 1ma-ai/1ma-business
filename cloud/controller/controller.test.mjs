@@ -8,13 +8,13 @@ import { Hetzner } from "../provision/hetzner.mjs";
 import { FakeHosting, config, desired, seed } from "../provision/fake.mjs";
 
 const day = 86400000;
+const minute = 60000;
 function setup(t, cap) {
   const fake = new FakeHosting();
-  t.mock.method(globalThis, "fetch", async (url, { method, body }) => {
-    const path = url.slice("https://api.hetzner.cloud/v1".length);
-    if (path === "/servers" && method === "POST" && fake.refusal)
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    if (url.endsWith("/v1/servers") && init.method === "POST" && fake.refusal)
       return Response.json({ error: "HOSTING_SENTINEL" }, { status: fake.refusal });
-    return Response.json(await fake.call(path, body && JSON.parse(body), method));
+    return fake.fetch(url, init);
   });
   let now = 100;
   const options = {
@@ -121,6 +121,8 @@ test("delete shuts down for seven days, restore cancels removal, old requests ne
   assert.equal(s.fake.servers.length, 1);
   s.advance(1);
   await s.tick();
+  s.advance(minute);
+  await s.tick();
   assert.equal(s.fake.servers.length, 0);
   await s.create();
   assert.equal(s.purchases(), 1);
@@ -178,6 +180,8 @@ test("a transient provider refusal at removal is reconciled after restart", asyn
   await s.tick();
   s.advance(7 * day);
   s.fake.refuseDeletion = true;
+  await s.tick();
+  s.advance(minute);
   await s.tick();
   assert.equal(s.fake.servers.length, 1);
   s.fake.refuseDeletion = false;
@@ -257,7 +261,7 @@ case "$1" in
    dest="\${!#}"
    mkdir "$dest"
    printf worker > "$dest/opencode"
-   echo "{\\"opencodeSha256\\":\\"$(sha256sum "$dest/opencode" | cut -d' ' -f1)\\"}" > "$FIXTURE/manifest.json"
+   echo "{\\"opencodeSha256\\":\\"$(sha256sum "$dest/opencode" | cut -d' ' -f1)\\"$(cat "$FIXTURE/more")}" > "$FIXTURE/manifest.json"
    cp "$FIXTURE/manifest.json" "$dest/"
    tar --mtime=@0 -czf "$dest/company.tgz" -C "$FIXTURE" manifest.json bin ;;
  attestation)
@@ -300,6 +304,14 @@ esac`,
     assert.equal(c.desired.release, desired.release);
   }
   writeFileSync(join(dir, "run"), JSON.stringify(run));
+  // A build that does not say which first boot it belongs to.
+  for (const more of ["", ',"firstBoot":"f"']) {
+    writeFileSync(join(dir, "more"), more);
+    assert.deepEqual(await request(), { reason: "release_invalid" });
+    assert.equal(c.desired.release, desired.release);
+  }
+  rmSync(join(dir, "verified"));
+  writeFileSync(join(dir, "more"), ',"firstBoot":"' + "f".repeat(64) + '"');
   assert.deepEqual(await request(), { release });
   t.after(() => chmodSync(join(store, release), 0o700));
   assert.equal(readFileSync(join(dir, "verified"), "utf8").trim().split("\n").length, 2);

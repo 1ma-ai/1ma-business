@@ -1,0 +1,61 @@
+#!/bin/bash
+# Makes systemd's units those of the release. The people's units come from the release that
+# people run from, which follows the company's only after an update has succeeded.
+set -euo pipefail
+shopt -s nullglob
+# The people's units are taken from their own release only.
+GLOBIGNORE=/opt/company/service/cloud/people/*
+umask 022
+system=/etc/systemd/system
+company=/opt/company/service
+people=/opt/company/people/service/cloud/people
+files=({"$company"/{cloud/*,team},"$people"}/*.{service,socket,timer})
+mapfile -t enabled < <(grep -l '^\[Install\]' "${files[@]}")
+enabled=("${enabled[@]##*/}")
+
+# Prints the unit when its link had to be put back.
+put() {
+  if [[ $(readlink "$2") = "$1" ]]; then return; fi
+  ln -sfnT "$1" "$2"
+  echo "$3"
+}
+
+case "$1" in
+link)
+  "$people/limits"
+  declare -A known
+  for file in "${files[@]}"; do
+    known[${file##*/}]=1
+    put "$file" "$system/${file##*/}" "${file##*/}"
+  done
+  if [[ -e $company/cloud/backup/restore.conf ]]; then
+    for unit in company.service 1ma-proxy.service; do
+      install -d "$system/$unit.d"
+      put "$company/cloud/backup/restore.conf" "$system/$unit.d/restore.conf" "$unit"
+    done
+  fi
+  for link in "$system"/*.{service,socket,timer}; do
+    unit=${link##*/}
+    if [[ $(readlink "$link") != /opt/company/* || -v known[$unit] ]]; then continue; fi
+    # A pattern means what is loaded: every instance too, and nothing is no error.
+    pattern=${unit/@/@*}
+    systemctl stop "${pattern/./[.]}"
+    # Its file is gone already, which some versions of `systemctl disable` answer with an error.
+    find "$system" -name "$unit" -lname '/opt/company/*' -delete
+    echo "$unit"
+  done
+  # Each time, because systemd's own link names the folder of one release. It reloads too.
+  systemctl enable --quiet "${enabled[@]}"
+  ;;
+start)
+  idle=()
+  for unit in "${enabled[@]}"; do
+    systemctl is-active --quiet "$unit" || idle+=("$unit")
+  done
+  if ((${#idle[@]})); then
+    printf '%s\n' "${idle[@]}"
+    systemctl start "${idle[@]}"
+  fi
+  ;;
+*) exit 64 ;;
+esac

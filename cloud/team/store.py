@@ -1,0 +1,1118 @@
+"""The company folder on disk: the tree, versions, trash and journal. One process, the only writer.
+
+files/      what people see (as /company, read-only)
+text/       the text of documents, <path of the file>/text.txt (as /company-text, read-only)
+versions/   <item id>/<number>, a hard link to every version, the present one too
+incoming/   changes being made; emptied at every start
+"""
+import errno
+import fcntl
+import hashlib
+import itertools
+import json
+import os
+import re
+import secrets
+import shutil
+import sqlite3
+import sys
+import threading
+import unicodedata
+from collections import namedtuple
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import copies
+import names
+from names import Refused
+
+ROOT = "root"
+# Every mount the service sees, one in a line. Other systems, where only the tests run, have no such list.
+MOUNTS = "/proc/self/mountinfo" if sys.platform == "linux" else os.devnull
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS item (
+  id TEXT PRIMARY KEY, folder INTEGER NOT NULL, parent TEXT NOT NULL, name TEXT NOT NULL,
+  folded TEXT NOT NULL, unit TEXT NOT NULL, version INTEGER, trashed TEXT, trashed_op TEXT);
+CREATE UNIQUE INDEX IF NOT EXISTS one_name ON item (parent, folded) WHERE trashed IS NULL;
+CREATE INDEX IF NOT EXISTS item_parent ON item (parent);
+CREATE INDEX IF NOT EXISTS item_trashed ON item (trashed, id) WHERE trashed IS NOT NULL;
+CREATE TABLE IF NOT EXISTS version (
+  item TEXT NOT NULL, number INTEGER NOT NULL, sha256 TEXT NOT NULL, size INTEGER NOT NULL,
+  time TEXT NOT NULL, actor TEXT NOT NULL, PRIMARY KEY (item, number));
+CREATE TABLE IF NOT EXISTS rights (unit TEXT PRIMARY KEY, who TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS journal (
+  number INTEGER PRIMARY KEY AUTOINCREMENT, time TEXT NOT NULL, op TEXT NOT NULL,
+  action TEXT NOT NULL, actor TEXT NOT NULL, behalf TEXT NOT NULL, chat TEXT, item TEXT NOT NULL,
+  unit TEXT NOT NULL, old_path TEXT, new_path TEXT, old_version INTEGER, new_version INTEGER,
+  old_parent TEXT);
+CREATE INDEX IF NOT EXISTS journal_op ON journal (op);
+CREATE INDEX IF NOT EXISTS journal_actor ON journal (actor, time);
+CREATE INDEX IF NOT EXISTS journal_item ON journal (item, number);
+CREATE TABLE IF NOT EXISTS text (
+  item TEXT PRIMARY KEY, version INTEGER NOT NULL, unit TEXT NOT NULL, state TEXT NOT NULL,
+  tries INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS text_waiting ON text (state) WHERE state = 'waiting';
+CREATE TABLE IF NOT EXISTS undo (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL, since TEXT, takes TEXT UNIQUE, bound INTEGER NOT NULL,
+  time TEXT NOT NULL, op TEXT NOT NULL, finished TEXT, UNIQUE (actor, since));
+CREATE TABLE IF NOT EXISTS undo_item (
+  run INTEGER NOT NULL, item TEXT NOT NULL, first INTEGER NOT NULL, was TEXT NOT NULL, parent TEXT,
+  version INTEGER, path TEXT NOT NULL, result TEXT, PRIMARY KEY (run, item));
+CREATE TABLE IF NOT EXISTS pending (one INTEGER PRIMARY KEY CHECK (one = 1), plan TEXT NOT NULL);
+INSERT OR IGNORE INTO rights VALUES ('root', 'everyone');
+"""
+ITEM = "INSERT INTO item (id, folder, parent, name, folded, unit, version) VALUES (?, ?, ?, ?, ?, ?, ?)"
+JOURNAL = (
+    "INSERT INTO journal (time, op, action, actor, behalf, chat, item, unit, old_path, new_path,"
+    " old_version, new_version, old_parent) "
+)
+# What starts as {} says, and all that is in it and not in the trash by itself; folders come before their contents.
+TREE = """
+WITH RECURSIVE live (id, folder, name, unit, version, path) AS (
+  SELECT id, folder, name, unit, version, {}
+  UNION ALL
+  SELECT item.id, item.folder, item.name, item.unit, item.version, live.path || '/' || item.name
+  FROM live JOIN item ON item.parent = live.id AND item.trashed IS NULL)
+SELECT live.*, version.sha256, version.time, text.state, text.version AS copied FROM live
+LEFT JOIN version ON version.item = live.id AND version.number = live.version
+LEFT JOIN text ON text.item = live.id
+"""
+# Every live file, with its path.
+COPIED = TREE.format("name FROM item WHERE parent = 'root' AND trashed IS NULL") + "WHERE NOT live.folder"
+# One item, with paths that start behind its own name.
+WHOLE = TREE.format("'' FROM item WHERE id = ?")
+# An item and all that is in it, also what is in the trash there.
+INSIDE = """
+WITH RECURSIVE inside (id) AS (
+  VALUES (?) UNION ALL SELECT item.id FROM inside JOIN item ON item.parent = inside.id)
+"""
+# What a run takes back: the rows of the run it names, or this person's up to its bound.
+MINE = "CASE WHEN takes IS NULL THEN journal.actor = undo.actor AND number <= bound ELSE journal.op = takes END"
+# Rows on an item after its first one that are neither that nor the run's own.
+OTHERS = (
+    "SELECT 1 FROM journal JOIN undo ON undo.id = ? WHERE number > ? AND journal.op <> undo.op"
+    f" AND NOT ({MINE}) AND item "
+)
+# New files go first, their names get free. Then what was there, folders before what is in them. New folders last.
+# Of two that had one name only one can get it. In each pass a folder is tried before a file.
+TARGETS = """
+SELECT undo_item.*, item.folder FROM undo_item LEFT JOIN item ON item.id = undo_item.item
+WHERE run = ? AND (result IS NULL OR ?)
+ORDER BY CASE WHEN was = 'live' THEN 2 - folder ELSE 3 * folder END,
+  folder * CASE WHEN was = 'live' THEN length(path) ELSE -length(path) END, first DESC
+"""
+RESULT = "UPDATE undo_item SET result = ? WHERE run = ? AND item = ?"
+PAGE = 1000
+# How long the trash is kept, and how far back an undo goes.
+DAYS = 30
+# An undo ends its call after so many changes, once the file it is at is back: a request has one minute.
+STRETCH = 200
+# What undoing must leave of the reserve that saving leaves whole. Deleting may use the rest.
+HALF = 0.5
+# Replaced, not updated: the newest row is read first.
+QUEUE = "REPLACE INTO text (item, version, unit, state) VALUES (?, ?, ?, ?)"
+# How often one version may end its reader.
+TRIES = 2
+# What a list says about a copy.
+SHOWN = {"waiting": "waiting", "unreadable": "unreadable", "ended": "unreadable"}
+FULL = (errno.ENOSPC, errno.EDQUOT)
+
+# `since` is the caller's activation when the request came in, `op` is one for a whole action,
+# `chat` is only a note.
+Caller = namedtuple("Caller", "number since op chat")
+
+
+class People:
+    """The controller's names file: {"12": {"name": "Anna", "state": "active", "since": "…"}}.
+
+    `since` changes whenever a person becomes active again.
+    """
+
+    def __init__(self, folder):
+        self.file = Path(folder, "names.json")
+        self.lock = Path(folder, "lock")
+
+    def read(self):
+        return json.loads(self.file.read_text())
+
+    def since(self, number):
+        person = self.read().get(str(number), {})
+        return person.get("since") if person.get("state") == "active" else None
+
+    def same(self, number, since):
+        """Still active, and not removed and taken back in the meantime."""
+        if self.since(number) != since or since is None:
+            raise Refused("who")
+
+    @contextmanager
+    def held(self, caller):
+        """Remove takes this lock alone, so it returns before or after what is done in here."""
+        with open(self.lock) as lock:
+            fcntl.flock(lock, fcntl.LOCK_SH)
+            self.same(caller.number, caller.since)
+            yield
+
+
+class Change:
+    """What the database will say once the change is on disk."""
+
+    def __init__(self, caller):
+        self.caller = caller
+        self.actor = f"person:{caller.number}"
+        self.time = moment(datetime.now(timezone.utc))
+        self.rows = []
+        # The rights unit of the copies that appear, and what the one copy says until its file is read.
+        # Without words: the copies that lie in the stage. None: no copy appears.
+        self.copies = None
+        # A new top folder, shown to nobody until its rights row is written.
+        self.opens = None
+
+    def add(self, sql, *values):
+        self.rows.append([sql, values])
+
+    def journal(self, action, item, unit, old=(None, None, None), new=(None, None)):
+        """`old` is path, version and parent: the path alone is wrong once a folder above is renamed."""
+        self.add(
+            JOURNAL + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            self.time, self.caller.op, action, self.actor, self.actor, self.caller.chat, item, unit,
+            old[0], new[0], old[1], new[1], old[2],
+        )
+
+
+def moment(time):
+    return time.astimezone(timezone.utc).isoformat(timespec="milliseconds")
+
+
+def days_ago(days):
+    return moment(datetime.now(timezone.utc) - timedelta(days=days))
+
+
+def just_after(time):
+    return moment(datetime.fromisoformat(time) + timedelta(milliseconds=1))
+
+
+def path_of(parts):
+    return "/".join(parts)
+
+
+def nearest(folders, name):
+    """Where something of this name goes from the trash: to the lowest of its folders that is still there."""
+    there = itertools.takewhile(lambda folder: not folder["trashed"], folders)
+    return path_of([*(folder["name"] for folder in there), name])
+
+
+def label(item):
+    """Names one version of one file, or one folder: a new one under an old name gets another label."""
+    return f"{item['version'] or 0}-{item['id'][:8]}"
+
+
+def places(parts):
+    """The most directories and files that one change of one file makes, its stage and its copy too."""
+    return 2 * len(parts) + 6
+
+
+def sync(folder):
+    fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def is_its_own(tree):
+    """Whether it is made of directories and plain files alone, without a link or a mount: no path in it leads out."""
+    real = f"{tree.parent.resolve()}/{tree.name}/"
+    with open(MOUNTS, encoding="utf-8", errors="surrogateescape") as mounts:
+        for line in mounts:
+            # A space and the like stand there as three digits.
+            place = re.sub(r"\\(\d{3})", lambda sign: chr(int(sign[1], 8)), line.split(" ")[4])
+            if f"{place}/".startswith(real):
+                return False
+    if tree.is_symlink():
+        return False
+    folders = [tree]
+    try:
+        while folders:
+            with os.scandir(folders.pop()) as found:
+                for one in found:
+                    if one.is_dir(follow_symlinks=False):
+                        folders.append(one.path)
+                    elif not one.is_file(follow_symlinks=False):
+                        return False
+    except OSError:  # its text would name a file in the log
+        return False
+    return True
+
+
+def is_full(error):
+    if isinstance(error, sqlite3.Error):
+        return getattr(error, "sqlite_errorcode", 0) & 0xFF == sqlite3.SQLITE_FULL
+    return getattr(error, "errno", 0) in FULL
+
+
+class Store:
+    def __init__(self, root, people, limit=100 * 1024 * 1024, spare_bytes=10**9, spare_files=1000):
+        root = Path(root)
+        self.files, self.versions, self.incoming = root / "files", root / "versions", root / "incoming"
+        self.text = root / "text"
+        self.people, self.limit = people, limit
+        self.spare_bytes, self.spare_files = spare_bytes, spare_files
+        # The one writer: held from the check of place, rights and version to the last row, and by
+        # every reader. Nothing in it waits for a caller or a network.
+        self.turn = threading.RLock()
+        self.coming = [0, 0]
+        # Set when a file may wait for its copy.
+        self.news = threading.Event()
+        trees = ((self.files, 0o750), (self.text, 0o750), (self.versions, 0o700), (self.incoming, 0o700))
+        # Before anything is changed: what is read, cleaned, written or closed below lies in its own tree.
+        for folder, _ in trees:
+            if os.path.lexists(folder) and not is_its_own(folder):
+                raise NotADirectoryError(f"{folder.name} is not a tree of its own: a link, a mount or an unreadable place")
+        for folder, mode in trees:
+            folder.mkdir(exist_ok=True)
+            folder.chmod(mode)
+        self.db = sqlite3.connect(root / "journal.sqlite", isolation_level=None, check_same_thread=False)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA journal_mode = WAL")
+        self.db.execute("PRAGMA synchronous = FULL")
+        self.db.executescript(SCHEMA)
+        self.settle()
+        for left in self.incoming.iterdir():
+            shutil.rmtree(left)
+        # A document that was being read when the service ended, twice, is not tried a third time.
+        self.db.execute("UPDATE text SET state = 'ended' WHERE state = 'waiting' AND tries >= ?", (TRIES,))
+        for row in self.db.execute("SELECT * FROM item WHERE parent = 'root' AND folder AND trashed IS NULL"):
+            tops = [top for top in (self.files / row["name"], self.text / row["name"]) if top.exists()]
+            is_open = self.is_open(row["unit"])
+            for top in tops:
+                top.chmod(0o750 if is_open else 0o700)
+            if not is_open:  # every directory: a program may already stand in one further down
+                for top in tops:
+                    for folder, _, _ in os.walk(top):
+                        os.chmod(folder, 0o700)
+        self.compare()
+
+    @contextmanager
+    def held(self, caller):
+        """Whatever is selected or changed in here is for a person who is still here."""
+        with self.turn, self.people.held(caller):
+            yield
+
+    # Reading
+
+    def is_open(self, unit):
+        """The root is never closed; a folder without a row is."""
+        return unit == ROOT or bool(self.db.execute("SELECT 1 FROM rights WHERE unit = ?", (unit,)).fetchone())
+
+    def walk(self, parts):
+        """The items along a path, as far as they exist."""
+        found, parent = [], ROOT
+        for part in parts:
+            item = self.db.execute(
+                "SELECT * FROM item WHERE parent = ? AND folded = ? AND trashed IS NULL",
+                (parent, names.folded(part)),
+            ).fetchone()
+            if not item:
+                break
+            if not self.is_open(item["unit"]):
+                raise Refused("missing")
+            found.append(item)
+            parent = item["id"]
+        return found
+
+    def find(self, path):
+        parts = unicodedata.normalize("NFC", path).split("/")
+        found = self.walk(parts)
+        if [item["name"] for item in found] != parts:
+            raise Refused("missing")
+        return found[-1]
+
+    def above(self, item):
+        """The folders an item is in, from the top, also those in the trash."""
+        found = []
+        while item := self.db.execute("SELECT * FROM item WHERE id = ?", (item["parent"],)).fetchone():
+            found.insert(0, item)
+        return found
+
+    def place_of(self, item):
+        """The path of an item, or the one it had when it went to the trash."""
+        return path_of([one["name"] for one in (*self.above(item), item)])
+
+    def is_live(self, item):
+        return not any(one["trashed"] for one in (*self.above(item), item))
+
+    def item(self, key):
+        return self.db.execute("SELECT * FROM item WHERE id = ?", (key,)).fetchone()
+
+    def version(self, item, number):
+        return self.db.execute("SELECT * FROM version WHERE item = ? AND number = ?", (item["id"], number)).fetchone()
+
+    def saved(self, item, people):
+        if item["folder"]:
+            return {"version": label(item)}
+        return self.told(self.version(item, item["version"]), people)
+
+    def told(self, version, people):
+        who = people.get(version["actor"].removeprefix("person:"), {}).get("name")
+        return {
+            "version": label({"id": version["item"], "version": version["number"]}),
+            "size": version["size"], "time": version["time"], "who": who,
+        }
+
+    def list(self, path="", after=None):
+        """Up to a page of rows, folders first, and where the next page starts."""
+        people = self.people.read()
+        kind, _, last = (after or "0/").partition("/")
+        with self.turn:
+            parent = self.find(path) if path else {"id": ROOT, "folder": 1}
+            if not parent["folder"]:
+                raise Refused("missing")
+            items = self.db.execute(
+                "SELECT item.*, state FROM item LEFT JOIN text ON item = id"
+                " WHERE parent = ? AND trashed IS NULL AND (1 - folder, folded) > (?, ?)"
+                " ORDER BY 1 - folder, folded LIMIT ?",
+                (parent["id"], int(kind == "1"), last, PAGE),
+            ).fetchall()
+            rows = [
+                {"name": item["name"], "folder": bool(item["folder"])} | self.saved(item, people)
+                | ({} if item["folder"] else {"text": SHOWN.get(item["state"])})
+                for item in items
+                if self.is_open(item["unit"])
+            ]
+        more = f"{1 - items[-1]['folder']}/{items[-1]['folded']}" if len(items) == PAGE else None
+        return {"items": rows, "next": more}
+
+    def read(self, path):
+        """The present version: an open file and its label, from one moment."""
+        with self.turn:
+            item = self.find(path)
+            if item["folder"]:
+                raise Refused("missing")
+            return open(self.versions / item["id"] / str(item["version"]), "rb"), label(item)
+
+    def versions_of(self, path):
+        """Every version of a file, the newest first."""
+        people = self.people.read()
+        with self.turn:
+            item = self.find(path)
+            if item["folder"]:
+                raise Refused("missing")
+            rows = self.db.execute("SELECT * FROM version WHERE item = ? ORDER BY number DESC", (item["id"],))
+            return {"versions": [self.told(row, people) for row in rows]}
+
+    def trash(self, after=None):
+        """Up to a page of what was deleted, the newest first. A deleted folder is one row."""
+        people = self.people.read()
+        time, _, last = (after or "~/").partition("/")
+        with self.turn:
+            items = self.db.execute(
+                "SELECT item.*, (SELECT actor FROM journal WHERE item = item.id AND action = 'delete'"
+                " ORDER BY number DESC LIMIT 1) AS actor FROM item"
+                " WHERE trashed >= ? AND (trashed, id) < (?, ?) ORDER BY trashed DESC, id DESC LIMIT ?",
+                (days_ago(DAYS), time, last, PAGE),
+            ).fetchall()
+            rows = [
+                {
+                    "item": item["id"], "name": item["name"], "folder": bool(item["folder"]),
+                    "time": item["trashed"],
+                    "who": people.get(item["actor"].removeprefix("person:"), {}).get("name"),
+                }
+                for item in items
+                if self.is_open(item["unit"])
+            ]
+        return {"items": rows, "next": f"{items[-1]['trashed']}/{items[-1]['id']}" if len(items) == PAGE else None}
+
+    def check(self, path, size, start=None):
+        """What saving would answer, before a byte is sent."""
+        parts = names.check(path)
+        if size > self.limit:
+            raise Refused("size")
+        with self.turn:
+            self.place(parts, start)
+        with self.room(size, 0):
+            return parts
+
+    def place(self, parts, start=None, folder=False):
+        """Which items on the path exist already and which names are new."""
+        found = self.walk(parts)
+        new = parts[len(found):]
+        if any(item["name"] != part for item, part in zip(found, parts)):
+            raise Refused("taken")
+        if new and found and not found[-1]["folder"]:
+            raise Refused("taken")
+        if new and start:
+            raise Refused("missing")
+        if not new and (folder or found[-1]["folder"]):
+            raise Refused("taken")
+        if not new and start != label(found[-1]):
+            raise Refused("exists", **self.saved(found[-1], self.people.read()))
+        return found, new
+
+    @contextmanager
+    def room(self, size, files, share=1):
+        """Something is kept back, so that undoing and deleting still work in a full folder.
+
+        `share` is how much of the reserve must be left. What is announced counts from the start,
+        before a byte of it has come. A directory or a short copy takes a block, too.
+        """
+        size += files << 12
+        with self.turn:
+            left = os.statvfs(self.files)
+            if (
+                left.f_bavail * left.f_frsize - self.coming[0] - size < self.spare_bytes * share
+                or left.f_favail - self.coming[1] - files < self.spare_files * share
+            ):
+                raise Refused("full")
+            self.coming = [self.coming[0] + size, self.coming[1] + files]
+        try:
+            yield
+        finally:
+            with self.turn:
+                self.coming = [self.coming[0] - size, self.coming[1] - files]
+
+    # Changing
+
+    def save(self, caller, path, stream, size, start=None):
+        with self.held(caller):
+            parts = self.check(path, size, start)
+        with self.room(size, places(parts)), self.staging() as (stage, tree):
+            sha256 = self.receive(stream, size, stage / "file")
+            with self.change(caller) as change:
+                found, new = self.place(parts, start)
+                parent, unit = self.new_folders(change, parts, found, new[:-1], tree)
+                if new:
+                    item = {"id": secrets.token_hex(16), "version": None, "parent": parent, "unit": unit}
+                    change.add(ITEM, item["id"], 0, parent, parts[-1], names.folded(parts[-1]), unit, None)
+                else:
+                    item = found[-1]
+                inside = new or parts[-1:]
+                os.rename(stage / "file", tree.joinpath(*inside))
+                return self.next_version(change, stage, "save", item, parts, inside, sha256, size)
+
+    def restore(self, caller, path, version, start):
+        """The old content becomes the next version; the one it replaces stays between them."""
+        with self.staging() as (stage, tree), self.change(caller) as change:
+            item = self.find(path)
+            if item["folder"]:
+                raise Refused("missing")
+            if start != label(item):
+                raise Refused("exists", **self.saved(item, self.people.read()))
+            old = self.db.execute(
+                "SELECT * FROM version WHERE item = ? AND number || '-' || substr(item, 1, 8) = ?",
+                (item["id"], version),
+            ).fetchone()
+            if not old:
+                raise Refused("missing")
+            return self.bring_back(change, stage, tree, item, old)
+
+    def bring_back(self, change, stage, tree, item, old):
+        if old["sha256"] == self.version(item, item["version"])["sha256"]:
+            return label(item)
+        parts = self.place_of(item).split("/")
+        with self.room(0, places(parts), HALF):
+            os.link(self.versions / item["id"] / str(old["number"]), tree / parts[-1])
+            return self.next_version(change, stage, "restore", item, parts, parts[-1:], old["sha256"], old["size"])
+
+    def next_version(self, change, stage, action, item, parts, inside, sha256, size):
+        """What lies in the stage's tree becomes the present version of the file."""
+        key, number, path = item["id"], (item["version"] or 0) + 1, path_of(parts)
+        old = (path, item["version"], item["parent"]) if item["version"] else (None, None, None)
+        change.add("UPDATE item SET version = ? WHERE id = ?", number, key)
+        change.add(
+            "INSERT INTO version VALUES (?, ?, ?, ?, ?, ?)", key, number, sha256, size, change.time, change.actor
+        )
+        change.journal(action, key, item["unit"], old, (path, number))
+        words = self.queue(change, key, number, item["unit"], parts[-1], sha256, change.time)
+        change.copies = words and (item["unit"], words)
+        self.carry_out(change, stage, new=parts, inside=inside, version=f"{key}/{number}", made=True)
+        return label({"id": key, "version": number})
+
+    def queue(self, change, key, number, unit, name, sha256, time):
+        """A document waits to be read; what its copy says until then. None for a file that needs no copy."""
+        state = copies.first_state(name)
+        if state:
+            change.add(QUEUE, key, number, unit, state)
+            return copies.short(copies.headline(key, number, sha256, time), state)
+
+    def make_folder(self, caller, path, share=1):
+        parts = names.check(path, True)
+        with self.room(0, places(parts), share), self.staging() as (stage, tree), self.change(caller) as change:
+            found, new = self.place(parts, folder=True)
+            self.new_folders(change, parts, found, new, tree)
+            self.carry_out(change, stage, new=parts, inside=new)
+
+    def delete(self, caller, path):
+        with self.staging() as (stage, _), self.change(caller) as change:
+            self.discard(change, stage, self.find(path))
+
+    def discard(self, change, stage, item):
+        """One row, also for a folder: what is in it goes with it, however much that is."""
+        path = self.place_of(item)
+        change.journal("delete", item["id"], item["unit"], old=(path, item["version"], item["parent"]))
+        change.add("UPDATE item SET trashed = ?, trashed_op = ? WHERE id = ?", change.time, change.caller.op, item["id"])
+        change.add(INSIDE + "DELETE FROM text WHERE item IN inside", item["id"])
+        self.carry_out(change, stage, old=path.split("/"))
+
+    def move(self, caller, path, to, start=None):
+        """Another name or place. `start` is the label the person saw there."""
+        with self.held(caller):
+            self.settle()
+            item = self.find(path)
+            if start and start != label(item):
+                raise Refused("exists", **self.saved(item, self.people.read()))
+            parts = names.check(to, bool(item["folder"]))
+            if path_of(parts) == self.place_of(item):
+                return
+            if len(self.free(item, parts)) < len(parts) - 1:
+                with self.room(0, 2 * places(parts), HALF):
+                    pass  # for both, before the first is made
+                self.make_folder(caller, path_of(parts[:-1]), HALF)
+            with self.staging() as (stage, tree), self.change(caller) as change:
+                self.relocate(change, stage, tree, item, parts)
+
+    def untrash(self, caller, key):
+        """Back to its folder; if that is gone, to the nearest one above that is there. Says where it is now."""
+        with self.staging() as (stage, tree), self.change(caller) as change:
+            item = self.db.execute("SELECT * FROM item WHERE id = ? AND trashed >= ?", (key, days_ago(DAYS))).fetchone()
+            if not item or not self.is_open(item["unit"]):
+                raise Refused("missing")
+            path = nearest(self.above(item), item["name"])
+            self.relocate(change, stage, tree, item, names.check(path, bool(item["folder"])))
+            return path
+
+    def free(self, item, parts):
+        """The folders on the path that exist. Refused when the item cannot stand at its end."""
+        found = self.walk(parts)
+        if len(found) == len(parts) and found[-1]["id"] == item["id"]:
+            found.pop()  # its own name in other letters
+        if item["id"] in (one["id"] for one in found):
+            raise Refused("name")
+        if (
+            len(found) == len(parts)
+            or any(one["name"] != part for one, part in zip(found, parts))
+            or found and not found[-1]["folder"]
+        ):
+            raise Refused("taken")
+        longest = max(len(one["path"]) for one in self.db.execute(WHOLE, (item["id"],)))
+        if len(path_of(parts)) + longest >= names.LONGEST:
+            raise Refused("name")
+        return found
+
+    def relocate(self, change, stage, tree, item, parts):
+        """The item stands at this path, whose folders exist: moved there, or built again if it is in the trash.
+
+        Its id and versions stay. The rights unit of everything in it follows, also of what is in the trash there.
+        """
+        key = item["id"]
+        above = self.free(item, parts)
+        was = self.place_of(item)
+        old = was if self.is_live(item) else None
+        inside = [] if old else self.db.execute(WHOLE, (key,)).fetchall()
+        with self.room(0, places(parts) + 2 * len(inside), HALF):
+            unit = self.stand(change, item, above[-1] if above else None, parts[-1])
+            change.journal(
+                "move" if old else "untrash", key, unit,
+                (was, item["version"], item["parent"]), (path_of(parts), item["version"]),
+            )
+            change.copies = unit, None
+            if not old:
+                self.build(change, stage, tree, inside, parts[-1], unit, self.is_open(item["unit"]))
+            elif not item["folder"] and copies.ending(item["name"]) != copies.ending(parts[-1]):
+                change.add("DELETE FROM text WHERE item = ?", key)
+                version = self.version(item, item["version"])
+                words = self.queue(change, key, item["version"], unit, parts[-1], version["sha256"], version["time"])
+                change.copies = words and (unit, words)
+            self.carry_out(
+                change, stage, old=old and old.split("/"), new=parts, inside=parts[-1:],
+                version=None if item["folder"] else f"{key}/{item['version']}",
+            )
+
+    def stand(self, change, item, folder, name):
+        """The rows of an item that gets this folder, None for the root, and this name. Says its rights unit."""
+        key, was = item["id"], item["unit"]
+        parent, unit = (folder["id"], folder["unit"]) if folder else (ROOT, key if item["folder"] else ROOT)
+        change.add(
+            "UPDATE item SET parent = ?, name = ?, folded = ?, trashed = NULL, trashed_op = NULL WHERE id = ?",
+            parent, name, names.folded(name), key,
+        )
+        if unit != was:
+            if unit == key:  # a new top folder is open to whom the one it leaves is open
+                change.add("INSERT INTO rights SELECT ?, who FROM rights WHERE unit = ?", unit, was)
+            elif was == key:
+                change.add("DELETE FROM rights WHERE unit = ?", was)
+            change.add(INSIDE + "UPDATE item SET unit = ? WHERE id IN inside", key, unit)
+            change.add(INSIDE + "UPDATE text SET unit = ? WHERE item IN inside", key, unit)
+        return unit
+
+    def build(self, change, stage, tree, inside, name, unit, is_open):
+        """A tree from the trash: links to its versions, and copies that wait to be read."""
+        for one in inside:
+            path = name + one["path"]
+            if one["folder"]:
+                (tree / path).mkdir()
+                (tree / path).chmod(0o750 if is_open else 0o700)
+                continue
+            os.link(self.versions / one["id"] / str(one["version"]), tree / path)
+            words = self.queue(
+                change, one["id"], one["version"], unit, path.rpartition("/")[2], one["sha256"], one["time"]
+            )
+            if words:
+                copy = Path(f"{stage}/copies{one['path']}")
+                copy.mkdir(parents=True)
+                (copy / "text.txt").write_text(words, encoding="utf-8")
+        for folder, _, files in os.walk(stage / "copies"):
+            os.chmod(folder, 0o750 if is_open else 0o700)
+            for file in files:
+                os.chmod(Path(folder, file), 0o640)
+
+    @contextmanager
+    def staging(self):
+        stage = self.incoming / secrets.token_hex(16)
+        try:
+            (stage / "tree").mkdir(parents=True)
+            yield stage, stage / "tree"
+        except (OSError, sqlite3.Error) as error:
+            if is_full(error):
+                raise Refused("full") from error
+            raise
+        finally:
+            shutil.rmtree(stage, ignore_errors=True)
+
+    def receive(self, stream, size, target):
+        sha256 = hashlib.sha256()
+        with open(target, "xb") as file:
+            os.fchmod(file.fileno(), 0o640)
+            while size:
+                piece = stream.read(min(size, 1 << 20))
+                if not piece:
+                    raise Refused("cut")
+                sha256.update(piece)
+                file.write(piece)
+                size -= len(piece)
+            file.flush()
+            os.fsync(file.fileno())
+        return sha256.hexdigest()
+
+    @contextmanager
+    def change(self, caller):
+        """One change at a time, by a person who is still here, after any that was cut off."""
+        with self.held(caller):
+            self.settle()
+            change = Change(caller)
+            if self.db.execute(
+                "SELECT 1 FROM journal WHERE op = ? AND actor <> ?", (caller.op, change.actor)
+            ).fetchone():
+                raise Refused("op")
+            yield change
+
+    def new_folders(self, change, parts, found, new, tree):
+        """Folders are built aside and appear with what is in them, by one rename."""
+        above = found if new or not found or found[-1]["folder"] else found[:-1]
+        parent, unit = (above[-1]["id"], above[-1]["unit"]) if above else (ROOT, ROOT)
+        done = len(found)
+        for name in new:
+            tree, done = tree / name, done + 1
+            tree.mkdir()
+            # A new top folder is shown closed; it opens once its rights row is written.
+            tree.chmod(0o700 if parent == ROOT else 0o750)
+            key = secrets.token_hex(16)
+            if parent == ROOT:
+                unit, change.opens = key, name
+                change.add("INSERT INTO rights VALUES (?, 'everyone')", unit)
+            change.add(ITEM, key, 1, parent, name, names.folded(name), unit, None)
+            change.journal("folder", key, unit, new=(path_of(parts[:done]), None))
+            parent = key
+        return parent, unit
+
+    def carry_out(self, change, stage, old=None, new=None, inside=None, version=None, made=False):
+        """What is at `old` leaves, and something appears at `new`: the same thing, or from the stage's tree.
+
+        `inside` is the part of the new path that waits in the tree. `version` is the file's entry in
+        versions/, `made` that this change makes it. A copy never stands beside a file of another version:
+        the old one leaves before the file does, and what appears by a move gets its copy after it.
+        """
+        tree, copy = stage / "tree", old and self.text.joinpath(*old)
+        plan = {
+            "from": old and path_of(old), "to": new and path_of(new), "version": version, "made": made,
+            "rows": change.rows, "opens": change.opens,
+        }
+        try:
+            for folder, _, _ in os.walk(tree, topdown=False):
+                sync(folder)
+            self.db.execute("INSERT INTO pending VALUES (1, ?)", (json.dumps(plan),))
+            if old and copy.exists():
+                if change.copies and not change.copies[1]:
+                    os.rename(copy, stage / "copies")
+                else:
+                    shutil.rmtree(copy)
+            if change.copies and not old:
+                self.put(stage, new, *change.copies)
+            if made:
+                kept = self.versions / version
+                kept.parent.mkdir(exist_ok=True)
+                os.link(tree.joinpath(*inside), kept)
+                sync(kept.parent)
+                sync(self.versions)
+            start = self.files.joinpath(*old) if old else tree / inside[0]
+            end = self.files.joinpath(*new[: len(new) - len(inside) + 1]) if new else tree / "gone"
+            os.rename(start, end)
+            for folder in {start.parent, end.parent} - {tree}:
+                sync(folder)
+            if change.copies and old:
+                self.put(stage, new, *change.copies)
+            self.finish(plan)
+        except (OSError, sqlite3.Error):
+            if not self.settle():
+                raise
+
+    def settle(self):
+        """After a cut the disk decides: what has happened is completed, the rest is undone, never made later."""
+        row = self.db.execute("SELECT plan FROM pending").fetchone()
+        if not row:
+            return False
+        plan = json.loads(row["plan"])
+        kept = plan["version"] and self.versions / plan["version"]
+        if plan["to"]:
+            target = self.files / plan["to"]
+            happened = target.exists() and (not kept or kept.exists() and target.samefile(kept))
+        else:
+            happened = not (self.files / plan["from"]).exists()
+        if happened:
+            self.finish(plan)
+            if plan["from"] and plan["to"]:
+                self.compare()  # its copy may still be on the way
+            return True
+        if plan["made"]:
+            kept.unlink(missing_ok=True)
+            if kept.name == "1" and kept.parent.exists():
+                kept.parent.rmdir()
+        self.compare()
+        self.db.execute("DELETE FROM pending")
+        return False
+
+    @contextmanager
+    def together(self):
+        """All rows or none."""
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            yield
+            self.db.execute("COMMIT")
+        except BaseException:
+            if self.db.in_transaction:
+                self.db.execute("ROLLBACK")
+            raise
+
+    def finish(self, plan):
+        with self.together():
+            for sql, values in plan["rows"]:
+                self.db.execute(sql, values)
+            self.db.execute("DELETE FROM pending")
+        if plan["opens"]:
+            for top in (self.files / plan["opens"], self.text / plan["opens"]):
+                if top.exists():
+                    os.chmod(top, 0o750)
+        self.news.set()
+
+    # Undoing many changes of one person
+
+    def undo(self, caller, since=None, number=None):
+        """Takes back what this person changed since a moment, or what one earlier run changed, and nothing else.
+
+        The first call fixes what that is. Each call makes a stretch of the changes; the same call again
+        goes on, and says the same once all is done.
+        """
+        with self.change(caller) as change:
+            run = self.run(change, since, number)
+        caller, done, every = caller._replace(op=run["op"]), 0, False
+        while not run["finished"] and done < STRETCH:
+            with self.turn:
+                before = self.newest(run["op"])
+                targets = self.db.execute(TARGETS, (run["id"], every)).fetchall()
+            reached, blocked, stopped = [], [], None
+            for target in targets:
+                try:
+                    with self.held(caller):
+                        if self.fresh(run)["finished"]:
+                            break  # by the same call, sent twice
+                        while self.step(caller, run, target, every):
+                            done += 1
+                    reached.append(("", run["id"], target["item"]))
+                except Refused as refused:
+                    if refused.code in ("full", "who"):
+                        stopped = refused
+                        break
+                    blocked.append((refused.code, run["id"], target["item"]))
+                if done >= STRETCH:
+                    break
+            with self.turn:
+                still = not stopped and self.newest(run["op"]) == before
+                if not self.fresh(run)["finished"]:
+                    with self.together():
+                        self.db.executemany(RESULT, reached + (blocked if still and every else []))
+                        if still and every:
+                            last = self.db.execute("SELECT time FROM journal ORDER BY number DESC").fetchone()
+                            end = max(run["time"], just_after(last["time"])) if last else run["time"]
+                            self.db.execute("UPDATE undo SET finished = ? WHERE id = ?", (end, run["id"]))
+                run = self.fresh(run)
+            if stopped:
+                result = self.result(run)
+                if stopped.code == "full" and result["finished"]:
+                    return result  # by the same call, sent twice
+                raise Refused(stopped.code, left=result["left"])
+            # The last round looks at every target again: what was at its state may have left it, as when
+            # a folder came back from the trash with a new file in it.
+            every = still
+        return self.result(run)
+
+    def undone(self, caller, number):
+        """How far this person's run with that number is."""
+        find = "SELECT * FROM undo WHERE id = ? AND actor = ?"
+        run = self.db.execute(find, (number, f"person:{caller.number}")).fetchone()
+        if not run:
+            raise Refused("run")
+        return self.result(run)
+
+    def newest(self, op):
+        return self.db.execute("SELECT max(number) FROM journal WHERE op = ?", (op,)).fetchone()[0]
+
+    def fresh(self, run):
+        return self.db.execute("SELECT * FROM undo WHERE id = ?", (run["id"],)).fetchone()
+
+    def run(self, change, since, number):
+        """The run of this person and this moment, or the one that takes back an earlier one; new or begun before.
+
+        Everything after its bound is not part of it. One that finds nothing to take back is kept, too: sent
+        again, it must not find what was changed in the meantime.
+        """
+        takes = None
+        if number:
+            taken = self.db.execute(
+                "SELECT * FROM undo WHERE id = ? AND actor = ? AND finished IS NOT NULL", (number, change.actor)
+            ).fetchone()
+            if not taken:
+                raise Refused("run")
+            start, takes, since = taken["time"], taken["op"], None
+        else:
+            try:
+                start = datetime.fromisoformat(since)
+                if not start.tzinfo:
+                    raise ValueError
+                start = since = moment(start)
+            except (ValueError, OverflowError):
+                raise Refused("time") from None
+        find = "SELECT * FROM undo WHERE actor = ? AND since = ? OR takes = ?"
+        run = self.db.execute(find, (change.actor, since, takes)).fetchone()
+        if run:
+            return run
+        if start < days_ago(DAYS) or since and since > change.time:
+            raise Refused("run" if takes else "time")
+        what, values = ("op = ?", (takes,)) if takes else ("actor = ? AND time >= ?", (change.actor, since))
+        with self.room(0, 0, HALF), self.together():
+            key = self.db.execute(
+                "INSERT INTO undo (actor, since, takes, bound, time, op)"
+                " VALUES (?, ?, ?, (SELECT coalesce(max(number), 0) FROM journal), ?, ?)",
+                (change.actor, since, takes, change.time, secrets.token_hex(16)),
+            ).lastrowid
+            # The state before is what the first of these rows says was there.
+            self.db.execute(
+                "INSERT INTO undo_item (run, item, first, was, parent, version, path)"
+                " SELECT ?, item, number, CASE WHEN action = 'untrash' THEN 'trash'"
+                " WHEN old_path IS NOT NULL THEN 'live' ELSE 'none' END,"
+                " old_parent, old_version, coalesce(old_path, new_path) FROM journal WHERE number IN"
+                f" (SELECT min(number) FROM journal WHERE {what} GROUP BY item)",
+                (key, *values),
+            )
+        return self.db.execute(find, (change.actor, since, takes)).fetchone()
+
+    def result(self, run):
+        with self.turn:
+            run = self.fresh(run)
+            rows = self.db.execute("SELECT * FROM undo_item WHERE run = ? ORDER BY path", (run["id"],)).fetchall()
+        return {
+            "run": run["id"], "finished": run["finished"],
+            "left": sum(row["result"] is None for row in rows),
+            "undone": sum(row["result"] == "" for row in rows),
+            "skipped": [{"path": row["path"], "code": row["result"]} for row in rows if row["result"]],
+        }
+
+    def deleted(self, run, first, folders):
+        """How each of these that is in the trash went there: before that row, by the run, by what it takes back."""
+        return [
+            self.db.execute(
+                f"SELECT number < ? AS before, journal.op = undo.op AS again, {MINE} AS mine"
+                " FROM journal JOIN undo ON undo.id = ? WHERE item = ? AND action = 'delete' ORDER BY number DESC",
+                (first, run["id"], one["id"]),
+            ).fetchone()
+            for one in folders
+            if one["trashed"]
+        ]
+
+    def step(self, caller, run, target, last):
+        """One whole change towards the state before. False when it is reached; refused when something is in the way."""
+        self.settle()
+        item, was, first = self.item(target["item"]), target["was"], target["first"]
+        if not item or not self.is_open(item["unit"]):
+            raise Refused("missing")
+        name, live, lay = target["path"].rpartition("/")[2], self.is_live(item), was == "trash"
+        old = None if item["folder"] or not target["version"] else self.version(item, target["version"])
+        same = not old or old["sha256"] == self.version(item, item["version"])["sha256"]
+        parent = self.item(target["parent"])
+        folders = [*self.above(parent), parent] if parent else []
+        above = self.deleted(run, first, folders)
+        # What lay in the trash goes back to its place there, unless that lies in the trash itself: then where it is.
+        placed = (item["parent"], item["name"]) == (target["parent"], name) or lay and bool(above)
+        if self.db.execute(OTHERS + "= ?", (run["id"], first, item["id"])).fetchone():
+            raise Refused("changed")
+        if was == "none":
+            if not live:
+                return False
+        elif placed and same and bool(item["trashed"]) == lay and (lay or all(row["again"] for row in above)):
+            return False
+        if item["folder"] and not (was == "live" and placed) and self.db.execute(
+            INSIDE + OTHERS + "IN inside", (item["id"], run["id"], first)
+        ).fetchone():
+            raise Refused("changed")
+        if was == "none" and self.db.execute(
+            "SELECT 1 FROM item WHERE parent = ? AND trashed IS NULL", (item["id"],)
+        ).fetchone():
+            raise Refused("filled")
+        # What this person put into it and what cannot leave yet would go to the trash with it. It also waits for
+        # what has to return into it, until a round changes nothing.
+        if lay and self.db.execute(
+            INSIDE + "SELECT 1 FROM undo_item WHERE run = ? AND item <> ? AND was = 'live' AND result IS NULL"
+            " AND (item IN inside OR NOT ? AND parent IN inside)",
+            (item["id"], run["id"], item["id"], last),
+        ).fetchone():
+            raise Refused("filled")
+        if was != "none" and target["parent"] != ROOT and not parent:
+            raise Refused("gone")
+        with self.staging() as (stage, tree), self.change(caller) as change:
+            # Also what goes back to the trash is changed outside it, where a person would get it back.
+            if was != "none" and (not live or not placed):
+                around = self.deleted(run, first, self.above(item))
+                if above and not lay or not all(row["before"] or row["mine"] or row["again"] for row in around):
+                    raise Refused("gone")
+                self.relocate(change, stage, tree, item, names.check(nearest(folders, name), bool(item["folder"])))
+            elif not same:
+                self.bring_back(change, stage, tree, item, old)
+            else:
+                with self.room(0, 2, HALF):
+                    self.discard(change, stage, item)
+        return True
+
+    # Copies
+
+    def put(self, stage, parts, unit, text=None):
+        """Puts copies in their place, by one rename: this text, or what lies in the stage.
+
+        That is one text, or a folder with all its copies. A folder that is there stays: a program that
+        holds it open sees the new copy too.
+        """
+        new, whole = stage / "text.txt", stage / "copies"
+        if text:
+            new.write_text(text, encoding="utf-8")
+        elif not new.exists() and not whole.exists():
+            return  # nothing in it needs a copy
+        have = 0
+        while have < len(parts) and self.text.joinpath(*parts[: have + 1]).is_dir():
+            have += 1
+        # As in files/: a new top folder opens once its rights row is written.
+        top = 0o750 if self.is_open(unit) else 0o700
+        if new.exists():
+            new.chmod(0o640)
+            if have == len(parts):
+                os.rename(new, self.text.joinpath(*parts, "text.txt"))
+                return
+            whole.mkdir()
+            whole.chmod(0o750 if parts[1:] else top)
+            os.rename(new, whole / "text.txt")
+        folder = stage / "copy"
+        folder.mkdir()
+        for number, name in enumerate(parts[have:-1], have):
+            folder = folder / name
+            folder.mkdir()
+            folder.chmod(0o750 if number else top)
+        os.rename(whole, folder / parts[-1])
+        os.rename(stage / "copy" / parts[have], self.text.joinpath(*parts[: have + 1]))
+
+    def compare(self):
+        """Makes the copies what the database says; what is missing or of another version is read again."""
+        items = [item for item in self.db.execute(COPIED) if copies.first_state(item["name"])]
+        # First out with all that is not theirs: it may stand where a copy or a folder goes.
+        wanted = {f"{item['path']}/text.txt" for item in items}
+        folders = {str(folder) for copy in wanted for folder in Path(copy).parents}
+        for folder, inside, files in os.walk(self.text):
+            here = Path(folder).relative_to(self.text)
+            for name in list(inside):
+                if str(here / name) not in folders:
+                    shutil.rmtree(Path(folder, name))
+                    inside.remove(name)
+            for name in files:
+                if str(here / name) not in wanted:
+                    os.unlink(Path(folder, name))
+        rows, wrong = [], []
+        for item in items:
+            state = copies.first_state(item["name"])
+            parts = item["path"].split("/")
+            head = copies.headline(item["id"], item["version"], item["sha256"], item["time"])
+            try:
+                with open(self.text.joinpath(*parts, "text.txt"), encoding="utf-8", errors="replace") as file:
+                    start = file.read(500)
+            except FileNotFoundError:
+                start = ""
+            ready = item["state"] == "ready" and start.startswith(f"{head}\n")
+            if item["copied"] != item["version"] or item["state"] == "ready" and not ready:
+                rows.append((item["id"], item["version"], item["unit"], state))
+            else:
+                state = item["state"]
+            if not ready and start != copies.short(head, state):
+                wrong.append((parts, item["unit"], copies.short(head, state)))
+        # The rows first: a file that waits is read, whatever its copy says.
+        with self.together():
+            self.db.executemany(QUEUE, rows)
+        for parts, unit, text in wrong:
+            with self.staging() as (stage, _):
+                self.put(stage, parts, unit, text)
+        if rows:
+            self.news.set()
+
+    def waiting(self):
+        """The newest file that waits for its copy: its row, its path and the open file; or None."""
+        with self.turn:
+            row = self.db.execute(
+                "SELECT text.*, sha256, time FROM text"
+                " JOIN version ON version.item = text.item AND number = text.version"
+                " WHERE state = 'waiting' ORDER BY text.rowid DESC LIMIT 1"
+            ).fetchone()
+            return row and (
+                row, self.place_of(self.item(row["item"])),
+                open(self.versions / row["item"] / str(row["version"]), "rb"),
+            )
+
+    def begun(self, row):
+        """Counted before the answer is read: a document that ends the service with it counts too."""
+        with self.turn:
+            self.db.execute(
+                "UPDATE text SET tries = tries + 1 WHERE item = ? AND version = ?", (row["item"], row["version"])
+            )
+
+    def again(self):
+        """What ended its reader gets another try: the machine may have been in trouble."""
+        with self.turn:
+            self.db.execute("UPDATE text SET state = 'waiting' WHERE state = 'ended' AND tries < ?", (TRIES,))
+
+    def publish(self, row, path, state, stage):
+        """The copy in the stage goes to its place, if its file is still the one that was read, and there."""
+        with open(stage / "text.txt") as file:
+            os.fsync(file.fileno())
+        with self.turn:
+            self.settle()
+            if not self.db.execute(
+                "SELECT 1 FROM text WHERE item = ? AND version = ? AND state = 'waiting'", (row["item"], row["version"])
+            ).fetchone() or self.place_of(self.item(row["item"])) != path:
+                return
+            parts = path.split("/")
+            self.put(stage, parts, row["unit"])
+            sync(self.text.joinpath(*parts))
+            self.db.execute("UPDATE text SET state = ? WHERE item = ?", (state, row["item"]))

@@ -1,10 +1,19 @@
 import { exerciseBackup } from "./backup-smoke.mjs";
 import { exerciseUpdates } from "./update-smoke.mjs";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync, symlinkSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  readFileSync,
+  readlinkSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 import { fixtures, telegramRequest, clean } from "./onboarding.mjs";
 import { exerciseWatch } from "./watch-smoke.mjs";
@@ -95,6 +104,7 @@ const controller = new Controller({
       limit: 100000000,
     },
     ...first,
+    firstBoot: JSON.parse(readFileSync(join(artifact, "manifest.json"))).firstBoot,
     template: "v1",
     settings: { chainLetters: 17 },
   },
@@ -110,7 +120,7 @@ try {
   // As in WP1's smoke, test the attestation on the current PR ref only on the runner.
   assert.match(ref, /^refs\/[a-zA-Z0-9_./-]+$/);
   const installer = readFileSync("cloud/bundle/install.sh", "utf8");
-  const encode = (text) => Buffer.from(text).toString("base64");
+  const encode = (text) => gzipSync(text).toString("base64");
   script = script.replace(encode(installer), encode(installer.replace("refs/heads/main", ref)));
   writeFileSync(join(dir, "init"), script);
   const init = spawn("sudo", ["bash", join(dir, "init")], {
@@ -118,6 +128,12 @@ try {
   });
   assert.equal((await once(init, "close"))[0], 0);
   await controller.tick();
+  // The first boot has put the release's own installer in the place of that copy.
+  execFileSync("sudo", ["rm", "/opt/company/install.sh"]);
+  execFileSync("sudo", ["tee", "/opt/company/install.sh"], {
+    input: installer.replace("refs/heads/main", ref),
+    stdio: ["pipe", "ignore", "inherit"],
+  });
   assert.ok(controller.get("lipa").hostKey);
   assert.equal(controller.get("lipa").state, "active");
   assert.equal(
@@ -139,24 +155,70 @@ try {
   assert.ok(session.port);
   assert.equal((await fetch("http://127.0.0.1:" + session.port + "/api/v1/threads")).status, 401);
   await exerciseWatch(controller, fake, request);
-  const unit = "/etc/systemd/system/company.service";
-  execFileSync("sudo", ["tee", "-a", unit], { input: "\n# drift\n" });
+  // A file in the place of the link: the repair puts the link back and leaves the release alone.
+  const drifted = { "company.service": "provision", "1ma-people-sweep.timer": "people" };
+  const installed = (unit) => "/etc/systemd/system/" + unit;
+  for (const unit of Object.keys(drifted))
+    execFileSync("sudo", ["sed", "-i", "$a # drift", installed(unit)]);
+  execFileSync("sudo", ["systemctl", "stop", "1ma-backup.timer"]);
   const repair = await request("restore_settings");
-  assert.deepEqual(repair.changed?.sort(), ["company.service"]);
+  assert.deepEqual(repair.changed?.sort(), ["1ma-backup.timer", "company.service", "people-units"]);
   assert.deepEqual((await request("restore_settings")).changed, []);
-  assert.equal(readFileSync(unit, "utf8"), readFileSync("cloud/provision/company.service", "utf8"));
+  for (const [unit, folder] of Object.entries(drifted)) {
+    assert.match(readlinkSync(installed(unit)), /^\/opt\/company\//);
+    assert.equal(
+      readFileSync(installed(unit), "utf8"),
+      readFileSync("cloud/" + folder + "/" + unit, "utf8"),
+    );
+  }
+  execFileSync("systemctl", ["is-active", "--quiet", "1ma-backup.timer"]);
   const pid = () =>
     execFileSync("systemctl", ["show", "-p", "MainPID", "--value", "company"], {
       encoding: "utf8",
     }).trim();
   assert.equal((await request("pause")).ok, true);
+  // The question to the bot's own server does nothing unless its command is there.
+  const service = (args, input) =>
+    spawnSync(
+      "sudo",
+      [
+        ..."setpriv --reuid=cloud-service --regid=cloud-service --clear-groups".split(" "),
+        ..."env -i -C /var/lib/1ma PATH=/usr/bin:/bin HOME=/var/lib/1ma".split(" "),
+        ..."BB_SERVER_URL=http://127.0.0.1:38886 BB_DATA_DIR=/var/lib/1ma/data".split(" "),
+        "/opt/company/service/bin/node",
+        ...args,
+      ],
+      { encoding: "utf8", input },
+    );
+  const code = service(
+    ["/opt/company/vm.mjs", "service"],
+    JSON.stringify({ input: { op: "resume" }, parent: 1 }),
+  ).status;
+  const intake = service(["/opt/company/release-check.mjs", "state"]).stdout.trim();
+  assert.deepEqual([code, intake], [64, "paused"]);
+  // A command that is killed while the bot's server is slow leaves nobody behind who
+  // could still change the bot.
+  const waiting = () =>
+    spawnSync("pgrep", ["-u", "cloud-service", "-f", "vm.mjs service"]).status === 0;
+  execFileSync("sudo", ["systemctl", "kill", "--signal=SIGSTOP", "company"]);
+  try {
+    const lost = request("resume");
+    for (let n = 0; n < 100 && !waiting(); n++) await sleep(100);
+    assert.ok(waiting());
+    execFileSync("sudo", ["pkill", "-KILL", "-u", "root", "-f", "^/opt/company/.*/vm.mjs$"]);
+    await sleep(1000);
+    assert.equal(waiting(), false);
+    assert.equal((await lost).reason, "unavailable");
+  } finally {
+    execFileSync("sudo", ["systemctl", "kill", "--signal=SIGCONT", "company"]);
+  }
   const before = pid();
   assert.equal((await request("restart")).ok, true);
   assert.notEqual(before, pid());
   assert.equal((await request("resume")).ok, true);
   assert.equal((await request("diagnostics")).units[0].state, "active");
   await exerciseUpdates(controller, request, test.telegram, artifact, next, second);
-  await exerciseBackup(controller, fake, request, test.telegram);
+  await exerciseBackup(controller, fake, request, test);
 } finally {
   controller.close();
   await test.stop();

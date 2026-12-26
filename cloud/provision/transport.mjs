@@ -30,6 +30,14 @@ export async function pinned(ssh, { ip, generation, hostKey }, run) {
   }
 }
 
+// Seconds. Every other operation gets 300.
+export const deadlines = {
+  status: 20,
+  admin_link: 420,
+  change_responsible: 420,
+  backup_now: 12000,
+  recover_data: 12000,
+};
 export function execute(ssh, order, body) {
   return pinned(
     ssh,
@@ -40,12 +48,7 @@ export function execute(ssh, order, body) {
           "ssh",
           [...args, "operate-" + order.generation],
           {
-            timeout:
-              body.op === "status"
-                ? 20000
-                : ["backup_now", "recover_data"].includes(body.op)
-                  ? 12000000
-                  : 300000,
+            timeout: (deadlines[body.op] ?? 300) * 1000,
             maxBuffer: 16384,
           },
           (err, stdout) => {

@@ -7,11 +7,15 @@ apt-get -o DPkg::Lock::Timeout=600 install -y --no-install-recommends quota xfsp
 for user in 1ma-entry 1ma-web; do
   useradd --system --user-group --no-create-home --shell /usr/sbin/nologin "$user"
 done
+# Who reaches the company files. ../team/install is about the rest of them.
+groupadd --system 1ma-people
+useradd --system -g 1ma-people --no-create-home --shell /usr/sbin/nologin 1ma-team
 install -m 644 /dev/null /etc/1ma-managed-sign-in
 state=/var/lib/1ma-people
 homes=/var/lib/1ma-homes
 install -d -m 700 "$state"
 install -d -m 711 /var/lib/1ma-staging
+install -d -m 750 -g 1ma-people /var/lib/1ma-names
 ../../bin/node people.mjs init
 install -d -m 711 "$homes"
 # Half the free space, including room for filesystem metadata. Keep at
@@ -25,12 +29,12 @@ fallocate -l "${mib}M" "$image"
 # Ubuntu's base kernel package has XFS with quotas, but not the module that
 # quotas on ext4 need.
 mkfs.xfs -q -K "$image"
-echo "$image $homes xfs loop,nodev,nosuid,uquota 0 0" >>/etc/fstab
+echo "$image $homes xfs loop,nodev,nosuid,uquota,pquota 0 0" >>/etc/fstab
 mount "$homes"
 chmod 711 "$homes"
 blocks=$(stat -f -c %a "$homes")
 inodes=$(stat -f -c %d "$homes")
-echo "$((blocks * $(stat -f -c %S "$homes") / 1024 / 16)) $((inodes / 16 > 500000 ? 500000 : inodes / 16))" >"$state/quota"
+echo "$((blocks * $(stat -f -c %S "$homes") / 1024 / 24)) $((inodes / 24 > 500000 ? 500000 : inodes / 24))" >"$state/quota"
 
 install -d /etc/1ma-people /etc/systemd/system/nftables.service.d
 awk '/^nameserver [0-9.]+$/ && $2 !~ /^127\./ {print $1, $2}' /run/systemd/resolve/resolv.conf >/etc/1ma-people/resolv.conf
@@ -40,14 +44,12 @@ sed "s/@DNS@/$dns/" people.nft >/etc/1ma-people/people.nft
 echo 'include "/etc/1ma-people/people.nft"' >>/etc/nftables.conf
 # A restart must never briefly flush the rules while people are online.
 printf '[Service]\nExecStop=\n' >/etc/systemd/system/nftables.service.d/people.conf
+systemctl daemon-reload
 nft -f /etc/1ma-people/people.nft
 # Everybody's own 1ma reads these two. The files they come from are private.
-sed -n 's/^SETUP_HOST=//p' /etc/1ma-setup >/etc/1ma-people/host
+python3 -I -c 'import json; print(json.load(open("/etc/1ma-proxy.json"))["host"])' >/etc/1ma-people/host
 grep -qxE '[a-z0-9-]+(\.[a-z0-9-]+)+' /etc/1ma-people/host
 python3 -I -c 'import json; print(json.dumps(json.load(open("/opt/1ma-worker/proxy.json"))["limit"]))' >/etc/1ma-people/limit.json
 echo 'net.ipv4.ip_forward=1' >/etc/sysctl.d/80-1ma-people.conf
 sysctl -p /etc/sysctl.d/80-1ma-people.conf
-./limits
-install -m 644 *.socket *.service *.timer /etc/systemd/system/
-systemctl daemon-reload
-systemctl enable --now 1ma-people.socket 1ma-people-sweep.timer
+systemctl start 1ma-people.socket 1ma-people-sweep.timer 1ma-people-removals.timer

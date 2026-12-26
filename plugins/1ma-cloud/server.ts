@@ -36,7 +36,7 @@ const operations = {
   token_prepare: z.strictObject({}),
   token_add: z.strictObject({ ticket }),
   ai_key: target,
-  key_link: target,
+  admin_link: target,
   status: target,
   create: purchase,
   delete: target,
@@ -57,7 +57,13 @@ const operations = {
   restore_settings: target,
   pause: target,
   resume: target,
-  change_responsible: target.extend({ phone }),
+  change_responsible: target.extend({
+    phone,
+    address: z
+      .string()
+      .regex(/^https:\/\/[a-z][a-z0-9]{7}\.[a-f0-9]{32}\.[a-z0-9.-]{1,200}\/?$/)
+      .optional(),
+  }),
   access: target,
 };
 type Operation = keyof typeof operations;
@@ -74,9 +80,6 @@ const names = Object.keys(operations) as Operation[];
 const unit = z.enum([
   "company.service",
   "1ma-proxy.service",
-  "1ma-gate.socket",
-  "1ma-gate@.service",
-  "1ma-setup.service",
   "1ma-health.timer",
   "1ma-health.service",
   "1ma-backup.timer",
@@ -137,6 +140,7 @@ const row = z.object({
     "deleted",
     "rejected",
     "failed",
+    "gone",
   ]),
   removeAt: z.int().positive().optional(),
   vm: z.enum(["unknown", "running", "off", "starting", "stopping"]).optional(),
@@ -169,7 +173,12 @@ const row = z.object({
     .max(50)
     .optional(),
   changed: z
-    .array(z.union([unit, z.enum(["1ma-bots", "1ma-auto-updates", "provider-acp", "template"])]))
+    .array(
+      z.union([
+        unit,
+        z.enum(["1ma-bots", "1ma-auto-updates", "provider-acp", "template", "people-units"]),
+      ]),
+    )
     .max(13)
     .optional(),
   port: z.int().positive().max(65535).optional(),
@@ -183,7 +192,15 @@ const row = z.object({
       "price_changed",
       "no_token",
       "not_enrolled",
-      "link_active",
+      "not_sent",
+      "unknown",
+      "name_missing",
+      "other_person",
+      "unknown_person",
+      "full",
+      "paused",
+      "confirm_responsible",
+      "bot_stopped",
       "request_conflict",
       "cap",
       "expired",
@@ -215,7 +232,9 @@ function cliArgs(op: Operation, args: string[]) {
         ? { company, requestId: extra, cents: Number(third), phone, timezone }
         : null;
     case "change_responsible":
-      return args.length === 2 ? { company, phone: extra } : null;
+      return args.length === 2 || args.length === 3
+        ? { company, phone: extra, address: third }
+        : null;
     case "recover_data":
       if (args.length === 2) return { company, snapshot: extra };
       break;
@@ -235,7 +254,8 @@ const deadlines: Partial<Record<Operation, number>> = {
   backup_now: 12_100_000,
   restart: 330_000,
   ai_key: 330_000,
-  key_link: 330_000,
+  admin_link: 480_000,
+  change_responsible: 480_000,
 };
 
 export default function plugin(bb: BbPluginApi) {
@@ -279,6 +299,8 @@ export default function plugin(bb: BbPluginApi) {
       }
       if (bot && !onCall.has(op)) return { text: strings.ownerOnly, error: true };
     }
+    // The administrator link may have been sent although nobody could read the answer.
+    let unclear = false;
     try {
       if (op === "token_prepare" || op === "connector_prepare") {
         operations[op].parse(input);
@@ -314,6 +336,10 @@ export default function plugin(bb: BbPluginApi) {
         payload = { op: "add_token", token: take(bb.storage.experimental_directory(), ticket) };
       } else payload = { op, ...operations[op].parse(input) };
       const { url, token } = await settings.get();
+      const send: typeof fetch = (...request) => {
+        unclear = op === "admin_link";
+        return fetch(...request);
+      };
       const data = await query(
         { url, token },
         payload,
@@ -321,6 +347,7 @@ export default function plugin(bb: BbPluginApi) {
           ...(signal ? [signal] : []),
           AbortSignal.timeout(deadlines[op] ?? 90_000),
         ]),
+        send,
       );
       if (op === "promote") {
         const result = z
@@ -423,7 +450,7 @@ export default function plugin(bb: BbPluginApi) {
         ? { text: strings.reasons[result.reason], error: true }
         : { text: JSON.stringify(result), error: false };
     } catch {
-      return { text: strings.unavailable, error: true };
+      return { text: unclear ? strings.reasons.unknown : strings.unavailable, error: true };
     }
   }
   bb.cli.register({

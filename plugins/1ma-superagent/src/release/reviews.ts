@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type Database from "better-sqlite3";
 import { strings, type CardLanguage } from "../../strings.js";
-import type { ServerId } from "../observation.js";
+import type { ServerId, TaskActivity } from "../observation.js";
 import type { Target, Verdict } from "./contract.js";
 import {
   familyOf,
@@ -14,6 +14,7 @@ import { exactModels, type ModelResolver } from "./model-names.js";
 import { LANDING_MESSAGE_KINDS } from "./store.js";
 
 const MINUTE = 60000;
+const SILENCE = 60 * MINUTE;
 export function usageLimit(text: string) {
   return /\b(rate[-_ ]limit(?:ed|ing| exceeded)?|usage[-_ ]limit|insufficient_quota|quota (?:has been )?exceeded|exceeded your current quota|usage_limit_reached)\b/i.test(
     text,
@@ -84,6 +85,8 @@ export interface ReviewIO {
   resume(thread: string, row: Review): Promise<void>;
   clean(row: Review): Promise<void>;
   language(): Promise<CardLanguage>;
+  // null: the author's task is gone.
+  activity(author: Address): Promise<TaskActivity | null>;
   send(message: Message, row: Review | null): Promise<"sent" | "queued" | "relayed">;
 }
 function reviewerFamily(row: Review): Family | undefined {
@@ -391,8 +394,8 @@ export class Reviews {
       else this.io.warn(`Review dispatch ${row.attempt_id}: ${String(error).slice(0, 400)}`);
     }
   }
-  // Every model read and every task whose read failed is an author; so is the task the link names
-  // now while its model is unread. A provider of one family needs no read.
+  // Every model read and every claimant whose model is unread is an author; so is the task the link
+  // names now. A provider of one family needs no read; `pending`: another one's is still to come.
   private authors(row: Review) {
     const link = this.db
       .prepare<
@@ -411,18 +414,22 @@ export class Reviews {
     const claimants = this.db
       .prepare<
         [string, number],
-        { server_id: string; thread_id: string; provider_id: string | null; gap: number }
+        {
+          server_id: string;
+          thread_id: string;
+          provider_id: string | null;
+          gap: number;
+          pending: number;
+        }
       >(
-        "SELECT server_id,thread_id,provider_id,gap FROM pr_claimant_reads WHERE repo=? AND number=?",
+        "SELECT server_id,thread_id,provider_id,gap,pending FROM pr_claimant_reads WHERE repo=? AND number=?",
       )
       .all(row.repo, row.pr);
+    const familyOfClaimant = (c: { provider_id: string | null }) =>
+      (c.provider_id === null ? undefined : providerFamily(c.provider_id)) ?? "unknown";
     const read = [
       ...models.map((m) => familyOf(m.provider_id, m.model)),
-      ...claimants
-        .filter((c) => c.gap === 1)
-        .map(
-          (c) => (c.provider_id === null ? undefined : providerFamily(c.provider_id)) ?? "unknown",
-        ),
+      ...claimants.filter((c) => c.gap === 1 || c.pending === 1).map(familyOfClaimant),
     ];
     const families = new Set<Family>([...read, ...storedFamilies(row.trailer_families)]);
     const fixed = link?.provider ? providerFamily(link.provider) : undefined;
@@ -437,7 +444,10 @@ export class Reviews {
     const ambiguous = claimants.some(
       (c) => c.server_id === "" && (c.provider_id === null || !providerFamily(c.provider_id)),
     );
-    return { families, unknown, ambiguous, pending: unread && link?.gap === 0 };
+    const pending =
+      (unread && link?.gap === 0) ||
+      claimants.some((c) => c.pending === 1 && familyOfClaimant(c) === "unknown");
+    return { families, unknown, ambiguous, pending };
   }
   // Each author whose family is unknown may share it with one reviewer, so `unknown` such authors
   // need passing reviews from `unknown + 1` families. Each later attempt goes to a family that has
@@ -826,11 +836,47 @@ export class Reviews {
       }
     }
     await this.deliver(admitted);
-    if (!admitted()) return;
-    this.db
-      .prepare(
-        `UPDATE release_reviews AS r SET owner_attention='author_silent' WHERE state='done' AND owner_attention IS NULL AND NOT EXISTS (SELECT 1 FROM release_reviews newer WHERE newer.repo=r.repo AND newer.pr=r.pr AND newer.head_sha=r.head_sha AND newer.attempt>r.attempt) AND EXISTS (SELECT 1 FROM pr_links p WHERE p.repo=r.repo AND p.number=r.pr AND p.head_sha=r.head_sha AND p.pr_state='open') AND EXISTS (SELECT 1 FROM release_messages m WHERE m.attempt_id=r.attempt_id AND m.state IN ('sent','queued') AND m.updated_at<=?)`,
+    await this.markSilent(admitted);
+  }
+  // An author is silent when its task could work for an hour after the findings came and did not.
+  private async markSilent(admitted: () => boolean) {
+    const unanswered = this.db
+      .prepare<[number], Review & { message_id: string }>(
+        `SELECT r.*, m.message_id FROM release_reviews r JOIN release_messages m ON m.attempt_id=r.attempt_id
+         WHERE r.state='done' AND r.owner_attention IS NULL AND m.state IN ('sent','queued') AND m.updated_at<=?
+           AND NOT EXISTS (SELECT 1 FROM release_reviews newer WHERE newer.repo=r.repo AND newer.pr=r.pr AND newer.head_sha=r.head_sha AND newer.attempt>r.attempt)
+           AND EXISTS (SELECT 1 FROM pr_links p WHERE p.repo=r.repo AND p.number=r.pr AND p.head_sha=r.head_sha AND p.pr_state='open')`,
       )
-      .run(now - 60 * MINUTE);
+      .all(this.now() - SILENCE);
+    for (const row of unanswered) {
+      if (!admitted()) return;
+      const author = this.current(row);
+      if (!author) continue;
+      let activity: TaskActivity | null;
+      try {
+        activity = await this.io.activity(author);
+      } catch (error) {
+        if (!missingThread(error)) {
+          this.io.warn(`activity of ${author.thread_id}: ${String(error).slice(0, 300)}`);
+          continue;
+        }
+        activity = null;
+      }
+      if (!admitted()) return;
+      const now = this.now();
+      const activeAt = activity?.busy ? now : Math.min(activity?.lastActiveAt ?? 0, now);
+      if (activeAt > now - SILENCE)
+        this.db
+          .prepare(
+            "UPDATE release_messages SET updated_at=? WHERE message_id=? AND state IN ('sent','queued')",
+          )
+          .run(activeAt, row.message_id);
+      else
+        this.db
+          .prepare(
+            "UPDATE release_reviews SET owner_attention='author_silent' WHERE attempt_id=? AND state='done' AND owner_attention IS NULL",
+          )
+          .run(row.attempt_id);
+    }
   }
 }
