@@ -189,6 +189,8 @@ export async function exercisePause(vm, controller, old, everybodyRunsFrom) {
   assert.throws(() => system("is-active", "1ma-person-door@" + b + ".socket"));
   inside(a, "await sdk.threads.list({})");
   sudo("-u", "1ma-p-" + b, "rm", home(b) + "/broken");
+  system("reset-failed", unit(b));
+  system("restart", unit(b));
   system("restart", "1ma-people-sweep");
   assert.ok(!present(path + "/held.json"));
   const closing = Number(sudo("stat", "-c", "%Y", "/run/closing"));
