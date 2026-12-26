@@ -151,11 +151,11 @@ the moment they connect.
 | `POST /check` `[{path, size}]`            | `files`: for each `{}` or the refusal that saving it would get |
 | `PUT /file?path&from&op&chat`             | `version`; `from` is the version it replaces                   |
 | `POST /folder?path&op&chat`               | `{}`                                                           |
-| `DELETE /item?path&op&chat`               | `{}`; the file or folder is in the trash                       |
+| `DELETE /item?path&op&chat`               | `item`: id of the file or folder moved to the trash            |
 | `GET /versions?path`                      | `versions` of a file, the newest first                         |
 | `POST /restore?path&version&from&op&chat` | `version`: the old content is the next version                 |
 | `POST /move?path&to&from&op&chat`         | `{}`; `to` is the whole new path, missing folders are made     |
-| `GET /trash?after`                        | `items` of the last 30 days, the newest first, and `next`      |
+| `GET /trash?after`                        | `items` with deleted `path`, last 30 days newest first, `next` |
 | `POST /untrash?item&op&chat`              | `path`, where it is now                                        |
 | `POST /undo?since&run&op&chat`            | how far the undo is, see below; `since` or `run`, not both     |
 | `GET /undo?run`                           | the same for the undo with this number; it only reads          |

@@ -1,3 +1,10 @@
+import { strings } from "../strings.js";
+
+export const TRASH = ".trash";
+export const place = (path: string) => (path ? placeFrom("", path) : strings.title);
+export const parent = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
+export const clock = (time: string) => new Date(time).toTimeString().slice(0, 5);
+
 /** "Dec 22", with the year when it is another one. */
 export function day(time: string, now = new Date()) {
   const date = new Date(time);

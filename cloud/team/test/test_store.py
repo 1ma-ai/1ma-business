@@ -531,6 +531,17 @@ class Back(Base):
         self.refused("missing", store.untrash, ANNA, key)
         self.refused("missing", store.untrash, ANNA, a)
 
+    def test_last_deletion(self):
+        store = self.make()
+        self.save(store, "A/x.txt")
+        key = store.delete(ANNA, "A/x.txt")
+        self.assertEqual(store.untrash(MAX, key), "A/x.txt")
+        store.move(MAX, "A", "B")
+        self.assertEqual(store.delete(MAX, "B/x.txt"), key)
+        store.move(ANNA, "B", "C")
+        [row] = store.trash()["items"]
+        self.assertEqual((row["item"], row["path"], row["who"]), (key, "B/x.txt", "Max"))
+
     def test_from_the_trash(self):
         store = self.make()
         first = self.save(store, "A/B/c.docx")

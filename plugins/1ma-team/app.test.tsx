@@ -44,7 +44,7 @@ beforeEach(() => {
       folders[path] ? { items: folders[path], next: null } : { code: "missing" },
     check: ({ files }: { files: unknown[] }) => ({ files: files.map(() => ({})) }),
     createFolder: () => ({}),
-    remove: () => ({}),
+    remove: () => ({ item: "id" }),
   };
 });
 afterEach(() => {
@@ -199,7 +199,20 @@ describe("the list", () => {
     folders[""] = [];
     fireEvent.click(items.getByText(strings.delete));
     await screen.findByText(strings.noFiles);
-    expect(toast.success).toHaveBeenCalledWith("Price list.pdf moved to Trash");
+    expect(toast.success).toHaveBeenCalledWith(
+      "Price list.pdf moved to Trash",
+      expect.objectContaining({
+        action: expect.objectContaining({ label: "Undo" }),
+      }),
+    );
+    calls.untrash = () => ({ path: "Price list.pdf" });
+    const action = vi.mocked(toast.success).mock.calls[0]![1]!.action;
+    if (!action || typeof action !== "object" || !("onClick" in action)) throw Error();
+    await act(async () => action.onClick({} as never));
+    expect(page.inspection.rpcCalls).toContainEqual(
+      expect.objectContaining({ method: "untrash", input: { item: "id" } }),
+    );
+    expect(toast.success).toHaveBeenCalledTimes(1);
     expect(page.inspection.rpcCalls).toContainEqual(
       expect.objectContaining({ method: "remove", input: { path: "Price list.pdf" } }),
     );
@@ -209,6 +222,7 @@ describe("the list", () => {
     show();
     const items = await menu("Client docs");
     expect(items.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Rename",
       strings.delete,
     ]);
   });
@@ -219,6 +233,161 @@ describe("the list", () => {
     folders[""] = [file("New.pdf")];
     fireEvent.focus(window);
     await screen.findByText("New.pdf");
+  });
+});
+
+describe("Trash", () => {
+  it("uses a separate address even with a folder called Trash", async () => {
+    folders[""] = [{ folder: true, name: "Trash" }];
+    const bar = toolbar();
+    const list = show();
+    await screen.findByLabelText("More: Trash");
+    fireEvent.click(rows()[0]!);
+    fireEvent.click(screen.getByText("Trash", { selector: "button" }));
+    expect(list.inspection.navigateCalls).toMatchObject([{ options: { subPath: "Trash" } }]);
+    expect(bar.inspection.navigateCalls).toMatchObject([{ options: { subPath: ".trash" } }]);
+  });
+
+  it("reads every page, restores by id and names a changed parent", async () => {
+    const row = { name: "x", folder: false, time, who: "Max", path: "Old/x" };
+    calls.trash = ({ after }: { after: string }) => ({
+      items: [{ ...row, item: after || "a" }],
+      next: after ? null : "b",
+    });
+    calls.untrash = () => ({ path: "New/x" });
+    toolbar(".trash");
+    show(panel.experimental_headerTitle as typeof panel.component, ".trash");
+    const page = show(panel.component, ".trash");
+    screen.getByRole("heading", { name: "Trash" });
+    screen.getByText("Kept for 30 days");
+    expect(screen.queryByPlaceholderText("Search")).toBeNull();
+    expect(screen.queryByText(/New folder|Upload/)).toBeNull();
+    const restore = await screen.findAllByText("Restore");
+    expect(screen.getAllByText("Max, Dec 2")).toHaveLength(2);
+    calls.trash = () => ({ items: [], next: null });
+    fireEvent.click(restore[1]!);
+    await screen.findByText("Trash is empty");
+    expect(page.inspection.rpcCalls).toContainEqual(
+      expect.objectContaining({ method: "untrash", input: { item: "b" } }),
+    );
+    expect(toast.success).toHaveBeenCalledWith("Moved to New");
+  });
+});
+
+describe("file actions", () => {
+  const x = "report.old.txt";
+  const saved = { version: "2", size: 5, time, who: "Boris" };
+  const conflict = { ...saved, code: "exists" };
+  beforeEach(() => {
+    folders[""] = [file(x)];
+  });
+  const open = async (label: string) => fireEvent.click((await menu(x)).getByText(label));
+
+  it("keeps a late refusal out of a reopened form", async () => {
+    let finish!: (value: Checked) => void;
+    const write = new Promise<Checked>((resolve) => (finish = resolve));
+    calls.move = vi.fn(() => write);
+    show();
+    await open("Rename");
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "another" } });
+    fireEvent.click(screen.getByText("Save"));
+    fireEvent.click(screen.getByText("Save"));
+    expect(calls.move).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await open("Rename");
+    await act(async () => finish({ code: "taken" }));
+    expect(toast.error).toHaveBeenCalledWith(refusal("taken"));
+    expect(screen.queryByRole("alert")).toBeNull();
+    screen.getByRole("dialog");
+  });
+
+  it("omits Move without another folder and selects only the stem for Rename", async () => {
+    const page = show();
+    const actions = await menu(x);
+    expect(actions.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
+      "Download",
+      "Versions",
+      "Rename",
+      "Delete",
+    ]);
+    fireEvent.click(actions.getByText("Rename"));
+    const name = await screen.findByLabelText<HTMLInputElement>("Name");
+    expect([name.selectionStart, name.selectionEnd]).toEqual([0, 10]);
+    calls.move = () => ({ code: "missing" });
+    fireEvent.change(name, { target: { value: "A/B" } });
+    fireEvent.click(screen.getByText("Save"));
+    await screen.findByText(refusal("name"));
+    fireEvent.change(name, { target: { value: "b.txt" } });
+    folders[""] = [];
+    fireEvent.click(screen.getByText("Save"));
+    await screen.findByText(strings.noFiles);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(page.inspection.rpcCalls[1]?.input).toEqual({ path: x, to: "b.txt" });
+  });
+
+  it("offers a filtered-out folder and confirms the version named after a conflict", async () => {
+    folders[""]!.push({ name: "A", folder: true });
+    const page = show();
+    fireEvent.change(screen.getByPlaceholderText("Search"), { target: { value: "report" } });
+    calls.move = () => conflict;
+    await open("Move");
+    await screen.findByText("A");
+    fireEvent.click(screen.getByText("Move"));
+    await screen.findByText("Last saved by Boris, Dec 2");
+    calls.move = () => ({});
+    fireEvent.click(screen.getByText("Move"));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Moved to A"));
+    expect(page.inspection.rpcCalls.filter((c) => c.method === "move").map((c) => c.input)).toEqual(
+      ["1", "2"].map((from) => ({ path: x, to: "A/" + x, from })),
+    );
+  });
+
+  it.each(["Restore", "Upload new version"])("refreshes before a second %s", async (label) => {
+    const old = { ...saved, who: null, version: "1" };
+    const versions = [saved, old];
+    calls.versions = () => ({ versions: [...versions] });
+    calls.restore = () => conflict;
+    const fetch = vi.fn(async (_url: string) => Response.json(conflict, { status: 409 }));
+    vi.stubGlobal("fetch", fetch);
+    const page = show();
+    await open("Versions");
+    await screen.findByText("Current");
+    screen.getByText("Boris, Dec 2, 12:00");
+    screen.getByText("Dec 2, 12:00");
+    const choose = (name: string) =>
+      fireEvent.change(document.querySelector("input[type=file]")!, {
+        target: { files: [new File(["x"], name)] },
+      });
+    const press = () =>
+      label === "Restore" ? fireEvent.click(screen.getAllByText(label).at(-1)!) : choose("new.TXT");
+    if (label !== "Restore") {
+      choose("new.pdf");
+      await screen.findByText(refusal("type"));
+      expect(fetch).not.toHaveBeenCalled();
+    }
+    versions.unshift({ ...saved, who: "Max", version: "3" });
+    press();
+    await screen.findByText("Last saved by Max, Dec 2");
+    calls.restore = () => ({ version: "4" });
+    fetch.mockResolvedValue(Response.json({ version: "4" }));
+    press();
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(label === "Restore" ? "Restored" : "Uploaded"),
+    );
+    if (label === "Restore")
+      expect(
+        page.inspection.rpcCalls.filter((c) => c.method === "restore").map((c) => c.input),
+      ).toEqual(["2", "3"].map((from) => ({ path: x, version: "1", from })));
+    else
+      expect(
+        fetch.mock.calls.map(([url]) => {
+          const q = new URL(url, "http://x").searchParams;
+          return [q.get("path"), q.get("from")];
+        }),
+      ).toEqual([
+        [x, "2"],
+        [x, "3"],
+      ]);
   });
 });
 

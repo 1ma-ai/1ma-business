@@ -111,8 +111,10 @@ class Service(unittest.TestCase):
         self.assertEqual(move("A", "C", **{"from": folder}), (200, {}))
         self.assertEqual(move("A", "C"), (409, {"code": "missing"}))
 
-        self.assertEqual(self.ask("DELETE", "/item", path="B")[0], 200)
+        deleted = self.ask("DELETE", "/item", path="B")[:2]
         [row] = self.ask("GET", "/trash")[1]["items"]
+        self.assertEqual(deleted, (200, {"item": row["item"]}))
+        self.assertEqual(row["path"], "B")
         self.assertEqual((row["name"], row["folder"], row["who"]), ("B", True, "Anna"))
         self.assertEqual(self.ask("POST", "/untrash", item=row["item"], op="op5")[:2], (200, {"path": "B"}))
         self.assertEqual(self.ask("POST", "/untrash", item=row["item"])[:2], (409, {"code": "missing"}))

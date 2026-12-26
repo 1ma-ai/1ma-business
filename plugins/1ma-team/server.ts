@@ -2,7 +2,7 @@ import { Readable } from "node:stream";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { agent } from "./strings.js";
 import { filesCommands } from "./src/commands.js";
-import { filesRpc, type Checked, type Row } from "./src/contract.js";
+import { filesRpc, type Checked, type Deleted, type Row, type Saved } from "./src/contract.js";
 import { LIMIT, operation } from "./src/limits.js";
 import { keep, Refused, Service } from "./src/service.js";
 
@@ -31,7 +31,15 @@ export function connect(bb: BbPluginApi, socket: string) {
     createFolder: ({ path }) =>
       answered(service.ask<object>("POST", "/folder", { path, op: operation() })),
     remove: ({ path }) =>
-      answered(service.ask<object>("DELETE", "/item", { path, op: operation() })),
+      answered(service.ask<{ item: string }>("DELETE", "/item", { path, op: operation() })),
+    trash: (input) =>
+      answered(service.ask<{ items: Deleted[]; next: string | null }>("GET", "/trash", input)),
+    untrash: (input) =>
+      answered(service.ask<{ path: string }>("POST", "/untrash", { ...input, op: operation() })),
+    move: (input) => answered(service.ask<Checked>("POST", "/move", { ...input, op: operation() })),
+    versions: (input) => answered(service.ask<{ versions: Saved[] }>("GET", "/versions", input)),
+    restore: (input) =>
+      answered(service.ask<{ version: string }>("POST", "/restore", { ...input, op: operation() })),
   });
 
   // The bytes come as they are, under the JSON header bb asks of its own page (README.md).

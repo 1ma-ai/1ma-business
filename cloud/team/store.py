@@ -411,15 +411,15 @@ class Store:
         time, _, last = (after or "~/").partition("/")
         with self.turn:
             items = self.db.execute(
-                "SELECT item.*, (SELECT actor FROM journal WHERE item = item.id AND action = 'delete'"
-                " ORDER BY number DESC LIMIT 1) AS actor FROM item"
+                "SELECT item.*, j.actor, j.old_path FROM item JOIN journal j ON j.number ="
+                " (SELECT number FROM journal WHERE item = item.id AND action = 'delete' ORDER BY number DESC LIMIT 1)"
                 " WHERE trashed >= ? AND (trashed, id) < (?, ?) ORDER BY trashed DESC, id DESC LIMIT ?",
                 (days_ago(DAYS), time, last, PAGE),
             ).fetchall()
             rows = [
                 {
                     "item": item["id"], "name": item["name"], "folder": bool(item["folder"]),
-                    "time": item["trashed"],
+                    "time": item["trashed"], "path": item["old_path"],
                     "who": people.get(item["actor"].removeprefix("person:"), {}).get("name"),
                 }
                 for item in items
@@ -549,7 +549,9 @@ class Store:
 
     def delete(self, caller, path):
         with self.staging() as (stage, _), self.change(caller) as change:
-            self.discard(change, stage, self.find(path))
+            item = self.find(path)
+            self.discard(change, stage, item)
+            return item["id"]
 
     def discard(self, change, stage, item):
         """One row, also for a folder: what is in it goes with it, however much that is."""

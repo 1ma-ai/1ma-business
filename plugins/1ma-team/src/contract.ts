@@ -31,6 +31,15 @@ export const checkedSchema = z.union([
 export type Checked = z.infer<typeof checkedSchema>;
 export const checksSchema = z.object({ files: z.array(checkedSchema) });
 
+const path = z.object({ path: z.string() }).strict();
+const item = z.object({ item: z.string() }).strict();
+const deleted = savedSchema.omit({ version: true, size: true }).extend({
+  ...path.shape,
+  ...item.shape,
+  name: z.string(),
+  folder: z.boolean(),
+});
+export type Deleted = z.infer<typeof deleted>;
 const done = z.object({ code: z.string().optional() });
 export const filesRpc = defineRpcContract({
   list: {
@@ -43,6 +52,23 @@ export const filesRpc = defineRpcContract({
       .strict(),
     output: z.union([refused, checksSchema]),
   },
-  createFolder: { input: z.object({ path: z.string() }).strict(), output: done },
-  remove: { input: z.object({ path: z.string() }).strict(), output: done },
+  createFolder: { input: path, output: done },
+  remove: { input: path, output: z.union([refused, item]) },
+  untrash: { input: item, output: z.union([refused, path]) },
+  trash: {
+    input: z.object({ after: z.string().nullable() }).strict(),
+    output: z.union([refused, listSchema.extend({ items: z.array(deleted) })]),
+  },
+  move: {
+    input: path.extend({ to: z.string(), from: z.string().optional() }),
+    output: checkedSchema,
+  },
+  versions: {
+    input: path,
+    output: z.union([refused, z.object({ versions: z.array(savedSchema) })]),
+  },
+  restore: {
+    input: path.extend({ version: z.string(), from: z.string() }),
+    output: z.union([refused, savedSchema.pick({ version: true })]),
+  },
 });
