@@ -178,6 +178,20 @@ class WhatItHolds(Home):
         self.assertEqual((word, self.restore(stream)), ("whole", "whole"))
         self.assertEqual(sorted(p.name for p in self.back.iterdir()), ["a.db", "a.db-wal"])
 
+    def test_files_beside_databases_keep_their_contents(self):
+        for flags in ((), ("--stopped",)):
+            for mode, suffix in (("delete", "journal"), ("delete", "wal"),
+                                 ("wal", "wal"), ("delete", "shm")):
+                with self.subTest(flags=flags, mode=mode, suffix=suffix):
+                    name = f"{len(list(self.home.iterdir()))}.db"
+                    self.database(name, journal=mode).close()
+                    other = self.home / (name + "-" + suffix)
+                    other.write_bytes(b"notes")
+                    stream, word = self.save(*flags)
+                    self.assertEqual((word, self.restore(stream)), ("whole", "whole"))
+                    self.assertEqual(other.read_bytes(), b"notes")
+                    self.assertEqual((self.back / other.name).read_bytes(), b"notes")
+
     def test_the_owner_gets_the_right_to_read_back(self):
         (self.home / "d").mkdir()
         (self.home / "d/file").write_text("x")

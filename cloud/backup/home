@@ -62,7 +62,7 @@ def tar(command, names=None, still=True):
 
 def walk(still, databases):
     """Every name of the home in order, except databases with their logs, which it collects."""
-    found = set()
+    found = {}
     names = [b"."]
     while names:
         name = names.pop()
@@ -76,10 +76,10 @@ def walk(still, databases):
                 continue
             if kind == stat.S_IFREG:
                 base, _, log = name.rpartition(b"-")
-                if log in (b"wal", b"shm", b"journal") and base in found:
+                if base in found and (log in (b"wal", b"journal") or log == b"shm" and found[base]):
                     continue
-                if sqlite(name):
-                    found.add(name)
+                if header := sqlite(name):
+                    found[name] = header[18:19] == b"\x02"
                     databases.setdefault((info.st_dev, info.st_ino), []).append(name)
                     continue
             children = sorted(os.listdir(name), reverse=True) if kind == stat.S_IFDIR else ()
@@ -93,7 +93,8 @@ def walk(still, databases):
 
 def sqlite(name):
     with open(os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as file:
-        return file.read(len(SQLITE)) == SQLITE
+        header = file.read(19)
+        return header if header.startswith(SQLITE) else None
 
 
 def existing(names):
@@ -127,6 +128,14 @@ def database(names, still):
         names = existing(names)
         if not names:
             return
+    # SQLite can remove a namesake when it opens the database.
+    for path in logs(names, b"-journal", b"-wal"):
+        with open(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as file:
+            header = file.read(8)
+        magic = ((b"\x37\x7f\x06\x82", b"\x37\x7f\x06\x83") if path.endswith(b"-wal")
+                 else (b"\0", b"\xd9\xd5\x05\xf9\x20\xa1\x63\xd7"))
+        if header and not header.startswith(magic):
+            return at_rest(names)
     # From here on this process must not open a database file itself: closing it would
     # take away the locks that SQLite holds on it.
     held = []
