@@ -83,9 +83,12 @@ export async function exercisePause({ fixture, system, sudo, request }) {
     ) === "true";
   await until("both scripts", () => scripts(""));
   await polling();
-  // This process answers model requests. A synchronous pause keeps the turn waiting for it.
+  const model = "1ma-person-model@" + a + ".service";
+  system("start", model);
+  system("kill", "-s", "SIGSTOP", model);
   const turn = chat();
   busy(2);
+  system("kill", "-s", "SIGCONT", model);
   inside(b, 'writeFileSync("/tmp/go", "")');
   await until("both scripts finished", () => scripts("-end"));
   await answered(turn);
@@ -106,12 +109,8 @@ export async function exercisePause({ fixture, system, sudo, request }) {
   assert.equal(held[a].limit, null);
   assert.equal(held[b].limit, 3);
   assert.equal(fixture("state"), "paused");
-  await until(
-    "execution host",
-    () =>
-      inside(a, 'console.log((await sdk.hosts.list()).some(h => h.status === "connected"))') ===
-      "true",
-  );
+  const connected = 'console.log((await sdk.hosts.list()).some(h => h.status === "connected"))';
+  await until("execution host", () => inside(a, connected) === "true");
   const queued = chat();
   await sleep(3000);
   assert.equal(
