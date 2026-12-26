@@ -27,8 +27,8 @@ from names import Refused
 from store import Caller, People, Store
 
 ANNA, MAX = Caller(1, "a1", "op-anna", "thr_a"), Caller(2, "m1", "op-max", None)
-STEPS = ("chmod", "fchmod", "fsync", "link", "mkdir", "rename", "rmdir", "unlink")
-WRITES = re.compile("INSERT|UPDATE|DELETE")
+STEPS = ("chmod", "fchmod", "fsync", "link", "mkdir", "rename", "rmdir", "unlink", "setxattr")
+WRITES = re.compile("INSERT|UPDATE|DELETE|REPLACE")
 
 
 def write_people(folder, **anna):
@@ -76,6 +76,8 @@ class Base(unittest.TestCase):
         (people / "lock").touch()
         if not (people / "names.json").exists():
             write_people(people)
+        if not (people / "rights.json").exists():
+            (people / "rights.json").write_text("{}")
         store = Store(root, People(people), **{"spare_bytes": 0, "spare_files": 0} | limits)
         self.addCleanup(store.db.close)
         return store
@@ -163,6 +165,7 @@ class Base(unittest.TestCase):
 
                 for name in STEPS:
                     setattr(os, name, counted(getattr(os, name)))
+                module.RENAME = counted(module.RENAME)
                 connect = sqlite3.connect
                 module.sqlite3.connect = lambda *a, **m: connect(*a, factory=Counting, **m)
                 work(lambda: armed.append(1))
@@ -303,8 +306,8 @@ class Saves(Base):
 
     def test_modes(self):
         store = self.make()
-        self.save(store, "A/B/c.txt")
         self.save(store, "A/B/c.docx")
+        self.save(store, "A/B/c.txt")
         self.fill(store)
         for top, dirs in ((store.files, 3), (store.text, 4)):
             modes = [oct(p.stat().st_mode & 0o777) for p in [top, *top.rglob("*")]]
@@ -1563,6 +1566,130 @@ class Journal(Base):
 
 
 class Rights(Base):
+    def choose(self, **grants):
+        (self.folder / "people/rights.json").write_text(json.dumps(grants))
+
+    def test_reserved_names(self):
+        store = self.make()
+        self.save(store, "Before/x.txt")
+        unit = store.find("Before")["unit"]
+        store.move(ANNA, "Before", "Payroll")
+        self.save(store, "Before")
+        other = store.delete(ANNA, "Before")
+        self.save(store, "other")
+        self.choose(**{unit: {"who": [1]}})
+        store.move(ANNA, "Payroll", "Costs")
+        for call, args in [(self.save, (store, "Payroll/file")), (store.make_folder, (ANNA, "payroll")),
+                           (store.move, (ANNA, "other", "Payroll")), (store.untrash, (ANNA, other))]:
+            self.refused("taken", call, *args)
+        store.delete(ANNA, "Costs")
+        self.refused("taken", self.save, store, "Payroll")
+        store.untrash(ANNA, unit)
+        self.choose(**{unit: "everyone"})
+        self.save(store, "Payroll")
+
+    def test_no_longer_at_the_top(self):
+        store = self.make()
+        self.save(store, "A/x.txt")
+        unit = store.find("A")["unit"]
+        store.move(ANNA, "A", "B/A")
+        self.choose(**{unit: {"who": [1]}})
+        self.refused("missing", store.rights, unit)
+        with store.held(MAX):
+            self.assertEqual(store.list("B/A")["items"][0]["name"], "x.txt")
+
+    def test_boundaries(self):
+        store = self.make()
+        self.save(store, "A/Sub/a.docx")
+        self.save(store, "B/b.txt")
+        a, b = [store.find(name)["unit"] for name in ("A", "B")]
+        since = self.now()
+        store.move(ANNA, "B/b.txt", "A/b.txt")
+        self.choose(**{key: {"who": [1]} for key in (a, b)})
+        result = store.undo(ANNA, since)
+        self.assertEqual(result["skipped"], [{"path": "B/b.txt", "code": "missing"}])
+        for path, dest in [("A", "B/A"), ("A/Sub", "Sub"), ("A/Sub", "B/Sub"), ("A/b.txt", "New/b.txt")]:
+            self.refused("apart", store.move, ANNA, path, dest)
+        self.assertFalse((store.files / "New").exists())
+        store.move(ANNA, "A/Sub", "A/Inside")
+        keys = [store.delete(ANNA, name) for name in ("A/b.txt", "A/Inside", "A")]
+        for key in keys[:2]:
+            self.refused("missing", store.untrash, ANNA, key)
+        store.untrash(ANNA, a)
+        for key in keys[:2]:
+            store.untrash(ANNA, key)
+        self.agree(store)
+
+    def test_list_changed_while_in_trash(self):
+        store = self.make()
+        self.save(store, "A/B/x.docx")
+        unit = store.find("A")["unit"]
+        self.choose(**{unit: {"who": [1, 2]}})
+        store.delete(MAX, "A")
+        write_people(self.folder / "people", state="removed")
+        store.untrash(MAX, unit)
+        write_people(self.folder / "people", since="a2")
+        with store.held(MAX):
+            for root in (store.files, store.text):
+                acl = os.getxattr(root / "A/B", "system.posix_acl_access")
+                self.assertEqual(int.from_bytes(acl[16:20], "little"), 20001)
+
+    def test_room_after_restart(self):
+        store = self.make()
+        self.save(store, "A/Sub/x.docx")
+        self.save(store, "outside")
+        unit = store.find("A")["unit"]
+        self.choose(**{unit: {"who": [1]}})
+        with patch.object(os, "link", side_effect=OSError(28, "full")):
+            self.refused("full", store.make_folder, ANNA, "A/new")
+            store.db.close()
+            store = self.make()
+            people = self.folder / "people/names.json"
+            people.write_text(json.dumps(store.people.read() | {"3": {"state": "active", "name": "Carol", "since": "c1"}}))
+            self.choose(**{unit: {"who": [1, 3]}})
+            self.refused("full", store.make_folder, ANNA, "A/Sub/new")
+            self.refused("missing", store.make_folder, MAX, "A/Sub/new")
+        self.refused("full", self.save, store, "A/new")
+        store.delete(MAX, "outside")
+        store.make_folder(ANNA, "A/Sub/new")
+        self.agree(store)
+
+    def test_apply_at_every_step(self):
+        for before, after in (("everyone", {"who": [1, 2]}), ({"who": [1, 2]}, {"who": [1]}),
+                              ({"who": [1]}, "everyone")):
+            for n in itertools.count(1):
+                name = str(n)
+                store = self.make(name)
+                self.save(store, "A/B/x.docx")
+                unit = store.find("A")["unit"]
+                self.choose(**{unit: before})
+                self.fill(store)
+                with store.held(ANNA):
+                    pass
+                held = {root / "A/B": os.open(root / "A/B", os.O_DIRECTORY) for root in (store.files, store.text)}
+                store.db.close()
+                self.choose(**{unit: after})
+                cut = self.dies(n, lambda arm: (arm(), self.make(name)))
+                store = self.make(name)
+                self.agree(store)
+                for path, fd in held.items():
+                    if after != "everyone":
+                        self.assertFalse(os.path.samefile(path, fd))
+                    os.close(fd)
+                for root in (store.files, store.text):
+                    for directory, _, _ in os.walk(root / "A"):
+                        if after == "everyone":
+                            self.assertEqual(os.stat(directory).st_mode & 0o777, 0o750)
+                            self.assertNotIn("system.posix_acl_access", os.listxattr(directory))
+                        else:
+                            acl = os.getxattr(directory, "system.posix_acl_access")
+                            self.assertEqual([int.from_bytes(acl[i:i+4], "little") for i in range(16, len(acl)-24, 8)],
+                                             [20000 + number for number in after["who"]])
+                store.db.close()
+                shutil.rmtree(self.folder / name)
+                if not cut:
+                    break
+
     def test_a_folder_without_a_row_is_closed(self):
         store = self.make()
         self.save(store, "Open/a.txt")
@@ -1575,7 +1702,9 @@ class Rights(Base):
         self.assertEqual({r["unit"] for r in journal(store)}, {"root", ids["Open"], ids["Closed"]})
         self.assertEqual(rows, {"root": "everyone", ids["Open"]: "everyone", ids["Closed"]: "everyone"})
         store.db.execute("DELETE FROM rights WHERE unit IN ('root', ?)", (ids["Closed"],))
-        self.assertEqual([r["name"] for r in store.list()["items"]], ["Open", "root.txt"])
+        closed, *visible = store.list()["items"]
+        self.assertEqual(closed, {"name": "Closed", "folder": True, "locked": True, "canOpen": False})
+        self.assertEqual([r["name"] for r in visible], ["Open", "root.txt"])
         for call in (store.list, store.read, lambda p: store.delete(ANNA, p), lambda p: self.save(store, p)):
             self.refused("missing", call, "Closed/b.txt")
         self.refused("missing", store.list, "Closed")

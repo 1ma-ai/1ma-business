@@ -1,8 +1,15 @@
 import { Readable } from "node:stream";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
+import type { z } from "zod";
 import { agent } from "./strings.js";
 import { filesCommands } from "./src/commands.js";
-import { filesRpc, type Checked, type Deleted, type Row, type Saved } from "./src/contract.js";
+import {
+  filesRpc,
+  type Checked,
+  type Deleted,
+  type listSchema,
+  type Saved,
+} from "./src/contract.js";
 import { LIMIT, operation } from "./src/limits.js";
 import { keep, Refused, Service } from "./src/service.js";
 
@@ -24,8 +31,7 @@ export function connect(bb: BbPluginApi, socket: string) {
   const service = new Service(socket);
 
   bb.rpc.register(filesRpc, {
-    list: (input) =>
-      answered(service.ask<{ items: Row[]; next: string | null }>("GET", "/list", input)),
+    list: (input) => answered(service.ask<z.infer<typeof listSchema>>("GET", "/list", input)),
     check: ({ files }) =>
       answered(service.ask<{ files: Checked[] }>("POST", "/check", {}, JSON.stringify(files))),
     createFolder: ({ path }) =>

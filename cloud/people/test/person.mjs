@@ -481,7 +481,7 @@ async function companyFiles({ boss, bossCookie, id, slug, cookie, page }) {
     // What the model is asked next has the text and says what is missing.
     const asks = requests.slice(from).filter((_, n) => asked[from + n] === slug);
     assert.ok(
-      asks.some((text) => text.includes("Company folder: /company")),
+      asks.some((text) => text.includes("Read files directly in /company")),
       "no instruction",
     );
     for (const output of [outputs[0], outputs[2]])

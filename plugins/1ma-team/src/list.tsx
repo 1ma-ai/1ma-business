@@ -27,7 +27,9 @@ import { operation } from "./limits.js";
 import { SettingsList, SettingsListItem } from "../components/ui/settings-section.js";
 import { Buttons, FILE_URL, PANEL } from "./toolbar.js";
 
-type Shown = { folder: string; rows: (Row | Deleted)[] } | { folder: string; code: string };
+type Shown =
+  | { folder: string; rows: (Row | Deleted)[]; people?: string[] }
+  | { folder: string; code: string };
 
 /** How soon the list looks again while the text of one of its documents is being read. */
 const AGAIN = 5000;
@@ -47,6 +49,7 @@ function useRows(folder: string) {
     let late = false;
     const read = async (path = folder) => {
       const rows: (Row | Deleted)[] = [];
+      let people: string[] | undefined;
       let after: string | null = null;
       do {
         const page: Awaited<ReturnType<typeof rpc.call<"list" | "trash">>> =
@@ -54,10 +57,11 @@ function useRows(folder: string) {
             ? await call.current("trash", { after })
             : await call.current("list", { path, after });
         if ("code" in page) return { folder, code: page.code };
+        people = page.people;
         rows.push(...page.items);
         after = page.next;
       } while (after && (path !== folder || !late));
-      return { folder, rows };
+      return { folder, rows, people };
     };
     readRoot.current = () => read("");
     read()
@@ -79,26 +83,32 @@ function useRows(folder: string) {
 export function FilesPage({ subPath }: PluginNavPanelProps) {
   const folder = folderOf(subPath);
   const compact = useIsCompactViewport();
+  const data = useRows(folder);
+  const ready = data.shown && "rows" in data.shown && data.shown;
+  const people = ready && ready.people;
   return (
     <div className="h-full overflow-y-auto p-4 md:p-5">
       <div className="mx-auto w-full max-w-3xl space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            {folder !== TRASH && <Icon name={EVERYONE} aria-hidden className="size-4 shrink-0" />}
-            {folder === TRASH ? strings.kept : strings.everyone}
+            {folder !== TRASH && ready && (
+              <Icon name={people ? "Lock" : EVERYONE} aria-hidden className="size-4 shrink-0" />
+            )}
+            {folder === TRASH
+              ? strings.kept
+              : ready && (people ? people.join(", ") : strings.everyone)}
           </p>
           {compact && <Buttons folder={folder} />}
         </div>
         {/* A search belongs to the folder it was typed in. */}
-        <Folder key={folder} folder={folder} />
+        <Folder key={folder} folder={folder} {...data} />
       </div>
     </div>
   );
 }
 
-function Folder({ folder }: { folder: string }) {
+function Folder({ folder, shown, readRoot }: { folder: string } & ReturnType<typeof useRows>) {
   const navigate = useBbNavigate();
-  const { shown, readRoot } = useRows(folder);
   const rpc = useRpc<typeof filesRpc>();
   const [dialog, setDialog] = useState<Edit | null>(null);
   const trash = folder === TRASH;
@@ -118,7 +128,7 @@ function Folder({ folder }: { folder: string }) {
   }, [gone, navigate]);
 
   const folders = (rows: (Row | Deleted)[]) =>
-    rows.filter((row) => row.folder).map((row) => row.name);
+    rows.filter((row) => row.folder && !("locked" in row && row.locked)).map((row) => row.name);
   const children = shown && "rows" in shown ? folders(shown.rows) : [];
   const Panel = trash ? SettingsList : ResourceListPanel;
   async function roots() {
@@ -197,6 +207,7 @@ function FileRow(props: {
   edit(kind: Edit["kind"]): void;
 }) {
   const { row, path, back, canMove, edit } = props;
+  const closed = row.folder && row.canOpen === false;
   const rpc = useRpc<typeof filesRpc>();
   const navigate = useBbNavigate();
 
@@ -239,7 +250,7 @@ function FileRow(props: {
       <ResourceRow
         leading={
           <Icon
-            name={row.folder ? "Folder" : "File"}
+            name={row.folder ? (row.locked ? "Lock" : "Folder") : "File"}
             fallback="FileText"
             aria-hidden
             className="size-4 text-subtle-foreground"
@@ -258,11 +269,14 @@ function FileRow(props: {
           )
         }
         openLabel={row.folder ? undefined : `${strings.download}: ${row.name}`}
-        onOpen={row.folder ? () => navigate.toPluginPanel(PANEL, { subPath: path }) : download}
-        actions={menu}
+        onOpen={() => {
+          if (!row.folder) return download();
+          if (!closed) navigate.toPluginPanel(PANEL, { subPath: path });
+        }}
+        actions={!closed && menu}
         actionsVisibility="always"
         // Empty for a file, so that every "…" stands on one line.
-        trailingVisual={row.folder ? <ResourceRowDetailChevron /> : <span />}
+        trailingVisual={row.folder && !closed ? <ResourceRowDetailChevron /> : <span />}
       />
     </div>
   );

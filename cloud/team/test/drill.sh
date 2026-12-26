@@ -52,6 +52,23 @@ trap 'sudo journalctl -b --no-pager -o cat -u 1ma-team | tail -60' ERR
 sudo --preserve-env=DRILL_FILES python3 -I -B cloud/team/test/drill.py
 sudo python3 -I -B cloud/team/test/documents.py "$RUNNER_TEMP/made-up"
 
+# The two folders return from trash during the browser check.
+sudo python3 -I -B - <<'PYTHON'
+import json, sys
+from pathlib import Path
+sys.path.insert(0, "cloud/team/test")
+import drill
+drill.CALLER = Path(drill.__file__).read_text()
+grants = {}
+for name, who in (("Estimates", [2]), ("Decisions", [1, 2])):
+    assert "version" in drill.ask(drill.BORIS, "PUT", "/file", b"sample", path=name + "/sample.txt")
+    grants[drill.ask(drill.BORIS, "DELETE", "/item", path=name)["item"]] = {"who": who}
+fresh = drill.NAMES.with_suffix(".new")
+fresh.write_text(json.dumps(grants))
+fresh.rename(drill.NAMES.with_name("rights.json"))
+assert "item" in drill.ask(drill.BORIS, "DELETE", "/item", path="Board")
+PYTHON
+
 # The page: everything of the first employee in one place they can read and build in.
 target=/opt/page
 sudo mkdir -p "$target/plugins"

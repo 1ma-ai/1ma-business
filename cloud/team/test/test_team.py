@@ -40,6 +40,8 @@ class Service(unittest.TestCase):
             (self.folder / name).mkdir()
         (self.folder / "people" / "lock").touch()
         self.people(state="active")
+        self.rights = self.folder / "people" / "rights.json"
+        self.rights.write_text("{}")
         self.store = Store(self.folder / "company", People(self.folder / "people"), 1000, 0, 0)
         self.addCleanup(self.store.db.close)
         # This process is person 7.
@@ -63,6 +65,38 @@ class Service(unittest.TestCase):
 
     def rows(self):
         return [dict(row) for row in self.store.db.execute("SELECT * FROM journal ORDER BY number")]
+
+    def test_chosen(self):
+        self.ask("PUT", "/file", b"one", path="A/old")
+        key = self.ask("DELETE", "/item", path="A/old")[1]["item"]
+        self.ask("PUT", "/file", b"two", path="A/new")
+        self.ask("PUT", "/file", b"three", path="other")
+        unit = self.store.find("A")["unit"]
+        self.rights.write_text(json.dumps({unit: {"who": [8]}}))
+        self.assertEqual(self.ask("GET", "/list")[1]["items"][0],
+                         {"name": "A", "folder": True, "locked": True, "canOpen": False})
+        with patch.object(store, "PAGE", 1):
+            self.assertEqual(self.ask("GET", "/trash")[1], {"items": [], "next": None})
+        for method, call, query in [
+            ("GET", "/list", {"path": "A"}), ("GET", "/file", {}), ("GET", "/versions", {}),
+            ("POST", "/restore", {}), ("POST", "/untrash", {"item": key}), ("DELETE", "/item", {}),
+            ("POST", "/move", {"to": "x"}), ("POST", "/move", {"path": "other", "to": "A/x"}),
+            ("PUT", "/file", {}), ("POST", "/folder", {"path": "A/sub"}),
+        ]:
+            self.assertEqual(self.ask(method, call, **({"path": "A/new"} | query))[:2], (409, {"code": "missing"}))
+        self.assertEqual(self.ask("POST", "/check", '[{"path":"A/new","size":1}]')[1],
+                         {"files": [{"code": "missing"}]})
+        for method in ("GET", "POST"):
+            self.assertEqual(self.ask(method, "/rights", unit=unit)[0], 409)
+
+    def test_rights_file(self):
+        for content in ("{", "[]", '{"a":{"who":"7"}}', None):
+            if content:
+                self.rights.write_text(content)
+            else:
+                self.rights.unlink()
+            with patch("sys.stderr", io.StringIO()):
+                self.assertEqual(self.ask("GET", "/list")[:2], (503, {"code": "unavailable"}))
 
     def test_every_call(self):
         self.assertEqual(self.ask("GET", "/list")[:2], (200, {"items": [], "next": None}))

@@ -11,7 +11,12 @@ export const savedSchema = z.object({
 export type Saved = z.infer<typeof savedSchema>;
 
 const row = z.union([
-  z.object({ name: z.string(), folder: z.literal(true) }),
+  z.object({
+    name: z.string(),
+    folder: z.literal(true),
+    locked: z.boolean().optional(),
+    canOpen: z.boolean().optional(),
+  }),
   savedSchema.extend({
     name: z.string(),
     folder: z.literal(false),
@@ -21,7 +26,11 @@ const row = z.union([
 ]);
 export type Row = z.infer<typeof row>;
 
-export const listSchema = z.object({ items: z.array(row), next: z.string().nullable() });
+export const listSchema = z.object({
+  items: z.array(row),
+  people: z.array(z.string()).optional(),
+  next: z.string().nullable(),
+});
 /** `{}`: can be saved. */
 export const checkedSchema = z.union([
   savedSchema.extend({ code: z.literal("exists") }),

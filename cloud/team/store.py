@@ -5,6 +5,7 @@ text/       the text of documents, <path of the file>/text.txt (as /company-text
 versions/   <item id>/<number>, a hard link to every version, the present one too
 incoming/   changes being made; emptied at every start
 """
+import ctypes
 import errno
 import fcntl
 import hashlib
@@ -15,6 +16,7 @@ import re
 import secrets
 import shutil
 import sqlite3
+import struct
 import sys
 import threading
 import unicodedata
@@ -28,6 +30,7 @@ import names
 from names import Refused
 
 ROOT = "root"
+RENAME = ctypes.CDLL(None, use_errno=True).renameat2
 # Every mount the service sees, one in a line. Other systems, where only the tests run, have no such list.
 MOUNTS = "/proc/self/mountinfo" if sys.platform == "linux" else os.devnull
 SCHEMA = """
@@ -42,6 +45,7 @@ CREATE TABLE IF NOT EXISTS version (
   time TEXT NOT NULL, actor TEXT NOT NULL, PRIMARY KEY (item, number));
 CREATE TABLE IF NOT EXISTS cited (item TEXT NOT NULL, number INTEGER NOT NULL, PRIMARY KEY (item, number));
 CREATE TABLE IF NOT EXISTS gone (item TEXT NOT NULL, number INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS applied (unit TEXT PRIMARY KEY, who TEXT, old INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS rights (unit TEXT PRIMARY KEY, who TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS journal (
   number INTEGER PRIMARY KEY AUTOINCREMENT, time TEXT NOT NULL, op TEXT NOT NULL,
@@ -131,7 +135,9 @@ class People:
     `since` changes whenever a person becomes active again.
     """
 
-    def __init__(self, folder):
+    def __init__(self, folder, first_uid=20000):
+        self.first_uid = first_uid
+        self.rights = Path(folder, "rights.json")
         self.file = Path(folder, "names.json")
         self.lock = Path(folder, "lock")
 
@@ -144,16 +150,18 @@ class People:
 
     def same(self, number, since):
         """Still active, and not removed and taken back in the meantime."""
-        if self.since(number) != since or since is None:
+        people = self.read()
+        person = people.get(str(number), {})
+        if person.get("state") != "active" or since is None or person.get("since") != since:
             raise Refused("who")
+        return people
 
     @contextmanager
     def held(self, caller):
         """Remove takes this lock alone, so it returns before or after what is done in here."""
         with open(self.lock) as lock:
             fcntl.flock(lock, fcntl.LOCK_SH)
-            self.same(caller.number, caller.since)
-            yield
+            yield self.same(caller.number, caller.since) if caller else self.read()
 
 
 class Change:
@@ -280,34 +288,136 @@ class Store:
         self.db.execute("PRAGMA journal_mode = WAL")
         self.db.execute("PRAGMA synchronous = FULL")
         self.db.executescript(SCHEMA)
-        self.settle()
-        self.sweep()
-        for left in self.incoming.iterdir():
-            shutil.rmtree(left)
-        # A document that was being read when the service ended, twice, is not tried a third time.
-        self.db.execute("UPDATE text SET state = 'ended' WHERE state = 'waiting' AND tries >= ?", (TRIES,))
-        for row in self.db.execute("SELECT * FROM item WHERE parent = 'root' AND folder AND trashed IS NULL"):
-            tops = [top for top in (self.files / row["name"], self.text / row["name"]) if top.exists()]
-            is_open = self.is_open(row["unit"])
-            for top in tops:
-                top.chmod(0o750 if is_open else 0o700)
-            if not is_open:  # every directory: a program may already stand in one further down
-                for top in tops:
-                    for folder, _, _ in os.walk(top):
-                        os.chmod(folder, 0o700)
-        self.compare()
+        self.grants, self.shut, self.names = None, set(), None
+        with self.held():
+            self.sweep()
+            for left in self.incoming.iterdir():
+                shutil.rmtree(left)
+            # A document that was being read when the service ended, twice, is not tried a third time.
+            self.db.execute("UPDATE text SET state = 'ended' WHERE state = 'waiting' AND tries >= ?", (TRIES,))
+            self.compare()
 
     @contextmanager
-    def held(self, caller):
+    def held(self, caller=None):
         """Whatever is selected or changed in here is for a person who is still here."""
-        with self.turn, self.people.held(caller):
-            yield
+        with self.turn, self.people.held(caller) as people:
+            decisions = json.loads(self.people.rights.read_text())
+            grants = {}
+            for unit, entry in decisions.items():
+                if entry == "everyone":
+                    grants[unit] = None
+                else:
+                    who = entry["who"]
+                    if not isinstance(who, list) or any(type(n) is not int for n in who):
+                        raise ValueError("rights")
+                    grants[unit] = [n for n in who if people.get(str(n), {}).get("state") == "active"]
+            if grants != self.grants:
+                self.grants = grants
+                try:
+                    self.settle()
+                    self.apply()
+                except BaseException:
+                    self.grants = None
+                    raise
+            previous, self.names = self.names, people
+            if caller:
+                self.shut = {u for u, ids in grants.items() if ids is not None and caller.number not in ids}
+            try:
+                yield
+            finally:
+                self.names = previous
 
-    # Reading
+    def grant(self, unit):
+        if unit == ROOT:
+            return None
+        if unit in self.grants:
+            return self.grants[unit]
+        if not self.db.execute("SELECT 1 FROM rights WHERE unit = ?", (unit,)).fetchone():
+            return []
 
     def is_open(self, unit):
-        """The root is never closed; a folder without a row is."""
-        return unit == ROOT or bool(self.db.execute("SELECT 1 FROM rights WHERE unit = ?", (unit,)).fetchone())
+        return unit not in self.shut and self.grant(unit) != []
+
+    def directory(self, path, who):
+        # Linux access ACL v2. The group entry is empty for named readers, even with a read/search mask.
+        entries = [(1, 7, -1)]
+        if who:
+            entries.extend((2, 5, self.people.first_uid + n) for n in sorted(set(who)))
+        entries.append((4, 5 if who is None else 0, -1))
+        if who:
+            entries.append((16, 5, -1))
+        entries.append((32, 0, -1))
+        os.setxattr(path, "system.posix_acl_access", struct.pack("<I", 2) +
+                    b"".join(struct.pack("<HHi", *entry) for entry in entries))
+
+    def apply(self):
+        def failed(error):
+            raise error  # never exchange a partial walk
+
+        for row in self.db.execute("SELECT name, unit FROM item WHERE parent = 'root' AND folder AND trashed IS NULL"):
+            unit = row["unit"]
+            wanted = self.grant(unit)
+            state = self.db.execute("SELECT who, old FROM applied WHERE unit = ?", (unit,)).fetchone()
+            prior, old = state or ("null", 0)
+            tops = [p for p in (self.files / row["name"], self.text / row["name"]) if p.exists()]
+            if prior != json.dumps(wanted):
+                before = prior and json.loads(prior)
+                if prior is None or wanted is not None and (before is None or set(before) - set(wanted)):
+                    old = 1
+                self.db.execute("REPLACE INTO applied VALUES (?, NULL, ?)", (unit, old))
+                for top in tops:
+                    self.directory(top, wanted)
+                for top in tops:
+                    for folder, dirs, _ in os.walk(top, onerror=failed):
+                        for name in dirs:
+                            self.directory(Path(folder, name), wanted)
+                self.db.execute("UPDATE applied SET who = ? WHERE unit = ?", (json.dumps(wanted), unit))
+            elif not state:
+                for top in tops:
+                    self.directory(top, wanted)
+            if old:
+                try:
+                    for top in tops:
+                        with self.staging() as (stage, tree):
+                            for folder, _, files in os.walk(top, onerror=failed):
+                                new = tree / Path(folder).relative_to(top)
+                                new.mkdir(exist_ok=True)
+                                self.directory(new, wanted)
+                                for name in files:
+                                    os.link(Path(folder, name), new / name)
+                                sync(new)
+                            if RENAME(-100, bytes(tree), -100, bytes(top), 2):  # RENAME_EXCHANGE
+                                raise OSError(ctypes.get_errno(), "renameat2")
+                            sync(top.parent)
+                except Refused as error:
+                    if error.code == "full":
+                        continue
+                    raise
+                self.db.execute("UPDATE applied SET old = 0 WHERE unit = ?", (unit,))
+
+    def rights(self, unit=None):
+        with self.held():
+            tops = [dict(row) for row in self.db.execute(
+                "SELECT name, unit FROM item WHERE parent = 'root' AND folder AND trashed IS NULL")]
+            if unit is None:
+                return {"items": tops}
+            if not any(row["unit"] == unit for row in tops):
+                raise Refused("missing")
+            self.apply()
+            return {}
+
+    def new_name(self, unit, name, key=None):
+        if self.db.execute("SELECT 1 FROM applied WHERE unit = ? AND old", (unit,)).fetchone():
+            raise Refused("full")
+        if unit == ROOT:
+            for top in self.db.execute("SELECT unit FROM item WHERE parent = 'root' AND folder"):
+                other = top["unit"]
+                if key != other and self.grant(other) is not None:
+                    for paths in self.db.execute("SELECT old_path, new_path FROM journal WHERE item = ?", (other,)):
+                        if any(p and "/" not in p and names.folded(p) == names.folded(name) for p in paths):
+                            raise Refused("taken")
+
+    # Reading
 
     def walk(self, parts):
         """The items along a path, as far as they exist."""
@@ -366,7 +476,7 @@ class Store:
 
     def list(self, path="", after=None):
         """Up to a page of rows, folders first, and where the next page starts."""
-        people = self.people.read()
+        people = self.names or self.people.read()
         kind, _, last = (after or "0/").partition("/")
         with self.turn:
             parent = self.find(path) if path else {"id": ROOT, "folder": 1}
@@ -378,14 +488,20 @@ class Store:
                 " ORDER BY 1 - folder, folded LIMIT ?",
                 (parent["id"], int(kind == "1"), last, PAGE),
             ).fetchall()
-            rows = [
-                {"name": item["name"], "folder": bool(item["folder"])} | self.saved(item, people)
-                | ({} if item["folder"] else {"text": SHOWN.get(item["state"])})
-                for item in items
-                if self.is_open(item["unit"])
-            ]
+            rows = []
+            for item in items:
+                row = {"name": item["name"], "folder": bool(item["folder"])}
+                if not path and item["folder"] and self.grant(item["unit"]) is not None:
+                    row.update(locked=True, canOpen=self.is_open(item["unit"]))
+                if self.is_open(item["unit"]):
+                    row.update(self.saved(item, people))
+                    if not item["folder"]:
+                        row["text"] = SHOWN.get(item["state"])
+                rows.append(row)
+            who = self.grant(parent["unit"]) if path else None
         more = f"{1 - items[-1]['folder']}/{items[-1]['folded']}" if len(items) == PAGE else None
-        return {"items": rows, "next": more}
+        return {"items": rows, "next": more} | (
+            {"people": [people[str(n)]["name"] for n in who]} if who else {})
 
     def read(self, path):
         """The present version: an open file and its label, from one moment."""
@@ -397,7 +513,7 @@ class Store:
 
     def versions_of(self, path):
         """Every version of a file, the newest first."""
-        people = self.people.read()
+        people = self.names or self.people.read()
         with self.turn:
             item = self.find(path)
             if item["folder"]:
@@ -407,14 +523,16 @@ class Store:
 
     def trash(self, after=None):
         """Up to a page of what was deleted, the newest first. A deleted folder is one row."""
-        people = self.people.read()
+        people = self.names or self.people.read()
         time, _, last = (after or "~/").partition("/")
         with self.turn:
             items = self.db.execute(
                 "SELECT item.*, j.actor, j.old_path FROM item JOIN journal j ON j.number ="
                 " (SELECT number FROM journal WHERE item = item.id AND action = 'delete' ORDER BY number DESC LIMIT 1)"
-                " WHERE trashed >= ? AND (trashed, id) < (?, ?) ORDER BY trashed DESC, id DESC LIMIT ?",
-                (days_ago(DAYS), time, last, PAGE),
+                " WHERE item.unit NOT IN (SELECT value FROM json_each(?))"
+                " AND (item.unit = 'root' OR item.unit IN (SELECT unit FROM rights) OR item.unit IN (SELECT key FROM json_each(?)))"
+                " AND trashed >= ? AND (trashed, id) < (?, ?) ORDER BY trashed DESC, id DESC LIMIT ?",
+                (json.dumps(list(self.shut)), json.dumps(self.grants), days_ago(DAYS), time, last, PAGE),
             ).fetchall()
             rows = [
                 {
@@ -445,12 +563,14 @@ class Store:
             raise Refused("taken")
         if new and found and not found[-1]["folder"]:
             raise Refused("taken")
+        if new:
+            self.new_name(found[-1]["unit"] if found else ROOT, parts[0])
         if new and start:
             raise Refused("missing")
         if not new and (folder or found[-1]["folder"]):
             raise Refused("taken")
         if not new and start != label(found[-1]):
-            raise Refused("exists", **self.saved(found[-1], self.people.read()))
+            raise Refused("exists", **self.saved(found[-1], self.names or self.people.read()))
         return found, new
 
     @contextmanager
@@ -502,7 +622,7 @@ class Store:
             if item["folder"]:
                 raise Refused("missing")
             if start != label(item):
-                raise Refused("exists", **self.saved(item, self.people.read()))
+                raise Refused("exists", **self.saved(item, self.names))
             old = self.db.execute(
                 "SELECT * FROM version WHERE item = ? AND number || '-' || substr(item, 1, 8) = ?",
                 (item["id"], version),
@@ -560,6 +680,8 @@ class Store:
         change.add("UPDATE item SET trashed = ?, trashed_op = ? WHERE id = ?", change.time, change.caller.op, item["id"])
         change.add(INSIDE + "DELETE FROM text WHERE item IN inside", item["id"])
         self.carry_out(change, stage, old=path.split("/"))
+        if self.db.execute("SELECT 1 FROM applied WHERE old").fetchone():
+            self.apply()
 
     def move(self, caller, path, to, start=None):
         """Another name or place. `start` is the label the person saw there."""
@@ -567,11 +689,11 @@ class Store:
             self.settle()
             item = self.find(path)
             if start and start != label(item):
-                raise Refused("exists", **self.saved(item, self.people.read()))
+                raise Refused("exists", **self.saved(item, self.names))
             parts = names.check(to, bool(item["folder"]))
             if path_of(parts) == self.place_of(item):
                 return
-            if len(self.free(item, parts)) < len(parts) - 1:
+            if len(self.free(item, parts, "apart")) < len(parts) - 1:
                 with self.room(0, 2 * places(parts), HALF):
                     pass  # for both, before the first is made
                 self.make_folder(caller, path_of(parts[:-1]), HALF)
@@ -588,7 +710,7 @@ class Store:
             self.relocate(change, stage, tree, item, names.check(path, bool(item["folder"])))
             return path
 
-    def free(self, item, parts):
+    def free(self, item, parts, refusal="missing"):
         """The folders on the path that exist. Refused when the item cannot stand at its end."""
         found = self.walk(parts)
         if len(found) == len(parts) and found[-1]["id"] == item["id"]:
@@ -601,6 +723,16 @@ class Store:
             or found and not found[-1]["folder"]
         ):
             raise Refused("taken")
+        unit = found[-1]["unit"] if found else ROOT
+        source = item["unit"]
+        if item["folder"] and len(parts) == 1:
+            if item["parent"] == ROOT:
+                unit = source
+            elif self.grants.get(item["id"]) is not None:
+                raise Refused(refusal)
+        if source != unit and (self.grant(source) is not None or self.grant(unit) is not None):
+            raise Refused(refusal)
+        self.new_name(unit if found else ROOT, parts[0], item["id"])
         longest = max(len(one["path"]) for one in self.db.execute(WHOLE, (item["id"],)))
         if len(path_of(parts)) + longest >= names.LONGEST:
             raise Refused("name")
@@ -624,7 +756,11 @@ class Store:
             )
             change.copies = unit, None
             if not old:
-                self.build(change, stage, tree, inside, parts[-1], unit, self.is_open(item["unit"]))
+                who = self.grant(item["unit"])
+                self.build(change, stage, tree, inside, parts[-1], unit, who)
+                if unit == key:
+                    change.add("INSERT INTO applied VALUES (?, ?, 0) ON CONFLICT DO UPDATE SET who = excluded.who",
+                               unit, json.dumps(who))
             elif not item["folder"] and copies.ending(item["name"]) != copies.ending(parts[-1]):
                 change.add("DELETE FROM text WHERE item = ?", key)
                 version = self.version(item, item["version"])
@@ -652,13 +788,13 @@ class Store:
             change.add(INSIDE + "UPDATE text SET unit = ? WHERE item IN inside", key, unit)
         return unit
 
-    def build(self, change, stage, tree, inside, name, unit, is_open):
+    def build(self, change, stage, tree, inside, name, unit, who):
         """A tree from the trash: links to its versions, and copies that wait to be read."""
         for one in inside:
             path = name + one["path"]
             if one["folder"]:
                 (tree / path).mkdir()
-                (tree / path).chmod(0o750 if is_open else 0o700)
+                self.directory(tree / path, who)
                 continue
             os.link(self.versions / one["id"] / str(one["version"]), tree / path)
             words = self.queue(
@@ -669,7 +805,7 @@ class Store:
                 copy.mkdir(parents=True)
                 (copy / "text.txt").write_text(words, encoding="utf-8")
         for folder, _, files in os.walk(stage / "copies"):
-            os.chmod(folder, 0o750 if is_open else 0o700)
+            self.directory(folder, who)
             for file in files:
                 os.chmod(Path(folder, file), 0o640)
 
@@ -723,7 +859,7 @@ class Store:
             tree, done = tree / name, done + 1
             tree.mkdir()
             # A new top folder is shown closed; it opens once its rights row is written.
-            tree.chmod(0o700 if parent == ROOT else 0o750)
+            self.directory(tree, [] if parent == ROOT else self.grant(unit) if above else None)
             key = secrets.token_hex(16)
             if parent == ROOT:
                 unit, change.opens = key, name
@@ -755,7 +891,7 @@ class Store:
                 else:
                     shutil.rmtree(copy)
             if change.copies and not old:
-                self.put(stage, new, *change.copies)
+                self.put(stage, new, *change.copies, opening=change.opens)
             if made:
                 kept = self.versions / version
                 kept.parent.mkdir(exist_ok=True)
@@ -814,7 +950,7 @@ class Store:
     @contextmanager
     def alone(self):
         """The database for the clean-up, after any change that was cut off."""
-        with self.turn:
+        with self.held():
             self.settle()
             with self.together():
                 yield self.db
@@ -850,7 +986,7 @@ class Store:
         if plan["opens"]:
             for top in (self.files / plan["opens"], self.text / plan["opens"]):
                 if top.exists():
-                    os.chmod(top, 0o750)
+                    self.directory(top, None)
         self.news.set()
 
     # Undoing many changes of one person
@@ -1042,7 +1178,7 @@ class Store:
 
     # Copies
 
-    def put(self, stage, parts, unit, text=None):
+    def put(self, stage, parts, unit, text=None, opening=None):
         """Puts copies in their place, by one rename: this text, or what lies in the stage.
 
         That is one text, or a folder with all its copies. A folder that is there stays: a program that
@@ -1057,21 +1193,21 @@ class Store:
         while have < len(parts) and self.text.joinpath(*parts[: have + 1]).is_dir():
             have += 1
         # As in files/: a new top folder opens once its rights row is written.
-        top = 0o750 if self.is_open(unit) else 0o700
+        who = None if opening else self.grant(unit)
         if new.exists():
             new.chmod(0o640)
             if have == len(parts):
                 os.rename(new, self.text.joinpath(*parts, "text.txt"))
                 return
             whole.mkdir()
-            whole.chmod(0o750 if parts[1:] else top)
+            self.directory(whole, who)
             os.rename(new, whole / "text.txt")
         folder = stage / "copy"
         folder.mkdir()
         for number, name in enumerate(parts[have:-1], have):
             folder = folder / name
             folder.mkdir()
-            folder.chmod(0o750 if number else top)
+            self.directory(folder, [] if opening and not number else who)
         os.rename(whole, folder / parts[-1])
         os.rename(stage / "copy" / parts[have], self.text.joinpath(*parts[: have + 1]))
 
@@ -1145,13 +1281,13 @@ class Store:
         """The copy in the stage goes to its place, if its file is still the one that was read, and there."""
         with open(stage / "text.txt") as file:
             os.fsync(file.fileno())
-        with self.turn:
+        with self.held():
             self.settle()
             if not self.db.execute(
                 "SELECT 1 FROM text WHERE item = ? AND version = ? AND state = 'waiting'", (row["item"], row["version"])
             ).fetchone() or self.place_of(self.item(row["item"])) != path:
                 return
             parts = path.split("/")
-            self.put(stage, parts, row["unit"])
+            self.put(stage, parts, self.item(row["item"])["unit"])
             sync(self.text.joinpath(*parts))
             self.db.execute("UPDATE text SET state = ? WHERE item = ?", (state, row["item"]))

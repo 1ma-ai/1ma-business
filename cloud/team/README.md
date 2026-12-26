@@ -34,7 +34,16 @@ completed, anything else is taken back. That removes an entry in `versions/` onl
 made it (`made`): the entry of a moved file was there before.
 
 The rights unit is a top folder. It stands on every file, folder and journal row in it. A top
-folder without a row in `rights` is closed: its directories become `0700` at the next start.
+folder follows its entry in `rights.json`, then its `rights` row, otherwise nobody may open it.
+Root writes `rights.json` beside `names.json` under the same lock, with entries such as
+`{"<unit>":{"who":[1,2]}}` or `{"<unit>":"everyone"}`. Only active numbers count. The unit
+creates an empty file only before the first journal. A later missing or broken file stops requests.
+Root lists live top folders with `GET /rights` and requests immediate application with
+`POST /rights?unit=…`. The service checks independently every second.
+A reduction restricts every directory in both trees and exchanges them for new directories.
+If space runs out, new names wait until replacement succeeds. Old open files retain their bytes.
+A closed folder keeps its top names through renames and trash. Moves between different units
+where either is restricted return `apart`. Undo and restore never cross that boundary.
 Files directly in the company folder belong to the unit `root`, which is always open. All of this
 holds for `text/` too.
 
@@ -175,6 +184,7 @@ file.
 it. A move without it takes what is there now. What comes back from the trash goes to its folder, or
 to the nearest one above that is still there.
 
+A restricted top row has `locked` and `canOpen`. Inside, `/list` includes the names in `people`.
 A row of `/list` has `text`: `waiting`, `unreadable`, or nothing for a file that has its text or
 needs none.
 

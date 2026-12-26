@@ -13,6 +13,7 @@ import socketserver
 import struct
 import sys
 import threading
+import time
 import traceback
 from collections import defaultdict
 from http.server import BaseHTTPRequestHandler
@@ -69,11 +70,16 @@ class Handler(BaseHTTPRequestHandler):
         self.body = Body(self.rfile, max(0, int(self.headers.get("content-length") or 0)))
         status, result = 200, None
         try:
-            self.server.store.people.same(self.number, self.since)
-            call = work.get(url.path)
-            if not call:
-                raise Refused("call")
-            result = call()
+            if url.path == "/rights" and self.command in ("GET", "POST"):
+                if self.uid:
+                    raise Refused("who")
+                result = self.server.store.rights(self.asked.get("unit", "") if self.command == "POST" else None)
+            else:
+                self.server.store.people.same(self.number, self.since)
+                call = work.get(url.path)
+                if not call:
+                    raise Refused("call")
+                result = call()
         except Refused as refused:
             status, result = 409, {"code": refused.code, **refused.facts}
         except Exception as error:
@@ -247,8 +253,17 @@ def main():
     options.add_argument("--spare-files", type=int, default=1000)
     given = options.parse_args()
     os.umask(0o077)
-    store = Store(given.root, People(given.people), given.limit, given.spare_bytes, given.spare_files)
-    for work in (copies.run, clean.run):
+    store = Store(given.root, People(given.people, given.first_uid), given.limit, given.spare_bytes, given.spare_files)
+    def changes(store):
+        while True:
+            time.sleep(1)
+            try:
+                with store.held():
+                    pass
+            except Exception as error:
+                print(type(error).__name__, *traceback.format_tb(error.__traceback__), file=sys.stderr, flush=True)
+
+    for work in (copies.run, clean.run, changes):
         threading.Thread(target=work, args=(store,), daemon=True).start()
     with Server(given.socket, store, given.first_uid) as server:
         server.serve_forever()
