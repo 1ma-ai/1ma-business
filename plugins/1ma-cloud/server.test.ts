@@ -312,7 +312,7 @@ it("cloud_status keeps the Telegram failure category and drops command output", 
           memory: ok,
           key: ok,
           budget: ok,
-          backup: ok,
+          backup: { code: "homes", count: 1, name: "SENTINEL" },
         },
       },
     }),
@@ -321,6 +321,9 @@ it("cloud_status keeps the Telegram failure category and drops command output", 
   try {
     const status = await harness.behavior.callAgentTool("cloud_status", { company: "lipa" });
     expect(JSON.stringify(status)).toContain("timeout");
+    expect(status).toMatchObject({
+      content: [{ text: expect.stringContaining(JSON.stringify({ code: "homes", count: 1 })) }],
+    });
     expect(JSON.stringify(status)).not.toContain("SENTINEL");
   } finally {
     await harness.lifecycle.dispose();
@@ -374,6 +377,14 @@ it("offers a fixed backup result, lists only snapshot IDs and times and recovers
     }
     expect((await harness.behavior.runCli(["recover-data", "lipa", "--target"])).exitCode).toBe(1);
     expect(send).toHaveBeenCalledTimes(8);
+    send.mockResolvedValueOnce(
+      Response.json({ company: "lipa", size: "CX33", state: "active", reason: "newer_copy" }),
+    );
+    expect(await harness.behavior.runCli(["recover-data", "lipa"])).toMatchObject({
+      exitCode: 1,
+      stderr:
+        "This copy was made by a newer release than the one installed. Choose an older copy or update first.",
+    });
   } finally {
     await harness.lifecycle.dispose();
   }
