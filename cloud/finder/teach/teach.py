@@ -3,7 +3,7 @@
 import random
 import sys
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -35,6 +35,7 @@ def fill(body, changes):
         key = next((n for n, types in score.LISTS.items() if kind in types), "stay")
         rows[key].append(dict(at=at, value=value, kind=group, counts="O" if group == "ORD" else "N", format=group or kind))
     text += body[pos:]
+    assert all(text[slice(*r["at"])] == r["value"] for group in rows.values() for r in group)
     if "{{" in text or "}}" in text or (not changes and score.MARK.sub(r"\3", body) != text):
         raise ValueError("unbalanced marks")
     return dict(text=text, marks=marks, **rows)
@@ -63,7 +64,8 @@ def read(lang):
     path = HERE / lang
     def records(pattern):
         return [s for f in sorted(path.glob(pattern)) for s in f.read_text().strip().split("\n\n")]
-    check = [fill(s, {}) for s in records("check*")]
+    check = [dict(fill(s, {}), kind=f.stem.split("-")[1]) for f in sorted(path.glob("check*"))
+             for s in f.read_text().strip().split("\n\n")]
     data = samples(records("[0-9]*"), check) + [fill(s, {}) for s in records("clean*")]
     if len(set(x["text"] for x in data + check)) != len(data + check):
         raise ValueError("duplicate")
@@ -194,11 +196,21 @@ def count(directory):
         for lang in ("ru", "en"):
             _, check = read(lang)
             places = [service.find(x["text"]) for x in check]
-            result, _ = score.count(check, places)
+            result, misses = score.count(check, places)
             size = sum(len(x["text"]) for x in check)
             print(lang, "characters", size, "wrong/70k", result.get("wrong", 0)*70000/size, result)
-            for key in score.LISTS:
+            names = [row for item in check for row in item["labels"]]
+            print("ordinary", sum(row["counts"] == "O" for row in names), "hard", sum(row["counts"] == "N" for row in names))
+            for key in ("addresses", "numbers", "stay"):
                 print(key, sum(len(x[key]) for x in check))
+            partial = 0
+            failures = Counter()
+            for item, found in zip(check, places):
+                covered = {p for a, b in found for p in range(a, b)}
+                partial += sum(not covered.issuperset(range(*r["at"])) for r in item["addresses"])
+            for what, _, i, _ in misses:
+                failures[check[i]["kind"], what] += 1
+            print("addresses with any visible character", partial, "misses by setting", failures)
 
 
 if __name__ == "__main__":
