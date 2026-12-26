@@ -32,6 +32,10 @@ CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 SEPARATOR = re.compile("[\u2028\u2029]")
 
 
+def report(error):
+    print(type(error).__name__, *traceback.format_tb(error.__traceback__), file=sys.stderr, flush=True)
+
+
 def ending(path):
     """Of the file's own name; "" without a dot, whatever its folders are called."""
     _, dot, last = path.rpartition("/")[2].rpartition(".")
@@ -181,7 +185,7 @@ def run(store, reader=READER):
         except Refused:
             done, pause = False, 60  # no room
         except Exception as error:
-            print(type(error).__name__, *traceback.format_tb(error.__traceback__), file=sys.stderr, flush=True)
+            report(error)
             done, pause = False, 60
         if done is None and not store.news.wait(3600):
             store.again()

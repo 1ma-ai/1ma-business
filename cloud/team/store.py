@@ -303,7 +303,7 @@ class Store:
                 except FileNotFoundError:
                     missing += 1
             if missing or changed:
-                raise ValueError(f"versions missing: {missing}, changed: {changed}")
+                raise SystemExit(f"versions missing: {missing}, changed: {changed}")
             for folder in self.versions.iterdir():
                 for file in folder.iterdir():
                     if not self.db.execute("SELECT 1 FROM version WHERE item = ? AND number = ?",
@@ -311,6 +311,7 @@ class Store:
                         file.unlink()
                 if not any(folder.iterdir()):
                     folder.rmdir()
+            self.erase(restoring=True)
             for tree in (self.files, self.text):
                 for entry in tree.iterdir():
                     if entry.is_dir():
@@ -324,6 +325,8 @@ class Store:
         self.db.executescript(SCHEMA)
         self.grants, self.shut, self.names = None, set(), None
         with self.held():
+            if not restoring:
+                self.erase()
             with self.copy_lock() as free:
                 if free:
                     self.sweep()
@@ -1052,7 +1055,69 @@ class Store:
         with closing(sqlite3.connect(self.file)) as db:
             yield db
 
-    def sweep(self):
+    def linked(self, key):
+        return {row[0] for row in self.db.execute("""
+            WITH RECURSIVE chain(id) AS (VALUES (?)
+              UNION SELECT old_item FROM journal JOIN chain ON item = id WHERE old_item IS NOT NULL
+              UNION SELECT item FROM journal JOIN chain ON old_item = id)
+            SELECT id FROM chain""", (key,))}
+
+    def preview(self, key, refusal="missing"):
+        item = self.item(key)
+        if not item or item["folder"]:
+            raise Refused(refusal)
+        def where(row):
+            return dict(item=row["id"], path=self.place_of(row), trash=not self.is_live(row))
+        versions = "SELECT number, time, size FROM version WHERE item = ? ORDER BY number"
+        result = dict(where(item), versions=[dict(r) for r in self.db.execute(versions, (key,))])
+        equal = {k: [] for k in self.linked(key) if k != key and self.item(k)}
+        for other, a, b in self.db.execute("""
+                SELECT b.item, a.number, b.number FROM version a JOIN version b USING (sha256)
+                WHERE a.item = ? AND b.item <> a.item ORDER BY 1, 2, 3""", (key,)):
+            equal.setdefault(other, []).append((a, b))
+        result["others"] = [dict(where(self.item(k)), equal=equal[k]) for k in sorted(equal)]
+        result["token"] = hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()
+        return result
+
+    def erase(self, order=None, restoring=False):
+        file = self.file.with_name("erased.json")
+        erased = json.loads(file.read_text()) if restoring or order is not None or file.exists() else {}
+        if order is None:
+            present = "SELECT 1 FROM journal WHERE item=?1 UNION ALL SELECT 1 FROM gone WHERE item=?1"
+            order = {k: None for k in erased if self.item(k) or self.db.execute(present, (k,)).fetchone()}
+            if not order and file.exists():
+                return
+        with self.copy_lock() as free:
+            if not free:
+                raise Refused("busy")
+            self.settle()
+            if any(k not in erased and token != self.preview(k, "changed")["token"] for k, token in order.items()):
+                raise Refused("changed")
+            ids = set(order) | {k for key in order for k in self.linked(key) if not self.item(k)}
+            new = file.with_suffix(".new")
+            new.write_text(json.dumps(dict.fromkeys(ids, days_ago(0)) | erased))
+            with new.open() as out:
+                os.fsync(out.fileno())
+            new.replace(file)
+            sync(file.parent)
+            with self.together():
+                for k in ids:
+                    if not restoring and (item := self.item(k)) and self.is_live(item):
+                        path = self.place_of(item)
+                        (self.files / path).unlink(missing_ok=True)
+                        sync((self.files / path).parent)
+                        if (text := self.text / path).exists():
+                            shutil.rmtree(text)
+                            sync(text.parent)
+                    self.db.execute("INSERT INTO gone SELECT item, number FROM version WHERE item=?", (k,))
+                    self.db.execute("INSERT INTO gone VALUES (?, 0)", (k,))
+                    for table in ("text", "cited", "version", "undo_item", "journal"):
+                        self.db.execute(f"DELETE FROM {table} WHERE item=?", (k,))
+                    self.db.execute("DELETE FROM item WHERE id=?", (k,))
+            self.sweep(erase=True)
+        return {}
+
+    def sweep(self, erase=False):
         """Unlinks the versions whose rows the clean-up took out. After a cut the next start does it."""
         with self.turn:
             files = [self.versions / row["item"] / str(row["number"]) for row in self.db.execute("SELECT * FROM gone")]
@@ -1067,6 +1132,12 @@ class Store:
                 folder.rmdir()
         sync(self.versions)
         with self.turn:
+            if erase:
+                self.file.with_name("dump").unlink(missing_ok=True)
+                sync(self.file.parent)
+                self.db.execute("VACUUM")
+                if self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]:
+                    raise sqlite3.OperationalError
             self.db.execute("DELETE FROM gone")
 
     def finish(self, plan):

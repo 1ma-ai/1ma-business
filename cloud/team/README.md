@@ -28,6 +28,7 @@ of that image:
 | `journal.sqlite` | files, versions, rights and one journal row for every change            |
 | `dump`           | private journal snapshot for the current or last copy                   |
 | `copying`        | lock shared by the snapshot request and the upload                      |
+| `erased.json`    | file ids and acceptance times, kept across journal restores             |
 
 A change is made under one lock, after the last check of the person, the folder's rights and the
 version. Its rows are kept as `pending` before the first visible step, with where something leaves
@@ -77,18 +78,37 @@ same people as the one it leaves.
 Root runs one copy at a time. Hold a shared flock on `copying` before `POST /copy`
 through the end of the upload. The service settles interrupted changes and starts
 a read transaction under the writer lock. Saves can continue during the dump.
-Use `dump` only after a 200 response. Then copy the current registry, names and
-rights, and upload the dump and versions. Cleanup skips a round while the lock
+Use `dump` only after a 200 response. Then copy the current registry, names,
+rights and `erased.json`, and upload the dump and versions. Cleanup skips a round while the lock
 is held. An exclusive holder makes the request return `busy`.
 
 Recovery requires an offline operator check of current access against the copy.
 Keep sessions and sign-in stopped until recovery succeeds. With the service stopped,
 install the dump as the journal without stale SQLite sidecars, restore `versions/`,
-retain current access decisions and create `restoring`. At startup the service checks
-every version's size and SHA-256 before discarding extra versions. It rebuilds the
+retain current access decisions and `erased.json` and create `restoring`. At startup the service checks
+every version's size and SHA-256 before discarding extra versions. It reapplies erasures and rebuilds the
 contents of both mounted directories with current permissions and removes the mark
 on success. A remaining mark means recovery is incomplete. Documents are read again
 in the background.
+
+## Permanent erasure
+
+Only uid 0 can call `GET /erase?item=<id>` and `POST /erase`. Preview each file separately.
+GET returns `item`, `path`, `trash`, `versions` (number, time, size), `others` and a token.
+Each other file shares content or a move across rights. Its `equal` pairs give the selected
+and other version numbers, in that order. A folder or unknown id returns `missing`.
+
+POST a JSON object mapping each selected id to its preview token. A copy or cleanup in
+progress returns `busy`. A stale token returns `changed` before any file is accepted.
+On interruption or 503 repeat the same request. The service records accepted ids in
+`erased.json`, including earlier ids from moves that have already left the trash.
+It finishes interrupted work on startup. A marked start requires this file.
+
+A 200 from POST means the selected files, text copies, versions, journal entries,
+undo entries and local dump are gone.
+Other files stay, including identical copies. A reader already at work discards its result
+and releases its stage when it ends (up to 90 seconds) or at the next start. External
+backups can retain the content for about three weeks.
 
 ## The text of documents
 

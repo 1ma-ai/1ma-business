@@ -268,6 +268,20 @@ def snapshot():
                            env={**os.environ, "RESTIC_PASSWORD": "drill"}, stdout=subprocess.DEVNULL)
 
         restic("init")
+        sock = Path("/run/1ma-read.sock")
+        saved = sock.rename(sock.with_suffix(".held"))
+        with socket.socket(socket.AF_UNIX) as reader:
+            reader.bind(str(sock))
+            os.chown(sock, saved.stat().st_uid, saved.stat().st_gid)
+            sock.chmod(saved.stat().st_mode)
+            reader.listen()
+            reader.settimeout(10)
+            ask(ANNA, "PUT", "/file", b"unrepeatable", path="forgotten.docx")
+            line, _ = reader.accept()
+            saved.replace(sock)
+        assert line.recv(16) == b"docx"
+        key = (ROOT / "text/forgotten.docx/text.txt").read_text().split()[1].rstrip(",")
+        order = json.dumps({key: ask(0, "GET", "/erase", item=key)["token"]}).encode()
         with open(ROOT / "copying") as lock:
             fcntl.flock(lock, fcntl.LOCK_SH)
             removal = pool.submit(remove)
@@ -276,9 +290,17 @@ def snapshot():
             assert send("POST", "/copy", {}).status == 200
             removal.result()
             changing.result()
+            assert ask(0, "POST", "/erase", order) == {"code": "busy"}
             assert run(ANNA, "cat", ROOT / "dump").returncode != 0
             restic("backup", "dump", "versions")
+        assert ask(0, "POST", "/erase", order) == {}
+        line.sendall(b'+[{"size":12}]\nunrepeatable')
+        line.close()
         restic("restore", "latest", "--target", work + "/back")
+        assert not any((ROOT / "incoming").iterdir())
+        for file in ROOT.rglob("*"):
+            data = bytes(file) + (file.read_bytes() if file.is_file() else b"")
+            assert b"forgotten" not in data and b"unrepeatable" not in data
         service("stop")
         rights = NAMES.with_name("rights.json")
         rights.write_text(json.dumps({unit: {"who": []}}))
@@ -291,6 +313,7 @@ def snapshot():
         mark.touch()
         service("start")
         assert not mark.exists() and [tree.stat().st_ino for tree in roots] == inodes
+        assert ask(0, "GET", "/erase", item=key) == {"code": "missing"}
         assert ask(BORIS, "GET", "/list") == {"code": "who"}
         assert all(run(ANNA, "ls", tree / "Board").returncode != 0 for tree in roots)
         with sqlite3.connect(f"file:{ROOT}/journal.sqlite?mode=ro", uri=True) as db:

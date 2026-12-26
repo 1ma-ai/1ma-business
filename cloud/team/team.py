@@ -14,7 +14,6 @@ import struct
 import sys
 import threading
 import time
-import traceback
 from collections import defaultdict
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
@@ -74,6 +73,13 @@ class Handler(BaseHTTPRequestHandler):
                 if self.uid:
                     raise Refused("who")
                 result = self.server.store.copy()
+            elif url.path == "/erase" and self.command in ("GET", "POST"):
+                if self.uid:
+                    raise Refused("who")
+                store = self.server.store
+                order = json.loads(self.body.read(self.body.left)) if self.command == "POST" else None
+                with store.held():
+                    result = store.erase(order) if self.command == "POST" else store.preview(self.asked.get("item"))
             elif url.path == "/rights" and self.command in ("GET", "POST"):
                 if self.uid:
                     raise Refused("who")
@@ -88,7 +94,7 @@ class Handler(BaseHTTPRequestHandler):
             status, result = 409, {"code": refused.code, **refused.facts}
         except Exception as error:
             # File names are the company's business: the log gets the place, not the message.
-            print(type(error).__name__, *traceback.format_tb(error.__traceback__), file=sys.stderr, flush=True)
+            copies.report(error)
             status, result = 503, {"code": "unavailable"}
         if result is not None:
             text = json.dumps(result).encode()
@@ -265,7 +271,7 @@ def main():
                 with store.held():
                     pass
             except Exception as error:
-                print(type(error).__name__, *traceback.format_tb(error.__traceback__), file=sys.stderr, flush=True)
+                copies.report(error)
 
     for work in (copies.run, clean.run, changes):
         threading.Thread(target=work, args=(store,), daemon=True).start()
@@ -274,4 +280,5 @@ def main():
 
 
 if __name__ == "__main__":
+    sys.excepthook = lambda kind, error, tb: copies.report(error)
     main()
