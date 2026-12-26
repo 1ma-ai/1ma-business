@@ -398,7 +398,13 @@ async function visit(browser, { width }) {
     await page.reload();
     const rename = async (before, after) => {
       await menu(before, "Rename");
-      await dialog.getByLabel("Name").fill(after);
+      const input = dialog.getByLabel("Name");
+      if (after === name) {
+        const focused = input.and(page.locator(":focus"));
+        const range = await focused.evaluate((el) => [el.selectionStart, el.selectionEnd]);
+        assert.deepEqual(range, [0, before.lastIndexOf(".")]);
+      }
+      await input.fill(after);
       if (after === name) await shot("rename");
       await button("Save").click();
       await row(after).waitFor();

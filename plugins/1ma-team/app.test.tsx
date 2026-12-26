@@ -353,6 +353,7 @@ describe("file actions", () => {
     await open("Versions");
     await screen.findByText("Current");
     screen.getByText("Boris, Dec 2, 12:00");
+    screen.getByText("Dec 2, 12:00");
     const choose = (name: string) =>
       fireEvent.change(document.querySelector("input[type=file]")!, {
         target: { files: [new File(["x"], name)] },

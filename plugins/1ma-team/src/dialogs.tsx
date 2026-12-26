@@ -88,9 +88,10 @@ export function FileDialog(props: Edit & { close(): void }) {
   }
   const pending = busy || !(move ? places : versions).length;
   const pick = () => picker.current?.click();
+  const width = move ? "sm:max-w-sm" : "sm:max-w-xl";
   return (
     <Dialog open onOpenChange={close}>
-      <DialogContent className="sm:max-w-sm" aria-describedby={undefined} hideCloseButton>
+      <DialogContent className={width} aria-describedby={undefined} hideCloseButton>
         <DialogTitle className="break-words">{move ? strings.moveOne(name) : name}</DialogTitle>
 
         {move ? (
@@ -112,7 +113,7 @@ export function FileDialog(props: Edit & { close(): void }) {
               {versions.map(({ version, time, who }, i) => (
                 <SettingsListItem
                   key={version}
-                  title={who ? `${who}, ${day(time)}, ${clock(time)}` : clock(time)}
+                  title={[who, day(time), clock(time)].filter(Boolean).join(", ")}
                   control={
                     i ? <Restore busy={busy} onClick={() => void save(version)} /> : strings.current
                   }

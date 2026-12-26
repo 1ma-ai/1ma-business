@@ -24,7 +24,7 @@ import type { filesRpc, Row, Deleted } from "./contract.js";
 import { day, folderOf, join, size, parent, place, TRASH } from "./format.js";
 import { FileDialog, Restore, type Edit } from "./dialogs.js";
 import { operation } from "./limits.js";
-import { SettingsListItem, SettingsListRows } from "../components/ui/settings-section.js";
+import { SettingsList, SettingsListItem } from "../components/ui/settings-section.js";
 import { Buttons, FILE_URL, PANEL } from "./toolbar.js";
 
 type Shown = { folder: string; rows: (Row | Deleted)[] } | { folder: string; code: string };
@@ -120,7 +120,7 @@ function Folder({ folder }: { folder: string }) {
   const folders = (rows: (Row | Deleted)[]) =>
     rows.filter((row) => row.folder).map((row) => row.name);
   const children = shown && "rows" in shown ? folders(shown.rows) : [];
-  const Panel = trash ? SettingsListRows : ResourceListPanel;
+  const Panel = trash ? SettingsList : ResourceListPanel;
   async function roots() {
     const root = await readRoot.current!();
     if ("code" in root) throw new Error(root.code);
@@ -220,14 +220,13 @@ function FileRow(props: {
         ...(row.folder
           ? []
           : [
-              { label: strings.download, icon: "Download", onSelect: download } as const,
+              { label: strings.download, onSelect: download },
               { label: strings.versions, onSelect: () => edit("versions") },
             ]),
         { label: strings.rename, onSelect: () => edit("rename") },
         ...(!row.folder && canMove ? [{ label: strings.move, onSelect: () => edit("move") }] : []),
         {
           label: strings.delete,
-          icon: "Trash2",
           tone: "destructive",
           onSelect: () => void remove(),
         },
