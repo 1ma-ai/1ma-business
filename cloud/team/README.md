@@ -26,8 +26,8 @@ of that image:
 | `versions/`      | `<file id>/<number>`, a hard link to every version, the present one too |
 | `incoming/`      | changes being made; emptied at every start                              |
 | `journal.sqlite` | files, versions, rights and one journal row for every change            |
-| `dump`           | private journal snapshot for the current or last copy                 |
-| `copying`        | lock shared by the snapshot request and the upload                    |
+| `dump`           | private journal snapshot for the current or last copy                   |
+| `copying`        | lock shared by the snapshot request and the upload                      |
 
 A change is made under one lock, after the last check of the person, the folder's rights and the
 version. Its rows are kept as `pending` before the first visible step, with where something leaves
