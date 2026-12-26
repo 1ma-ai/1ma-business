@@ -147,7 +147,7 @@ def stock(lang, bodies, pools, reserved, size):
     parts[0].extend((i, "{{STAY:"+v+"}}") for i, (v,) in bank["STAY", False] if i is not None)
     data, seen = [], {score.MARK.sub(r"\3", s) for s in bodies if "{{STAY:" in s}
     for i in range(size):
-        goal = 20 + i*(finder.WINDOW-20)//size
+        goal = round(20*(finder.WINDOW/20)**(i/size))
         listed, positive = i%2, i//2%2
         for _ in range(500):
             sources, chunks, length = [], [], 0
@@ -195,7 +195,7 @@ def read(lang, extra=False):
     reserved = {m[3].casefold() for m in held}
     assert all(len(set(v)) == len(v) >= 60 and reserved.isdisjoint(x.casefold() for x in v) for v in pools.values())
     reserved.update(part.casefold() for m in held if m[1] == "PERSON_ORD" for part in m[3].split())
-    data = stock(lang, bodies, pools, set() if extra else reserved, 400 if extra else 2360)
+    data = stock(lang, bodies, pools, set() if extra else reserved, 400 if extra else 3600)
     if not extra:
         guard(lang, data)
     if len(set(x["text"] for x in data + check)) != len(data + check):
