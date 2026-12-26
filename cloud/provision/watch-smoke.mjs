@@ -103,8 +103,9 @@ export async function exerciseWatch(controller, fake, request) {
   await green();
   assert.equal(events.length, 2);
 
-  system("disable", "--now", timer);
-  sudo("rm", "-f", "/etc/systemd/system/" + timer);
+  // `disable` takes the link away too, and a timer that still runs then counts as failed.
+  system("stop", timer);
+  system("disable", timer);
   drift("/etc/systemd/system/" + timer, "\n[Timer]\nOnUnitActiveSec=1d\n");
   system("daemon-reload");
   const units = (await request("diagnostics")).units;
