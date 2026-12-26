@@ -1,0 +1,4943 @@
+{
+  "labels": [
+    {
+      "id": "ru-b01",
+      "lang": "ru",
+      "start": 10,
+      "end": 29,
+      "value": "Алевтина Георгиевна",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b01",
+      "lang": "ru",
+      "start": 89,
+      "end": 116,
+      "value": "Стрельников Игорь Вадимович",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b01",
+      "lang": "ru",
+      "start": 184,
+      "end": 201,
+      "value": "Кудряшовой Ларисе",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b01",
+      "lang": "ru",
+      "start": 212,
+      "end": 224,
+      "value": "Стрельникову",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b01",
+      "lang": "ru",
+      "start": 383,
+      "end": 399,
+      "value": "Кудряшова Лариса",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b02",
+      "lang": "ru",
+      "start": 0,
+      "end": 5,
+      "value": "настя",
+      "kind": "lowercase",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b02",
+      "lang": "ru",
+      "start": 16,
+      "end": 21,
+      "value": "колян",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b02",
+      "lang": "ru",
+      "start": 42,
+      "end": 50,
+      "value": "бережной",
+      "kind": "lowercase",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b02",
+      "lang": "ru",
+      "start": 121,
+      "end": 137,
+      "value": "витьке савельеву",
+      "kind": "lowercase",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b03",
+      "lang": "ru",
+      "start": 203,
+      "end": 230,
+      "value": "Чернышёва Олега Эдуардовича",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b03",
+      "lang": "ru",
+      "start": 298,
+      "end": 322,
+      "value": "Мальцева Инна Робертовна",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b03",
+      "lang": "ru",
+      "start": 753,
+      "end": 767,
+      "value": "О. Э. Чернышёв",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b03",
+      "lang": "ru",
+      "start": 796,
+      "end": 810,
+      "value": "Мальцева И. Р.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b04",
+      "lang": "ru",
+      "start": 58,
+      "end": 84,
+      "value": "Гайфуллин Рустем Маратович",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b04",
+      "lang": "ru",
+      "start": 453,
+      "end": 467,
+      "value": "Гайфуллин Р.М.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b04",
+      "lang": "ru",
+      "start": 492,
+      "end": 503,
+      "value": "Т.Ю. Зотова",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b05",
+      "lang": "ru",
+      "start": 35,
+      "end": 40,
+      "value": "Жанна",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b05",
+      "lang": "ru",
+      "start": 42,
+      "end": 49,
+      "value": "Аркадий",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b05",
+      "lang": "ru",
+      "start": 51,
+      "end": 59,
+      "value": "Лосев П.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b05",
+      "lang": "ru",
+      "start": 61,
+      "end": 78,
+      "value": "Эльвира Тагировна",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b05",
+      "lang": "ru",
+      "start": 110,
+      "end": 115,
+      "value": "Жанна",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b05",
+      "lang": "ru",
+      "start": 177,
+      "end": 184,
+      "value": "Аркадия",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b05",
+      "lang": "ru",
+      "start": 219,
+      "end": 226,
+      "value": "Лосевым",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b05",
+      "lang": "ru",
+      "start": 283,
+      "end": 300,
+      "value": "Эльвиры Тагировны",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b05",
+      "lang": "ru",
+      "start": 329,
+      "end": 337,
+      "value": "Рогозина",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b06",
+      "lang": "ru",
+      "start": 0,
+      "end": 26,
+      "value": "Дорофеева Милана Артуровна",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b06",
+      "lang": "ru",
+      "start": 379,
+      "end": 398,
+      "value": "Валентин Скороходов",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b07",
+      "lang": "ru",
+      "start": 64,
+      "end": 74,
+      "value": "Абросимова",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b07",
+      "lang": "ru",
+      "start": 75,
+      "end": 79,
+      "value": "Кира",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b07",
+      "lang": "ru",
+      "start": 80,
+      "end": 87,
+      "value": "Львовна",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b07",
+      "lang": "ru",
+      "start": 127,
+      "end": 132,
+      "value": "Нгуен",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b07",
+      "lang": "ru",
+      "start": 133,
+      "end": 140,
+      "value": "Ван Хай",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b07",
+      "lang": "ru",
+      "start": 184,
+      "end": 191,
+      "value": "Пащенко",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b07",
+      "lang": "ru",
+      "start": 192,
+      "end": 196,
+      "value": "Глеб",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b07",
+      "lang": "ru",
+      "start": 197,
+      "end": 207,
+      "value": "Игнатьевич",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b07",
+      "lang": "ru",
+      "start": 244,
+      "end": 250,
+      "value": "Цхакая",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b07",
+      "lang": "ru",
+      "start": 251,
+      "end": 255,
+      "value": "Нина",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b07",
+      "lang": "ru",
+      "start": 256,
+      "end": 264,
+      "value": "Отаровна",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b07",
+      "lang": "ru",
+      "start": 302,
+      "end": 307,
+      "value": "Мороз",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b07",
+      "lang": "ru",
+      "start": 308,
+      "end": 313,
+      "value": "Семён",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b07",
+      "lang": "ru",
+      "start": 314,
+      "end": 319,
+      "value": "Ильич",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b08",
+      "lang": "ru",
+      "start": 81,
+      "end": 93,
+      "value": "Бабенко Е.Л.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b08",
+      "lang": "ru",
+      "start": 139,
+      "end": 153,
+      "value": "Мкртчян Самвел",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b08",
+      "lang": "ru",
+      "start": 196,
+      "end": 202,
+      "value": "Ушаков",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b08",
+      "lang": "ru",
+      "start": 245,
+      "end": 257,
+      "value": "Бабенко Е.Л.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b08",
+      "lang": "ru",
+      "start": 311,
+      "end": 319,
+      "value": "Мкртчяна",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b09",
+      "lang": "ru",
+      "start": 57,
+      "end": 66,
+      "value": "Веденеева",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b09",
+      "lang": "ru",
+      "start": 84,
+      "end": 89,
+      "value": "Софья",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b09",
+      "lang": "ru",
+      "start": 235,
+      "end": 240,
+      "value": "Софью",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b09",
+      "lang": "ru",
+      "start": 245,
+      "end": 261,
+      "value": "Тараса Петровича",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b10",
+      "lang": "ru",
+      "start": 33,
+      "end": 50,
+      "value": "Евстигнеев Матвей",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b10",
+      "lang": "ru",
+      "start": 73,
+      "end": 79,
+      "value": "Л. Ким",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b10",
+      "lang": "ru",
+      "start": 142,
+      "end": 159,
+      "value": "Полина Верещагина",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b10",
+      "lang": "ru",
+      "start": 215,
+      "end": 228,
+      "value": "Верещагина П.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b10",
+      "lang": "ru",
+      "start": 270,
+      "end": 276,
+      "value": "Матвея",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b11",
+      "lang": "ru",
+      "start": 61,
+      "end": 75,
+      "value": "Осипенко Дарья",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b11",
+      "lang": "ru",
+      "start": 247,
+      "end": 255,
+      "value": "osipenko",
+      "kind": "in-filename",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b11",
+      "lang": "ru",
+      "start": 337,
+      "end": 350,
+      "value": "Кочетков В.А.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b12",
+      "lang": "ru",
+      "start": 44,
+      "end": 51,
+      "value": "Лаптева",
+      "kind": "in-filename",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b12",
+      "lang": "ru",
+      "start": 97,
+      "end": 104,
+      "value": "Лаптева",
+      "kind": "in-filename",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b12",
+      "lang": "ru",
+      "start": 105,
+      "end": 112,
+      "value": "Зинаида",
+      "kind": "in-filename",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b12",
+      "lang": "ru",
+      "start": 140,
+      "end": 150,
+      "value": "sukhorukov",
+      "kind": "in-filename",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b12",
+      "lang": "ru",
+      "start": 197,
+      "end": 207,
+      "value": "Голубев_АН",
+      "kind": "in-filename",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b12",
+      "lang": "ru",
+      "start": 231,
+      "end": 247,
+      "value": "timofey-yablokov",
+      "kind": "in-filename",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b12",
+      "lang": "ru",
+      "start": 318,
+      "end": 326,
+      "value": "Маргулис",
+      "kind": "in-filename",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b12",
+      "lang": "ru",
+      "start": 357,
+      "end": 368,
+      "value": "zhdanova_ek",
+      "kind": "in-filename",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b12",
+      "lang": "ru",
+      "start": 420,
+      "end": 426,
+      "value": "Пряхин",
+      "kind": "in-filename",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b12",
+      "lang": "ru",
+      "start": 450,
+      "end": 464,
+      "value": "Арсений Бугров",
+      "kind": "in-filename",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b12",
+      "lang": "ru",
+      "start": 479,
+      "end": 487,
+      "value": "Лаптевой",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b13",
+      "lang": "ru",
+      "start": 97,
+      "end": 114,
+      "value": "Olivia Harrington",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b13",
+      "lang": "ru",
+      "start": 131,
+      "end": 143,
+      "value": "Dev Malhotra",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b13",
+      "lang": "ru",
+      "start": 155,
+      "end": 169,
+      "value": "Ярослав Кедров",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b13",
+      "lang": "ru",
+      "start": 175,
+      "end": 182,
+      "value": "Ярослав",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b13",
+      "lang": "ru",
+      "start": 206,
+      "end": 212,
+      "value": "Оливии",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b13",
+      "lang": "ru",
+      "start": 246,
+      "end": 250,
+      "value": "Деву",
+      "kind": "mixed-line",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b13",
+      "lang": "ru",
+      "start": 305,
+      "end": 321,
+      "value": "Renat Akhmetshin",
+      "kind": "mixed-line",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b13",
+      "lang": "ru",
+      "start": 324,
+      "end": 338,
+      "value": "Ренат Ахметшин",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b14",
+      "lang": "ru",
+      "start": 32,
+      "end": 58,
+      "value": "Верой Ильиничной Подгорной",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b14",
+      "lang": "ru",
+      "start": 102,
+      "end": 119,
+      "value": "Захара Мироновича",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b14",
+      "lang": "ru",
+      "start": 129,
+      "end": 146,
+      "value": "Захаре Мироновиче",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b14",
+      "lang": "ru",
+      "start": 176,
+      "end": 194,
+      "value": "Платону Дементьеву",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b14",
+      "lang": "ru",
+      "start": 214,
+      "end": 222,
+      "value": "Платоном",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b14",
+      "lang": "ru",
+      "start": 278,
+      "end": 283,
+      "value": "Аглая",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b14",
+      "lang": "ru",
+      "start": 297,
+      "end": 312,
+      "value": "Захар Миронович",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b14",
+      "lang": "ru",
+      "start": 316,
+      "end": 325,
+      "value": "Подгорной",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b14",
+      "lang": "ru",
+      "start": 347,
+      "end": 359,
+      "value": "С. Н. Уваров",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b15",
+      "lang": "ru",
+      "start": 17,
+      "end": 21,
+      "value": "Розу",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b15",
+      "lang": "ru",
+      "start": 62,
+      "end": 66,
+      "value": "Роза",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b15",
+      "lang": "ru",
+      "start": 85,
+      "end": 88,
+      "value": "Лев",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b15",
+      "lang": "ru",
+      "start": 91,
+      "end": 94,
+      "value": "Лев",
+      "kind": "word-like",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b15",
+      "lang": "ru",
+      "start": 154,
+      "end": 161,
+      "value": "Надежда",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b15",
+      "lang": "ru",
+      "start": 194,
+      "end": 201,
+      "value": "Надежде",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b15",
+      "lang": "ru",
+      "start": 213,
+      "end": 228,
+      "value": "Любови Марковне",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b16",
+      "lang": "ru",
+      "start": 69,
+      "end": 96,
+      "value": "Одинцовой Клавдии Фёдоровны",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b16",
+      "lang": "ru",
+      "start": 203,
+      "end": 219,
+      "value": "Шахназаров Г. Т.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b16",
+      "lang": "ru",
+      "start": 266,
+      "end": 280,
+      "value": "Одинцов Герман",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b17",
+      "lang": "ru",
+      "start": 55,
+      "end": 68,
+      "value": "лидия ожегова",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b17",
+      "lang": "ru",
+      "start": 101,
+      "end": 108,
+      "value": "ожегова",
+      "kind": "lowercase",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b17",
+      "lang": "ru",
+      "start": 119,
+      "end": 126,
+      "value": "ожогина",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b17",
+      "lang": "ru",
+      "start": 138,
+      "end": 143,
+      "value": "лидка",
+      "kind": "lowercase",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b18",
+      "lang": "ru",
+      "start": 34,
+      "end": 65,
+      "value": "Тихомирова Ульяна Станиславовна",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b18",
+      "lang": "ru",
+      "start": 160,
+      "end": 165,
+      "value": "Рашид",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b18",
+      "lang": "ru",
+      "start": 247,
+      "end": 260,
+      "value": "Ф. К. Гринько",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b18",
+      "lang": "ru",
+      "start": 283,
+      "end": 290,
+      "value": "Снежана",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b18",
+      "lang": "ru",
+      "start": 334,
+      "end": 343,
+      "value": "Барсукову",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b19",
+      "lang": "ru",
+      "start": 49,
+      "end": 73,
+      "value": "Бердымухамедова Огулджан",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b19",
+      "lang": "ru",
+      "start": 96,
+      "end": 124,
+      "value": "Шеварднадзе Зураб Ираклиевич",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b19",
+      "lang": "ru",
+      "start": 136,
+      "end": 152,
+      "value": "Тхагапсоев Аслан",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b19",
+      "lang": "ru",
+      "start": 173,
+      "end": 183,
+      "value": "Ли Цзяньго",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b19",
+      "lang": "ru",
+      "start": 209,
+      "end": 223,
+      "value": "Ойуурай Кюннэй",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b19",
+      "lang": "ru",
+      "start": 244,
+      "end": 269,
+      "value": "Дзержинская-Коваль Эмилия",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b19",
+      "lang": "ru",
+      "start": 284,
+      "end": 299,
+      "value": "Жук Аполлинарий",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b19",
+      "lang": "ru",
+      "start": 336,
+      "end": 363,
+      "value": "Гюльнара Абдурахмангаджиева",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b19",
+      "lang": "ru",
+      "start": 386,
+      "end": 398,
+      "value": "Тхагапсоевым",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b20",
+      "lang": "ru",
+      "start": 54,
+      "end": 71,
+      "value": "Андрей Йорданов",
+      "kind": "unicode",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b20",
+      "lang": "ru",
+      "start": 88,
+      "end": 118,
+      "value": "Алёна Музыкантская-Белёвская",
+      "kind": "unicode",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b20",
+      "lang": "ru",
+      "start": 143,
+      "end": 160,
+      "value": "Воробьёв_Сергей",
+      "kind": "unicode",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b20",
+      "lang": "ru",
+      "start": 191,
+      "end": 208,
+      "value": "Воробьёва Сергея",
+      "kind": "unicode",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b20",
+      "lang": "ru",
+      "start": 217,
+      "end": 235,
+      "value": "Н. Й. Заболоцкий",
+      "kind": "unicode",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b20",
+      "lang": "ru",
+      "start": 277,
+      "end": 291,
+      "value": "Фёдор Чайкин",
+      "kind": "unicode",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b20",
+      "lang": "ru",
+      "start": 293,
+      "end": 309,
+      "value": "Матвей Королёв",
+      "kind": "unicode",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b20",
+      "lang": "ru",
+      "start": 311,
+      "end": 321,
+      "value": "Соловьёва",
+      "kind": "unicode",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b20",
+      "lang": "ru",
+      "start": 323,
+      "end": 343,
+      "value": "Перепе­лицын Сергей",
+      "kind": "unicode",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b20",
+      "lang": "ru",
+      "start": 345,
+      "end": 360,
+      "value": "Тимофей Ёлкин",
+      "kind": "unicode",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b21",
+      "lang": "ru",
+      "start": 18,
+      "end": 42,
+      "value": "Белоусов Тимофей Юрьевич",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b21",
+      "lang": "ru",
+      "start": 148,
+      "end": 152,
+      "value": "Гоша",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b21",
+      "lang": "ru",
+      "start": 235,
+      "end": 254,
+      "value": "Георгий Масленников",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b21",
+      "lang": "ru",
+      "start": 331,
+      "end": 339,
+      "value": "Белоусов",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b21",
+      "lang": "ru",
+      "start": 361,
+      "end": 365,
+      "value": "Гоша",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b22",
+      "lang": "ru",
+      "start": 78,
+      "end": 107,
+      "value": "Рябинина Капитолина Андреевна",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b22",
+      "lang": "ru",
+      "start": 271,
+      "end": 300,
+      "value": "Рябинина Всеволода Антоновича",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b22",
+      "lang": "ru",
+      "start": 452,
+      "end": 465,
+      "value": "К.А. Рябинина",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b23",
+      "lang": "ru",
+      "start": 39,
+      "end": 50,
+      "value": "Дроздова М.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b23",
+      "lang": "ru",
+      "start": 104,
+      "end": 109,
+      "value": "Савва",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b23",
+      "lang": "ru",
+      "start": 119,
+      "end": 132,
+      "value": "Фаины Гельман",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b23",
+      "lang": "ru",
+      "start": 137,
+      "end": 142,
+      "value": "Саввы",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b23",
+      "lang": "ru",
+      "start": 218,
+      "end": 234,
+      "value": "Игорем Львовичем",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b23",
+      "lang": "ru",
+      "start": 237,
+      "end": 240,
+      "value": "Май",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b23",
+      "lang": "ru",
+      "start": 241,
+      "end": 248,
+      "value": "Соколов",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b23",
+      "lang": "ru",
+      "start": 291,
+      "end": 294,
+      "value": "Май",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b24",
+      "lang": "ru",
+      "start": 0,
+      "end": 16,
+      "value": "ильдар рафикович",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b24",
+      "lang": "ru",
+      "start": 36,
+      "end": 40,
+      "value": "соня",
+      "kind": "lowercase",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b24",
+      "lang": "ru",
+      "start": 46,
+      "end": 51,
+      "value": "егора",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b24",
+      "lang": "ru",
+      "start": 58,
+      "end": 62,
+      "value": "егор",
+      "kind": "lowercase",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b24",
+      "lang": "ru",
+      "start": 98,
+      "end": 104,
+      "value": "егорка",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b24",
+      "lang": "ru",
+      "start": 148,
+      "end": 162,
+      "value": "щербаков денис",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b25",
+      "lang": "ru",
+      "start": 85,
+      "end": 110,
+      "value": "Крутикова Агата Романовна",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b25",
+      "lang": "ru",
+      "start": 159,
+      "end": 181,
+      "value": "Омаров Ерлан Кайратулы",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b25",
+      "lang": "ru",
+      "start": 228,
+      "end": 241,
+      "value": "Неклюдов Фома",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b25",
+      "lang": "ru",
+      "start": 297,
+      "end": 303,
+      "value": "Неклюд",
+      "kind": "code",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b25",
+      "lang": "ru",
+      "start": 323,
+      "end": 327,
+      "value": "Фому",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b26",
+      "lang": "ru",
+      "start": 34,
+      "end": 42,
+      "value": "Vsevolod",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b26",
+      "lang": "ru",
+      "start": 94,
+      "end": 105,
+      "value": "Катя Лунёва",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b26",
+      "lang": "ru",
+      "start": 161,
+      "end": 173,
+      "value": "katya.luneva",
+      "kind": "mixed-line",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b26",
+      "lang": "ru",
+      "start": 209,
+      "end": 219,
+      "value": "Всеволодом",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b26",
+      "lang": "ru",
+      "start": 222,
+      "end": 238,
+      "value": "Hannes Bergqvist",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b27",
+      "lang": "ru",
+      "start": 45,
+      "end": 60,
+      "value": "Хворостов И. Д.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b27",
+      "lang": "ru",
+      "start": 81,
+      "end": 95,
+      "value": "Алиева Севиндж",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b27",
+      "lang": "ru",
+      "start": 98,
+      "end": 112,
+      "value": "Мезенцева Рада",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b27",
+      "lang": "ru",
+      "start": 143,
+      "end": 158,
+      "value": "Хворостов И. Д.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b27",
+      "lang": "ru",
+      "start": 176,
+      "end": 194,
+      "value": "Штейнгауэр Рудольф",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b27",
+      "lang": "ru",
+      "start": 197,
+      "end": 211,
+      "value": "Мезенцева Рада",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b27",
+      "lang": "ru",
+      "start": 245,
+      "end": 257,
+      "value": "Слава Победа",
+      "kind": "word-like",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b28",
+      "lang": "ru",
+      "start": 0,
+      "end": 4,
+      "value": "Тёма",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b28",
+      "lang": "ru",
+      "start": 44,
+      "end": 48,
+      "value": "Нюра",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b28",
+      "lang": "ru",
+      "start": 100,
+      "end": 104,
+      "value": "Боря",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b28",
+      "lang": "ru",
+      "start": 164,
+      "end": 168,
+      "value": "Борю",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b28",
+      "lang": "ru",
+      "start": 305,
+      "end": 309,
+      "value": "Люся",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b28",
+      "lang": "ru",
+      "start": 316,
+      "end": 324,
+      "value": "Кристине",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b29",
+      "lang": "ru",
+      "start": 27,
+      "end": 54,
+      "value": "Полуэктов Виталий Семёнович",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b29",
+      "lang": "ru",
+      "start": 113,
+      "end": 141,
+      "value": "Агаджанова Рузанна Левоновна",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b29",
+      "lang": "ru",
+      "start": 187,
+      "end": 196,
+      "value": "Полуэктов",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b29",
+      "lang": "ru",
+      "start": 229,
+      "end": 243,
+      "value": "Кожемякин Р.О.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b29",
+      "lang": "ru",
+      "start": 263,
+      "end": 273,
+      "value": "Полуэктова",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b29",
+      "lang": "ru",
+      "start": 301,
+      "end": 312,
+      "value": "Агаджановой",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b29",
+      "lang": "ru",
+      "start": 381,
+      "end": 396,
+      "value": "Кожемякина Р.О.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b29",
+      "lang": "ru",
+      "start": 403,
+      "end": 420,
+      "value": "Е.В. Прянишникова",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b30",
+      "lang": "ru",
+      "start": 54,
+      "end": 68,
+      "value": "Варлам Скрябин",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b30",
+      "lang": "ru",
+      "start": 113,
+      "end": 117,
+      "value": "Инга",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b30",
+      "lang": "ru",
+      "start": 162,
+      "end": 173,
+      "value": "Марс Галиев",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b30",
+      "lang": "ru",
+      "start": 197,
+      "end": 207,
+      "value": "skryabin.v",
+      "kind": "code",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b31",
+      "lang": "ru",
+      "start": 50,
+      "end": 58,
+      "value": "Виолетта",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b31",
+      "lang": "ru",
+      "start": 107,
+      "end": 122,
+      "value": "Харитон Плетнёв",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b31",
+      "lang": "ru",
+      "start": 307,
+      "end": 325,
+      "value": "Харитон Аркадьевич",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b31",
+      "lang": "ru",
+      "start": 366,
+      "end": 380,
+      "value": "Плетнёвой Юлии",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b31",
+      "lang": "ru",
+      "start": 415,
+      "end": 418,
+      "value": "Юле",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b32",
+      "lang": "ru",
+      "start": 32,
+      "end": 50,
+      "value": "Маргарите Ашотовне",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b32",
+      "lang": "ru",
+      "start": 104,
+      "end": 113,
+      "value": "Инесса Д.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b32",
+      "lang": "ru",
+      "start": 121,
+      "end": 124,
+      "value": "Оля",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b32",
+      "lang": "ru",
+      "start": 128,
+      "end": 136,
+      "value": "Света Б.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b32",
+      "lang": "ru",
+      "start": 140,
+      "end": 147,
+      "value": "Зульфия",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b32",
+      "lang": "ru",
+      "start": 160,
+      "end": 164,
+      "value": "Рита",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b32",
+      "lang": "ru",
+      "start": 166,
+      "end": 171,
+      "value": "Ксюша",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b32",
+      "lang": "ru",
+      "start": 174,
+      "end": 178,
+      "value": "Ксюш",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b33",
+      "lang": "ru",
+      "start": 116,
+      "end": 137,
+      "value": "Самойлов Пётр Кузьмич",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b33",
+      "lang": "ru",
+      "start": 228,
+      "end": 240,
+      "value": "Ненашев Б.Б.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b33",
+      "lang": "ru",
+      "start": 261,
+      "end": 284,
+      "value": "Тамара Вячеславовна Гук",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b33",
+      "lang": "ru",
+      "start": 334,
+      "end": 344,
+      "value": "Тамаре Гук",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b34",
+      "lang": "ru",
+      "start": 24,
+      "end": 40,
+      "value": "Ефим Стародубцев",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b34",
+      "lang": "ru",
+      "start": 141,
+      "end": 146,
+      "value": "Назар",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b34",
+      "lang": "ru",
+      "start": 172,
+      "end": 187,
+      "value": "Jörg Weißenböck",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b34",
+      "lang": "ru",
+      "start": 278,
+      "end": 283,
+      "value": "nazar",
+      "kind": "in-filename",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b34",
+      "lang": "ru",
+      "start": 308,
+      "end": 322,
+      "value": "Стародубцев Е.",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b35",
+      "lang": "ru",
+      "start": 54,
+      "end": 80,
+      "value": "Селиванову Регину Павловну",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b35",
+      "lang": "ru",
+      "start": 103,
+      "end": 126,
+      "value": "Дьяченко Льва Олеговича",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b35",
+      "lang": "ru",
+      "start": 202,
+      "end": 211,
+      "value": "Пименовой",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b35",
+      "lang": "ru",
+      "start": 250,
+      "end": 269,
+      "value": "Краснопевцева А. Ж.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b35",
+      "lang": "ru",
+      "start": 295,
+      "end": 310,
+      "value": "Селиванова Р.П.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b35",
+      "lang": "ru",
+      "start": 318,
+      "end": 331,
+      "value": "Дьяченко Л.О.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b36",
+      "lang": "ru",
+      "start": 19,
+      "end": 25,
+      "value": "Гузели",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b36",
+      "lang": "ru",
+      "start": 38,
+      "end": 53,
+      "value": "Guzel Sharipova",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b36",
+      "lang": "ru",
+      "start": 66,
+      "end": 83,
+      "value": "Tomasz Wiśniewski",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b36",
+      "lang": "ru",
+      "start": 144,
+      "end": 150,
+      "value": "Гузель",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b36",
+      "lang": "ru",
+      "start": 167,
+      "end": 183,
+      "value": "Томаш Вишневский",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b37",
+      "lang": "ru",
+      "start": 31,
+      "end": 35,
+      "value": "Эдик",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b37",
+      "lang": "ru",
+      "start": 76,
+      "end": 81,
+      "value": "Эдику",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b37",
+      "lang": "ru",
+      "start": 98,
+      "end": 108,
+      "value": "Людмила К.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b37",
+      "lang": "ru",
+      "start": 153,
+      "end": 163,
+      "value": "Вениамином",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b37",
+      "lang": "ru",
+      "start": 196,
+      "end": 200,
+      "value": "Вера",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b37",
+      "lang": "ru",
+      "start": 292,
+      "end": 302,
+      "value": "хлебникова",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b37",
+      "lang": "ru",
+      "start": 306,
+      "end": 311,
+      "value": "А. Щ.",
+      "kind": "initials",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b38",
+      "lang": "ru",
+      "start": 61,
+      "end": 66,
+      "value": "Лейла",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b38",
+      "lang": "ru",
+      "start": 69,
+      "end": 73,
+      "value": "Стас",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b38",
+      "lang": "ru",
+      "start": 76,
+      "end": 81,
+      "value": "Злата",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b38",
+      "lang": "ru",
+      "start": 91,
+      "end": 95,
+      "value": "Стас",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b38",
+      "lang": "ru",
+      "start": 98,
+      "end": 103,
+      "value": "Марфа",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b38",
+      "lang": "ru",
+      "start": 106,
+      "end": 111,
+      "value": "Лейла",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b38",
+      "lang": "ru",
+      "start": 121,
+      "end": 126,
+      "value": "Марфа",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b38",
+      "lang": "ru",
+      "start": 129,
+      "end": 134,
+      "value": "Злата",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b38",
+      "lang": "ru",
+      "start": 137,
+      "end": 150,
+      "value": "Богдан Король",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b38",
+      "lang": "ru",
+      "start": 215,
+      "end": 228,
+      "value": "Марфу Ерёмину",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b39",
+      "lang": "ru",
+      "start": 32,
+      "end": 58,
+      "value": "Мирзоев Фаррух Джамшедович",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b39",
+      "lang": "ru",
+      "start": 284,
+      "end": 292,
+      "value": "Мирзоева",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b39",
+      "lang": "ru",
+      "start": 301,
+      "end": 308,
+      "value": "Парвине",
+      "kind": "inflected",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b39",
+      "lang": "ru",
+      "start": 317,
+      "end": 325,
+      "value": "Лукин Т.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b40",
+      "lang": "ru",
+      "start": 0,
+      "end": 4,
+      "value": "лера",
+      "kind": "lowercase",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b40",
+      "lang": "ru",
+      "start": 25,
+      "end": 33,
+      "value": "kozyreva",
+      "kind": "in-filename",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b40",
+      "lang": "ru",
+      "start": 61,
+      "end": 69,
+      "value": "козырева",
+      "kind": "lowercase",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b40",
+      "lang": "ru",
+      "start": 77,
+      "end": 86,
+      "value": "козыревой",
+      "kind": "lowercase",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b40",
+      "lang": "ru",
+      "start": 108,
+      "end": 115,
+      "value": "ариадна",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "ru-b40",
+      "lang": "ru",
+      "start": 128,
+      "end": 134,
+      "value": "ваграм",
+      "kind": "lowercase",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b40",
+      "lang": "ru",
+      "start": 173,
+      "end": 180,
+      "value": "ваграма",
+      "kind": "lowercase",
+      "counts": ["N"]
+    },
+    {
+      "id": "ru-b40",
+      "lang": "ru",
+      "start": 187,
+      "end": 192,
+      "value": "юрьич",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b01",
+      "lang": "en",
+      "start": 9,
+      "end": 19,
+      "value": "Penhaligon",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b01",
+      "lang": "en",
+      "start": 85,
+      "end": 103,
+      "value": "Desmond Achterberg",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b01",
+      "lang": "en",
+      "start": 124,
+      "end": 135,
+      "value": "Lorna Fitch",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b01",
+      "lang": "en",
+      "start": 278,
+      "end": 285,
+      "value": "Desmond",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b01",
+      "lang": "en",
+      "start": 339,
+      "end": 355,
+      "value": "Philippa Garside",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b02",
+      "lang": "en",
+      "start": 3,
+      "end": 8,
+      "value": "danny",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b02",
+      "lang": "en",
+      "start": 22,
+      "end": 32,
+      "value": "mcallister",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b02",
+      "lang": "en",
+      "start": 76,
+      "end": 82,
+      "value": "keisha",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b02",
+      "lang": "en",
+      "start": 114,
+      "end": 118,
+      "value": "tony",
+      "kind": "lowercase",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b02",
+      "lang": "en",
+      "start": 133,
+      "end": 143,
+      "value": "rob hendry",
+      "kind": "lowercase",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b03",
+      "lang": "en",
+      "start": 160,
+      "end": 178,
+      "value": "Rosalind T. Okonjo",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b03",
+      "lang": "en",
+      "start": 184,
+      "end": 204,
+      "value": "Everett James Pruitt",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b03",
+      "lang": "en",
+      "start": 551,
+      "end": 563,
+      "value": "R. T. Okonjo",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b03",
+      "lang": "en",
+      "start": 591,
+      "end": 603,
+      "value": "E. J. Pruitt",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b04",
+      "lang": "en",
+      "start": 20,
+      "end": 36,
+      "value": "Sinead Gallagher",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b04",
+      "lang": "en",
+      "start": 116,
+      "end": 130,
+      "value": "M. Thistlewood",
+      "kind": "initials",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b04",
+      "lang": "en",
+      "start": 327,
+      "end": 338,
+      "value": "S Gallagher",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b05",
+      "lang": "en",
+      "start": 36,
+      "end": 41,
+      "value": "Yusuf",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b05",
+      "lang": "en",
+      "start": 43,
+      "end": 50,
+      "value": "Beatrix",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b05",
+      "lang": "en",
+      "start": 52,
+      "end": 59,
+      "value": "Colm D.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b05",
+      "lang": "en",
+      "start": 61,
+      "end": 75,
+      "value": "Anneliese Vogt",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b05",
+      "lang": "en",
+      "start": 99,
+      "end": 106,
+      "value": "Beatrix",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b05",
+      "lang": "en",
+      "start": 136,
+      "end": 140,
+      "value": "Colm",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b05",
+      "lang": "en",
+      "start": 205,
+      "end": 214,
+      "value": "Anneliese",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b05",
+      "lang": "en",
+      "start": 237,
+      "end": 245,
+      "value": "Farquhar",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b05",
+      "lang": "en",
+      "start": 264,
+      "end": 269,
+      "value": "Yusuf",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b06",
+      "lang": "en",
+      "start": 0,
+      "end": 25,
+      "value": "Marguerite Delacroix-Hume",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b06",
+      "lang": "en",
+      "start": 342,
+      "end": 356,
+      "value": "Leopold Brandt",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b06",
+      "lang": "en",
+      "start": 396,
+      "end": 411,
+      "value": "Imani Westbrook",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b07",
+      "lang": "en",
+      "start": 48,
+      "end": 57,
+      "value": "Abernathy",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b07",
+      "lang": "en",
+      "start": 58,
+      "end": 62,
+      "value": "Joel",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b07",
+      "lang": "en",
+      "start": 105,
+      "end": 111,
+      "value": "Nguyen",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b07",
+      "lang": "en",
+      "start": 112,
+      "end": 120,
+      "value": "Thi Bich",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b07",
+      "lang": "en",
+      "start": 162,
+      "end": 167,
+      "value": "Baker",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b07",
+      "lang": "en",
+      "start": 168,
+      "end": 172,
+      "value": "Hope",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b07",
+      "lang": "en",
+      "start": 213,
+      "end": 226,
+      "value": "Papadimitriou",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b07",
+      "lang": "en",
+      "start": 227,
+      "end": 234,
+      "value": "Stavros",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b07",
+      "lang": "en",
+      "start": 275,
+      "end": 281,
+      "value": "Rivers",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b07",
+      "lang": "en",
+      "start": 282,
+      "end": 286,
+      "value": "Dawn",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b08",
+      "lang": "en",
+      "start": 74,
+      "end": 86,
+      "value": "Whitlock, G.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b08",
+      "lang": "en",
+      "start": 136,
+      "end": 157,
+      "value": "Siobhán Ní Dhomhnaill",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b08",
+      "lang": "en",
+      "start": 202,
+      "end": 214,
+      "value": "Trevor Askew",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b08",
+      "lang": "en",
+      "start": 259,
+      "end": 271,
+      "value": "Whitlock, G.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b08",
+      "lang": "en",
+      "start": 317,
+      "end": 330,
+      "value": "Ní Dhomhnaill",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b09",
+      "lang": "en",
+      "start": 53,
+      "end": 61,
+      "value": "Cordelia",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b09",
+      "lang": "en",
+      "start": 73,
+      "end": 81,
+      "value": "Ashworth",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b09",
+      "lang": "en",
+      "start": 252,
+      "end": 258,
+      "value": "Hamish",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b09",
+      "lang": "en",
+      "start": 266,
+      "end": 271,
+      "value": "Cordy",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b10",
+      "lang": "en",
+      "start": 21,
+      "end": 39,
+      "value": "Thaddeus Kowalczyk",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b10",
+      "lang": "en",
+      "start": 70,
+      "end": 81,
+      "value": "J. Amankwah",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b10",
+      "lang": "en",
+      "start": 165,
+      "end": 179,
+      "value": "Winifred Oakes",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b10",
+      "lang": "en",
+      "start": 240,
+      "end": 248,
+      "value": "W. Oakes",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b10",
+      "lang": "en",
+      "start": 283,
+      "end": 291,
+      "value": "Thaddeus",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b11",
+      "lang": "en",
+      "start": 47,
+      "end": 64,
+      "value": "Bettina Schroeder",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b11",
+      "lang": "en",
+      "start": 230,
+      "end": 239,
+      "value": "schroeder",
+      "kind": "in-filename",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b11",
+      "lang": "en",
+      "start": 305,
+      "end": 320,
+      "value": "lucas.pemberton",
+      "kind": "code",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b12",
+      "lang": "en",
+      "start": 39,
+      "end": 48,
+      "value": "Lindqvist",
+      "kind": "in-filename",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b12",
+      "lang": "en",
+      "start": 74,
+      "end": 83,
+      "value": "Lindqvist",
+      "kind": "in-filename",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b12",
+      "lang": "en",
+      "start": 84,
+      "end": 90,
+      "value": "Astrid",
+      "kind": "in-filename",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b12",
+      "lang": "en",
+      "start": 130,
+      "end": 138,
+      "value": "harcourt",
+      "kind": "in-filename",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b12",
+      "lang": "en",
+      "start": 193,
+      "end": 198,
+      "value": "NBose",
+      "kind": "in-filename",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b12",
+      "lang": "en",
+      "start": 218,
+      "end": 236,
+      "value": "tobias-fairweather",
+      "kind": "in-filename",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b12",
+      "lang": "en",
+      "start": 308,
+      "end": 316,
+      "value": "Margolis",
+      "kind": "in-filename",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b12",
+      "lang": "en",
+      "start": 348,
+      "end": 358,
+      "value": "zelenko_ek",
+      "kind": "in-filename",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b12",
+      "lang": "en",
+      "start": 408,
+      "end": 415,
+      "value": "Prewitt",
+      "kind": "in-filename",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b12",
+      "lang": "en",
+      "start": 439,
+      "end": 454,
+      "value": "Arsenio Bagshaw",
+      "kind": "in-filename",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b12",
+      "lang": "en",
+      "start": 469,
+      "end": 475,
+      "value": "Astrid",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b13",
+      "lang": "en",
+      "start": 52,
+      "end": 69,
+      "value": "Аркадий Лозинский",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b13",
+      "lang": "en",
+      "start": 112,
+      "end": 118,
+      "value": "Zhanna",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b13",
+      "lang": "en",
+      "start": 148,
+      "end": 162,
+      "value": "Marcus Tillery",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b13",
+      "lang": "en",
+      "start": 164,
+      "end": 170,
+      "value": "Маркус",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b13",
+      "lang": "en",
+      "start": 195,
+      "end": 205,
+      "value": "Лозинскому",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b13",
+      "lang": "en",
+      "start": 259,
+      "end": 276,
+      "value": "Oksana Hrynkevich",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b14",
+      "lang": "en",
+      "start": 37,
+      "end": 47,
+      "value": "H. Carmody",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b14",
+      "lang": "en",
+      "start": 87,
+      "end": 96,
+      "value": "Pettibone",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b14",
+      "lang": "en",
+      "start": 117,
+      "end": 130,
+      "value": "Alvarez-Stone",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b14",
+      "lang": "en",
+      "start": 152,
+      "end": 158,
+      "value": "Gideon",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b14",
+      "lang": "en",
+      "start": 174,
+      "end": 187,
+      "value": "Alvarez-Stone",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b14",
+      "lang": "en",
+      "start": 273,
+      "end": 286,
+      "value": "Winston Obuya",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b14",
+      "lang": "en",
+      "start": 306,
+      "end": 315,
+      "value": "B.K. Lowe",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b15",
+      "lang": "en",
+      "start": 5,
+      "end": 9,
+      "value": "Will",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b15",
+      "lang": "en",
+      "start": 22,
+      "end": 26,
+      "value": "Will",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b15",
+      "lang": "en",
+      "start": 33,
+      "end": 37,
+      "value": "Mark",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b15",
+      "lang": "en",
+      "start": 70,
+      "end": 75,
+      "value": "Grace",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b15",
+      "lang": "en",
+      "start": 113,
+      "end": 118,
+      "value": "Grace",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b15",
+      "lang": "en",
+      "start": 124,
+      "end": 129,
+      "value": "Faith",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b15",
+      "lang": "en",
+      "start": 137,
+      "end": 141,
+      "value": "Bill",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b15",
+      "lang": "en",
+      "start": 170,
+      "end": 174,
+      "value": "Rose",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b16",
+      "lang": "en",
+      "start": 98,
+      "end": 114,
+      "value": "Clarence Dunmore",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b16",
+      "lang": "en",
+      "start": 175,
+      "end": 187,
+      "value": "Venkataraman",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b16",
+      "lang": "en",
+      "start": 242,
+      "end": 257,
+      "value": "Harriet Dunmore",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b17",
+      "lang": "en",
+      "start": 51,
+      "end": 66,
+      "value": "lydia marchetti",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b17",
+      "lang": "en",
+      "start": 101,
+      "end": 110,
+      "value": "marchetti",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b17",
+      "lang": "en",
+      "start": 123,
+      "end": 131,
+      "value": "marchesi",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b17",
+      "lang": "en",
+      "start": 148,
+      "end": 152,
+      "value": "lyds",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b18",
+      "lang": "en",
+      "start": 42,
+      "end": 58,
+      "value": "Ursula Brannigan",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b18",
+      "lang": "en",
+      "start": 171,
+      "end": 177,
+      "value": "Rashad",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b18",
+      "lang": "en",
+      "start": 209,
+      "end": 221,
+      "value": "F. Grinstead",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b18",
+      "lang": "en",
+      "start": 258,
+      "end": 264,
+      "value": "Summer",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b18",
+      "lang": "en",
+      "start": 299,
+      "end": 307,
+      "value": "Badgerow",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b19",
+      "lang": "en",
+      "start": 40,
+      "end": 64,
+      "value": "Oluwaseun Adebayo-Thorne",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b19",
+      "lang": "en",
+      "start": 83,
+      "end": 100,
+      "value": "Xochitl Quetzalpa",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b19",
+      "lang": "en",
+      "start": 114,
+      "end": 143,
+      "value": "Bartholomew Featherstonehaugh",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b19",
+      "lang": "en",
+      "start": 165,
+      "end": 175,
+      "value": "Jianguo Li",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b19",
+      "lang": "en",
+      "start": 192,
+      "end": 216,
+      "value": "Þorbjörg Hallgrímsdóttir",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b19",
+      "lang": "en",
+      "start": 237,
+      "end": 251,
+      "value": "Nkechi Mbanefo",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b19",
+      "lang": "en",
+      "start": 265,
+      "end": 286,
+      "value": "Wout van den Eeckhaut",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b19",
+      "lang": "en",
+      "start": 307,
+      "end": 327,
+      "value": "Aigerim Zhaksybekova",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b19",
+      "lang": "en",
+      "start": 349,
+      "end": 366,
+      "value": "Featherstonehaugh",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b20",
+      "lang": "en",
+      "start": 41,
+      "end": 54,
+      "value": "Zoë Márquez",
+      "kind": "unicode",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b20",
+      "lang": "en",
+      "start": 70,
+      "end": 85,
+      "value": "Björn Åkesson",
+      "kind": "unicode",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b20",
+      "lang": "en",
+      "start": 111,
+      "end": 128,
+      "value": "Renée_Thériault",
+      "kind": "unicode",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b20",
+      "lang": "en",
+      "start": 161,
+      "end": 167,
+      "value": "Renée",
+      "kind": "unicode",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b20",
+      "lang": "en",
+      "start": 174,
+      "end": 184,
+      "value": "P. Núñez",
+      "kind": "unicode",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b20",
+      "lang": "en",
+      "start": 215,
+      "end": 229,
+      "value": "Mc­Gilli­cuddy",
+      "kind": "unicode",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b20",
+      "lang": "en",
+      "start": 268,
+      "end": 282,
+      "value": "José Ibáñez",
+      "kind": "unicode",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b20",
+      "lang": "en",
+      "start": 284,
+      "end": 299,
+      "value": "Anaïs Lefèvre",
+      "kind": "unicode",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b20",
+      "lang": "en",
+      "start": 301,
+      "end": 317,
+      "value": "Chloë Whitcombe",
+      "kind": "unicode",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b20",
+      "lang": "en",
+      "start": 319,
+      "end": 330,
+      "value": "Łukasz Żak",
+      "kind": "unicode",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b20",
+      "lang": "en",
+      "start": 332,
+      "end": 346,
+      "value": "Nguyễn Hoài",
+      "kind": "unicode",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b21",
+      "lang": "en",
+      "start": 20,
+      "end": 35,
+      "value": "Leland Forsythe",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b21",
+      "lang": "en",
+      "start": 125,
+      "end": 128,
+      "value": "Gus",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b21",
+      "lang": "en",
+      "start": 219,
+      "end": 238,
+      "value": "Augustus Meriwether",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b21",
+      "lang": "en",
+      "start": 320,
+      "end": 328,
+      "value": "Forsythe",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b21",
+      "lang": "en",
+      "start": 349,
+      "end": 352,
+      "value": "Gus",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b22",
+      "lang": "en",
+      "start": 30,
+      "end": 52,
+      "value": "Constance Mae Holloway",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b22",
+      "lang": "en",
+      "start": 168,
+      "end": 183,
+      "value": "Tobiah Holloway",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b22",
+      "lang": "en",
+      "start": 337,
+      "end": 351,
+      "value": "C. M. Holloway",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b22",
+      "lang": "en",
+      "start": 374,
+      "end": 391,
+      "value": "Percival Nakamura",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b23",
+      "lang": "en",
+      "start": 37,
+      "end": 49,
+      "value": "Drummond, K.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b23",
+      "lang": "en",
+      "start": 77,
+      "end": 82,
+      "value": "Silas",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b23",
+      "lang": "en",
+      "start": 115,
+      "end": 127,
+      "value": "Fenella Gold",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b23",
+      "lang": "en",
+      "start": 130,
+      "end": 135,
+      "value": "Silas",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b23",
+      "lang": "en",
+      "start": 195,
+      "end": 203,
+      "value": "Ignatius",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b23",
+      "lang": "en",
+      "start": 217,
+      "end": 222,
+      "value": "April",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b23",
+      "lang": "en",
+      "start": 223,
+      "end": 230,
+      "value": "Summers",
+      "kind": "word-like",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b23",
+      "lang": "en",
+      "start": 269,
+      "end": 274,
+      "value": "April",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b24",
+      "lang": "en",
+      "start": 7,
+      "end": 13,
+      "value": "okafor",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b24",
+      "lang": "en",
+      "start": 23,
+      "end": 28,
+      "value": "sonia",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b24",
+      "lang": "en",
+      "start": 30,
+      "end": 36,
+      "value": "elijah",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b24",
+      "lang": "en",
+      "start": 95,
+      "end": 106,
+      "value": "dennis shaw",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b24",
+      "lang": "en",
+      "start": 136,
+      "end": 139,
+      "value": "eli",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b24",
+      "lang": "en",
+      "start": 159,
+      "end": 162,
+      "value": "pru",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b25",
+      "lang": "en",
+      "start": 85,
+      "end": 101,
+      "value": "Agatha Crutchley",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b25",
+      "lang": "en",
+      "start": 149,
+      "end": 162,
+      "value": "Yerlan Omarov",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b25",
+      "lang": "en",
+      "start": 210,
+      "end": 229,
+      "value": "Ferdinand O''Rourke",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b25",
+      "lang": "en",
+      "start": 297,
+      "end": 306,
+      "value": "Ferdinand",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b26",
+      "lang": "en",
+      "start": 38,
+      "end": 44,
+      "value": "Vikram",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b26",
+      "lang": "en",
+      "start": 97,
+      "end": 112,
+      "value": "Katrin Lindholm",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b26",
+      "lang": "en",
+      "start": 176,
+      "end": 191,
+      "value": "katrin.lindholm",
+      "kind": "lowercase",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b26",
+      "lang": "en",
+      "start": 203,
+      "end": 209,
+      "value": "Vikram",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b26",
+      "lang": "en",
+      "start": 214,
+      "end": 230,
+      "value": "Hanno Bergstrand",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b27",
+      "lang": "en",
+      "start": 44,
+      "end": 59,
+      "value": "Harkness, I. D.",
+      "kind": "initials",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b27",
+      "lang": "en",
+      "start": 74,
+      "end": 88,
+      "value": "Sevinj Aliyeva",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b27",
+      "lang": "en",
+      "start": 105,
+      "end": 117,
+      "value": "Ramona Mezey",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b27",
+      "lang": "en",
+      "start": 150,
+      "end": 165,
+      "value": "Harkness, I. D.",
+      "kind": "initials",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b27",
+      "lang": "en",
+      "start": 180,
+      "end": 197,
+      "value": "Rudolf Steinhauer",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b27",
+      "lang": "en",
+      "start": 200,
+      "end": 212,
+      "value": "Ramona Mezey",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b27",
+      "lang": "en",
+      "start": 243,
+      "end": 258,
+      "value": "Victor Champion",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b28",
+      "lang": "en",
+      "start": 5,
+      "end": 10,
+      "value": "Teddy",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b28",
+      "lang": "en",
+      "start": 41,
+      "end": 45,
+      "value": "Nell",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b28",
+      "lang": "en",
+      "start": 97,
+      "end": 102,
+      "value": "Boris",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b28",
+      "lang": "en",
+      "start": 160,
+      "end": 165,
+      "value": "Boris",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b28",
+      "lang": "en",
+      "start": 277,
+      "end": 281,
+      "value": "Lucy",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b28",
+      "lang": "en",
+      "start": 295,
+      "end": 305,
+      "value": "Christabel",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b29",
+      "lang": "en",
+      "start": 21,
+      "end": 35,
+      "value": "Vernon Pollock",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b29",
+      "lang": "en",
+      "start": 109,
+      "end": 127,
+      "value": "Ruzanna Agadjanian",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b29",
+      "lang": "en",
+      "start": 154,
+      "end": 161,
+      "value": "Pollock",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b29",
+      "lang": "en",
+      "start": 195,
+      "end": 207,
+      "value": "R. O. Kemble",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b29",
+      "lang": "en",
+      "start": 221,
+      "end": 228,
+      "value": "Pollock",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b29",
+      "lang": "en",
+      "start": 277,
+      "end": 287,
+      "value": "Agadjanian",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b29",
+      "lang": "en",
+      "start": 323,
+      "end": 329,
+      "value": "Kemble",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b29",
+      "lang": "en",
+      "start": 344,
+      "end": 361,
+      "value": "E. V. Prendergast",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b30",
+      "lang": "en",
+      "start": 40,
+      "end": 55,
+      "value": "Barnaby Scriven",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b30",
+      "lang": "en",
+      "start": 99,
+      "end": 103,
+      "value": "Inge",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b30",
+      "lang": "en",
+      "start": 147,
+      "end": 158,
+      "value": "Chase Banks",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b30",
+      "lang": "en",
+      "start": 182,
+      "end": 191,
+      "value": "scriven.b",
+      "kind": "code",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b31",
+      "lang": "en",
+      "start": 32,
+      "end": 40,
+      "value": "Violetta",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b31",
+      "lang": "en",
+      "start": 93,
+      "end": 109,
+      "value": "Horatio Plimpton",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b31",
+      "lang": "en",
+      "start": 287,
+      "end": 295,
+      "value": "Plimpton",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b31",
+      "lang": "en",
+      "start": 339,
+      "end": 354,
+      "value": "Juliet Plimpton",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b31",
+      "lang": "en",
+      "start": 397,
+      "end": 403,
+      "value": "Juliet",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b32",
+      "lang": "en",
+      "start": 30,
+      "end": 39,
+      "value": "Margarita",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b32",
+      "lang": "en",
+      "start": 100,
+      "end": 107,
+      "value": "Inez D.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b32",
+      "lang": "en",
+      "start": 114,
+      "end": 119,
+      "value": "Olive",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b32",
+      "lang": "en",
+      "start": 123,
+      "end": 130,
+      "value": "Lana B.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b32",
+      "lang": "en",
+      "start": 134,
+      "end": 141,
+      "value": "Zulfiya",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b32",
+      "lang": "en",
+      "start": 153,
+      "end": 158,
+      "value": "Rhoda",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b32",
+      "lang": "en",
+      "start": 160,
+      "end": 163,
+      "value": "Joy",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b32",
+      "lang": "en",
+      "start": 166,
+      "end": 169,
+      "value": "Joy",
+      "kind": "word-like",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b33",
+      "lang": "en",
+      "start": 102,
+      "end": 123,
+      "value": "Peter Quimby Sandoval",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b33",
+      "lang": "en",
+      "start": 209,
+      "end": 219,
+      "value": "B. Nesbitt",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b33",
+      "lang": "en",
+      "start": 243,
+      "end": 254,
+      "value": "Tamsin Hook",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b33",
+      "lang": "en",
+      "start": 299,
+      "end": 305,
+      "value": "Tamsin",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b34",
+      "lang": "en",
+      "start": 24,
+      "end": 42,
+      "value": "Ephraim Stallworth",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b34",
+      "lang": "en",
+      "start": 131,
+      "end": 136,
+      "value": "Nadia",
+      "kind": "code",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b34",
+      "lang": "en",
+      "start": 168,
+      "end": 185,
+      "value": "Jürgen Weißmüller",
+      "kind": "rare",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b34",
+      "lang": "en",
+      "start": 279,
+      "end": 284,
+      "value": "nadia",
+      "kind": "in-filename",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b34",
+      "lang": "en",
+      "start": 312,
+      "end": 325,
+      "value": "E. Stallworth",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b35",
+      "lang": "en",
+      "start": 26,
+      "end": 39,
+      "value": "Regina Sallow",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b35",
+      "lang": "en",
+      "start": 60,
+      "end": 73,
+      "value": "Leo Dyachenko",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b35",
+      "lang": "en",
+      "start": 146,
+      "end": 154,
+      "value": "Pimentel",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b35",
+      "lang": "en",
+      "start": 174,
+      "end": 187,
+      "value": "A. J. Krasner",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b35",
+      "lang": "en",
+      "start": 237,
+      "end": 247,
+      "value": "Sallow, R.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b35",
+      "lang": "en",
+      "start": 255,
+      "end": 268,
+      "value": "Dyachenko, L.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b36",
+      "lang": "en",
+      "start": 16,
+      "end": 21,
+      "value": "Guzel",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b36",
+      "lang": "en",
+      "start": 35,
+      "end": 52,
+      "value": "Елизавета Блэквуд",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b36",
+      "lang": "en",
+      "start": 67,
+      "end": 80,
+      "value": "Томаш Гурский",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b36",
+      "lang": "en",
+      "start": 129,
+      "end": 134,
+      "value": "Guzel",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b36",
+      "lang": "en",
+      "start": 150,
+      "end": 163,
+      "value": "Tomasz Górski",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b36",
+      "lang": "en",
+      "start": 177,
+      "end": 196,
+      "value": "Elizabeth Blackwood",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b36",
+      "lang": "en",
+      "start": 205,
+      "end": 209,
+      "value": "Лиза",
+      "kind": "mixed-line",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b37",
+      "lang": "en",
+      "start": 25,
+      "end": 30,
+      "value": "Eddie",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b37",
+      "lang": "en",
+      "start": 70,
+      "end": 75,
+      "value": "Eddie",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b37",
+      "lang": "en",
+      "start": 98,
+      "end": 108,
+      "value": "Ludmila K.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b37",
+      "lang": "en",
+      "start": 165,
+      "end": 173,
+      "value": "Benjamin",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b37",
+      "lang": "en",
+      "start": 204,
+      "end": 212,
+      "value": "Patience",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b37",
+      "lang": "en",
+      "start": 319,
+      "end": 327,
+      "value": "CLEBURNE",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b37",
+      "lang": "en",
+      "start": 338,
+      "end": 344,
+      "value": "A. Sh.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b38",
+      "lang": "en",
+      "start": 62,
+      "end": 67,
+      "value": "Layla",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b38",
+      "lang": "en",
+      "start": 70,
+      "end": 74,
+      "value": "Stan",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b38",
+      "lang": "en",
+      "start": 77,
+      "end": 83,
+      "value": "Goldie",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b38",
+      "lang": "en",
+      "start": 94,
+      "end": 98,
+      "value": "Stan",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b38",
+      "lang": "en",
+      "start": 101,
+      "end": 107,
+      "value": "Martha",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b38",
+      "lang": "en",
+      "start": 110,
+      "end": 115,
+      "value": "Layla",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b38",
+      "lang": "en",
+      "start": 126,
+      "end": 132,
+      "value": "Martha",
+      "kind": "table",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b38",
+      "lang": "en",
+      "start": 135,
+      "end": 141,
+      "value": "Goldie",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b38",
+      "lang": "en",
+      "start": 144,
+      "end": 153,
+      "value": "Dean King",
+      "kind": "word-like",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b38",
+      "lang": "en",
+      "start": 214,
+      "end": 229,
+      "value": "Martha Yeardley",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b39",
+      "lang": "en",
+      "start": 29,
+      "end": 45,
+      "value": "Farrukh Mirzoyev",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b39",
+      "lang": "en",
+      "start": 223,
+      "end": 231,
+      "value": "Mirzoyev",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b39",
+      "lang": "en",
+      "start": 251,
+      "end": 258,
+      "value": "Parvina",
+      "kind": "plain",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b39",
+      "lang": "en",
+      "start": 268,
+      "end": 277,
+      "value": "Lukins T.",
+      "kind": "initials",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b40",
+      "lang": "en",
+      "start": 0,
+      "end": 3,
+      "value": "val",
+      "kind": "lowercase",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b40",
+      "lang": "en",
+      "start": 18,
+      "end": 26,
+      "value": "cosgrove",
+      "kind": "in-filename",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b40",
+      "lang": "en",
+      "start": 53,
+      "end": 61,
+      "value": "cosgrave",
+      "kind": "lowercase",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b40",
+      "lang": "en",
+      "start": 72,
+      "end": 80,
+      "value": "cosgrove",
+      "kind": "lowercase",
+      "counts": ["N"]
+    },
+    {
+      "id": "en-b40",
+      "lang": "en",
+      "start": 98,
+      "end": 105,
+      "value": "ariadne",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b40",
+      "lang": "en",
+      "start": 111,
+      "end": 117,
+      "value": "vikesh",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b40",
+      "lang": "en",
+      "start": 153,
+      "end": 159,
+      "value": "vikesh",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    },
+    {
+      "id": "en-b40",
+      "lang": "en",
+      "start": 169,
+      "end": 175,
+      "value": "jonesy",
+      "kind": "lowercase",
+      "counts": ["N"],
+      "measured": true
+    }
+  ],
+  "addresses": [
+    {
+      "id": "ru-b01",
+      "lang": "ru",
+      "start": 342,
+      "end": 367,
+      "value": "ул. Фрунзе, д. 96, оф. 14",
+      "postcode": null
+    },
+    {
+      "id": "ru-b03",
+      "lang": "ru",
+      "start": 476,
+      "end": 503,
+      "value": "ул. Пушкина, д. 110, кв. 57",
+      "postcode": null
+    },
+    {
+      "id": "ru-b04",
+      "lang": "ru",
+      "start": 129,
+      "end": 157,
+      "value": "ул. Баумана, д. 44/8, пом. 3",
+      "postcode": null
+    },
+    {
+      "id": "ru-b09",
+      "lang": "ru",
+      "start": 171,
+      "end": 199,
+      "value": "Красный проспект, 82, кв. 19",
+      "postcode": null
+    },
+    {
+      "id": "ru-b18",
+      "lang": "ru",
+      "start": 446,
+      "end": 482,
+      "value": "пр-т Ленина, д. 85, корп. 2, кв. 131",
+      "postcode": null
+    },
+    {
+      "id": "ru-b22",
+      "lang": "ru",
+      "start": 197,
+      "end": 231,
+      "value": "ул. Лермонтова, дом 61, квартира 8",
+      "postcode": null
+    },
+    {
+      "id": "ru-b28",
+      "lang": "ru",
+      "start": 207,
+      "end": 237,
+      "value": "улица Свободы, 46, квартира 22",
+      "postcode": null
+    },
+    {
+      "id": "ru-b36",
+      "lang": "ru",
+      "start": 249,
+      "end": 272,
+      "value": "Домодедовское шоссе, 1Б",
+      "postcode": null
+    },
+    {
+      "id": "ru-b39",
+      "lang": "ru",
+      "start": 108,
+      "end": 142,
+      "value": "ул. Мичурина, д. 21, под. 2, эт. 7",
+      "postcode": null
+    },
+    {
+      "id": "en-b01",
+      "lang": "en",
+      "start": 184,
+      "end": 221,
+      "value": "Unit 7, Harbour Mills, 22 Quay Street",
+      "postcode": null
+    },
+    {
+      "id": "en-b03",
+      "lang": "en",
+      "start": 232,
+      "end": 258,
+      "value": "1847 Larkspur Lane, Apt 3C",
+      "postcode": null
+    },
+    {
+      "id": "en-b04",
+      "lang": "en",
+      "start": 50,
+      "end": 66,
+      "value": "14 Bramble Close",
+      "postcode": null
+    },
+    {
+      "id": "en-b06",
+      "lang": "en",
+      "start": 94,
+      "end": 111,
+      "value": "2210 W Belden Ave",
+      "postcode": null
+    },
+    {
+      "id": "en-b09",
+      "lang": "en",
+      "start": 148,
+      "end": 173,
+      "value": "Flat 9, 61 Marchmont Road",
+      "postcode": null
+    },
+    {
+      "id": "en-b18",
+      "lang": "en",
+      "start": 393,
+      "end": 409,
+      "value": "85 Lennox Avenue",
+      "postcode": null
+    },
+    {
+      "id": "en-b22",
+      "lang": "en",
+      "start": 112,
+      "end": 130,
+      "value": "408 Juniper Street",
+      "postcode": null
+    },
+    {
+      "id": "en-b28",
+      "lang": "en",
+      "start": 182,
+      "end": 210,
+      "value": "46 Freedom Way, Apartment 22",
+      "postcode": null
+    },
+    {
+      "id": "en-b36",
+      "lang": "en",
+      "start": 234,
+      "end": 253,
+      "value": "1B Station Approach",
+      "postcode": null
+    },
+    {
+      "id": "en-b39",
+      "lang": "en",
+      "start": 50,
+      "end": 77,
+      "value": "21 Orchard Terrace, Floor 7",
+      "postcode": null
+    }
+  ],
+  "numbers": [],
+  "stay": []
+}

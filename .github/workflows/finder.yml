@@ -1,0 +1,65 @@
+name: Finder
+
+# The finder of personal data with its two models: what it finds, how fast, how much memory, what its
+# unit lets it do. Its tests without models run in ci.yml. Minutes are paid: only its own files start it.
+on:
+  pull_request:
+    paths:
+      - "cloud/finder/**"
+      - ".github/workflows/finder.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: finder-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  models:
+    name: Models, load, unit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      FINDER_MODELS: /opt/1ma-finder/models
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Name the processor, make the finder's folder
+        run: |
+          grep -m1 "model name" /proc/cpuinfo
+          grep -m1 -o "avx512_vnni\|avx_vnni" /proc/cpuinfo || echo "no VNNI"
+          sudo install -d -o "$USER" /opt/1ma-finder
+      - id: models
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /opt/1ma-finder/models
+          key: finder-models-${{ hashFiles('cloud/finder/models.json', 'cloud/finder/build.py', 'cloud/finder/requirements-build.txt') }}
+      - name: Build both models from their pinned sources
+        if: steps.models.outputs.cache-hit != 'true'
+        run: |
+          python -m venv "$RUNNER_TEMP/build"
+          "$RUNNER_TEMP/build/bin/pip" install -q --disable-pip-version-check --require-hashes --only-binary=:all: -r cloud/finder/requirements-build.txt
+          "$RUNNER_TEMP/build/bin/python" -I cloud/finder/build.py "$FINDER_MODELS"
+      - name: Install what the finder runs with
+        run: |
+          python -m venv /opt/1ma-finder/python
+          /opt/1ma-finder/python/bin/pip install -q --disable-pip-version-check --no-deps --require-hashes --only-binary=:all: -r cloud/finder/requirements.txt
+      - name: Files, known texts, used texts, clean texts, load
+        run: |
+          failed=0 # one failure does not hide the others: a run is paid for
+          for test in files known texts load; do
+            /opt/1ma-finder/python/bin/python -B "cloud/finder/test/models/test_$test.py" || failed=1
+          done
+          exit "$failed"
+      - name: Score the first set in both languages
+        if: ${{ !cancelled() }}
+        run: /opt/1ma-finder/python/bin/python -B cloud/finder/score.py cloud/finder/test/texts/set1 "$FINDER_MODELS" "$RUNNER_TEMP/misses.tsv"
+      - name: The unit has no network, no file, no key
+        if: ${{ !cancelled() }}
+        run: sudo /opt/1ma-finder/python/bin/python -B cloud/finder/test/unit/test_unit.py

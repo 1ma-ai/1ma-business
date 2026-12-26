@@ -1,0 +1,180 @@
+=== en-01 | chat
+Hi {{PERSON:Megan}}, can you cover for {{PERSON:Tariq}} tomorrow at the Riverside kitchen? {{PERSON:Priya Raman}} is on holiday until Monday. If you're running late, text {{PERSON:Declan}} on {{PHONE:+44 7700 900482}}. Thanks!
+=== en-02 | chat-sloppy
+hey its {{PERSON:josh}} from the front desk, {{PERSON:amanda whitlock}} just called in sick again. can {{PERSON:luis}} open today?? also {{PERSON:mrs henderson}} wants her deposit back, told her to ask {{PERSON:karen}}
+=== en-03 | chat-sloppy
+hi i need delivery to {{ADDRESS:48 maple crescent flat 6}} around 7pm, buzzer is broken so ring me {{PHONE:07700 900715}}. name is {{PERSON:beth}}. no onions pls
+=== en-04 | chat
+Table 12 complaint: guest {{PERSON:Gordon Achterberg}} says he was charged twice. His card ends 4954, phone {{PHONE:(555) 013-7742}}, email {{EMAIL:g.achterberg@mailbox.example}}. {{PERSON:Shanelle}} served him, {{PERSON:Marcus Oyelaran}} was the shift lead. Please refund and call him before noon.
+=== en-05 | letter
+Dear Ms. {{PERSON:Fitzwilliam}},
+
+Thank you for your order of 14 February. Unfortunately the oak shelving is delayed until the end of March. Your sales contact, {{PERSON:Ingrid Solberg}}, will call you this week; you can also reach her at {{EMAIL:ingrid.solberg@northshelf.example}} or on {{PHONE:+1 555-013-2286}}.
+
+Kind regards,
+{{PERSON:Peter Vandermeer}}
+Customer Care, North Shelf Ltd
+=== en-06 | letter
+Hello {{PERSON:Rosalind}},
+
+We have confirmed the private dining room for 38 guests on Friday. {{PERSON:Chidi Nwosu}} will prepare the agreement and meet you on site. The deposit is 50%. If anything changes, write to me directly.
+
+Best,
+{{PERSON:Hannah Brightwell}}
+Events Manager
+{{PHONE:020 7946 0318}}
+=== en-07 | contract
+COMMERCIAL LEASE AGREEMENT
+
+This Agreement is made on 3 March 2026 between {{PERSON:Leonard James Pemberton}}, residing at {{ADDRESS:17 Quarry Hill Road}}, {{GEO?:Sheffield S10 4ZZ}} (the "Landlord"), and Two Spoons Catering Ltd, company number {{TAXORG?:09918273}}, represented by its director {{PERSON:Yasmin El-Sayed}} (the "Tenant").
+
+1.1 The Landlord lets and the Tenant takes the ground floor premises at {{ADDRESS:Unit 3, 212 Harbour Street}}, {{GEO?:Hull}}, with a floor area of 146 square metres, for use as a café.
+1.2 The term is three years from the date of handover.
+2.1 The rent is GBP 1,850 per month, payable on or before the fifth day of each month.
+2.2 The Tenant shall pay a deposit equal to one month's rent to the Landlord's account {{BANK:GB29NWBK60161331926819}}.
+3.1 The Tenant shall keep the premises in good repair and shall not sublet without written consent.
+
+Notices to the Landlord: {{EMAIL:lj.pemberton@letters.example}}.
+
+Signed: ____________ {{PERSON:L. J. Pemberton}}
+Signed: ____________ {{PERSON:Y. El-Sayed}}
+=== en-08 | staff-table
+Shift roster, week 7
+
+Name                    Role          Phone              Rate
+{{PERSON:Abigail Thornbury}}       Barista       {{PHONE:07700 900114}}       11.80
+{{PERSON:Kwame Boateng}}           Chef          {{PHONE:07700 900229}}       15.50
+{{PERSON:Svetlana Markovic}}       Cleaner       {{PHONE:07700 900338}}       11.44
+{{PERSON:Bui Thanh Ha}}            Dishwasher    {{PHONE:07700 900447}}       11.44
+{{PERSON:Oliver Quint}}            Supervisor    {{PHONE:07700 900556}}       17.00
+=== en-09 | staff-table
+emp_id;employee;passport;date_of_birth;salary
+0114;{{PERSON:Danielle Marchetti}};{{DOC:533401872}};{{DOB:14/08/1991}};31000
+0115;{{PERSON:Hiroshi Tanabe}};{{DOC:TZ1184206}};{{DOB:02/11/1987}};33500
+0116;{{PERSON:Poppy Lancaster}};{{DOC:518820463}};{{DOB:29/05/2002}};26000
+0117;{{PERSON:Emmanuel Osei-Bonsu}};{{DOC:G2093317}};{{DOB:17/01/1979}};42000
+=== en-10 | csv
+id,client,phone,email,city,total
+5001,{{PERSON:Nora Castellano}},{{PHONE:+15550134420}},{{EMAIL:nora.c@webpost.example}},Dayton,245.00
+5002,{{PERSON:Whitney Blackwood}},{{PHONE:+15550139902}},{{EMAIL:wblackwood77@webpost.example}},Toledo,119.00
+5003,{{PERSON:Samir Haddad}},{{PHONE:+15550133387}},{{EMAIL:samir_h@inbox.example}},Akron,873.00
+5004,{{PERSON:June Ferreira}},{{PHONE:+15550131640}},{{EMAIL:june-f@inbox.example}},Canton,64.00
+=== en-11 | script
+# weekly reminder to store managers
+MANAGERS = {
+    "riverside": {"name": "{{PERSON:Colette Armstrong}}", "phone": "{{PHONE:+447700900661}}"},
+    "station": {"name": "{{PERSON:Dmitri Volkonsky}}", "phone": "{{PHONE:+447700900772}}"},
+    "harbour": {"name": "{{PERSON:Aisha Bello}}", "phone": "{{PHONE:+447700900883}}"},
+}
+SMTP_PASSWORD = "{{SECRET:Winter-2026!beans}}"
+for store, m in MANAGERS.items():
+    send_sms(m["phone"], f"{m['name']}, please send the {store} report by 6pm")
+=== en-12 | tool-output
+$ ls -la /srv/share/hr/2026
+-rw-r--r-- 1 www www  48211 Mar  3 10:12 contract_{{PERSON:Pemberton}}_2026.pdf
+-rw-r--r-- 1 www www  15904 Mar  3 10:14 leave_request_{{PERSON:abigail_thornbury}}.docx
+-rw-r--r-- 1 www www 220417 Mar  4 09:01 passport_scan_{{PERSON:Tanabe}}.jpg
+-rw-r--r-- 1 www www   8834 Mar  4 09:20 roster_march.xlsx
+-rw-r--r-- 1 www www   1203 Mar  5 18:44 readme.txt
+=== en-13 | document
+Employee record
+Surname: {{PERSON:Kowalczyk}}
+Given names: {{PERSON:Agnieszka Maria}}
+Date of birth: {{DOB:12 March 1988}}
+Passport No: {{DOC:EA4410937}}
+National Insurance number: {{DOC:QQ 12 34 56 C}}
+Home address: {{ADDRESS:Flat 17, 41 Lavender Grove}}, {{GEO?:Leeds LS6 2ZZ}}
+Phone: {{PHONE:+44 7700 900203}}
+Bank account: {{BANK:PL61109010140000071219812874}}
+Qualification: NVQ Level 2, Food Preparation
+=== en-14 | document
+Copy of the ID page: name {{PERSON:KOZLOVSKI ARTUR}}, passport {{DOC:CC6212937}}, identification number {{DOC:3141190A033PB9}}, date of birth {{DOB:14.11.1990}}, place of birth VITEBSK, issued 07.10.2021. He lives at {{ADDRESS:88 Frunze Avenue, apt 34}}, {{GEO?:Vitebsk}}, and asked us to use this address for the contract.
+=== en-15 | document
+I-9 / payroll form
+Legal name: {{PERSON:Tobias Reinhardt}}
+SSN: {{DOC:078-05-1120}}
+DOB: {{DOB:07/23/1996}}
+Address: {{ADDRESS:2204 Old Mill Lane, Apt 5B}}, {{GEO?:Columbus, OH 43004}}
+Driver license: {{DOC:RT482913}} (OH)
+Emergency contact: {{PERSON:Greta Reinhardt}}, sister, {{PHONE:555-013-9047}}
+=== en-16 | document
+Payout details for the freelance courier:
+{{PERSON:Mateus Carvalho}}
+Card {{BANK:4884 3780 9499 4954}}, exp 09/28
+IBAN {{BANK:DE89370400440532013000}}
+Tax ID {{DOC:912-70-4418}}
+Reference: deliveries for February, 46 orders, $920
+=== en-17 | accountant
+March payroll notes: {{PERSON:Thornbury}} 2,410.00, {{PERSON:Boateng}} 3,120.00 (sick leave 5 days), {{PERSON:O. Quint}} 3,480.00. {{PERSON:Marchetti}} has a court-ordered deduction of 25%. Total tax withheld 4,218.40. Please double-check {{PERSON:Tanabe}}'s bank details before Friday, last month the transfer bounced.
+=== en-18 | accountant
+INVOICE 311, 2 March 2026
+From: Milk Coast Dairy LLC, VAT {{TAXORG?:GB 412 7730 91}}
+Bill to: {{PERSON:Renata Hollis}}, trading as {{ORG?:Hollis Bakery}}, {{ADDRESS:9 Tanner's Row}}, {{GEO?:York}}
+Whole milk, 120 L x 0.95 = 114.00
+Double cream, 24 L x 4.10 = 98.40
+Total due: 212.40 GBP within 14 days
+Prepared by {{PERSON:Femi Adeyemi}}
+=== en-19 | secrets
+Moved the logins, please save these:
+till admin: user till-admin, password {{SECRET:Tasty#7712}}
+staff wifi: {{SECRET:gravy2026staff}}
+delivery API key: {{SECRET:zk-proj-4nT8wQz2LmXv7RkYb1Nc5PdUe9SfGj}}
+AWS key {{SECRET:ZKIAIOSFODNN7EXAMPLE}} / secret {{SECRET:wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY}}
+If it doesn't let you in, ask {{PERSON:Craig}}.
+=== en-20 | secrets
+# .env on the server, do not share
+DB_HOST=10.0.4.12
+DB_USER=pos_reader
+DATABASE_URL=postgres://pos:{{SECRET:h7Lq_92xPv}}@10.0.4.12:5432/pos
+GITHUB_TOKEN={{SECRET:zhp_x7Kq2mWv9TzRb4Lc8NdYp1Ue5SfGj3HaQ0oi}}
+ALERT_EMAIL={{EMAIL:nightshift@stores.example}}
+OWNER_NAME={{PERSON:Vincent Drummond}}
+=== en-21 | chat
+Delivery issue: customer {{PERSON:Eleanor Voss}} waited 90 minutes. Driver {{PERSON:Jamal}} went to {{ADDRESS:9 Forest Road}} instead of {{ADDRESS:19 Forest Road, flat 4}}. We refunded $32. {{PERSON:Eleanor}} wants the area manager, {{PERSON:Nikhil Deshmukh}}, to call her back personally.
+=== en-22 | letter
+Team, three interviews on Wednesday: {{PERSON:Grace Park}} (server, 2 years of experience), {{PERSON:Will Banks}} (bartender) and {{PERSON:Rosa Delgado}} (host). {{PERSON:Rosa}}'s CV is in the folder. {{PERSON:Banks}} is asking for more than our range, please discuss with {{PERSON:Vera}}. Backup slot is Friday 11:00 at the Kingsway office.
+=== en-23 | clean-menu
+BREAKFAST until 12:00
+Eggs Benedict with ham 9.50
+Caesar salad with chicken 11.00
+Earl Grey tea, pot 3.80
+Pavlova with berries 6.90
+Beef Wellington, mashed potatoes 24.00
+Margherita pizza 10.50
+Graham cracker cheesecake 6.20
+Tom Collins 8.50, Bloody Mary 9.00, Shirley Temple 5.00
+Set lunch: soup, main course, lemonade 13.00
+=== en-24 | clean-price
+Wholesale price list, 1 March 2026
+SKU       Item                              Unit   Price
+104-221   Bread flour, 25 kg                bag    18.40
+104-305   Granulated sugar, 25 kg           bag    21.90
+207-018   Sunflower oil "Golden Field"      L      1.95
+311-442   Coffee beans "Santos Arabica"     kg     12.60
+415-007   Napkins 24x24, 100 pcs            pack   0.90
+Free city delivery on orders over 500.
+=== en-25 | clean-code
+export function calcDiscount(total: number, level: string): number {
+  // guest card: silver 5%, gold 10%, platinum 15%
+  const rates: Record<string, number> = { silver: 0.05, gold: 0.1, platinum: 0.15 };
+  const rate = rates[level.toLowerCase()] ?? 0;
+  if (total < 100) return 0;
+  return Math.round(total * rate * 100) / 100;
+}
+// TODO: Happy Hour from 15:00 to 17:00, see issue #482
+=== en-26 | clean-log
+2026-03-04 08:00:01 INFO  [Till 3] shift opened, float 125.00
+2026-03-04 08:14:37 WARN  [KitchenPrinter] out of paper, queue=4
+2026-03-04 08:15:02 INFO  [Orders] order 48213 sent to kitchen, table 7
+2026-03-04 08:31:55 ERROR [Terminal] bank did not respond, code 91, retry in 5s
+2026-03-04 08:32:01 INFO  [Terminal] payment ok, receipt 0004821, 19.40
+Traceback (most recent call last): File "/opt/pos/app/main.py", line 218, in run_shift
+ConnectionResetError: [Errno 104] Connection reset by peer
+=== en-27 | clean-companies
+We compared suppliers: Milk Coast Dairy from Bristol delivers daily, AgroSouth from Valencia is 7% cheaper but has a 300 kg minimum order. Sysco and Metro offer 30-day terms. For the stores in London and Leeds we take the first one, for Dublin and Paris the second. Packaging comes from Lodz, the ovens are Rational, the coffee machines La Marzocco, and the website runs on Shopify.
+=== en-28 | clean-instruction
+How to close the shift. Count the cash drawer and compare it with the report. Print the end-of-day report, put the takings in the safe and fill in the log. The supervisor checks the fridges: between 2 and 6 degrees. The chef labels prepared food with the date, time and expiry. The cleaner locks the back door. Hand the keys to security.
+=== en-29 | clean-report
+February summary. Chain revenue was 1,284,500, up 8% on January. Average ticket 23.40. The Riverside store did best; Station did worst because of platform repairs, footfall fell by a third. Delivery made up 31% of orders. Food cost was 29.8% against a plan of 30%. In March we launch the spring menu and a Mother's Day offer. The Manchester opening moves to April.
+=== en-30 | clean-chat
+morning all, reminder that the fish delivery is at 7 tomorrow. coffee machine is fixed but don't use the steam yet. new aprons are in the stock room, sizes m and l. whoever took the big knife please bring it back to the kitchen. and don't forget the checklists, inspection is on wednesday

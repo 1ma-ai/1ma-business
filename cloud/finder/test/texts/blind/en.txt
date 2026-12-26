@@ -1,0 +1,375 @@
+=== en-b01 | letter
+Dear Mrs {{PERSON:Penhaligon}},
+
+Thank you for your letter of 9 October. Your claim is now with {{PERSON:Desmond Achterberg}}, who took over from {{PERSON:Lorna Fitch}} last week. Please send the original receipts to {{ADDRESS:Unit 7, Harbour Mills, 22 Quay Street}}, {{GEO?:Bristol BS1 4RD}}. If you would rather speak to someone, {{PERSON:Desmond}} is on {{PHONE:0117 496 0382}} most mornings.
+
+Yours sincerely,
+{{PERSON:Philippa Garside}}
+Claims Support
+=== en-b02 | chat
+yo {{PERSON:danny}} r u in tmrw? {{PERSON:mcallister}} wants the stock count b4 9
+nah im off, ask {{PERSON:keisha}}
+she said shes covering for big {{PERSON:tony}} lol
+k ill txt {{PERSON:rob hendry}} then, still on {{PHONE:07700 900614}} right?
+yep
+=== en-b03 | contract
+CONSULTING AGREEMENT No. CA-2026-0419
+
+This Agreement is made on 12 August 2026 between Tidewater Analytics LLC ("Client"), represented by its Managing Member, {{PERSON:Rosalind T. Okonjo}}, and {{PERSON:Everett James Pruitt}}, an individual residing at {{ADDRESS:1847 Larkspur Lane, Apt 3C}}, {{GEO?:Asheville, NC 28801}}, Social Security No. {{DOC:219-09-9999}} ("Consultant").
+
+1. Services. Consultant shall review the Client's pricing model as set out in Schedule B.
+2. Fees. $145 per hour, capped at $18,000.
+3. Notices to Consultant go to {{EMAIL:everett.pruitt@larkmail.example}}.
+
+Client: ______________ {{PERSON:R. T. Okonjo}}
+Consultant: ______________ {{PERSON:E. J. Pruitt}}
+=== en-b04 | invoice
+INVOICE 30077
+From: {{PERSON:Sinead Gallagher}} Illustration
+{{ADDRESS:14 Bramble Close}}, {{GEO?:Leeds, LS8 2QT}}
+To: Copperfield Press Ltd, attn. {{PERSON:M. Thistlewood}}
+
+Cover artwork, "The Glass Orchard"      £650.00
+Two rounds of changes                   £120.00
+Total due by 15 January 2027            £770.00
+
+Pay to: IBAN {{BANK:GB29NWBK60161331926819}}, account name {{PERSON:S Gallagher}}
+Questions: {{EMAIL:hello@sineaddraws.example}}
+=== en-b05 | meeting
+Weekly ops sync, Tue 1 Dec
+Present: {{PERSON:Yusuf}}, {{PERSON:Beatrix}}, {{PERSON:Colm D.}}, {{PERSON:Anneliese Vogt}}
+
+- Returns up to 4.2%. {{PERSON:Beatrix}} to pull reasons by Friday.
+- {{PERSON:Colm}} says the Dayton line needs a new belt (Siemens part 6SL3210).
+- {{PERSON:Anneliese}}'s leave is 14-28 Dec; {{PERSON:Farquhar}} covers.
+- Action: {{PERSON:Yusuf}} to ask Finance about the Q1 budget code 7730.
+=== en-b06 | cv
+{{PERSON:Marguerite Delacroix-Hume}}
+Born {{DOB:27 April 1990}} | {{PHONE:(312) 555-0148}} | {{EMAIL:m.delacroixhume@inbox.example}}
+{{ADDRESS:2210 W Belden Ave}}, {{GEO?:Chicago, IL 60647}}
+
+EXPERIENCE
+Senior Buyer, Northgate Hardware, 2020 to present
+- Cut supplier count from 140 to 62
+Assistant Buyer, Fenwick & Rowe, 2015 to 2020
+
+EDUCATION
+BSc Economics, University of Illinois, 2012
+
+REFERENCES
+{{PERSON:Leopold Brandt}}, Head of Procurement, {{PHONE:312-555-0171}}
+Dr. {{PERSON:Imani Westbrook}}, former tutor
+=== en-b07 | table-csv
+emp_id,last_name,first_name,dept,dob,phone
+4401,{{PERSON:Abernathy}},{{PERSON:Joel}},Logistics,{{DOB:1988-02-14}},{{PHONE:+1-503-555-0126}}
+4402,{{PERSON:Nguyen}},{{PERSON:Thi Bich}},Assembly,{{DOB:1995-09-30}},{{PHONE:+1-503-555-0133}}
+4405,{{PERSON:Baker}},{{PERSON:Hope}},Finance,{{DOB:1979-11-08}},{{PHONE:+1-503-555-0140}}
+4409,{{PERSON:Papadimitriou}},{{PERSON:Stavros}},Service,{{DOB:1983-06-21}},{{PHONE:+1-503-555-0152}}
+4412,{{PERSON:Rivers}},{{PERSON:Dawn}},Assembly,{{DOB:2001-01-17}},{{PHONE:+1-503-555-0169}}
+=== en-b08 | table-md
+| Site | Foreman | Due | Notes |
+|---|---|---|---|
+| Elm Court, block C | {{PERSON:Whitlock, G.}} | 12 Dec | screed on level 4 |
+| Meridian Mall | {{PERSON:Siobhán Ní Dhomhnaill}} | 20 Dec | waiting for Otis |
+| School 17 | {{PERSON:Trevor Askew}} | 15 Jan | fire door FD60 |
+| North Depot | {{PERSON:Whitlock, G.}} | 28 Dec | none |
+
+Lift questions go through {{PERSON:Ní Dhomhnaill}} only.
+=== en-b09 | json
+{
+  "order_id": "B-771034",
+  "customer": {"first": "{{PERSON:Cordelia}}", "last": "{{PERSON:Ashworth}}", "email": "{{EMAIL:cordelia.a@postbox.example}}"},
+  "ship_to": {"line1": "{{ADDRESS:Flat 9, 61 Marchmont Road}}", "city": "{{GEO?:Edinburgh}}", "postcode": "{{GEO?:EH9 1HU}}"},
+  "gift_note": "Happy birthday {{PERSON:Hamish}}! Love, {{PERSON:Cordy}}",
+  "items": [{"sku": "GRACE-MUG-02", "title": "Grace mug, blue", "qty": 1}],
+  "total": 24.99
+}
+=== en-b10 | code
+# Copyright (c) 2026 {{PERSON:Thaddeus Kowalczyk}}
+# Rounding fix contributed by {{PERSON:J. Amankwah}}
+
+import pytest
+from billing import User, vat
+
+def test_short_name():
+    u = User("{{PERSON:Winifred Oakes}}", card="{{BANK:4539 1488 0343 6467}}")
+    assert u.short_name() == "{{PERSON:W. Oakes}}"
+
+def test_vat():
+    # TODO: ask {{PERSON:Thaddeus}} why this is 20 and not 19
+    assert vat(1200, rate=20) == 200
+=== en-b11 | log
+2026-11-30T08:14:02Z INFO  auth login ok user="{{PERSON:Bettina Schroeder}}" ip=10.4.0.17
+2026-11-30T08:14:55Z WARN  mail deferred rcpt={{EMAIL:b.schroeder@fernhill.example}} reason=greylist
+2026-11-30T08:20:11Z ERROR report missing file=/srv/reports/{{PERSON:schroeder}}_november.xlsx
+2026-11-30T08:21:40Z INFO  auth reset requested_by={{PERSON:lucas.pemberton}}
+2026-11-30T08:21:41Z DEBUG auth temp_password={{SECRET:Fern!hill-93qZ}} ttl=900
+2026-11-30T08:22:03Z INFO  worker-3 job 88120 done in 412 ms
+=== en-b12 | filenames
+Uploaded to the shared drive:
+/HR/2026/{{PERSON:Lindqvist}}_leave_form.docx
+/HR/2026/{{PERSON:Lindqvist}}_{{PERSON:Astrid}}_passport-scan.pdf
+C:\Archive\contracts\{{PERSON:harcourt}}_contract-2026.pdf
+C:\Archive\contracts\reconciliation-{{PERSON:NBose}}.xls
+~/Downloads/cv-{{PERSON:tobias-fairweather}}-final(2).pdf
+~/Downloads/price_list_december.xlsx
+~/Downloads/IMG_2041_{{PERSON:Margolis}}_passport.jpg
+/mnt/scan/2026-11/{{PERSON:zelenko_ek}}/tax-form.pdf
+/mnt/scan/2026-11/EmploymentContract{{PERSON:Prewitt}}.docx
+/mnt/scan/2026-11/{{PERSON:Arsenio Bagshaw}} - resume.doc
+
+{{PERSON:Astrid}} needs one more printed copy, please.
+=== en-b13 | mixed
+Hi both, notes from the call with the Minsk office.
+{{PERSON:Аркадий Лозинский}} will send the акт сверки by Thursday, and {{PERSON:Zhanna}} checks it.
+On our side it is {{PERSON:Marcus Tillery}}. {{PERSON:Маркус}}, если что, пишите сразу {{PERSON:Лозинскому}}: {{EMAIL:a.lozinsky@zapad-torg.example}}.
+Спасибо, thanks all,
+{{PERSON:Oksana Hrynkevich}}
+=== en-b14 | letter
+Dear colleagues,
+
+I spoke with Judge {{PERSON:H. Carmody}}'s clerk this morning. The clerk, a Mr. {{PERSON:Pettibone}}, was clear that Ms. {{PERSON:Alvarez-Stone}} must sign in person. {{PERSON:Gideon}} can drive her. {{PERSON:Alvarez-Stone}}'s passport is {{DOC:C03417725}} and it runs out in June, so please book early.
+
+I have asked {{PERSON:Winston Obuya}} to hold the room.
+
+{{PERSON:B.K. Lowe}}
+=== en-b15 | chat
+Will {{PERSON:Will}} be there? 😅
+{{PERSON:Will}} will, {{PERSON:Mark}} won't. Mark the date anyway
+And {{PERSON:Grace}}? She had the grace to reply at least
+{{PERSON:Grace}} yes, {{PERSON:Faith}} maybe, {{PERSON:Bill}} is sending the bill 💸
+Ok so {{PERSON:Rose}} rose early for nothing 🌹
+=== en-b16 | medical-letter
+To the front desk, Willowbrook Clinic
+
+Please move my father's visit from 12 to 19 January. He is {{PERSON:Clarence Dunmore}}, born {{DOB:09/04/1951}}, NHS number {{DOC:943 476 5919}}. His doctor is Dr {{PERSON:Venkataraman}}.
+You can call me back on {{PHONE:+44 20 7946 0471}}.
+Thank you, {{PERSON:Harriet Dunmore}}
+=== en-b17 | chat
+refund needed asap!! card {{BANK:5424 1802 7979 1765}} name {{PERSON:lydia marchetti}}
+amount 43.00 order 77120
+sure its {{PERSON:marchetti}}? order says {{PERSON:marchesi}}
+yes sure, thats {{PERSON:lyds}} from the old payroll team
+=== en-b18 | claim
+Complaint about order 60-4417
+
+My name is {{PERSON:Ursula Brannigan}}. On 2 November I bought an Arctica NF-410 fridge from your Croydon store. The driver, who only gave his name as {{PERSON:Rashad}}, dented the door. My neighbour {{PERSON:F. Grinstead}} saw it happen.
+Your sales assistant {{PERSON:Summer}} refused my form and sent me to Mr {{PERSON:Badgerow}}, who has never answered.
+Please refund £649 to sort code {{BANK:20-45-91}}, account {{BANK:73628104}}.
+{{ADDRESS:85 Lennox Avenue}}, {{GEO?:Croydon CR0 6TP}}
+=== en-b19 | names-rare
+Speakers, "Metals and Alloys" track:
+1. {{PERSON:Oluwaseun Adebayo-Thorne}}, powder steels
+2. {{PERSON:Xochitl Quetzalpa}}, titanium
+3. {{PERSON:Bartholomew Featherstonehaugh}}, friction welding
+4. {{PERSON:Jianguo Li}}, die casting
+5. {{PERSON:Þorbjörg Hallgrímsdóttir}}, cold resistance
+6. {{PERSON:Nkechi Mbanefo}}, coatings
+7. {{PERSON:Wout van den Eeckhaut}}, inspection
+
+Chair: {{PERSON:Aigerim Zhaksybekova}}. Agree any swap with {{PERSON:Featherstonehaugh}} before 1 February.
+=== en-b20 | unicode
+Hi, my laptop is mangling accents again.
+{{PERSON:Zoë Márquez}} sent edits and {{PERSON:Björn Åkesson}} accepted them.
+The file "{{PERSON:Renée_Thériault}}.pdf" will not open, can you ask {{PERSON:Renée}}?
+Also {{PERSON:P. Núñez}} wants the invoice resent, and {{PERSON:Mc­Gilli­cuddy}} is still waiting for hers.
+Copied in: {{PERSON:José Ibáñez}}, {{PERSON:Anaïs Lefèvre}}, {{PERSON:Chloë Whitcombe}}, {{PERSON:Łukasz Żak}}, {{PERSON:Nguyễn Hoài}}.
+=== en-b21 | helpdesk
+Ticket #30418
+From: {{PERSON:Leland Forsythe}}
+Subject: Kyocera M2040 will not print
+
+The third floor printer says "Replace toner", but {{PERSON:Gus}} from IT put in a new one yesterday. My login is {{PERSON?:lforsyth2}}, computer WS-0317.
+---
+Comment ({{PERSON:Augustus Meriwether}}): swapped it, please check. Panel password is unchanged: {{SECRET:kyo#Panel2040}}.
+Comment ({{PERSON:Forsythe}}): works now, cheers {{PERSON:Gus}}!
+=== en-b22 | power-of-attorney
+LIMITED POWER OF ATTORNEY
+
+I, {{PERSON:Constance Mae Holloway}}, born {{DOB:December 21, 1964}}, driver license {{DOC:H400-1526-4771}}, of {{ADDRESS:408 Juniper Street}}, {{GEO?:Boise, Idaho 83702}}, appoint my son, {{PERSON:Tobiah Holloway}}, born {{DOB:May 3, 1990}}, to collect my mail and sign for parcels.
+
+This power ends one year from the date below and may not be passed on.
+Signed: ____________ {{PERSON:C. M. Holloway}}
+Witness: ____________ {{PERSON:Percival Nakamura}}
+=== en-b23 | meeting
+Call with Imprint House (printers)
+- {{PERSON:Drummond, K.}} confirmed a run of 3,000
+- {{PERSON:Silas}} is redoing the cover, photos by {{PERSON:Fenella Gold}}
+- {{PERSON:Silas}} asks: Pantone 485 or 186?
+- Money: $21,400, half up front, {{PERSON:Ignatius}} to approve
+- {{PERSON:April}} {{PERSON:Summers}} brings samples in March (yes, really, {{PERSON:April}} in March)
+=== en-b24 | chat
+hi mr. {{PERSON:okafor}}, this is {{PERSON:sonia}}, {{PERSON:elijah}}s mum from 3b
+hes poorly so wont be in tmrw
+oh and his dad {{PERSON:dennis shaw}} will bring the note
+ty! hope {{PERSON:eli}} feels better, miss {{PERSON:pru}} says hi
+=== en-b25 | sql
+-- test rows, stand 2
+INSERT INTO clients (id, full_name, email, birth) VALUES
+ (1, '{{PERSON:Agatha Crutchley}}', '{{EMAIL:agatha@stand.example}}', '{{DOB:1993-10-02}}'),
+ (2, '{{PERSON:Yerlan Omarov}}', '{{EMAIL:yerlan@stand.example}}', '{{DOB:1985-04-27}}'),
+ (3, '{{PERSON:Ferdinand O''Rourke}}', NULL, NULL);
+SELECT full_name FROM clients WHERE full_name LIKE '{{PERSON:Ferdinand}}%';
+UPDATE products SET title = 'Mars 50 g' WHERE id = 7;
+=== en-b26 | incident
+Yesterday's deploy was rolled back by {{PERSON:Vikram}} because /healthz returned 503.
+Root cause, found by {{PERSON:Katrin Lindholm}}: a staging token {{SECRET:stg_4hWp81NcR6yUe05d}} was left in the config.
+@{{PERSON:katrin.lindholm}} thank you! {{PERSON:Vikram}} and {{PERSON:Hanno Bergstrand}} write the post-mortem by Friday.
+Ticket OPS-2291, release 4.12.3.
+=== en-b27 | table-csv
+client,manager,amount,status
+"Granite Ltd","{{PERSON:Harkness, I. D.}}",120000,paid
+"{{PERSON:Sevinj Aliyeva}} (sole trader)","{{PERSON:Ramona Mezey}}",38500,waiting
+"Neva Port Inc","{{PERSON:Harkness, I. D.}}",910000,paid
+"{{PERSON:Rudolf Steinhauer}}","{{PERSON:Ramona Mezey}}",7200,cancelled
+"Roman & Co","{{PERSON:Victor Champion}}",15400,paid
+=== en-b28 | letter-informal
+Dear {{PERSON:Teddy}},
+
+Your postcards came! Granny {{PERSON:Nell}} put the lighthouse one on the piano at once. Uncle {{PERSON:Boris}} keeps saying he will visit you in {{GEO?:Portland}}, but you know {{PERSON:Boris}}.
+We have moved: {{ADDRESS:46 Freedom Way, Apartment 22}}, {{GEO?:York YO1 7HH}}. The old phone is dead, so use {{PHONE:07700 900277}}.
+
+Hugs, {{PERSON:Lucy}}
+PS Say hi to {{PERSON:Christabel}} and the baby!
+=== en-b29 | court
+Case No. 26-cv-3187
+
+{{PERSON:Vernon Pollock}}, Plaintiff, v. HomeBuild Services LLC, Defendant.
+Counsel for Defendant: {{PERSON:Ruzanna Agadjanian}}
+
+At the hearing Plaintiff {{PERSON:Pollock}} repeated his claim. The witness, {{PERSON:R. O. Kemble}}, said he saw {{PERSON:Pollock}} at the entrance on March 6. The Court finds Ms. {{PERSON:Agadjanian}}'s argument unpersuasive in view of {{PERSON:Kemble}}'s testimony.
+
+{{PERSON:E. V. Prendergast}}, District Judge
+=== en-b30 | yaml
+# on-call, week 49
+duty:
+  mon: {name: "{{PERSON:Barnaby Scriven}}", phone: "{{PHONE:+1 646 555 0187}}"}
+  tue: {name: "{{PERSON:Inge}}", phone: "{{PHONE:+1 646 555 0188}}"}
+  wed: {name: "{{PERSON:Chase Banks}}", phone: null}
+backup: {{PERSON:scriven.b}}
+smtp_password: "{{SECRET:qT5-ruby-Rowboat-81}}"
+channel: "#on-call"
+version: 2.4.0
+=== en-b31 | voice-transcript
+[00:00:04] Agent: Support line, {{PERSON:Violetta}} speaking, good morning.
+[00:00:09] Caller: Hi, it's {{PERSON:Horatio Plimpton}}. I'm calling about the Family plan.
+[00:00:17] Agent: Could I have your date of birth?
+[00:00:20] Caller: {{DOB:the eighth of November seventy-three}}.
+[00:00:26] Agent: Thank you, Mr. {{PERSON:Plimpton}}. I see two lines, {{PHONE:646 555 0119}} and one for {{PERSON:Juliet Plimpton}}.
+[00:00:35] Caller: That's my wife. Leave {{PERSON:Juliet}}'s as it is.
+=== en-b32 | chat
+Ladies, we're chipping in for {{PERSON:Margarita}}'s leaving gift 🎁🎁
+$5 each to card {{BANK:4485 9327 6100 4829}}, name {{PERSON:Inez D.}}
+Paid: {{PERSON:Olive}} ✅, {{PERSON:Lana B.}} ✅, {{PERSON:Zulfiya}} ✅
+Not yet: {{PERSON:Rhoda}}, {{PERSON:Joy}} 🙈
+{{PERSON:Joy}} come onnn :)))
+=== en-b33 | instruction
+How to register a visitor
+
+1. Open Front Desk and press New Visitor.
+2. Enter the full name. Example: {{PERSON:Peter Quimby Sandoval}}.
+3. Enter an ID. Example: passport {{DOC:548203917}}.
+4. Send the request. It is approved by {{PERSON:B. Nesbitt}} or, when he is out, by {{PERSON:Tamsin Hook}}.
+
+For hard cases go to Room 208 and ask for {{PERSON:Tamsin}}.
+=== en-b34 | git-log
+commit 4be19d07
+Author: {{PERSON:Ephraim Stallworth}} <{{EMAIL:ephraim@cedar-soft.example}}>
+Date:   Tue Dec 1 11:42:10 2026 +0000
+
+    Fix sorting, as {{PERSON:Nadia}} asked
+
+commit a10c77fe
+Author: {{PERSON:Jürgen Weißmüller}} <{{EMAIL:juergen.w@cedar-soft.example}}>
+Date:   Mon Nov 30 18:03:55 2026 +0000
+
+    Merge branch 'fix/{{PERSON:nadia}}-checkout'
+    Reviewed-by: {{PERSON:E. Stallworth}}
+=== en-b35 | memo
+MEMO 94: business travel
+
+{{PERSON:Regina Sallow}}, lead engineer, and {{PERSON:Leo Dyachenko}}, technician, will visit the Sheffield plant from 18 to 22 January 2027.
+{{PERSON:Pimentel}} books the tickets. {{PERSON:A. J. Krasner}} is responsible for this order.
+
+Read and signed:
+{{PERSON:Sallow, R.}} ______
+{{PERSON:Dyachenko, L.}} ______
+=== en-b36 | mixed
+Translation for {{PERSON:Guzel}}:
+
+«Уважаемая {{PERSON:Елизавета Блэквуд}}, наш водитель {{PERSON:Томаш Гурский}} приедет 14 декабря. Телефон: {{PHONE:+48 600 412 355}}.»
+
+{{PERSON:Guzel}}, the driver is {{PERSON:Tomasz Górski}}. Please tell {{PERSON:Elizabeth Blackwood}} (она же {{PERSON:Лиза}}) to meet him at gate 2, {{ADDRESS:1B Station Approach}}, {{GEO?:Reading RG1 1LZ}}.
+=== en-b37 | survey
+Reviews this week
+★★★★★ "{{PERSON:Eddie}} built the kitchen in a day. Thank you, {{PERSON:Eddie}}, for your patience!" ({{PERSON:Ludmila K.}})
+★★☆☆☆ "The fitter came 3 hours late, said his name was {{PERSON:Benjamin}}. Nobody picks up the phone." ({{PERSON:Patience}})
+★★★★☆ "The Verona wardrobe is great, wrong colour" (anonymous)
+★☆☆☆☆ "MONEY BACK NOW!! still waiting for {{PERSON:CLEBURNE}} to call" ({{PERSON:A. Sh.}})
+=== en-b38 | table-md
+| Shift | Till 1 | Till 2 | Floor |
+|---|---|---|---|
+| Mon | {{PERSON:Layla}} | {{PERSON:Stan}} | {{PERSON:Goldie}} |
+| Tue | {{PERSON:Stan}} | {{PERSON:Martha}} | {{PERSON:Layla}} |
+| Wed | {{PERSON:Martha}} | {{PERSON:Goldie}} | {{PERSON:Dean King}} |
+| Thu | closed | closed | stock count |
+
+Swaps go through {{PERSON:Martha Yeardley}}, {{PHONE:01632 960826}}.
+=== en-b39 | delivery
+Waybill SD-000913
+Recipient: {{PERSON:Farrukh Mirzoyev}}
+To: {{ADDRESS:21 Orchard Terrace, Floor 7}}, {{GEO?:Jersey City, NJ 07302}}
+Phone: {{PHONE:+1 (201) 555-0173}}
+Goods: box 60x40x40, 11.2 kg, Tefal hob
+Sender: Uncle Pal's Store
+Note: call one hour before; if {{PERSON:Mirzoyev}} is out, leave with {{PERSON:Parvina}}
+Courier: {{PERSON:Lukins T.}}
+=== en-b40 | chat
+{{PERSON:val}} can u look at {{PERSON:cosgrove}}_contract_v3.docx, it says {{PERSON:cosgrave}} again not {{PERSON:cosgrove}}
+1 sec
+fixed. btw {{PERSON:ariadne}} says {{PERSON:vikesh}} is leaving???
+no way. who replaces {{PERSON:vikesh}}
+prob old {{PERSON:jonesy}}
+=== en-b41 | clean-product
+Stockmaster 7.3.1 release
+
+New: import from SAP Business One, Zebra ZD421 labels, Gantt chart report. Fixed bug 4417, which kept delivery notes dated 12/31/2026 out of the archive.
+Needs Windows 11 or Ubuntu 26.04 and 8 GB of memory. A yearly licence is $249 per seat.
+=== en-b42 | clean-news
+We are adding routes. From March we ship to Denver, Austin and Charlotte. Chicago and Atlanta stay our main hubs. Average time is 3 days, and the Express rate costs 18% more. Our partners are Penske, Ryder and J.B. Hunt. Madison and Jackson may follow, with a decision in May.
+=== en-b43 | clean-table
+| SKU | Item | Colour | Price |
+|---|---|---|---|
+| RZ-1101 | Vase "Rose" | white | 14.90 |
+| LV-2040 | Lamp "Oliver" | bronze | 32.00 |
+| VR-0077 | Chair "Veronica" | oak | 57.50 |
+| MX-5512 | Sofa "Maxwell" | grey | 419.00 |
+| AL-3003 | Desk "Alice" | walnut | 123.00 |
+=== en-b44 | clean-chat
+order 118204 came but no box
+whats the tracking? RA644001278GB
+yep thats it. says "Memphis, sorting"
+weird, yesterday it was Phoenix. ok wait till 28 dec then refund 23.50
+👍
+=== en-b45 | clean-meeting
+Q3 results: revenue $18.4M, 103% of plan. Marketing wants $40K for Google and LinkedIn ads. Finance closes the quarter by October 25. Legal is checking the terms, version 5. Room 312 is taken, so we meet in Everest. We hope for a strong December: the season usually gives +30%. Will the budget hold? Mark it as open.
+=== en-b46 | clean-log
+2026-12-03T02:00:00Z INFO  backup start volume=Archive-2 size=48.2GB
+2026-12-03T02:11:37Z INFO  backup zstd level=6
+2026-12-03T02:12:02Z WARN  disk /dev/nvme0n1p3 at 84%
+2026-12-03T02:12:03Z ERROR s3 status=503 retry_in=30s request=7f41c0aa
+2026-12-03T02:12:40Z INFO  backup done build=2026.12.3-rc1 node=Apollo
+=== en-b47 | clean-manual
+Setting up the Grundfos Alpha 2 pump
+
+1. Close valves A and B.
+2. Press Start and hold for 5 seconds. The screen shows P1.
+3. Choose Auto mode. Pressure is 1.5 to 2.5 bar.
+4. If E4 is lit, see Table 12 on page 38.
+You do not need Bernoulli's law for this: use Chart 3.
+=== en-b48 | clean-json
+{"report": "Stock", "date": "2026-12-01", "warehouse": "Houston-2", "rows": [{"sku": "KB-90-Martha", "name": "Martha coffee maker", "qty": 14, "price": 69.90}, {"sku": "TV-55-Ruby", "name": "Ruby TV 55", "qty": 3, "price": 389.90}], "currency": "USD", "schema": "v2.1"}
+=== en-b49 | clean-nature
+A note for the botanic garden site. The Peace rose is in flower in the glasshouse, and a lily and an iris are close behind. Open 10 to 6, tickets $5, free for children under 7. On Saturday there is a talk, "Lions, Tigers and Other Cats in Art", Hall 2. Have faith in the weather, though the forecast says rain. The holly will be cut in December.
+=== en-b50 | clean-release
+Release notes: Android 16 and iOS 26 are supported, Safari from 18.2. The Docker image now has Debian 13 "Trixie", PostgreSQL 17 and Redis 8. The --dry-run flag works for Jenkins too, and Claude and Gemini models can be picked in Settings. SLA 99.95%, support from 9:00 to 21:00. Business is $49 a month, Enterprise on request. Ask Jeeves is no longer a search option.
