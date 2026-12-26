@@ -1,6 +1,7 @@
 """One pilot language per training job. The comparison uses the unmodified scorer on our own sample."""
 
 import random
+import re
 import sys
 import time
 from collections import Counter, defaultdict
@@ -48,8 +49,8 @@ def is_list(text):
 def cells(data):
     groups = {(lo, form): [] for lo in (0, 60, 150, 350, 700) if lo <= finder.WINDOW for form in (False, True)}
     for x in data:
-        table = x.get("listed", False) or is_list(x["text"])
-        groups[max(lo for lo, _ in groups if lo <= len(x["text"])), table].append(x)
+        key = max(lo for lo, _ in groups if lo <= len(x["text"])), x.get("listed") or is_list(x["text"])
+        groups[key].append(x)
     return groups
 
 
@@ -63,46 +64,140 @@ def guard(lang, data):
         unique = [len({r["value"] for x in rows for r in x[k]}) for k in ("labels", "addresses")]
         print(lang, lo, int(table), len(rows), *density, *unique, len({i for x in rows for i in x.get("sources", ())}))
         valid &= 0 < 0.4*len(rows) <= sum(density) <= 0.7*len(rows) and (lo < 350 or all(density))
-    if not valid:
-        raise ValueError("unbalanced training texts")
+    assert valid, "unbalanced training texts"
 
 
-def samples(bodies, check, draws=5, pools=None):
-    groups = defaultdict(dict)
+def samples(bodies, check, draws=1, pools=None, rng=None):
+    rng = rng or random.Random(SEED)
     reserved = {r["value"] for item in check for key in score.LISTS for r in item[key]}
-    for body in bodies:
-        for m in score.MARK.finditer(body):
-            if m[1].startswith("STAY_"):
-                continue
-            if m[3] in reserved:
-                raise ValueError("check value in training")
-            groups[m[1]][m[3]] = None
-    rng, changes = random.Random(SEED), [{} for _ in range(draws)]
-    for name, group in groups.items():
-        values = list(group)
-        rng.shuffle(values)
-        if len(values) < draws:
-            raise ValueError(name)
-        for shift, mapping in enumerate(changes):
-            mapping.update({(name, x): values[(i + shift) % len(values)] for i, x in enumerate(values)})
     data = []
     for body in bodies:
-        slots = {(m[1], m[3]): rng.sample(pools[m[1]], draws) for m in score.MARK.finditer(body) if m[1].startswith("STAY_")}
-        data.extend(fill(body, change | {k: v[i] for k, v in slots.items()}) for i, change in enumerate(changes))
+        slots = {(m[1], m[3]): rng.sample(pools[m[1]], draws) for m in score.MARK.finditer(body)} if pools else {}
+        for i in range(draws):
+            marked = score.MARK.sub(lambda m: "{{"+m[1]+":"+slots[m[1], m[3]][i]+"}}", body) if slots else body
+            item = fill(marked, {})
+            if any(r["value"] in reserved for k in score.LISTS for r in item[k]):
+                raise ValueError("check value in training")
+            data.append(dict(item, body=marked))
     return data
 
 
-def read(lang):
+def table(lang, rng, bank, goal, count, sources):
+    labels = ("ФИО Адрес Телефон Почта Родился Документ Счёт Поле" if lang == "ru" else
+              "Name Address Phone Email DOB Document Account Field").split()
+    keys = ("PERSON_ORD", "ADDRESS", "PHONE", "EMAIL", "DOB", "DOC", "BANK", "STAY")
+    sep, end, prefix = rng.choice([(" ", "\n", "{}. "), (" ", "\n", "- "), (" — ", "\n", ""),
+                                   (",", "\n", ""), ("\t", "\n", ""), ("|", "\n", ""), (" | ", "\n", "| "),
+                                   (" ", ", ", ""), ("\n", "\n\n", "")])
+    cols = rng.choices((0, 0, 1, 1, 2, 3, 4, 5, 6, 7), k=rng.randint(1, min(5, 1 + goal//110)))
+    split = cols[0] < 2 and rng.random() < .5 and sep != "\n"
+    cols = cols[:1] if split else cols
+    headings = ("Имя Фамилия", "Улица Дом Квартира") if lang == "ru" else ("First Last", "Street House Flat")
+    head = headings[cols[0]].split() if split else [labels[c] for c in cols]
+    rows = rng.randint(3, min(25, max(3, goal//(12*len(head)))))
+    titled = rng.randrange(2) and sep != "\n"
+    lines = [sep.join(head)] + ([sep.join(["---"]*len(head))] if sep == " | " else []) if titled else []
+    active = rng.sample(range(rows*len(cols)), min(count, rows*len(cols)))
+    drawn = {}
+    for i in range(rows):
+        fields = []
+        for j, c in enumerate(cols):
+            k = keys[c] if i*len(cols)+j in active else "STAY"
+            if k == "STAY" and c != 7 and (titled or sep == "\n" or split or rng.randrange(4) == 0):
+                fields.extend(["—"]*(len(head) if split else 1))
+                continue
+            pool = bank[k, split]
+            if not drawn.get(k):
+                drawn[k] = rng.sample(pool, min(len(pool), rows*len(cols)))
+            source, parts = drawn[k].pop()
+            sources.append(source)
+            parts = ['"'+v.replace('"','""')+'"' if sep in (",","|"," | ") and (sep.strip() in v or '"' in v) else v for v in parts]
+            parts = [sep.join(parts)] if k == "ADDRESS" else parts
+            cue = labels[c]+": " if sep == "\n" or (not titled and c in (4, 5, 6) and k != "STAY") else ""
+            fields.extend(cue + re.sub(r'^("?)(.+?)("?)$', r'\1{{'+k+r':\2}}\3', v) for v in parts)
+        lines.append(prefix.format(i+1) + sep.join(fields))
+    return end.join(lines)
+
+
+def stock(lang, bodies, pools, reserved, size):
+    rng, parts, bank = random.Random(SEED), defaultdict(list), defaultdict(list)
+    for i, body in enumerate(bodies):
+        for m in score.MARK.finditer(body):
+            key, v = "PERSON_ORD" if m[1] in ("PERSON", "PERSON_ORD") else m[1].split("_")[0], m[3]
+            if m[1].startswith("STAY_"):
+                continue
+            pools.setdefault(m[1], []).append(v)
+            if "\n" in v or "\\n" in v or key == "PERSON":
+                continue
+            bank[key, False].append((i, (v,)))
+            if key == "PERSON_ORD" and len(v.split()) == 2:
+                bank[key, True].append((i, v.split()))
+            if key == "ADDRESS" and (match := re.fullmatch(r"(.+?)[ ,]+(\d+\w*)[-/ ,]+(\d{1,4})", v)):
+                bank[key, True].append((i, match.groups()))
+            if key == "ADDRESS" and (match := re.fullmatch(r"(\d+\w*) (.+?) (?:unit|flat|apt) (\w+)", v, re.I)):
+                bank[key, True].append((i, (match[2], match[1], match[3])))
+        pieces = [body]
+        if not re.search(r'[|\t"]|\\n|\{\{(?:DOB|DOC|BANK)', body):
+            pieces += re.split(r"(?<=\w\w\w[.!?])\s+(?=[А-ЯЁA-Z])|(?<=\}\}[.!?])\s+|(?<=[!?])\n", body)
+        for piece in dict.fromkeys(pieces):
+            bare = score.MARK.sub("", piece)
+            if "{{" not in bare and "}}" not in bare:
+                parts[sum(not m[1].startswith("STAY") for m in score.MARK.finditer(piece))].append((i, piece))
+    bank["STAY", False].extend((None, (v,)) for k in sorted(pools) if k.startswith("STAY_") for v in pools[k])
+    parts[0].extend((i, "{{STAY:"+v+"}}") for i, (v,) in bank["STAY", False] if i is not None)
+    data, seen = [], {score.MARK.sub(r"\3", s) for s in bodies if "{{STAY:" in s}
+    for i in range(size):
+        goal = 20 + i*(finder.WINDOW-20)//size
+        listed, positive = i%2, i//2%2
+        for _ in range(500):
+            sources, chunks, length = [], [], 0
+            count = rng.choice((1, rng.randint(2, 4), rng.randint(5, 25))) if positive else 0
+            if listed:
+                chunks.append(table(lang, rng, bank, goal, count, sources))
+                block = fill(chunks[0], {})
+                length, count = len(block["text"]), max(0, count-len(block["marks"]))
+            while length < goal - min(goal//10, 50):
+                n = rng.choice([n for n in parts if n and n <= count] or [0]) if count else 0
+                source, body = rng.choice(parts[n])
+                sources.append(source)
+                part, = samples([body], [], pools=pools, rng=rng)
+                chunks.append(part["body"])
+                length += len(part["text"])+1
+                count -= n
+            rng.shuffle(chunks)
+            joiner = rng.choice((" ", "\n", "\n\n")) if listed or len(chunks) < 3 else " "
+            item = fill(joiner.join(chunks), {})
+            text = item["text"]
+            if not max(20, goal-60) <= len(text) <= min(finder.WINDOW, goal+max(24, goal//5)):
+                continue
+            if not sources or text in seen or bool(item["marks"]) != positive or not listed and is_list(text):
+                continue
+            if re.search(r"\b[A-ZА-ЯЁ]\}\}\. +\{\{PERSON", joiner.join(chunks)) or any(
+                    r["value"].casefold() in reserved for k in score.LISTS for r in item[k]):
+                continue
+            seen.add(text)
+            data.append(dict(item, listed=listed, sources=[s for s in sources if s is not None]))
+            break
+        else:
+            raise ValueError(goal)
+    return data
+
+
+def read(lang, extra=False):
     path = HERE / lang
     def records(pattern):
         return [s for f in sorted(path.glob(pattern)) for s in f.read_text().strip().split("\n\n")]
     check = [dict(fill(s, {}), kind=f.stem.split("-")[1]) for f in sorted(path.glob("check*"))
              for s in f.read_text().strip().split("\n\n")]
-    data = samples(records("[0-9]*"), check) + [fill(s, {}) for s in records("clean*")]
-    pools = {p.stem: p.read_text().splitlines() for p in path.glob("STAY_*.txt")}
-    reserved = {r["value"].casefold() for item in check for key in score.LISTS for r in item[key]}
+    bodies = records("check*") if extra else [s for p in ("[0-9]*", "clean*", "mix*", "pair*", "long*") for s in records(p)]
+    pools = {} if extra else {p.stem: p.read_text().splitlines() for p in path.glob("STAY_*.txt")}
+    held = [m for f in HERE.glob("*/check*") for m in score.MARK.finditer(f.read_text())]
+    reserved = {m[3].casefold() for m in held}
     assert all(len(set(v)) == len(v) >= 60 and reserved.isdisjoint(x.casefold() for x in v) for v in pools.values())
-    data += samples(records("mix*"), check, 5, pools) + samples(records("pair*") + records("long*"), check, 2, pools)
+    reserved.update(part.casefold() for m in held if m[1] == "PERSON_ORD" for part in m[3].split())
+    data = stock(lang, bodies, pools, set() if extra else reserved, 400 if extra else 2360)
+    if not extra:
+        guard(lang, data)
     if len(set(x["text"] for x in data + check)) != len(data + check):
         raise ValueError("duplicate")
     return data, [dict(item, lang=lang, id=i) for i, item in enumerate(check)]
@@ -194,8 +289,7 @@ def train(lang, smoke, output, state, deadline):
 
         def on_step_end(self, args, state, control, **kwargs):
             if state.global_step == 2:
-                seconds = time.monotonic() - self.start
-                print("step seconds", seconds, "projected minutes", seconds * ((len(rows)+3)//4) * 3 / 60, flush=True)
+                print("step seconds", time.monotonic() - self.start, flush=True)
             if (smoke and state.global_step == 2) or time.time() >= deadline:
                 control.should_save = control.should_training_stop = True
 
