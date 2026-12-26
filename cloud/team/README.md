@@ -220,13 +220,13 @@ third of them overwritten, took 11 seconds in 21 calls on a GitHub runner, the l
 `clean.py`, a thread of the service, one hour after its start and then daily; a change that finds no room
 wakes it. Everything stays for 30 days. After that:
 
-| What                                                     | Leaves                                                                   |
-| -------------------------------------------------------- | ------------------------------------------------------------------------ |
-| something in the trash, with all that is in it           | always                                                                   |
-| a version that was replaced and has 100 newer ones       | always                                                                   |
-| any other version that was replaced                      | while more than 80 % of the folder is in use, the longest replaced first |
-| an undo, finished or not                                 | always; its number is not known any more                                 |
-| the present version, one in the `cited` table            | never; the folders of a cited one stay with it                           |
+| What                                               | Leaves                                                                   |
+| -------------------------------------------------- | ------------------------------------------------------------------------ |
+| something in the trash, with all that is in it     | always                                                                   |
+| a version that was replaced and has 100 newer ones | always                                                                   |
+| any other version that was replaced                | while more than 80 % of the folder is in use, the longest replaced first |
+| an undo, finished or not                           | always; its number is not known any more                                 |
+| the present version, one in the `cited` table      | never; the folders of a cited one stay with it                           |
 
 The days of a version count from the moment the next one replaced it: a file from March that was
 overwritten yesterday comes back. What an unfinished undo needs waits until that undo is 30 days old. The
