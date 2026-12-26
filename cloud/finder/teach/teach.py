@@ -130,7 +130,7 @@ def stock(lang, bodies, pools, reserved, size):
             if "\n" in v or "\\n" in v or key == "PERSON":
                 continue
             bank[key, False].append((i, (v,)))
-            if key == "PERSON_ORD" and len(v.split()) == 2:
+            if key == "PERSON_ORD" and len(v.split()) == 2 and reserved.isdisjoint(v.casefold().split()):
                 bank[key, True].append((i, v.split()))
             if key == "ADDRESS" and (match := re.fullmatch(r"(.+?)[ ,]+(\d+\w*)[-/ ,]+(\d{1,4})", v)):
                 bank[key, True].append((i, match.groups()))
