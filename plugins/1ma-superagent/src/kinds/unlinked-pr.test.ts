@@ -1,12 +1,18 @@
 import Database from "better-sqlite3";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PrStore } from "../pr-store.js";
 import { QuestionStore } from "../questions.js";
 import { repoPolicy } from "../repos.js";
 import { MIGRATIONS } from "../schema.js";
 import { Store } from "../store.js";
 import { threadSummary } from "../test-helpers.js";
-import { FRESH_MS, UNLINKED_GRACE_MS, askAboutUnlinked, unlinkedKind } from "./unlinked-pr.js";
+import {
+  FRESH_MS,
+  UNLINKED_GRACE_MS,
+  askAboutUnlinked,
+  freshChat,
+  unlinkedKind,
+} from "./unlinked-pr.js";
 
 const policy = repoPolicy([{ repo: "example/app", accounts: { mac: ["mac-bot"], linux: [] } }], []);
 
@@ -73,10 +79,23 @@ function setup(author = "mac-bot", hint: string | null = "mac:thr_a") {
     hint,
     1_000,
   );
-  return { prStore, questions, seeChats, recordPull, kinds, openCard };
+  return { store, prStore, questions, seeChats, recordPull, kinds, openCard };
 }
 
 describe("unlinked PR questions", async () => {
+  it("offers a chat of another project only with its confirmed clone", () => {
+    const { prStore, store } = setup();
+    const link = prStore.get("example/app", 7)!;
+    const other = { ...link, repo: "example/site" };
+    const confirmed = vi.spyOn(prStore, "hasCheckoutClaim").mockReturnValue(false);
+    expect(freshChat(store, prStore, other, "mac:thr_a", 2_000)).toBeNull();
+    confirmed.mockReturnValue(true);
+    expect(freshChat(store, prStore, other, "mac:thr_a", 2_000)).toEqual({
+      serverId: "mac",
+      threadId: "thr_a",
+    });
+  });
+
   it("keeps a PR without a candidate unlinked without asking", async () => {
     const { prStore, questions } = setup("mac-bot", null);
     await askAboutUnlinked(prStore, questions, policy, 1_000 + UNLINKED_GRACE_MS);

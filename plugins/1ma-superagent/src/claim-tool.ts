@@ -22,6 +22,11 @@ export function registerClaimTool(
     input: { environmentPath: string; checkout: string; projectPaths: string[] },
     signal: AbortSignal,
   ) => Promise<Checkout | null>,
+  pullHead: (
+    hostId: string,
+    pull: { repo: string; number: number },
+    signal: AbortSignal,
+  ) => Promise<string | null>,
   now: () => number = Date.now,
   marked: MarkedWrite = unmarked,
 ): void {
@@ -51,18 +56,25 @@ export function registerClaimTool(
       let projectRepo = repoFromRemoteUrl(project.gitRemoteUrl);
       let branch = environment?.branchName ?? null;
       let checkoutRepo = projectRepo;
+      let checkoutHead: string | null = null;
       const fromCheckout = project.gitRemoteUrl === null || checkout !== undefined;
       if (fromCheckout) {
+        const storage = await bb.sdk.threads
+          .storageLocation({ threadId: ctx.threadId, signal: ctx.signal })
+          .catch(() => null);
         const confirmed = environment?.path
           ? await inspect(
               environment.hostId,
               {
                 environmentPath: environment.path,
                 checkout: checkout ?? ".",
-                projectPaths: project.sources
-                  .filter((source) => source.hostId === environment.hostId)
-                  .map((source) => source.path)
-                  .slice(0, 32),
+                projectPaths: [
+                  ...project.sources
+                    .filter((source) => source.hostId === environment.hostId)
+                    .map((source) => source.path)
+                    .slice(0, 31),
+                  ...(storage?.hostId === environment.hostId ? [storage.storageRootPath] : []),
+                ],
               },
               ctx.signal,
             )
@@ -71,6 +83,7 @@ export function registerClaimTool(
         checkoutRepo = repoFromRemoteUrl(confirmed.origin);
         if (project.gitRemoteUrl === null) projectRepo = checkoutRepo;
         branch = confirmed.branch;
+        checkoutHead = confirmed.head;
       }
       const current = policy();
       if (isExcludedRepo(current, projectRepo)) {
@@ -78,22 +91,29 @@ export function registerClaimTool(
       }
       if (
         !isWatchedRepo(current, projectRepo) ||
-        projectRepo !== ref.repo ||
+        !isWatchedRepo(current, ref.repo) ||
         checkoutRepo !== ref.repo
       ) {
         return refuse(
           fromCheckout
             ? strings.claimCheckoutMismatch(ref.repo)
-            : `This chat's project is not ${ref.repo}, a watched repository; nothing was claimed.`,
+            : `This chat's project is not ${ref.repo}, a watched repository; nothing was claimed. If you worked in a clone of ${ref.repo}, pass its folder as checkout.`,
         );
       }
       // The pass drops a claim made off the pull request's branch, and none comes from `main`.
       if (!branch || branch === "main") return refuse(strings.claimNeedsBranch);
+      // The project says nothing about a chat's work in another repository, and a branch name alone
+      // may stand on no commit or on other work.
+      if (projectRepo !== ref.repo && environment) {
+        const head = await pullHead(environment.hostId, ref, ctx.signal);
+        if (head === null) return refuse(strings.claimHeadUnread(ref.repo));
+        if (checkoutHead !== head) return refuse(strings.claimHeadMismatch);
+      }
       const existing = readClaims(
         await bb.sdk.threads.getPluginMetadata({ threadId: ctx.threadId, signal: ctx.signal }),
       );
       const settled = policy();
-      if (isExcludedRepo(settled, projectRepo) || !isWatchedRepo(settled, projectRepo))
+      if (!isWatchedRepo(settled, projectRepo) || !isWatchedRepo(settled, ref.repo))
         return refuse("The superagent's settings changed during the claim; nothing was claimed.");
       await marked(ctx.threadId, () =>
         bb.sdk.threads.updatePluginMetadata({

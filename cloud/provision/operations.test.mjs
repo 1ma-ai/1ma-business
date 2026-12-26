@@ -116,7 +116,7 @@ test("controller binds the host and generation, bounds results, audits once even
         errors: [{ unit: "company.service", code: "error", text: "MESSAGE_SENTINEL" }],
       };
     if (body.op === "change_responsible") return { pairCode: "pair 123456" };
-    if (body.op === "restore_settings") return { changed: ["template"] };
+    if (body.op === "restore_settings") return { changed: ["template", "people-units"] };
     return { ok: true };
   });
   await create();
@@ -129,7 +129,7 @@ test("controller binds the host and generation, bounds results, audits once even
   assert.equal(logs.errors.length, 1);
   assert.doesNotMatch(JSON.stringify([result, logs]), /SENTINEL/);
   for (const op of ["pause", "resume"]) assert.equal((await request(op)).ok, true);
-  assert.deepEqual((await request("restore_settings")).changed, ["template"]);
+  assert.deepEqual((await request("restore_settings")).changed, ["template", "people-units"]);
   assert.equal(
     (await request("change_responsible", { phone: "+10000000000" })).pairCode,
     "pair 123456",

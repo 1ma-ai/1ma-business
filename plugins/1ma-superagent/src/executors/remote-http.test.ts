@@ -85,7 +85,42 @@ async function outcomeOf(
     );
 }
 
+const queued = (kind: string, state: string, waitingOn: string | null) => ({
+  payload: { kind },
+  state,
+  waitingOn: waitingOn === null ? null : { kind: waitingOn },
+});
+
 describe("remote-http executor", () => {
+  it.each([
+    ["idle", [], [], false],
+    ["idle", [{ id: "int_a", status: "pending" }], [], true],
+    ["error", [], [queued("retry", "waiting", "time")], true],
+    ["error", [], [queued("retry", "waiting", "superseded")], false],
+    ["error", [], [queued("retry", "failed_exhausted", null)], false],
+    [
+      "error",
+      [],
+      [queued("retry", "failed_exhausted", null), queued("retry", "waiting", "time")],
+      true,
+    ],
+  ])("reads what one chat does (%s, questions %j, queue %j)", async (status, asked, rows, busy) => {
+    const executor = createRemoteHttpExecutor({
+      serverId: "linux",
+      baseUrl: "http://linux.test",
+      fetch: fakeServer({
+        "/api/v1/threads/thr_a": json({ id: "thr_a", status, updatedAt: 5 }),
+        "/api/v1/threads/thr_a/interactions": json(asked),
+        "/api/v1/threads/thr_a/queued-messages": json(rows),
+      }).fetch,
+      limits,
+    });
+    expect(await executor.taskActivity("thr_a", new AbortController().signal)).toEqual({
+      busy,
+      lastActiveAt: 5,
+    });
+  });
+
   it("reads one chat's status from that chat's own route", async () => {
     const server = fakeServer({
       "/api/v1/threads/thr_late": json(apiThread("thr_late", { status: "active" })),

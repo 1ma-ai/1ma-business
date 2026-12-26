@@ -15,7 +15,9 @@ chmod 755 "$out/opencode"
 install -m755 "$(command -v node)" "$root/bin/"
 cp manifest.mjs person.mjs policy.mjs provider.mjs service.mjs "$root/"
 mkdir -p "$root/cloud/"{proxy,health,backup,provision,web}
-cp ../provision/{release,release-check.mjs} "$root/cloud/provision/"
+cp ../provision/{units,release,release-check.mjs,vm.mjs,operations.mjs,stage.sh,start,launcher,limits,company.service} \
+  install.sh "$root/cloud/provision/"
+chmod 755 "$root/cloud/provision/"{units,release,start,launcher,limits}
 cp -a ../backup/{backup,restore,askpass,install,paths.json,restore.conf,*.service,*.timer} "$root/cloud/backup/"
 # Same Caddy build as core/plugins/1ma-gateway/src/binaries.ts.
 caddy=$RUNNER_TEMP/caddy.tar.gz
@@ -33,6 +35,17 @@ cp -r ../web/pages/dist "$root/cloud/web/pages/"
 node --input-type=module -e '
   const { load } = await import(process.argv[1] + "page.mjs");
   load(new URL(process.argv[1] + "pages/dist/"));' "file://$root/cloud/web/"
+mkdir "$root/team"
+cp ../team/{install,refused.json,*.py,*.socket,*.service} "$root/team/"
+../team/papers "$root/reader"
+# A person's 1ma builds this plugin where it runs and downloads nothing for it: its sources,
+# its packages as the lockfile has them and, below, bb's four build tools.
+git -C ../.. archive HEAD plugins/1ma-team | tar -xf - -C "$root"
+pnpm --filter bb-plugin-1ma-team deploy --prod --ignore-scripts --config.inject-workspace-packages=true \
+  --config.node-linker=hoisted "$RUNNER_TEMP/plugin"
+# pnpm's notes about this machine, one of them closed to everybody else.
+rm -r "$RUNNER_TEMP/plugin/node_modules/".{modules.yaml,pnpm,pnpm-workspace-state-v1.json}
+mv "$RUNNER_TEMP/plugin/node_modules" "$root/plugins/1ma-team/"
 cp ../health/{*.mjs,*.json,*.service,*.timer} "$root/cloud/health/"
 cp ../proxy/{*.mjs,*.service,install} "$root/cloud/proxy/"
 if [[ -f ../worker/provider.json ]]; then
@@ -43,7 +56,8 @@ fi
 echo '{"name":"company-server","private":true}' > "$root/package.json"
 packages=("$server"/1ma-server-*.tgz)
 test "${#packages[@]}" = 1
-npm install --prefix "$root" --no-audit --no-fund --omit=dev --no-save "${packages[0]}"
+read -ra tools <<<"$PLUGIN_TOOLS"
+npm install --prefix "$root" --no-audit --no-fund --omit=dev --no-save "${packages[0]}" "${tools[@]}"
 node pack.mjs "$root" "$server/1ma-provenance.json" "${packages[0]}" "$version" "$checksum" "$out/opencode"
 cp "$root/manifest.json" "$out/"
 tar -C "$root" -cf - . | gzip -1 > "$out/company.tgz"

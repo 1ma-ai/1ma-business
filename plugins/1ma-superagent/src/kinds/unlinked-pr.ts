@@ -38,7 +38,7 @@ export function freshChat(
   if (seen === null || seen.state === "closed" || now - seen.observedAt > FRESH_MS) return null;
   if (
     repoFromRemoteUrl(seen.remoteUrl) !== link.repo &&
-    !(seen.remoteUrl === null && prStore.hasCheckoutClaim(link, serverId, threadId))
+    !prStore.hasCheckoutClaim(link, serverId, threadId)
   )
     return null;
   return { serverId, threadId };

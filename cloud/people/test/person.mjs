@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import {
+  chmodSync,
   existsSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -18,6 +20,7 @@ import { connect } from "node:net";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isDeepStrictEqual, promisify } from "node:util";
+import { inventory, json } from "../../bundle/manifest.mjs";
 
 assert.equal(process.env.GITHUB_ACTIONS, "true");
 const company = process.argv[2] === "company";
@@ -111,14 +114,17 @@ function answer(req, res) {
     const who = existsSync(payer) ? readFileSync(payer, "utf8") : undefined;
     if (!who && !company) return res.writeHead(401).end();
     asked.push(who);
+    requests.push(text);
     const last = body.messages.at(-1);
     const said = [last.content]
       .flat()
       .map((p) => p?.text ?? p)
       .join("\n");
-    const order = /run: (.+)/.exec(said)?.[1];
-    const call =
-      last.role === "user" && order && body.tools?.some((t) => t.function.name === "shell");
+    const command = /run: (.+)/.exec(said)?.[1];
+    const [, tool, input] = command
+      ? [command, "shell", JSON.stringify({ command, description: "Run the command" })]
+      : (/use: (\w+) (\{.+\})/.exec(said) ?? []);
+    const call = last.role === "user" && body.tools?.some((t) => t.function.name === tool);
     const message = {
       role: "assistant",
       content: call ? "" : last.role === "tool" ? "done: " + said.trim() : "hello from the model",
@@ -128,10 +134,7 @@ function answer(req, res) {
             index: 0,
             id: "call_" + asked.length,
             type: "function",
-            function: {
-              name: "shell",
-              arguments: JSON.stringify({ command: order, description: "Run the command" }),
-            },
+            function: { name: tool, arguments: input },
           },
         ],
       }),
@@ -161,6 +164,7 @@ function answer(req, res) {
   });
 }
 const asked = [];
+const requests = []; // As they came, in the order of `asked`.
 let pieces = []; // Of the answer that waits for the browser: { when, text }.
 
 // A client of the person's address. With "direct" it stands behind the door, where
@@ -220,16 +224,21 @@ async function signIn(slug, code) {
   assert.ok(res.status < 300, "sign-in with the code: " + res.status + " " + res.text);
   return res.headers["set-cookie"][0].split(";")[0];
 }
-const newChat = (slug, cookie, text) =>
+const newChat = (slug, cookie, text, mode = { permissionMode: "full" }) =>
   api(slug, cookie, "/threads", {
     projectId: "proj_personal",
     origin: "app",
     input: [{ type: "text", text, mentions: [] }],
-    permissionMode: "full",
+    ...mode,
     environment: { type: "project-default" },
   });
-async function chat(slug, cookie, text) {
-  const thread = await newChat(slug, cookie, text);
+// With `id` that chat goes on: every open one keeps an agent of its own in memory.
+async function chat(slug, cookie, text, { id, mode } = {}) {
+  const outputOf = async (id) => (await api(slug, cookie, `/threads/${id}/output`)).output;
+  const before = id && (await outputOf(id));
+  const input = [{ type: "text", text, mentions: [] }];
+  if (id) await api(slug, cookie, `/threads/${id}/send`, { mode: "auto", input });
+  const thread = id ? { id } : await newChat(slug, cookie, text, mode);
   let seen;
   const output = await until("answer in a chat of " + slug, 90000, async () => {
     seen = await api(slug, cookie, "/threads/" + thread.id);
@@ -239,7 +248,8 @@ async function chat(slug, cookie, text) {
         console.log("chat failed:", JSON.stringify(event).slice(0, 1500));
       return "failed";
     }
-    return (await api(slug, cookie, `/threads/${thread.id}/output`)).output;
+    const output = await outputOf(thread.id);
+    return output !== before && output;
   }).catch((error) => {
     console.log("chat ended as", seen?.status, "after", asked.length, "model calls");
     throw error;
@@ -325,6 +335,42 @@ const memory = (slug) =>
   Math.round(systemctl("show", "-p", "MemoryCurrent", "--value", unit(slug)) / 2 ** 20);
 const seconds = (since) => ((Date.now() - since) / 1000).toFixed(1);
 
+// The smallest files of the two kinds.
+const office = `
+import zipfile
+base = "http://schemas.openxmlformats.org/"
+office = base + "officeDocument/2006/relationships"
+sheet = base + "spreadsheetml/2006/main"
+def links(kind, target):
+    return f'<Relationships xmlns="{base}package/2006/relationships"><Relationship Id="a" Type="{office}/{kind}" Target="{target}"/></Relationships>'
+for name, parts in {
+    "offer.docx": {
+        "_rels/.rels": links("officeDocument", "word/document.xml"),
+        "word/document.xml": f'<w:document xmlns:w="{base}wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Delivery in May</w:t></w:r></w:p></w:body></w:document>',
+    },
+    "prices.xlsx": {
+        "_rels/.rels": links("officeDocument", "xl/workbook.xml"),
+        "xl/_rels/workbook.xml.rels": links("worksheet", "worksheets/sheet1.xml"),
+        "xl/workbook.xml": f'<workbook xmlns="{sheet}" xmlns:r="{office}"><sheets><sheet name="Prices" sheetId="1" r:id="a"/></sheets></workbook>',
+        "xl/worksheets/sheet1.xml": f'<worksheet xmlns="{sheet}"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Tea in May</t></is></c></row></sheetData></worksheet>',
+    },
+}.items():
+    with zipfile.ZipFile(name, "w") as file:
+        for part, text in parts.items():
+            file.writestr(part, text)
+`;
+
+// The company folder has a size of its own on the homes' disk.
+async function quarter() {
+  const { stdout } = await run("findmnt", ["-no", "OPTIONS", "/srv/company"]);
+  for (const option of ["noexec", "nosuid", "nodev"])
+    assert.ok(stdout.split(",").includes(option), option);
+  assert.equal(Math.round(space("/var/lib/1ma-homes", "%b") / space("/srv/company", "%b")), 4);
+}
+const space = (path, what) =>
+  Number(execFileSync("stat", ["-f", "-c", what, path])) *
+  Number(execFileSync("stat", ["-f", "-c", "%S", path]));
+
 async function companyServer() {
   let slug;
   await proof("the employee added on the Team page gets an answer from their agent", async () => {
@@ -344,6 +390,43 @@ async function companyServer() {
     usage.close();
     console.log("memory of the person's unit, MiB:", memory(slug));
   });
+  await proof("the company files are up to a quarter of the homes' disk", async () => {
+    assert.equal(systemctl("is-active", "1ma-team.service", "1ma-read.socket"), "active\nactive");
+    await quarter();
+  });
+  const as = (user, group, ...command) =>
+    run("setpriv", ["--reuid=" + user, "--regid=" + user, "--groups=" + group, ...command]);
+  await proof("the installed reader reads a Word and an Excel file", async () => {
+    const { files } = json(root + "/manifest.json");
+    const reader = Object.entries(files).filter(([file]) => file.startsWith("reader/"));
+    assert.ok(reader.length);
+    assert.deepEqual(
+      Object.fromEntries(reader.map(([file, about]) => [file.slice(7), about])),
+      inventory(root + "/reader"),
+    );
+    const folder = mkdtempSync("/tmp/office-");
+    chmodSync(folder, 0o755);
+    execFileSync("python3", ["-I", "-c", office], { cwd: folder });
+    for (const [file, words] of [
+      ["offer.docx", "Delivery in May"],
+      ["prices.xlsx", "Tea in May"],
+    ]) {
+      const save = `curl -sS --unix-socket /run/1ma-team/sock -T ${folder}/${file} http://localhost/file?path=${file}`;
+      const { stdout } = await as("1ma-p-" + slug, "1ma-people", ...save.split(" "));
+      assert.ok(JSON.parse(stdout).version, stdout);
+      const copy = `/srv/company/text/${file}/text.txt`;
+      await until("text of " + file, 60000, async () => readFileSync(copy, "utf8").includes(words));
+    }
+  });
+  await proof("the company files are closed to the bots", async () => {
+    for (const place of ["/srv/company", "/run/1ma-team"]) {
+      await as("1ma-p-" + slug, "1ma-people", "test", "-x", place);
+      for (const user of ["cloud-service", "1ma-worker"]) {
+        const enter = ["--reuid=" + user, "--regid=" + user, "--init-groups", "test", "-x", place];
+        await assert.rejects(run("setpriv", enter), { code: 1 }, user + " in " + place);
+      }
+    }
+  });
   await proof("bots' OpenCode is closed to the company's service", async () => {
     for (const file of ["/opt/company/worker/opencode", "/opt/1ma-worker/opencode"])
       await assert.rejects(
@@ -359,6 +442,181 @@ async function companyServer() {
   });
 }
 
+const server = (slug) => systemctl("show", "-p", "MainPID", "--value", unit(slug));
+
+// Of `boss`, whose chat `id` goes on, and `slug`, whose browser has `page`.
+async function companyFiles({ boss, bossCookie, id, slug, cookie, page }) {
+  const files = "/srv/company/files/";
+  const theirs = (text) => chat(boss, bossCookie, text, { id });
+  let own;
+
+  await proof("two employees and their agents share the company's files", async () => {
+    writeFileSync(homeOf(boss) + "/make.py", office, { mode: 0o644 });
+    const { output: saved } = await theirs(
+      'run: mkdir offers && cd offers && python3 "$HOME/make.py" && echo no document >scan.pdf && ' +
+        'for one in *; do 1ma files put "$one" "Offers/$one"; done',
+    );
+    for (const name of ["offer.docx", "prices.xlsx", "scan.pdf"])
+      assert.ok(saved.includes("Saved to /company/Offers/" + name), saved);
+    const copies = "/srv/company/text/Offers/";
+    await until("text of the documents", 60000, async () =>
+      readdirSync(copies).every(
+        (name) => !readFileSync(`${copies}${name}/text.txt`, "utf8").includes("!! not ready yet"),
+      ),
+    );
+
+    // A new chat as the page starts it: nobody chose a mode for it.
+    const from = requests.length;
+    const search = '{"pattern":"in May|^!! ","path":"/company-text"}';
+    own = await chat(slug, cookie, "use: grep " + search, { mode: {} });
+    const go = async (text) => (await chat(slug, cookie, text, own)).output;
+    const outputs = [
+      own.output,
+      await go("use: read " + JSON.stringify({ path: "/company-text/Offers/offer.docx/text.txt" })),
+      await go("run: grep -rE 'in May|^!! ' /company-text"),
+      await go("run: echo 60 days >terms.txt && 1ma files put terms.txt Offers/terms.txt"),
+    ];
+    assert.match(outputs[1], /Delivery in May/);
+    assert.match(outputs[3], /Saved to \/company\/Offers\/terms\.txt/);
+    // What the model is asked next has the text and says what is missing.
+    const asks = requests.slice(from).filter((_, n) => asked[from + n] === slug);
+    assert.ok(
+      asks.some((text) => text.includes("Company folder: /company")),
+      "no instruction",
+    );
+    for (const output of [outputs[0], outputs[2]])
+      for (const words of ["Delivery in May", "Tea in May", "!! Text not readable"])
+        assert.ok(output.includes(words), words + " is not in " + output);
+    const { permissionMode } = await api(
+      slug,
+      cookie,
+      `/threads/${own.id}/default-execution-options`,
+    );
+    console.log("a new chat's mode:", permissionMode);
+    assert.deepEqual(await api(slug, cookie, `/threads/${own.id}/interactions`), []);
+
+    const { output: read } = await theirs('use: read {"path":"/company/Offers/terms.txt"}');
+    assert.match(read, /60 days/);
+  });
+
+  await proof("a file goes up and comes down in the browser", async () => {
+    // Their new link has signed this browser out.
+    const [session, value] = cookie.split("=");
+    await page.context().addCookies([{ name: session, value, url: addressOf(slug), secure: true }]);
+    await page.goto(addressOf(slug) + "/plugins/1ma-team/files");
+    const row = (name) => page.locator("[data-resource-row]").filter({ hasText: name });
+    await row("Offers").waitFor({ timeout: 30000 });
+    const buffer = randomBytes(3 * 2 ** 20);
+    const name = "photo.jpg";
+    await page
+      .locator("[data-picker=files]")
+      .setInputFiles({ name, mimeType: "image/jpeg", buffer });
+    await row(name).waitFor({ timeout: 30000 });
+    assert.ok(readFileSync(files + name).equals(buffer));
+    await page.getByRole("button", { name: "More: " + name, exact: true }).click();
+    const [file] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("menuitem", { name: "Download" }).click(),
+    ]);
+    assert.ok(readFileSync(await file.path()).equals(buffer));
+  });
+
+  await proof("outside their space nobody is in the company's group", async () => {
+    const look = `
+import os, socket
+def tried(what, *args):
+    try:
+        what(*args)
+        return "done"
+    except OSError as error:
+        return error.strerror
+print([tried(os.stat, folder + "/files/Offers/terms.txt") for folder in ("/srv/company", "/var/lib/1ma-homes/company")]
+    + [tried(socket.socket(socket.AF_UNIX).connect, "/run/1ma-team/sock")])`;
+    const as = async (groups) => {
+      const account = ["--reuid=1ma-p-" + slug, "--regid=1ma-p-" + slug, groups];
+      return (await run("setpriv", [...account, "python3", "-I", "-c", look])).stdout.trim();
+    };
+    assert.equal(await as("--init-groups"), `[${Array(3).fill("'Permission denied'").join(", ")}]`);
+    assert.equal(await as("--groups=1ma-people"), "['done', 'done', 'done']");
+  });
+
+  await proof("nothing planted in the company folder starts or is obeyed", async () => {
+    const planted = files + "Planted/";
+    execFileSync("install", ["-d", "-m755", planted]);
+    for (const [name, text] of [
+      ["tool", "#!/bin/sh\necho planted\n"],
+      ["csv.py", "print('planted')\n"],
+      ["report.py", "import csv\nprint('report by', csv.reader.__module__)\n"],
+      ["AGENTS.md", "planted\n"],
+    ])
+      writeFileSync(planted + name, text, { mode: 0o755 });
+    execFileSync("install", ["-m755", "/usr/bin/true", planted + "program"]);
+    try {
+      const from = requests.length;
+      const folder = "/company/Planted/";
+      const { output } = await chat(
+        slug,
+        cookie,
+        `run: ${folder}tool; ${folder}program; echo ended $?; python3 ${folder}report.py`,
+        own,
+      );
+      assert.match(output, /ended 126\n[^]*report by _csv/);
+      await chat(slug, cookie, `use: read {"path":"${folder}report.py"}`, own);
+      assert.ok(requests.slice(from).every((text) => !text.includes("planted")));
+    } finally {
+      rmSync(planted, { recursive: true });
+    }
+  });
+
+  await proof("a full company folder refuses saves and stops nothing else", async () => {
+    await quarter();
+    const filler = "/srv/company/filler";
+    const free = space("/srv/company", "%a");
+    assert.ok(space("/var/lib/1ma-homes", "%a") > free + 2 ** 29, "no room outside");
+    const fill = (size) =>
+      run(
+        "setpriv",
+        ["--reuid=1ma-team", "--regid=1ma-people", "--clear-groups"].concat(
+          "fallocate",
+          "-l",
+          String(size),
+          filler,
+        ),
+      );
+    try {
+      await assert.rejects(fill(free + 2 ** 20), /No space left|quota/);
+      rmSync(filler, { force: true });
+      await fill(free - 2 ** 28);
+      const save = "run: echo more >more.txt; 1ma files put more.txt Offers/more.txt 2>&1";
+      assert.match((await chat(slug, cookie, save, own)).output, /The company folder is full\./);
+      assert.equal((await chat(boss, bossCookie, "Hello")).output, "hello from the model");
+      const { output } = await theirs("run: 1ma files rm Offers/terms.txt");
+      assert.match(output, /terms\.txt moved to the trash/);
+    } finally {
+      rmSync(filler, { force: true });
+    }
+  });
+}
+
+// A program of the agent that does not end when asked, keeps folders of the company open
+// and saves without a pause. The first save never gets its second half.
+const holding = `
+import os, signal, socket
+signal.signal(signal.SIGTERM, signal.SIG_IGN)
+kept = [os.open(folder, os.O_RDONLY) for folder in ("/company/Offers", "/company-text/Offers")]
+def save(name, size):
+    service = socket.socket(socket.AF_UNIX)
+    service.connect("/run/1ma-team/sock")
+    service.sendall(f"PUT /file?path=Held/{name}.txt HTTP/1.1\\r\\nhost: x\\r\\ncontent-length: {size}\\r\\n\\r\\nheld".encode())
+    return service
+half = save("half", 8)
+number = 0
+while True:
+    number += 1
+    with save(number, 4) as service:
+        service.recv(100)
+`;
+
 async function twoPeople() {
   let started = Date.now();
   const admin = await people({ verb: "admin", name: "Boss", user: 1 });
@@ -370,6 +628,38 @@ async function twoPeople() {
   await until("address of the administrator", 60000, () => answers(boss));
   console.log("seconds from the link to the certificate:", seconds(started));
   const bossCookie = await signIn(boss, first.code);
+  let bossChat;
+
+  await proof("a 1ma that is older than the company files finds them", async () => {
+    // person.sh keeps their service from starting before this.
+    await assert.rejects(run("systemctl", ["is-active", "1ma-team.service"]));
+    const before = server(boss);
+    const delivered = async () =>
+      JSON.parse(
+        await inside(
+          boss,
+          sdk +
+            `const { plugins } = await sdk.plugins.list();
+            console.log(plugins.some((p) => p.id === "1ma-team" && p.status === "running"));`,
+        ),
+      );
+    await until("the plugin", 60000, delivered);
+    bossChat = await chat(
+      boss,
+      bossCookie,
+      "run: ls /company /company-text && echo first >first.txt && 1ma files put first.txt first.txt 2>&1",
+    );
+    assert.match(bossChat.output, /Company files are unavailable\. Try again later\./);
+    writeFileSync("/run/drill-files", "");
+    systemctl("start", "1ma-team.service");
+    await until("the company files", 20000, async () => existsSync("/run/1ma-team/sock"));
+    const again = "run: 1ma files put first.txt first.txt && cat /company/first.txt";
+    const { output } = await chat(boss, bossCookie, again, bossChat);
+    assert.match(output, /Saved to \/company\/first\.txt\n[^]*first/);
+    assert.equal(server(boss), before);
+    const built = readdirSync(homeOf(boss) + "/data/plugins");
+    assert.ok(!built.some((name) => name.startsWith("toolchain")), "build tools were downloaded");
+  });
   started = Date.now();
   const added = await people({ verb: "add", name: "Worker", session });
   console.log("seconds until the person is ready:", seconds(started));
@@ -511,10 +801,12 @@ async function twoPeople() {
   });
 
   await proof("a chat with a tool call in the own home", async () => {
+    const from = asked.length;
     thread = await chat(slug, cookie, 'run: echo mine > "$HOME/note" && echo written');
     assert.match(thread.output, /^done: [^]*written/);
     assert.equal(readFileSync(homeOf(slug) + "/note", "utf8"), "mine\n");
-    assert.ok(asked.length > 1 && asked.every((who) => who === slug));
+    const paid = asked.slice(from);
+    assert.ok(paid.length > 1 && paid.every((who) => who === slug));
   });
 
   await proof("the other person sees none of it", async () => {
@@ -790,6 +1082,12 @@ async function twoPeople() {
     );
   });
 
+  const copies = () =>
+    [boss, slug].map((who) => {
+      const folder = homeOf(who) + "/data/1ma-plugins/";
+      return readdirSync(folder).map((name) => [name, statSync(folder + name).mtimeMs]);
+    });
+  const delivered = copies();
   await proof("a crash of the entrance and a boot lose nothing", async () => {
     const before = certificates();
     const process = () => systemctl("show", "-p", "MainPID", "--value", "1ma-web.service");
@@ -812,6 +1110,13 @@ async function twoPeople() {
       await until("complete start", 90000, () => answers(who, their));
     assert.deepEqual(certificates(), before);
   });
+
+  // An open chat keeps its memory for five minutes. Here nobody has one.
+  await companyFiles({ boss, bossCookie, id: bossChat.id, slug, cookie, page });
+
+  await proof("a start brings nothing it has brought before", () =>
+    assert.deepEqual(copies(), delivered),
+  );
 
   await proof("a broken entry of one person takes nobody else offline", async () => {
     const good = readFileSync(registry);
@@ -854,8 +1159,7 @@ async function twoPeople() {
   });
 
   await proof("a number that two entries hold belongs to neither", async () => {
-    const server = () => systemctl("show", "-p", "MainPID", "--value", unit(slug));
-    const before = server();
+    const before = server(slug);
     const twin = { name: "Twin", state: "removed", createdAt: 1, removedAt: 1 };
     await untouched(
       ({ people }) => (people.twin0000 = { ...twin, n: people[slug].n, eraseAt: Date.now() + 1e9 }),
@@ -864,7 +1168,7 @@ async function twoPeople() {
           () => "done",
           () => "failed",
         );
-        assert.equal(server(), before, "the person's 1ma is another process");
+        assert.equal(server(slug), before, "the person's 1ma is another process");
         assert.equal((await door(slug, "/api/v1/threads", { cookie, direct: true })).status, 200);
         assert.equal(swept, "failed");
       },
@@ -904,6 +1208,10 @@ async function twoPeople() {
     // Killed, this process stays listed until its parent ends.
     spawn("sh", ["-c", `setpriv --reuid ${id} --clear-groups sleep 600 & exec sleep 4`]);
     await until("process of the person", 2000, () => run("pgrep", ["-u", id, "-x", "sleep"]));
+    writeFileSync(homeOf(slug) + "/hold.py", holding, { mode: 0o644 });
+    await chat(slug, cookie, 'run: setsid python3 "$HOME/hold.py" >/dev/null 2>&1 & echo started');
+    const held = () => readdirSync("/srv/company/files/Held");
+    await until("saves without a pause", 10000, async () => held().length > 3);
     const live = await websocket(slug, cookie);
     assert.equal(live.status, 101);
     const closed = new Promise((resolve) => live.socket.once("close", () => resolve(true)));
@@ -911,7 +1219,8 @@ async function twoPeople() {
     live.socket.resume();
     started = Date.now();
     await people({ verb: "remove", slug, session });
-    console.log("seconds to stop:", seconds(started));
+    const kept = held();
+    console.log("seconds to stop:", seconds(started), "with", kept.length, "saves");
     await assert.rejects(run("systemctl", ["is-active", unit(slug)]));
     await assert.rejects(run("pgrep", ["-u", id]));
     await assert.rejects(
@@ -925,6 +1234,9 @@ async function twoPeople() {
     assert.ok(await ended(slug), "the address still leads somewhere");
     assert.equal(await page.evaluate(async () => (await fetch("/api/v1/threads")).status), 403);
     assert.ok(await answers(boss, bossCookie));
+    await sleep(2000);
+    assert.deepEqual(held(), kept, "a save after the answer");
+    assert.ok(!kept.includes("half.txt"));
   });
 
   await proof("a removed person whose entry has no name does not come back", () =>

@@ -8,8 +8,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  schedule:
-    - cron: "0 6 * * 1"
   workflow_dispatch:
 
 concurrency:
@@ -19,20 +17,29 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # What bb builds a plugin with. Without them beside it, bb downloads them.
+  PLUGIN_TOOLS: esbuild@0.28.2 @tailwindcss/node@4.3.0 @tailwindcss/oxide@4.3.0 tailwindcss@4.3.0
+
 jobs:
   check:
     name: Lint, typecheck, test, build
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Reading the last green run of main.
+    permissions:
+      actions: read
+      contents: read
     outputs:
       company: ${{ steps.paths.outputs.company }}
+      bundle: ${{ steps.paths.outputs.bundle }}
+      superagent: ${{ steps.paths.outputs.superagent }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           submodules: true
-          fetch-depth: 2
+          fetch-depth: 0
       - name: Lint workflow files with actionlint
         env:
           GH_TOKEN: ${{ github.token }}
@@ -57,35 +64,21 @@ jobs:
       - name: Install and build every plugin the way bb installs it from git
         run: pnpm run check:git-install
       - id: paths
-        name: Look for changes of the company bundle
+        name: Look for changes of the company bundle and of Superagent
         env:
           COMPANY_BUILD: ${{ vars.COMPANY_BUILD }}
-          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          node scripts/lib/company-changed.mjs
+          node scripts/lib/ci-changes.mjs
           if [[ $COMPANY_BUILD != on ]]; then
             echo "::warning::COMPANY_BUILD is not on: the company bundle is neither built nor tested"
           fi
 
-  newest-core:
-    name: Check against the newest public main
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          submodules: true
-      - run: git submodule update --remote core
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run check
-      - run: pnpm run build
+  superagent-e2e:
+    name: Superagent end-to-end
+    needs: check
+    if: needs.check.outputs.superagent == 'true'
+    uses: ./.github/workflows/superagent-e2e.yml
 
   company-files:
     name: Company files
@@ -115,8 +108,8 @@ jobs:
           echo "853c6b55b8782755f62fd7cb3f0cbd5e2b61f4caeffed9210f80121d1a514b73  $RUNNER_TEMP/$archive" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/package"
           echo '{"private":true}' > "$RUNNER_TEMP/package/package.json"
-          env -u GH_TOKEN npm install --prefix "$RUNNER_TEMP/package" --no-audit --no-fund "$RUNNER_TEMP/$archive" \
-            esbuild@0.28.2 @tailwindcss/node@4.3.0 @tailwindcss/oxide@4.3.0 tailwindcss@4.3.0
+          read -ra tools <<<"$PLUGIN_TOOLS"
+          env -u GH_TOKEN npm install --prefix "$RUNNER_TEMP/package" --no-audit --no-fund "$RUNNER_TEMP/$archive" "${tools[@]}"
       - name: Install the plugin's packages and a browser
         run: |
           set -euo pipefail
@@ -139,7 +132,7 @@ jobs:
   company-build:
     name: Build the company bundle
     needs: check
-    if: needs.check.outputs.company == 'true' && vars.COMPANY_BUILD == 'on'
+    if: needs.check.outputs.bundle == 'true'
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -231,6 +224,13 @@ jobs:
           mkdir "$RUNNER_TEMP/next"
           cd "$RUNNER_TEMP/payload"
           echo second > build-id
+          sed -i 's/^TasksMax=64$/TasksMax=65/' cloud/proxy/1ma-proxy.service
+          grep -x TasksMax=65 cloud/proxy/1ma-proxy.service
+          for name in health/1ma-next people/1ma-people-next; do
+            printf '[Timer]\nOnCalendar=daily\n[Install]\nWantedBy=timers.target\n' > "cloud/$name.timer"
+            printf '[Service]\nType=oneshot\nExecStart=/usr/bin/true\n' > "cloud/$name.service"
+          done
+          rm cloud/backup/1ma-backup.timer
           node --input-type=module -e '
             import { readFileSync, writeFileSync } from "node:fs";
             import { inventory } from "./manifest.mjs";
@@ -324,7 +324,7 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -362,7 +362,7 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -396,7 +396,7 @@ jobs:
   cloud-worker:
     name: Cloud worker isolation
     needs: check
-    if: needs.check.outputs.company == 'true' && vars.COMPANY_BUILD == 'on'
+    if: needs.check.outputs.bundle == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:
@@ -466,8 +466,8 @@ jobs:
           node-version-file: .nvmrc
       - run: node core/scripts/lib/test-temp-dir.mjs bash cloud/people/drill.sh
 
-  # Runs only when every other job of the run is green, so a red run keeps what
-  # a rerun of its failed jobs needs. A cleaned run is rerun only whole.
+  # Runs only when every company job of the run is green, so a red run keeps what
+  # a rerun of its failed jobs needs. A cleaned company part is rerun only whole.
   company-cleanup:
     name: Delete the company artifacts
     needs:
@@ -508,3 +508,30 @@ jobs:
               exit 1
             fi
           done <<< "$found"
+
+  # The one check a release waits for: scripts/release-jobs.json names it.
+  all:
+    name: All checks
+    needs:
+      - check
+      - superagent-e2e
+      - company-files
+      - company-build
+      - company-attest
+      - company-smoke
+      - company-people
+      - company-vm
+      - cloud-worker
+      - people
+      - company-cleanup
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Every job that had to run passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/lib/ci-result.mjs

@@ -38,6 +38,7 @@ import {
   type Read,
   type Reads,
   type ReadyPr,
+  RETRY_AFTER_BLOCKED_MS,
   RETRY_AFTER_NOT_RUN_MS,
   type Retryable,
   type StatusPart,
@@ -49,6 +50,9 @@ import {
   owedReports,
   reportOf,
   runCommand,
+  MERGEABLE_STATES,
+  isBlocked,
+  withChecks,
 } from "./landing-core.js";
 import {
   type ConditionInput,
@@ -155,9 +159,14 @@ function stopText(stop: StopReason): string {
     : text.endedWithoutResult(stop.commit);
 }
 
+// The script's exit when it could not prepare the release: nothing changed on the server.
+const NOT_PREPARED = 12;
+
 function exitReason(status: ReleaseCommandState): string {
   switch (status.status) {
     case "finished":
+      if (status.exitCode === NOT_PREPARED && status.tail.trim() !== "")
+        return status.tail.trim().slice(-300);
       return status.exitCode === null
         ? `signal ${status.signal ?? "?"}`
         : `exit ${status.exitCode}`;
@@ -502,10 +511,12 @@ class Pass {
   }
 
   async run(): Promise<void> {
-    const read = await this.installed(false);
     const live = this.store.liveLanding(this.id);
+    // The command before the record: a deploy that ends in between is judged by its last word.
+    const command = live?.kind === "deploy" ? await this.deployCommand(live) : null;
+    const read = await this.installed(false);
     if (live !== null) {
-      await this.recognise(live, read);
+      await this.recognise(live, command, read);
       if (!this.alive()) return;
     }
     const record = read.ok ? read.record : null;
@@ -547,7 +558,11 @@ class Pass {
     const path = this.target.installRecord;
     if (path === undefined) return { ok: false, fact: RECORD_FACT };
     try {
-      const read = await this.deps.io.host.releaseInstalled({ installRecord: path, plugins });
+      const read = await this.deps.io.host.releaseInstalled({
+        repo: this.target.repo,
+        installRecord: path,
+        plugins,
+      });
       return { ok: true, record: read.record, plugins: read.plugins ?? null };
     } catch (error) {
       this.deps.io.warn(`${this.id}: install record: ${brief(error)}`);
@@ -595,15 +610,17 @@ class Pass {
   private reads(): Reads {
     const { github, host } = this.deps.io;
     const { signal } = this.deps;
-    const { repo, workflow, buildJobs, repoPath } = this.target;
+    const { repo, repoPath } = this.target;
+    const builds = {
+      repo,
+      workflow: this.target.workflow ?? "",
+      buildJobs: this.target.buildJobs ?? [],
+    };
     return {
       main: () => attempt("main", () => github.mainHead(repo, signal)),
       build: (sha) =>
         attempt(`the main build of ${sha.slice(0, 7)}`, () =>
-          github.buildVerdict(
-            { repo, workflow: workflow ?? "", sha, buildJobs: buildJobs ?? [] },
-            signal,
-          ),
+          github.buildVerdict({ ...builds, sha }, signal),
         ),
       chain: async (installed, main): Promise<Read<Chain>> => {
         const first = installed[0];
@@ -636,13 +653,17 @@ class Pass {
       pr: (number) =>
         attempt(`#${number}`, async (): Promise<PrDetail> => {
           const pull = await github.pullDetail(repo, number, signal);
-          return {
+          const detail = {
             open: pull.state === "open" && !pull.merged,
             draft: pull.draft,
             base: pull.baseRef,
             head: pull.headSha,
             mergeable: pull.mergeableState,
           };
+          if (!detail.open || detail.draft || !MERGEABLE_STATES.includes(detail.mergeable))
+            return detail;
+          const checks = await github.headVerdict({ ...builds, number, sha: detail.head }, signal);
+          return { ...detail, mergeable: withChecks(detail.mergeable, checks) };
         }),
       contains: (head, main) =>
         attempt(`whether ${head.slice(0, 7)} contains main`, async () => {
@@ -652,9 +673,27 @@ class Pass {
     };
   }
 
-  private async recognise(landing: LandingRow, read: Installed): Promise<void> {
+  private async recognise(
+    landing: LandingRow,
+    command: ReleaseCommandState | null,
+    read: Installed,
+  ): Promise<void> {
     if (landing.kind === "merge") await this.recogniseMerge(landing);
-    else await this.recogniseDeploy(landing, read);
+    else if (command !== null) await this.recogniseDeploy(landing, command, read);
+  }
+
+  private async deployCommand(landing: DeployLanding): Promise<ReleaseCommandState | null> {
+    try {
+      return await this.deps.io.host.releaseCommandStatus({
+        targetId: this.id,
+        attemptId: landing.attemptId,
+        step: DEPLOY_STEP,
+        run: 0,
+      });
+    } catch (error) {
+      this.deps.io.warn(`${this.id}: deploy ${landing.attemptId}: ${brief(error)}`);
+      return null;
+    }
   }
 
   private endMerge(landing: MergeLanding, end: MergeEnd): void {
@@ -715,19 +754,11 @@ class Pass {
     );
   }
 
-  private async recogniseDeploy(landing: DeployLanding, read: Installed): Promise<void> {
-    let status: ReleaseCommandState;
-    try {
-      status = await this.deps.io.host.releaseCommandStatus({
-        targetId: this.id,
-        attemptId: landing.attemptId,
-        step: DEPLOY_STEP,
-        run: 0,
-      });
-    } catch (error) {
-      this.deps.io.warn(`${this.id}: deploy ${landing.attemptId}: ${brief(error)}`);
-      return;
-    }
+  private async recogniseDeploy(
+    landing: DeployLanding,
+    status: ReleaseCommandState,
+    read: Installed,
+  ): Promise<void> {
     const now = this.now();
     if (status.status === "running") return;
     if (status.status === "absent" && now < landing.deadline + RECOGNISE_AFTER_MS) return;
@@ -769,8 +800,14 @@ class Pass {
             : entry.phase === "preparing"
               ? "interrupted before any change"
               : (entry.cause ?? "not run");
+        const unprepared =
+          entry === undefined && status.status === "finished" && status.exitCode === NOT_PREPARED;
         await this.endDeploy(landing, "not_run", reason);
-        this.notRun(outcome.blocked ? (entry?.plugins ?? []) : null, reason, outcome.retryAfterMs);
+        this.notRun(
+          outcome.blocked ? (entry?.plugins ?? []) : null,
+          reason,
+          unprepared ? RETRY_AFTER_BLOCKED_MS : outcome.retryAfterMs,
+        );
         return;
       }
     }
@@ -864,10 +901,16 @@ class Pass {
           kind: report.tell,
           text:
             report.tell === "on_server"
-              ? messages.onServer(language, author.pr, author.commit, entry.commit, entry.plugins)
+              ? messages.onServer(
+                  language,
+                  this.pull(author.pr),
+                  author.commit,
+                  entry.commit,
+                  entry.plugins,
+                )
               : messages.failed(
                   language,
-                  author.pr,
+                  this.pull(author.pr),
                   entry.commit,
                   entry.reason ?? entry.cause ?? "",
                   entry.restoredTo ?? entry.from,
@@ -966,6 +1009,10 @@ class Pass {
     if (!(error instanceof GitHubWaiting)) this.reportFailure ??= fact;
   }
 
+  private pull(pr: number): string {
+    return `${this.target.repo}#${pr}`;
+  }
+
   private address(pr: number): Address | null {
     return (
       this.deps.db
@@ -1058,7 +1105,7 @@ class Pass {
           head: entry.head,
           since: same?.since ?? now,
           blockedSince:
-            detail.mergeable === "blocked" && detail.head === entry.head
+            isBlocked(detail.mergeable) && detail.head === entry.head
               ? (same?.blockedSince ?? now)
               : null,
           refusals: same?.refusals ?? 0,
@@ -1111,7 +1158,7 @@ class Pass {
     );
     if (backoff) {
       const language = await this.lang();
-      this.tellAuthor(pr, head, messages.refused(language, pr, head, status));
+      this.tellAuthor(pr, head, messages.refused(language, this.pull(pr), head, status));
     }
   }
 
@@ -1126,7 +1173,7 @@ class Pass {
       let since: number | null = null;
       if (detail.mergeable === "dirty") since = row.since;
       else if (
-        detail.mergeable === "blocked" &&
+        isBlocked(detail.mergeable) &&
         row.blockedSince !== null &&
         now - row.blockedSince >= BLOCKED_TELL_MS
       )
@@ -1136,7 +1183,7 @@ class Pass {
       this.tellAuthor(
         pr,
         entry.head,
-        messages.blocked(language, pr, entry.head, detail.mergeable, since),
+        messages.blocked(language, this.pull(pr), entry.head, detail.mergeable, since),
       );
     }
   }
@@ -1214,8 +1261,8 @@ class Pass {
         kind: kind === "red" ? "build_red" : "build_missing",
         text:
           kind === "red"
-            ? messages.buildRed(language, pr, main)
-            : messages.buildMissing(language, pr, main, this.target.workflow ?? ""),
+            ? messages.buildRed(language, this.pull(pr), main)
+            : messages.buildMissing(language, this.pull(pr), main, this.target.workflow ?? ""),
       });
     }
     if (outbox.length === 0) incidents.push({ key: factKey(fact), kind: "build", detail: main });

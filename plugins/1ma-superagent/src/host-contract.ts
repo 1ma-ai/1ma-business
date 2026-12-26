@@ -52,6 +52,14 @@ export const ghRequestSchema = z.discriminatedUnion("op", [
     })
     .strict(),
   z
+    .object({
+      op: z.literal("headRuns"),
+      repo: repoName,
+      workflow: workflowFile,
+      sha: commitSha,
+    })
+    .strict(),
+  z
     .object({ op: z.literal("runJobs"), repo: repoName, runId: z.number().int().positive() })
     .strict(),
   z.object({ op: z.literal("compare"), repo: repoName, base: commitSha, head: commitSha }).strict(),
@@ -71,6 +79,8 @@ export function ghPath(request: GhRequest): string {
       return `/repos/${request.repo}/commits?sha=main&per_page=1`;
     case "workflowRuns":
       return workflowRunsPath(request.repo, request.workflow, request.sha);
+    case "headRuns":
+      return `/repos/${request.repo}/actions/workflows/${encodeURIComponent(request.workflow)}/runs?head_sha=${request.sha}&event=pull_request&per_page=100`;
     case "runJobs":
       return runJobsPath(request.repo, request.runId);
     case "compare":
@@ -185,7 +195,14 @@ export type JournalTail = z.infer<typeof journalTailSchema>;
 
 const pathField = z.string().min(1).max(4096);
 const checkoutSchema = z
-  .object({ origin: z.string().max(8192), branch: z.string().nullable() })
+  .object({
+    origin: z.string().max(8192),
+    branch: z.string().nullable(),
+    head: z
+      .string()
+      .regex(/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/)
+      .nullable(),
+  })
   .strict();
 export type Checkout = z.infer<typeof checkoutSchema>;
 
@@ -395,7 +412,7 @@ export const livePluginSchema = z
   .strict() satisfies z.ZodType<LivePlugin>;
 
 export const releaseInstalledInput = z
-  .object({ installRecord: absolutePath, plugins: z.boolean() })
+  .object({ repo: repoName, installRecord: absolutePath, plugins: z.boolean() })
   .strict();
 export const releaseInstalledOutput = z
   .object({

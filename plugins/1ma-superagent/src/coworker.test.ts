@@ -249,7 +249,8 @@ describe("the bot's release tools", () => {
     });
     // A deploy the previous version wrote, its id's only history, then the upgrade.
     const db = bb.storage.database();
-    bb.storage.migrate(db, MIGRATIONS.slice(0, -1));
+    const added = MIGRATIONS.findIndex((sql) => sql.includes("ADD COLUMN deploy_repo"));
+    bb.storage.migrate(db, MIGRATIONS.slice(0, added));
     const at = Date.now() - 60_000;
     db.prepare(
       `INSERT INTO release_landings (target_id, attempt_id, kind, state, commit_sha, started_at,

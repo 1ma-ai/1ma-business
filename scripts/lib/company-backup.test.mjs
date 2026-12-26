@@ -712,7 +712,12 @@ test("persistent Telegram outage rejects the candidate but leaves the old server
   assert.equal(readFileSync(join(run.root, "opt/company/current/intake"), "utf8"), "false");
   assert.deepEqual(held(run.root), live);
   assert.ok(!unproven(run.root));
-  assert.deepEqual(run.units.at(-1), ["start", "1ma-health.timer"]);
+  // The candidate's units are linked, then the old ones again, and only then is one started.
+  assert.deepEqual(run.links, [
+    ["link", "b", "a"],
+    ["link", "a", "a"],
+    ["start", "a", "a"],
+  ]);
 });
 
 test("candidate waits through a Telegram network retry and keeps a bounded deadline", (t) => {
@@ -741,6 +746,109 @@ test("an update and a rollback each restart the pages' service", (t) => {
   const run = applyFixture(t, "rollback");
   assert.equal(restarts(run).length, 2);
   assert.deepEqual(pages(run), ["b"]);
+});
+
+const files = ({ units }) =>
+  units.filter((args) => args.includes("1ma-team.service")).map(([action]) => action);
+const asked = ({ checks }) =>
+  checks.filter(([, action]) => action === "files").map(([build]) => build);
+const again = ["reset-failed", "restart"];
+
+test("a candidate whose company files do not answer is refused, and the old release is not judged by them", (t) => {
+  const run = applyFixture(t, "files");
+  assert.equal(run.result, "update_failed");
+  assert.equal(run.running, true);
+  assert.equal(run.current, "a".repeat(64));
+  assert.ok(!existsSync(join(run.root, state, "blocked")));
+  assert.deepEqual(asked(run), ["b"]);
+  // On the way back both steps fail as well, and that changes nothing.
+  assert.deepEqual(files(run), [...again, ...again]);
+});
+
+test("every start restarts the company files, and only a candidate is asked", (t) => {
+  for (const [scenario, result, starts] of [
+    ["retention", "updated", 1],
+    ["pages", "update_failed", 2],
+    ["rollback", "rolled_back", 2],
+    ["failed-rollback", "rollback_failed", 2],
+  ]) {
+    const run = applyFixture(t, scenario);
+    assert.equal(run.result, result);
+    assert.deepEqual(files(run), Array(starts).fill(again).flat(), scenario);
+    assert.deepEqual(asked(run), ["b"], scenario);
+  }
+});
+
+const people = (run) => readlinkSync(join(run.root, "opt/company/people")).split("/").at(-1)[0];
+const moved = (run) => !existsSync(join(run.root, state, "people-moved"));
+const persons = ({ units }) => units.filter(([action]) => action === "try-restart");
+
+test("people move to a release once it is the company's, and restart one after another", (t) => {
+  const run = applyFixture(t, "retention");
+  assert.deepEqual(run.links, [
+    ["link", "b", "a"],
+    ["start", "b", "a"],
+    ["link", "b", "b"],
+    ["start", "b", "b"],
+  ]);
+  assert.deepEqual(
+    run.units.filter((args) => args.some((name) => name.endsWith(".timer"))),
+    [
+      ["stop", "1ma-health.timer"],
+      ["restart", "changed.timer"],
+    ],
+  );
+  assert.deepEqual(persons(run), [
+    ["try-restart", "1ma-person@ann.service"],
+    ["try-restart", "1ma-person@bob.service"],
+  ]);
+  assert.ok(moved(run));
+});
+
+test("a person who does not restart keeps every release where it is", (t) => {
+  const run = applyFixture(t, "person");
+  assert.equal(run.result, "updated");
+  assert.equal(persons(run).length, 2);
+  assert.equal(people(run), "b");
+  assert.ok(!moved(run));
+  assert.equal(run.builds.length, 3);
+  // Also when the next candidate is refused.
+  assert.equal(applyFixture(t, "waiting").builds.length, 3);
+});
+
+test("a candidate whose units do not fit is refused, and people stay where they were", (t) => {
+  const run = applyFixture(t, "units");
+  assert.equal(run.result, "update_failed");
+  assert.equal(run.running, true);
+  assert.equal(run.current, "a".repeat(64));
+  assert.equal(people(run), "a");
+  assert.deepEqual(persons(run), []);
+  assert.deepEqual(run.builds, ["a".repeat(64)]);
+  assert.ok(!existsSync(join(run.root, state, "blocked")));
+});
+
+test("a unit that does not start does not change what the update answers", (t) => {
+  const run = applyFixture(t, "idle");
+  assert.equal(run.result, "updated");
+  assert.equal(run.current, "b".repeat(64));
+  assert.equal(run.builds.length, 3);
+});
+
+test("a company with people has no release to go back to, one without them goes back whole", (t) => {
+  const kept = applyFixture(t, "people");
+  assert.equal(kept.result, "no_previous");
+  assert.equal(kept.running, true);
+  assert.equal(kept.current, "b".repeat(64));
+  assert.ok(existsSync(join(kept.root, state, "rollback.json")));
+  const back = applyFixture(t, "rollback");
+  assert.equal(back.result, "rolled_back");
+  assert.equal(people(back), "a");
+  assert.deepEqual(back.links.slice(-4), [
+    ["link", "a", "b"],
+    ["start", "a", "b"],
+    ["link", "a", "a"],
+    ["start", "a", "a"],
+  ]);
 });
 
 test("successful update keeps only current and rollback builds", (t) => {

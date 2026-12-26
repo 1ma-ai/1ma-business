@@ -1,0 +1,2 @@
+# For read.py, on Python 3.12 of Ubuntu 24.04.
+python-calamine==0.11.0 --hash=sha256:8ae9ff4f627f67918b261951f1ff10feec8af42778f02abc5a3826bd8b91f6f8

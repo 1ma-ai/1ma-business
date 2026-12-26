@@ -204,7 +204,7 @@ export class RelayCaller {
     const waits: { threadId: string; waits: QueuedWait[] }[] = [];
     for (const thread of snapshot.items.threads) {
       if (waits.length === MAX_WAITS) break;
-      if (thread.queuedWork !== "waiting") continue;
+      if (thread.queuedWork === "none") continue;
       const queued = await local.queuedWaits(thread.threadId, signal).catch(() => null);
       if (queued !== null) waits.push({ threadId: thread.threadId, waits: queued.slice(0, 100) });
     }

@@ -13,6 +13,18 @@ const REPOS = JSON.stringify([
   { repo: "example/private" },
 ]);
 
+const HEAD = "a".repeat(40);
+const PULL = {
+  number: 7,
+  state: "open",
+  merged: false,
+  draft: true,
+  mergeable_state: "clean",
+  merge_commit_sha: null,
+  head: { sha: HEAD },
+  base: { ref: "main" },
+};
+
 async function setup(
   remoteUrl: string | null,
   rootRepo = false,
@@ -20,6 +32,9 @@ async function setup(
     settings?: Record<string, string>;
     fetch?: typeof fetch;
     branchName?: string | null;
+    storageHost?: string;
+    checkoutHead?: string | null;
+    gh?: { status: "ok"; body: string } | { status: "error"; message: string };
   } = {},
 ) {
   const metadata: Record<string, unknown> = {};
@@ -32,19 +47,27 @@ async function setup(
       if (method === "checkoutOrigins") {
         return JSON.stringify(input).includes("/empty") ? [] : ["https://github.com/example/app"];
       }
+      if (method === "gh") {
+        expect(input).toEqual({ op: "pull", repo: "example/site", number: 7 });
+        return extra.gh ?? { status: "ok", body: JSON.stringify(PULL) };
+      }
       expect(method).toBe("inspectCheckout");
+      const head = extra.checkoutHead === undefined ? HEAD : extra.checkoutHead;
       const { environmentPath, checkout } = input as { environmentPath: string; checkout: string };
       expect(environmentPath).toBe("/folder");
-      expect(input).toMatchObject({ projectPaths: ["/project"] });
+      expect(input).toMatchObject({ projectPaths: ["/project", "/storage/thr_1"] });
       if (checkout === ".")
-        return rootRepo ? { origin: "https://github.com/example/app", branch: "feat-a" } : null;
+        return rootRepo
+          ? { origin: "https://github.com/example/app", branch: "feat-a", head }
+          : null;
       if (checkout === "detached")
-        return { origin: "https://github.com/example/app", branch: null };
+        return { origin: "https://github.com/example/app", branch: null, head };
       if (checkout === "on-main")
-        return { origin: "https://github.com/example/app", branch: "main" };
+        return { origin: "https://github.com/example/app", branch: "main", head };
       return {
         origin: `https://github.com/example/${checkout}`,
         branch: checkout === "app" ? "feat-a" : checkout === "site" ? "feat-b" : null,
+        head,
       };
     },
     sdk: {
@@ -66,6 +89,10 @@ async function setup(
       },
       threads: {
         get: async () => makeThreadResponse({ id: "thr_1", environmentId: "env_1" }),
+        storageLocation: async ({ threadId }) => ({
+          hostId: extra.storageHost ?? "host_folder",
+          storageRootPath: `/storage/${threadId}`,
+        }),
         getPluginMetadata: async () => {
           await reading.during();
           return metadata;
@@ -212,6 +239,67 @@ describe("sa_claim_pr", () => {
       { threadId: "thr_1", projectId: "proj_app" },
     );
     expect(result).toMatchObject({ isError: true });
+    expect(metadata).toEqual({});
+    await harness.lifecycle.dispose();
+  });
+
+  it("claims a PR of a second watched repository from a clone in the task's own storage", async () => {
+    const { harness, metadata } = await setup("https://github.com/example/app.git");
+    await harness.behavior.callAgentTool(
+      CLAIM_TOOL,
+      { url: "https://github.com/example/site/pull/7", checkout: "site" },
+      { threadId: "thr_1", projectId: "proj_app" },
+    );
+    expect(metadata.claims).toEqual([
+      {
+        repo: "example/site",
+        number: 7,
+        branch: "feat-b",
+        checkoutConfirmed: true,
+        claimedAt: expect.any(Number),
+      },
+    ]);
+    await harness.lifecycle.dispose();
+  });
+
+  it.each([
+    ["an empty Git directory", { checkoutHead: null }, "not on the pull request's commit"],
+    [
+      "a branch of unrelated work",
+      { checkoutHead: "b".repeat(40) },
+      "not on the pull request's commit",
+    ],
+    ["GitHub out of reach", { gh: { status: "error", message: "down" } as const }, "GitHub"],
+    ["an answer without a head", { gh: { status: "ok", body: "{}" } as const }, "GitHub"],
+  ])("refuses a second repository's PR with %s", async (_name, extra, problem) => {
+    const { harness, metadata } = await setup("https://github.com/example/app.git", false, extra);
+    const result = await harness.behavior.callAgentTool(
+      CLAIM_TOOL,
+      { url: "https://github.com/example/site/pull/7", checkout: "site" },
+      { threadId: "thr_1", projectId: "proj_app" },
+    );
+    expect(result).toMatchObject({ isError: true });
+    expect(JSON.stringify(result)).toContain(problem);
+    expect(metadata).toEqual({});
+    await harness.lifecycle.dispose();
+  });
+
+  it.each([
+    ["https://github.com/example/app.git", "site", undefined, "checkout"],
+    ["https://github.com/example/app.git", "site", "app", "watched repository"],
+    ["https://github.com/example/app.git", "other", "other", "watched repository"],
+    ["https://github.com/example/app.git", "private", "private", "watched repository"],
+    ["https://github.com/example/other.git", "site", "site", "watched repository"],
+    ["https://github.com/example/private.git", "site", "site", "excluded"],
+  ])("project %s, PR of %s, checkout %s: refused", async (remote, repo, checkout, problem) => {
+    const { harness, metadata } = await setup(remote);
+    const result = await harness.behavior.callAgentTool(
+      CLAIM_TOOL,
+      { url: `https://github.com/example/${repo}/pull/7`, ...(checkout ? { checkout } : {}) },
+      { threadId: "thr_1", projectId: "proj_app" },
+    );
+    expect(result).toMatchObject({ isError: true });
+    expect(JSON.stringify(result)).toContain(problem);
     expect(metadata).toEqual({});
     await harness.lifecycle.dispose();
   });

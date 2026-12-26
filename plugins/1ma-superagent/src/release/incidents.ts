@@ -757,6 +757,7 @@ export class Incidents {
         summary: (e.summary ?? "").slice(0, 160),
       })),
       status: this.io.status(target).slice(0, 1200),
+      clone: target.projectId === undefined ? null : target.repo,
     });
   }
 

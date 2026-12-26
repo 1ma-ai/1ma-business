@@ -12,7 +12,7 @@ server has not been seen.
 - Serves the record read-only over RPC (`work.v1.list`, `work.v1.get`,
   `work.v1.waiting`) for the bot and for other views.
 
-In projects without a remote, tasks get the claim tool once the machine finds a watched, non-excluded checkout at the project root or directly below it. Pass `checkout` relative to the task’s environment to claim a PR with that checkout’s origin and branch. Omitting it selects the environment root. The checkout’s Git directory must lie in the environment or in the project’s own folder on that machine.
+In projects without a remote, tasks get the claim tool once the machine finds a watched, non-excluded checkout at the project root or directly below it. Pass `checkout` relative to the task’s environment to claim a PR with that checkout’s origin and branch. Omitting it selects the environment root. The checkout’s Git directory must lie in the environment, in the project’s own folder on that machine or in the task’s own storage. A task may claim a PR of another watched repository this way, with the PR’s newest commit checked out.
 
 - On the control server, releases the reviewed pull requests of each release
   target: every pass takes one step of a run (prepare, verify, push, deploy,

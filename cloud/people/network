@@ -1,7 +1,12 @@
 #!/bin/bash
 set -euo pipefail
 ns=1ma-$2
-if ip netns list | grep -Eq "^$ns( |$)"; then ip netns del "$ns"; fi
+if ip netns list | grep -Eq "^$ns( |$)"; then
+  # The kernel clears a deleted namespace later, and until then the server's end of the
+  # link keeps its name. Deleting the link itself is done when the command returns.
+  if ip -n "$ns" link show eth0 &>/dev/null; then ip -n "$ns" link del eth0; fi
+  ip netns del "$ns"
+fi
 [[ $1 = up ]] || exit 0
 n=$(/opt/company/service/bin/node /opt/company/service/cloud/people/people.mjs number "$2")
 nft list table inet people >/dev/null

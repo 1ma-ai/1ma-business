@@ -4,13 +4,20 @@
 `/company`; every change goes through the socket `/run/1ma-team/sock`. The page and the agents'
 command are the plugin [`1ma-team`](../../plugins/1ma-team/README.md).
 
-Nothing on a company server uses this yet: the units' place in the installation, the programs that
-read documents, the names file, and `/company` and `/company-text` in a person's space come with the
-next change.
+`install` runs once, at the first boot of a company server, after `cloud/people/install`, which makes
+the disk, the group `1ma-people` and the names file. An update brings new programs and units and
+restarts the service, but makes no mounts or users.
+
+A person's unit (`cloud/people/1ma-person@.service`) binds `files/` as `/company` and `text/` as
+`/company-text`, both read-only and `noexec`, and `/run/1ma-team`. Their directories exist without the
+service: while it is down or has never run, a person's 1ma starts and works, and the command and the page
+answer "Company files are unavailable. Try again later."
 
 ## On disk
 
-`/srv/company`, owned by `1ma-team`, readable for the group `1ma-people`:
+`/srv/company`, owned by `1ma-team`, readable for the group `1ma-people`. It is a folder of the image
+that holds the homes, mounted so that no program in it starts (`noexec`), and may take up to a quarter
+of that image:
 
 | Place            | What it holds                                                           |
 | ---------------- | ----------------------------------------------------------------------- |
@@ -97,7 +104,8 @@ files, no place to write, 1 GB of memory and 60 seconds. The service takes at mo
 checks what it says. A document that ends its reader is tried once more after an hour of quiet. If the
 socket or a program is missing, files wait and the log says so once a minute.
 
-pandoc and calamine come with the bundle, calamine is loaded inside the reader. poppler and catdoc are
+pandoc and calamine come with the bundle (`papers` fetches them, with pandoc's source and licence),
+calamine is loaded inside the reader. poppler and catdoc are
 Ubuntu's packages; the tests ran with `poppler-utils` 24.02.0-1ubuntu9.11 and `catdoc` 1:0.95-5build1.
 The socket has no start limit (`TriggerLimitIntervalSec=0`): with one, systemd would shut it for good
 when many short documents follow each other.
@@ -110,8 +118,8 @@ Leave the directory itself in place, people's spaces hold it.
 
 ## Who asks
 
-The caller's number is their uid minus 20000, as the kernel reports it. The controller's names
-file `/var/lib/1ma-names/names.json` says who that is:
+The caller's number is their uid minus 20000, as the kernel reports it. The names file
+`/var/lib/1ma-names/names.json`, written by [the people helper](../people/README.md), says who that is:
 
 ```json
 { "7": { "name": "Anna", "state": "active", "since": "any value, new at every activation" } }
@@ -120,9 +128,16 @@ file `/var/lib/1ma-names/names.json` says who that is:
 Anyone who is not `active` gets nothing. Every call also needs the same `since` as when its request
 came in. That is checked under a shared lock on `/var/lib/1ma-names/lock`, held while a change is
 made or while what a list, a file or a check answers with is selected; the bytes of a file already
-selected still go out. Whoever removes a person takes that lock alone, replaces the names file and
-releases it; after that nothing of this person takes effect and nothing more is selected for them.
-The lock file is never replaced.
+selected still go out.
+
+The group `1ma-people` opens the folder and the socket. A person's processes have it from their unit
+(`SupplementaryGroups`); their account is not in it.
+
+A removal first replaces the names file: from then on the service refuses this person, and that waits
+for no lock. Then it closes their address and stops their 1ma with every process of theirs, so nothing
+keeps a folder open. Then it takes the lock alone and
+releases it: a change that had begun before is done by then. Only after that does the list say
+`removed`. The lock file is never replaced.
 
 ## Calls
 

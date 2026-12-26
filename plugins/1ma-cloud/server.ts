@@ -173,7 +173,12 @@ const row = z.object({
     .max(50)
     .optional(),
   changed: z
-    .array(z.union([unit, z.enum(["1ma-bots", "1ma-auto-updates", "provider-acp", "template"])]))
+    .array(
+      z.union([
+        unit,
+        z.enum(["1ma-bots", "1ma-auto-updates", "provider-acp", "template", "people-units"]),
+      ]),
+    )
     .max(13)
     .optional(),
   port: z.int().positive().max(65535).optional(),

@@ -90,6 +90,8 @@ describe("gh on the host", () => {
       { op: "graphql", repo: "example/app" },
       { op: "workflowRuns", repo: "example/app", workflow: "../ci.yml", sha: "a".repeat(40) },
       { op: "workflowRuns", repo: "example/app", workflow: "ci.yml", sha: "main" },
+      { op: "headRuns", repo: "example/app", workflow: "../ci.yml", sha: "a".repeat(40) },
+      { op: "headRuns", repo: "example/app", workflow: "ci.yml", sha: "feature" },
       { op: "runJobs", repo: "example/app", runId: 0 },
     ])
       expect(ghRequestSchema.safeParse(input).success).toBe(false);

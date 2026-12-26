@@ -33,12 +33,52 @@ db.execute("drop table records")
 db.commit()
 PY
   echo yes >/run/update-migrated
+  # Someone's own server ends while the candidate is tried, and systemd starts it again.
+  unit=$(cat /run/update-person)
+  first=$(systemctl show -p MainPID --value "$unit")
+  systemctl kill -s KILL "$unit"
+  for i in {1..60}; do
+    sleep 0.5
+    now=$(systemctl show -p MainPID --value "$unit")
+    if test "$now" != 0 && test "$now" != "$first"; then echo yes >/run/update-restarted; break; fi
+  done
   exit 1
 fi
 SH
   systemctl daemon-reload
   ;;
-fail) touch /run/fail-next ;;
+fail)
+  echo "$2" >/run/update-person
+  touch /run/fail-next
+  ;;
+units) mkdir /etc/systemd/system/1ma-next.timer ;;
+units-back) rmdir /etc/systemd/system/1ma-next.timer ;;
+person)
+  install -d "/run/systemd/system/$2.d"
+  printf '[Service]\nExecStartPre=/usr/bin/false\n' >"/run/systemd/system/$2.d/update.conf"
+  systemctl daemon-reload
+  ;;
+person-back)
+  rm "/run/systemd/system/$2.d/update.conf"
+  systemctl daemon-reload
+  systemctl restart "$2"
+  ;;
+nobody)
+  # A company without people, for as long as it takes to go back to the old release.
+  cd /var/lib/1ma-people
+  mv registry.json registry.held
+  echo '{"next":1,"people":{},"admin":null}' >registry.json
+  ;;
+nobody-back) mv /var/lib/1ma-people/registry.{held,json} ;;
+checkpoints)
+  python3 -I - <<'PY'
+import json, runpy
+from pathlib import Path
+backup = runpy.run_path("/opt/1ma-backup/backup")
+env = backup["credentials"](Path("/etc/1ma-backup.env"))
+print(len(json.loads(backup["restic"](env, "snapshots", "--json", "--tag", backup["PRE_UPDATE"]))))
+PY
+  ;;
 entrance)
   install -d /run/systemd/system/1ma-entry.service.d
   printf '[Service]\nExecStartPre=/usr/bin/false\n' >/run/systemd/system/1ma-entry.service.d/update.conf
@@ -49,6 +89,23 @@ entrance-back)
   rm /run/systemd/system/1ma-entry.service.d/update.conf
   systemctl daemon-reload
   systemctl restart 1ma-entry.service
+  ;;
+files)
+  # In the candidate the service ends each time it starts, until systemd gives up for good.
+  install -d /run/systemd/system/1ma-team.service.d
+  cat >/run/systemd/system/1ma-team.service.d/update.conf <<'UNIT'
+[Unit]
+StartLimitIntervalSec=infinity
+[Service]
+ExecStart=
+ExecStart=/bin/bash -c "test ! -f /opt/company/service/build-id && exec python3 -I -B /opt/company/service/team/team.py"
+UNIT
+  systemctl daemon-reload
+  ;;
+files-back)
+  journalctl -b --no-pager -o cat -u 1ma-team.service | grep 'repeated too quickly' >/dev/null
+  rm /run/systemd/system/1ma-team.service.d/update.conf
+  systemctl daemon-reload
   ;;
 verify)
   test "$(wc -l </run/update-snapshots)" -ge 2

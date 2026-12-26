@@ -22,6 +22,8 @@ node = [root / "bin/node", root / "cloud/people/people.mjs"]
 state = Path("/var/lib/1ma-people")
 keys = Path("/run/1ma-keys")
 payers = Path("/run/1ma-model-people")
+names = Path("/var/lib/1ma-names")
+company = Path("/srv/company")
 
 def run(*args, **kw):
     return subprocess.check_output(args, text=True, **kw).strip()
@@ -119,6 +121,16 @@ def probe(t):
     action = t["action"]
     if action == "touch":
         (home / "alive").touch()
+        return
+    if action == "hold":
+        # It does not listen to the signal to stop.
+        if not os.fork():
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
+            for folder in t["folders"]:
+                os.listdir(os.open(folder, os.O_RDONLY))
+            (home / "holding").touch()
+            time.sleep(600)
+            os._exit(0)
         return
     if action == "chat":
         assert ask(Path("/run/1ma-model.key").read_text()) == 200
@@ -413,8 +425,16 @@ def sweep():
     run(*node, "sweep")
 
 
+def named():
+    return json.loads((names / "names.json").read_text())
+
+
 def settled():
-    for slug, person in json.loads((state / "registry.json").read_text())["people"].items():
+    people = json.loads((state / "registry.json").read_text())["people"]
+    # The service of the company files is told the same.
+    assert {n: (p["name"], p["state"]) for n, p in named().items()} == {
+        str(p["n"]): (p["name"], p["state"]) for p in people.values() if "name" in p}
+    for slug, person in people.items():
         if person["state"] == "active":
             paired(slug)
         else:
@@ -560,11 +580,15 @@ def pair(invite):
     return identity
 
 
-def no_access(slug):
-    assert not (keys / slug).exists() and not mapped(slug)
+def silent(slug):
     denied(door,slug)
     assert not pid(slug)
     assert subprocess.run(["pgrep","-u","1ma-p-"+slug]).returncode == 1
+
+
+def no_access(slug):
+    assert not (keys / slug).exists() and not mapped(slug)
+    silent(slug)
 
 
 def life():
@@ -716,7 +740,8 @@ console.log = (...args) => {step(); log(...args);};
                 data.update(invite=relink(active))
             if verb == "link":
                 data.update(standing=standing(active))
-            before = set(json.loads((state/"registry.json").read_text())["people"])
+            before = json.loads((state/"registry.json").read_text())["people"]
+            told = named()
             result = subprocess.run([node[0],"--import",hook,node[1]],input=json.dumps(data)+"\n",text=True,
                                     stdout=subprocess.PIPE,env=dict(os.environ,INTERRUPT=str(n)))
             done = result.returncode == 0
@@ -726,19 +751,23 @@ console.log = (...args) => {step(); log(...args);};
                 assert result.returncode == -signal.SIGKILL and result.stdout == ""
             sweep()
             settled()
-            if verb == "remove":
+            # The first cut is before the registry: nobody was removed or added.
+            if verb == "remove" and n == 1:
+                number = str(before[active]["n"])
+                assert named()[number]["since"] != told[number]["since"]
+            elif verb == "remove":
                 sweep()
                 no_access(active)
                 relink(active)
             if verb == "admin":
                 session = request("redeem",invite=request("admin",user=1)["invite"])["session"]
             if verb == "add":
-                new = set(json.loads((state/"registry.json").read_text())["people"]) - before
-                assert len(new) == 1
-                slug = new.pop()
-                assert http(slug,"health") == "ok"
-                request("remove",session=session,slug=slug)
-                no_access(slug)
+                new = set(json.loads((state/"registry.json").read_text())["people"]) - set(before)
+                assert len(new) == (n > 1)
+                for slug in new:
+                    assert http(slug,"health") == "ok"
+                    request("remove",session=session,slug=slug)
+                    no_access(slug)
             assert http(active,"health") == "ok"
             assert request("list",session=session)["admin"] == a
             if done:
@@ -751,18 +780,49 @@ console.log = (...args) => {step(); log(...args);};
 interruptions()
 
 
+def people():
+    return json.loads((state/"registry.json").read_text())["people"]
+
+
+def completed(slug):
+    return "stopped" in people()[slug]
+
+
+def body(verb, slug, **more):
+    return json.dumps(dict(verb=verb,session=session,slug=slug,**more)) + "\n"
+
+
+def helper(*mode, text="", **env):
+    process = subprocess.Popen([node[0],"--import",root/"interrupt.mjs",node[1],*mode],text=True,
+        stdin=subprocess.PIPE,stdout=subprocess.PIPE,env=dict(os.environ,**env))
+    process.stdin.write(text)
+    process.stdin.flush()
+    return process
+
+
+def between_minutes():
+    if time.time() % 60 > 40:
+        time.sleep(61 - time.time() % 60)
+
+
+def until(done, seconds=20):
+    end = time.monotonic() + seconds
+    while not done():
+        assert time.monotonic() < end
+        time.sleep(0.1)
+
+
+def complete(slug):
+    # The run of this minute may be at it already.
+    for _ in range(20):
+        run(*node,"removals")
+        if completed(slug):
+            return
+        time.sleep(1)
+    raise AssertionError(slug)
+
+
 def removals():
-    people = lambda: json.loads((state/"registry.json").read_text())["people"]
-    completed = lambda slug: "stopped" in people()[slug]
-    body = lambda verb, slug, **more: json.dumps(dict(verb=verb,session=session,slug=slug,**more)) + "\n"
-
-    def helper(*mode, text="", **env):
-        process = subprocess.Popen([node[0],"--import",root/"interrupt.mjs",node[1],*mode],text=True,
-            stdin=subprocess.PIPE,stdout=subprocess.PIPE,env=dict(os.environ,**env))
-        process.stdin.write(text)
-        process.stdin.flush()
-        return process
-
     print("removals are completed every minute",flush=True)
     before = pid(a)
     busy, *slugs = [request("add",session=session,name="Example")["slug"] for _ in range(10)]
@@ -780,7 +840,7 @@ def removals():
     obstacle.mkdir()
     request("remove",session=session,slug=slugs[8],refused=True)
     obstacle.rmdir()
-    for slug, n in zip(slugs,[1,1,2,3,4,5,6,7]):
+    for slug, n in zip(slugs,[2,2,3,4,5,6,7,8]):
         assert helper(text=body("remove",slug),INTERRUPT=str(n)).wait() == -signal.SIGKILL
     assert [people()[slug]["state"] for slug in slugs] == ["removed"] * 9
     assert not any(map(completed,slugs))
@@ -804,23 +864,17 @@ def removals():
     os.close(turn)
     for slug in slugs[1:]:
         no_access(slug)
-    assert not completed(slugs[0]) and not pid(slugs[0])
-    assert subprocess.run(["pgrep","-u","1ma-p-"+slugs[0]]).returncode == 1
-    assert not (keys/slugs[0]).exists() and not mapped(slugs[0])
+    assert not completed(slugs[0]) and standing(slugs[0]) != "removed"
+    no_access(slugs[0])
     user(busy,"rmdir",token)
     assert "invite" in json.loads(link.communicate()[0])
     assert http(busy,"health") == "ok"
     (drop_in/"slow.conf").unlink()
     run("systemctl","daemon-reload")
     run("systemctl","kill","--signal=KILL",slow)
-    # The run of this minute may be at it already.
-    for _ in range(20):
-        run(*node,"removals")
-        if completed(slugs[0]):
-            break
-        time.sleep(1)
-    assert completed(slugs[0])
+    complete(slugs[0])
     no_access(slugs[0])
+    assert standing(slugs[0]) == "removed"
     settled()
     assert pid(a) == before
 
@@ -828,35 +882,227 @@ def removals():
     for first in ["remove","removals"]:
         print("one at a time, first",first,flush=True)
         relink(slug)
-        # Between two full minutes.
-        if time.time() % 60 > 40:
-            time.sleep(61 - time.time() % 60)
+        between_minutes()
         if first == "remove":
-            paused = helper(text=body("remove",slug),INTERRUPT="4",SIGNAL="SIGSTOP")
+            paused = helper(text=body("remove",slug),INTERRUPT="5",SIGNAL="SIGSTOP")
         else:
-            helper(text=body("remove",slug),INTERRUPT="1").wait()
+            helper(text=body("remove",slug),INTERRUPT="2").wait()
             paused = helper("removals",INTERRUPT="3",SIGNAL="SIGSTOP")
         assert os.WIFSTOPPED(os.waitpid(paused.pid,os.WUNTRACED)[1])
         second = helper("removals") if first == "remove" else helper(text=body("remove",slug))
         time.sleep(2)
         assert not completed(slug) and pid(slug)
-        request("link",session=session,slug=slug,standing="removed",refused=True)
+        assert standing(slug) != "removed"
+        request("link",session=session,slug=slug,standing=standing(slug),refused=True)
         paused.send_signal(signal.SIGCONT)
         assert paused.wait() == second.wait() == 0
         assert "error" not in (paused if first == "remove" else second).stdout.read()
         no_access(slug)
+        assert standing(slug) == "removed"
         relink(slug)
         assert http(slug,"health") == "ok"
         paired(slug)
+
+    print("the list says removed when it is over",flush=True)
+    between_minutes()
+    helper(text=body("remove",slug),INTERRUPT="2").wait()
+    assert people()[slug]["state"] == "removed" and http(slug,"health") == "ok"
+    assert standing(slug) != "removed"
+    request("link",session=session,slug=slug,standing=standing(slug),refused=True)
+    request("remove",session=session,slug=slug)
+    no_access(slug)
+    assert standing(slug) == "removed"
+    relink(slug)
+    between_minutes()
+    # One step fails: their 1ma has ended all the same, and the run of a minute does the rest.
+    obstacle.mkdir()
+    request("remove",session=session,slug=slug,refused=True)
+    assert standing(slug) != "removed"
+    silent(slug)
+    request("link",session=session,slug=slug,standing=standing(slug),refused=True)
+    obstacle.rmdir()
+    complete(slug)
+    no_access(slug)
+    assert standing(slug) == "removed"
+    relink(slug)
+
+    print("nobody is erased before that",flush=True)
+    between_minutes()
+    obstacle.mkdir()
+    request("remove",session=session,slug=slug,refused=True)
+    change("registry",lambda db: db["people"][slug].update(eraseAt=0))
+    assert subprocess.run([*node,"sweep"]).returncode
+    assert people()[slug]["state"] == "removed" and people()[slug]["name"] == "Example"
+    assert standing(slug) != "removed" and named()[str(people()[slug]["n"])]["state"] == "removed"
+    obstacle.rmdir()
+    sweep()
+    assert people()[slug]["state"] == "erasing" and not home(slug).exists()
+    settled()
 
 
 removals()
 
 
+def files():
+    """What a person's request to the service of the company files can still do while they are removed."""
+    def ask(*asked, **query):
+        user = "1ma-p-" + slug
+        return subprocess.Popen(["setpriv","--reuid="+user,"--regid="+user,"--groups=1ma-people","python3","-I",
+            root/"team/test/drill.py","call",*asked,json.dumps(query)],
+            stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+
+    def answer():
+        # A removal kills what runs as this person, this process too.
+        reply = ask("GET","/list")
+        text = reply.communicate(b"")[0]
+        return json.loads(text.partition(b"\n")[2]) if reply.returncode == 0 else {}
+
+    slug = request("add",session=session,name="Files")["slug"]
+    until(lambda: "items" in answer())
+    print("removed at once, over when the lock was theirs",flush=True)
+    end = threading.Event()
+
+    def readers():
+        # The next one has the lock before the last one lets it go.
+        held = None
+        while not end.wait(0.2):
+            following = open(names/"lock")
+            fcntl.flock(following,fcntl.LOCK_SH)
+            if held:
+                held.close()
+            held = following
+        held.close()
+
+    with ThreadPoolExecutor() as pool:
+        holding = pool.submit(readers)
+        time.sleep(1)
+        try:
+            between_minutes()
+            removal = helper(text=body("remove",slug))
+            until(lambda: people()[slug]["state"] == "removed",5)
+            assert named()[str(people()[slug]["n"])]["state"] == "removed"
+            until(lambda: answer().get("code") == "who")
+            assert "error" in json.loads(removal.communicate()[0])
+            assert not completed(slug) and standing(slug) != "removed"
+        finally:
+            end.set()
+        holding.result()
+    until(lambda: completed(slug),90)
+    no_access(slug)
+    assert standing(slug) == "removed"
+
+    # The real service, which halts once: when a file is to appear, or when all its bytes are there.
+    (root/"team/halt.py").write_text("""
+import os, signal, sys, threading
+sys.path.insert(0, "/opt/company/service/team")
+import store, team
+point, rename, receive = sys.argv.pop(1), os.rename, store.Store.receive
+def halt():
+    # Sent to this thread: one for the process would let it run on for a moment.
+    signal.pthread_kill(threading.get_ident(), signal.SIGSTOP)
+def renamed(start, end):
+    if str(end).startswith("/srv/company/files/"):
+        halt()
+    rename(start, end)
+def received(*args):
+    result = receive(*args)
+    halt()
+    return result
+if point == "appears":
+    os.rename = renamed
+else:
+    store.Store.receive = received
+team.main()
+""")
+    drop_in = Path("/run/systemd/system/1ma-team.service.d/halt.conf")
+    for point in ["appears","received"]:
+        print("removed while a file",point,flush=True)
+        relink(slug)
+        drop_in.write_text(f"[Service]\nExecStart=\nExecStart=/usr/bin/python3 -I -B {root}/team/halt.py {point}"
+            " --spare-bytes 50000000 --spare-files 100\n")
+        run("systemctl","daemon-reload")
+        run("systemctl","restart","1ma-team")
+        until(lambda: "items" in answer())
+        service = int(run("systemctl","show","-p","MainPID","--value","1ma-team"))
+        file = company/"files"/(point + ".txt")
+        saving = ask("PUT","/file",path=file.name)
+        saving.stdin.write(b"begun before")
+        saving.stdin.close()
+        until(lambda: Path(f"/proc/{service}/stat").read_text().rpartition(")")[2].split()[0] == "T")
+        between_minutes()
+        removal = helper(text=body("remove",slug))
+        # The removal kills this process, which stays listed as the person's until it is waited for.
+        saving.wait(20)
+        until(lambda: not pid(slug))
+        if point == "appears":
+            time.sleep(3)
+            assert removal.poll() is None and standing(slug) != "removed" and not file.exists()
+        else:
+            assert "error" not in removal.communicate()[0]
+        os.kill(service,signal.SIGCONT)
+        if point == "appears":
+            assert "error" not in removal.communicate()[0]
+        until(lambda: not any((company/"incoming").iterdir()))
+        assert file.exists() == (point == "appears")
+        assert standing(slug) == "removed"
+        no_access(slug)
+    drop_in.unlink()
+    run("systemctl","daemon-reload")
+    run("systemctl","restart","1ma-team")
+
+    print("a process that keeps folders of the company",flush=True)
+    slug, *others = slugs = [request("add",session=session,name="Example")["slug"] for _ in range(10)]
+    until(lambda: "items" in answer())
+    for name in ["Open","Closed"]:
+        assert json.loads(ask("PUT","/file",path=name+"/offer.docx").communicate(b"offer")[0].partition(b"\n")[2])["version"]
+    folders = [company/tree/name for tree in ["files","text"] for name in ["Open","Closed"]]
+    kept = {(place.st_dev,place.st_ino) for place in map(os.stat,folders)}
+    targets["folders"] = ["/company/Open","/company/Closed","/company-text/Open","/company-text/Closed"]
+
+    def keeps(slug):
+        found = set()
+        for number in subprocess.run(["pgrep","-u","1ma-p-"+slug],text=True,stdout=subprocess.PIPE).stdout.split():
+            try:
+                found |= {(place.st_dev,place.st_ino) for place in map(os.stat,Path("/proc",number,"fd").iterdir())}
+            except OSError:
+                pass  # It has just ended.
+        return found & kept
+
+    for slug in slugs:
+        assert test("hold",slug) == 0
+        until((home(slug)/"holding").exists)
+    # What a closed folder will do to it, put there by hand.
+    run("systemctl","stop","1ma-team")
+    with sqlite3.connect(company/"journal.sqlite") as db:
+        assert db.execute("DELETE FROM rights WHERE unit = (SELECT unit FROM item WHERE name = 'Closed')").rowcount == 1
+    db.close()
+    run("chown","-R","1ma-team:1ma-people",company/"journal.sqlite")
+    run("systemctl","start","1ma-team")
+    until(lambda: [place.stat().st_mode & 0o777 for place in folders] == [0o750,0o700] * 2)
+    assert all(keeps(slug) == kept for slug in slugs)
+    ends = []
+    for n, slug in enumerate(others,2):
+        between_minutes()
+        assert helper(text=body("remove",slug),INTERRUPT=str(n)).wait() == -signal.SIGKILL
+        ends.append(not keeps(slug))
+        assert ends[-1] or standing(slug) != "removed"
+    assert not ends[0] and ends[-1], ends
+    for slug in others:
+        complete(slug)
+        assert not keeps(slug) and standing(slug) == "removed"
+        no_access(slug)
+    slug = slugs[0]
+    request("remove",session=session,slug=slug)
+    assert not keeps(slug) and standing(slug) == "removed"
+    no_access(slug)
+
+
+files()
+
+
 def handover():
     global session
     files = [state/"registry.json", state/"links.json"]
-    people = lambda: json.loads(files[0].read_text())["people"]
 
     def refuse(message, **args):
         before = [file.read_text() for file in files]

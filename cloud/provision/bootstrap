@@ -34,21 +34,21 @@ bash stage.sh "$revision" "$service_digest" "$worker_digest"
 ln -s "releases/$service_digest" current
 ln -s current/service service
 ln -s current/worker worker
-install -m 755 service/cloud/provision/release .
-install -m 644 service/cloud/provision/release-check.mjs .
+# The people's servers and units. An update moves it once the company has settled on a release.
+ln -s "releases/$service_digest" people
+for name in release release-check.mjs vm.mjs operations.mjs stage.sh install.sh start launcher limits; do
+  ln -sfnT "service/cloud/provision/$name" "$name"
+done
 service/cloud/worker/install cloud-service "$PWD/worker/opencode"
 mv /opt/1ma-worker/{launcher,acp}.py
-install -m 755 launcher /opt/1ma-worker/launcher.py
+ln -s /opt/company/service/cloud/provision/launcher /opt/1ma-worker/launcher.py
 ln -s /opt/company/service/cloud/backup /opt/1ma-backup
 /opt/1ma-backup/install <incoming/proxy
-install -m 644 /opt/1ma-backup/1ma-backup.{service,timer} /etc/systemd/system/
-for unit in company.service 1ma-proxy.service; do
-  install -d -m 755 "/etc/systemd/system/$unit.d"
-  install -m 644 /opt/1ma-backup/restore.conf "/etc/systemd/system/$unit.d/"
-done
+service/cloud/provision/units link
 service/cloud/proxy/install <incoming/proxy
 service/cloud/people/install
 service/cloud/web/install
+service/team/install
 rm incoming/proxy
 chgrp 1ma-worker worker/ worker/opencode
 # The folder keeps everyone but the bots' account out. The file itself is
@@ -72,8 +72,6 @@ unshare --net -- bash -ec '
   exec setpriv --reuid=cloud-service --regid=cloud-service --clear-groups env -i HOME=/var/lib/1ma PATH=/usr/bin:/bin \
     /opt/company/service/bin/node /opt/company/service/service.mjs bootstrap /var/lib/1ma
 '
-install -m 644 service/cloud/health/1ma-health.{service,timer} /etc/systemd/system/
-systemctl daemon-reload
-systemctl enable --now company.service 1ma-health.timer 1ma-backup.timer
+service/cloud/provision/units start
 ready
 touch installed

@@ -1,8 +1,19 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { BBSdk } from "bb-app";
+import { digest } from "./manifest.mjs";
 import { disabled, socketStatus } from "./policy.mjs";
 
 const providers = "provider-acp";
@@ -107,6 +118,40 @@ export const model = (sdk) =>
     return !modelLoadError && models.length > 0;
   });
 
+// bb builds a plugin in the plugin's own folder, and a release is read-only. So
+// every person has a copy, in a folder with the name of the release it is from.
+export async function deliver(sdk, data, release = import.meta.dirname) {
+  const own = join(data, "1ma-plugins");
+  mkdirSync(own, { recursive: true });
+  const real = (path) => {
+    const found = lstatSync(path);
+    return found.isDirectory() && found.uid === process.getuid();
+  };
+  if (!real(own)) throw new Error("not a folder of this person");
+  const name = digest(readFileSync(join(release, "manifest.json"))).slice(0, 16);
+  const copy = join(own, name, "1ma-team");
+  if (!existsSync(copy)) {
+    const part = join(own, name + ".part");
+    rmSync(part, { recursive: true, force: true });
+    cpSync(join(release, "plugins/1ma-team"), join(part, "1ma-team"), {
+      recursive: true,
+      verbatimSymlinks: true,
+    });
+    renameSync(part, join(own, name));
+  }
+  const now = await plugin(sdk, "1ma-team");
+  if (now?.source !== "path:" + copy || now.status !== "running")
+    await Promise.race([
+      sdk.plugins.install({ source: "path:" + copy }),
+      sleep(30000, undefined, { ref: false }).then(() => {
+        throw new Error("timeout");
+      }),
+    ]);
+  for (const old of readdirSync(own))
+    if (old !== name && /^[0-9a-f]{16}(\.part)?$/.test(old) && real(join(own, old)))
+      rmSync(join(own, old), { recursive: true });
+}
+
 const always = (updater) => ({
   "sign-in required": async (sdk) => {
     await sdk.system.updateExperiments({ serverRoutes: true });
@@ -209,10 +254,18 @@ export async function person(home, service) {
     }
     const host = readFileSync("/etc/1ma-people/host", "utf8").trim();
     Object.assign(process.env, { HOME: home, BB_SERVER_URL: service.url, BB_DATA_DIR: data });
-    server = service.serve(home, { BB_APP_URL: `https://${basename(home)}.${host}` }, "ignore");
+    const extra = {
+      BB_APP_URL: `https://${basename(home)}.${host}`,
+      // A script does not import what a colleague put beside it.
+      PYTHONSAFEPATH: "1",
+    };
+    server = service.serve(home, extra, "ignore");
     await configure(home, server.child, service);
     // /tmp is new at every start of the unit. The helper waits for this file.
     writeFileSync("/tmp/1ma-ready", "");
+    // Nobody waits for it. What fails is repeated at the next start.
+    const sdk = new BBSdk({ baseUrl: service.url });
+    void apply(sdk, { "company files": () => deliver(sdk, data) });
     return server;
   } catch (error) {
     say("stopped: " + reason(error));
