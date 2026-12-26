@@ -1,0 +1,67 @@
+{"event":"enrollment","issued":"{{STAY_DATE:stamp}}","region":"{{STAY_TOWN:slot1}}","sponsor":"{{STAY_ORG:slot2}}","student":"{{PERSON:Rachel Carsonby}}","born":"{{DOB:9 April 1974}}","assigned":"{{STAY_ROOM:slot3}}","notes":"Previous funding ends in June. Hold the signed offer at the front desk for collection."}
+
+11:31 create voucher {{STAY_REF:slot4}} for {{PERSON:Paul Adelman}} / acct {{BANK:000739268594}} / amount {{STAY_COST:slot5}} / office {{STAY_TOWN:slot6}}
+11:32 bounced. Reopen record in {{STAY_TECH:slot7}} and check the page footer. Last service date {{STAY_DATE:slot8}}. Add all missing receipts before asking for another payment.
+
+The travel pass issued to {{PERSON:Ruth Bloomfield}} by {{STAY_ORG:slot9}} in {{STAY_TOWN:slot10}} was checked against passport {{DOC:PW7836219}}. Expiry {{STAY_DATE:slot11}}. The administrator wrote {{STAY_ROOM:slot12}} in the margin. Please confirm whether this is still the correct location for the hearing.
+
+TRAINING LIST — {{STAY_TOWN:slot13}}
+Name / birth / unit / ticket
+{{PERSON:Jason Ballard}} / {{DOB:23 July 1982}} / {{STAY_ROOM:slot14}} / {{STAY_REF:slot15}}
+{{PERSON:Sheila Morris}} / {{DOB:1994-04-15}} / {{STAY_ROOM:slot16}} / {{STAY_REF:slot17}}
+Participants with a blank score must report to the training supervisor before attempting the practical test.
+
+Thank you for the estimate. Can you add local tax for {{STAY_TOWN:slot18}} and show how you got to {{STAY_COST:slot19}}? The bank details printed at the very bottom are {{BANK:091402588367}}. I can see {{STAY_ORG:slot20}} in the header and {{STAY_REF:slot21}} on every page. The footer has {{PERSON:Mary Barnett}}.
+
+Shipping label — third attempt
+Sender: {{PERSON:Gus Lawrence}}
+Pickup: {{ADDRESS_SHORT:32 Lockyard 8}}
+Ref: {{STAY_REF:slot22}}
+File: {{STAY_TECH:slot23}}
+Last station: {{STAY_TOWN:slot24}}
+Final office: {{STAY_ORG:slot25}}
+An earlier copy has a spelling error. If this parcel is returned again please keep the straps on the carton.
+
+Dear team, there is no need to travel to {{STAY_TOWN:slot26}}. We have approval for a home assessment, {{ADDRESS_LONG:basement lodging below 7 Ewe Gate, ring at rear}}. Bring the full file on {{PERSON:Judith West}} with ID {{DOC:LA9065128}}. Requested by {{STAY_ROLE:slot27}} on {{STAY_DATE:slot28}}. Session fee {{STAY_COST:slot29}}.
+
+The minute book at {{STAY_ORG:slot30}} gives the result as six against three. {{STAY_ROLE:slot31}} {{PERSON:Oliver Kerr}} filed the objection in {{STAY_TOWN:slot32}}. The signed statement has a postmark of {{STAY_DATE:slot33}} and a return address of {{ADDRESS_SHORT:91 Brushpoint Rd Flat 11}}. Leave space for a reply.
+
+Return to sender notice. Contact {{EMAIL:wheat54@example.com}}. Message: “We have no record of that order in {{STAY_TOWN:slot34}}.” Attachment {{STAY_TECH:slot35}}, ticket {{STAY_REF:slot36}}. Please address all further items to {{PERSON:Pearl Warren}} at {{ADDRESS_SHORT:4 Eastmere Street, #20}}. Desk moved to {{STAY_ROOM:slot37}}.
+
+My manager needs proof of the payment to {{PERSON:Jonah Rudd}}. The slip for {{STAY_COST:slot38}} has {{STAY_TOWN:slot39}} typed in the bank column and {{BANK:645829703341}} just under the word Account. Neither of those fields shows up in {{STAY_TECH:slot40}}. Can I pick up a duplicate from {{STAY_ORG:slot41}}?
+
+Correction to visitor pass for {{PERSON:Hugh Phelps}}. Date of birth {{DOB:1957/04/12}} was recorded in the box marked {{STAY_FORM:slot42}}. Issue stamp {{STAY_DATE:slot43}} in blue. {{STAY_TOWN:slot44}} appears as the place of issue. Officer on call at {{STAY_ROOM:slot45}} will arrange a new copy today.
+
+Customer asks why dispatch from {{STAY_TOWN:slot46}} took ten days. The note in the order says {{STAY_REF:slot47}}, contact {{PERSON:Carole Clark}} by phone {{PHONE:+1 512 555 0146}} before delivery to {{ADDRESS_SHORT:gannet road 32 b 12}}. Driver left status {{STAY_ROOM:slot48}}. Attached {{STAY_TECH:slot49}} has a different date.
+
+Can the {{STAY_ROLE:slot50}} come to {{STAY_ROOM:slot51}} at lunchtime? I need help filing the inventory in {{STAY_TECH:slot52}}. There's an old label from {{STAY_ORG:slot53}} attached to the letter for {{PERSON:Enid Doe}}, and I can't tell whether {{ADDRESS_SHORT:No 14 Portage 5}} is the new address or the old one.
+
+Insurance rider. Passport {{DOC:YF4071823}} was used as evidence of age. Name on policy {{PERSON:Celeste Evans}}. Issuer location {{STAY_TOWN:slot54}}. This rider applies to the site at {{ADDRESS_LONG:block 23 of the Hale Pine estate, stair 7}}. Premium {{STAY_COST:slot55}}. Record {{STAY_REF:slot56}}. Date signed {{STAY_DATE:slot57}}.
+
+The ledger for {{STAY_ORG:slot58}} contains a single payout against {{STAY_REF:slot59}}. The amount {{STAY_COST:slot60}} went to account {{BANK:328465520746}} in {{STAY_TOWN:slot61}}. Add the initials of the clerk to the hard copy and send the scan to {{EMAIL:pearl65@example.org}}. Finance needs this before closing.
+
+Complaint about {{STAY_THING:slot62}}
+Branch {{STAY_TOWN:slot63}}, date {{STAY_DATE:slot64}}, contact {{PERSON:Adele Jones}}.
+The mark inside the lid does not match the label outside the carton. I paid {{STAY_COST:slot65}} and would like a replacement couriered to {{ADDRESS_SHORT:55 Pheasant Cove Apt 90}} without charge.
+
+We were both registered in {{STAY_TOWN:slot66}} on {{STAY_DATE:slot67}}, but my record shows date of birth {{DOB:20.10.1979}} and my sister's ID {{DOC:LR9301872}} together. The clerk at {{STAY_ORG:slot68}} referred me to the {{STAY_ROLE:slot69}}. Is this something they can sort out over the phone?
+
+Vehicle return record
+Driver {{PERSON:Doris Webster}} | contract {{STAY_REF:slot70}} | depot {{STAY_TOWN:slot71}}
+Collection {{ADDRESS_SHORT:199/2 Burnet Row}} | contact {{PHONE:773 555 0162}}
+Excess {{STAY_COST:slot72}} | next inspection {{STAY_DATE:slot73}}
+Dents on rear passenger door were already visible on the first photograph.
+
+{{PERSON:Darrell Field}} left a key in {{STAY_ROOM:slot74}} when we moved out of the building in {{STAY_TOWN:slot75}}. Our new place is {{ADDRESS_LONG:looking onto the mill, 8 Spindleback, apartment seventeen}}. Please ask at {{STAY_ORG:slot76}} about redirecting the receipt for {{STAY_REF:slot77}} too, as it is overdue.
+
+Issue summary: Opening {{STAY_TECH:slot78}} replaces the city field with the last search term. My test went from {{STAY_TOWN:slot79}} to {{STAY_WORD:slot80}} after I selected {{STAY_ROOM:slot81}} on the form. It happens for customer {{PERSON:Megan Stout}} regardless of whether the delivery field {{ADDRESS_SHORT:Flat C 57 Flute Rd}} is set.
+
+Question from {{STAY_ROLE:slot82}} {{PERSON:Jane Wills}}: Can we post the printed list to the collection point at {{ADDRESS_SHORT:Grovebury 87-3}}? We're out of envelopes here at {{STAY_ORG:slot83}}. The nearest depot is in {{STAY_TOWN:slot84}}, two buses away. I'd like to claim the fare of {{STAY_COST:slot85}} on expenses.
+
+Name card proof for {{STAY_ORG:slot86}}; office {{STAY_TOWN:slot87}}; badge {{PERSON:Jackie Becker}}. Set the role {{STAY_ROLE:slot88}} in ten point and include a small line reading {{EMAIL:lacewings3@example.net}}. Please delete the placeholder {{STAY_FORM:slot89}} from the crop marks before sending it to the printer.
+
+Conference transport change for {{STAY_DATE:slot90}}. {{STAY_ROLE:slot91}} {{PERSON:Alice Drew}} requested a car to meet the visitors in {{STAY_TOWN:slot92}} and call first at {{ADDRESS_SHORT:826 Starlight Ln Unit 16}}. The final stop is {{ADDRESS_SHORT:Birchley 91 4}}. Keep the receipt and charge it to {{STAY_REF:slot93}} when back on duty.
+
+Everyone booked on {{STAY_REF:slot94}} for the trip to {{STAY_TOWN:slot95}} should check their labels. One says {{STAY_THING:slot96}} instead of the person's name, {{PERSON:Edward Tinsley}}. The right drop is {{ADDRESS_SHORT:Bristle Rd 24/8}}. Follow the packing guide in {{STAY_TECH:slot97}} and put the paper slip in a clear pouch.
+
+After the ceremony in {{STAY_TOWN:slot98}} the awards will be forwarded to the winners. {{PERSON:David Minor}} chose courier to {{ADDRESS_SHORT:7 Toddle Way flat 39}}. The display copy stays at {{STAY_ORG:slot99}} in {{STAY_ROOM:slot100}}. Please confirm shipment by {{STAY_DATE:slot101}} and send me a photograph of the parcel.

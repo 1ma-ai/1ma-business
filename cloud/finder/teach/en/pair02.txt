@@ -1,0 +1,107 @@
+Return location = {{ADDRESS_SHORT:Kelper 89-3}}
+
+Return location = {{STAY_ROOM:slot1}}
+
+Box label says "{{ADDRESS_SHORT:34 Windling 7}}".
+
+Box label says "{{STAY_ROOM:slot2}}".
+
+Locker exchange | {{ADDRESS_SHORT:18/9 Moonfork}} | Fridays
+
+Locker exchange | {{STAY_ROOM:slot3}} | Fridays
+
+Copy this onto the tag
+{{ADDRESS_SHORT:14 M. Grey 8}}
+
+Copy this onto the tag
+{{STAY_ROOM:slot4}}
+
+The last bus runs as far as {{ADDRESS_SHORT:Pilgrim Rise 1, 4}}.
+
+The last bus runs as far as {{STAY_TOWN:slot5}}.
+
+SHIP_TO='{{ADDRESS_SHORT:16 Ridgebar Dr flat 11}}'
+
+SHIP_TO='{{STAY_TOWN:slot6}}'
+
+Our other store is here → {{ADDRESS_SHORT:knotley 6/1}}
+
+Our other store is here → {{STAY_TOWN:slot7}}
+
+📍 {{ADDRESS_SHORT:Sedgehut 31-4}} (two bags)
+
+📍 {{STAY_ROOM:slot8}} (two bags)
+
+Please make a note of the new service point, {{ADDRESS_SHORT:221 Stallgate 19}}.
+
+Please make a note of the new service point, {{STAY_ROOM:slot9}}.
+
+{"drop":"{{ADDRESS_SHORT:94 cinderhall, 12}}","prepaid":true}
+
+{"drop":"{{STAY_TOWN:slot10}}","prepaid":true}
+
+place from which despatched .... {{ADDRESS_SHORT:Redplume 99-2}}
+
+place from which despatched .... {{STAY_TOWN:slot11}}
+
+Send a van here please — {{ADDRESS_SHORT:401 Leafpool Unit 5}}
+
+Send a van here please — {{STAY_ROOM:slot12}}
+
+Travel desk / last stop / {{ADDRESS_SHORT:P. Wrens 78-96}}
+
+Travel desk / last stop / {{STAY_TOWN:slot13}}
+
+The point of issue is shown as {{ADDRESS_SHORT:Cratehill St 39/2}} on my slip.
+
+The point of issue is shown as {{STAY_ROOM:slot14}} on my slip.
+
+Go straight to the site ({{ADDRESS_SHORT:51 Scissorwick Apt 8}}).
+
+Go straight to the site ({{STAY_TOWN:slot15}}).
+
+collectionSite: "{{ADDRESS_SHORT:34 Foxdrop 3}}", count: 6
+
+collectionSite: "{{STAY_ROOM:slot16}}", count: 6
+
+Where is the lab again?
+— {{ADDRESS_SHORT:Bendacre 30 41}}
+
+Where is the lab again?
+— {{STAY_ROOM:slot17}}
+
+All parcels routed via {{ADDRESS_SHORT:99 Lotwell #2}} until further notice
+
+All parcels routed via {{STAY_TOWN:slot18}} until further notice
+
+destination,pieces
+"{{ADDRESS_SHORT:3 Pepperbell, 17}}",89
+
+destination,pieces
+"{{STAY_TOWN:slot19}}",89
+
+Enter your usual base below.
+> {{ADDRESS_SHORT:370 Grainfen Rd}}
+
+Enter your usual base below.
+> {{STAY_TOWN:slot20}}
+
+Archive mark on the back reads {{ADDRESS_SHORT:312 Oatmere Walk Flat 7}}
+
+Archive mark on the back reads {{STAY_ROOM:slot21}}
+
+Ticket office moved! Find us here: {{ADDRESS_SHORT:17 Anvilchase 62}}
+
+Ticket office moved! Find us here: {{STAY_ROOM:slot22}}
+
+Nearest service centre [{{ADDRESS_SHORT:elkbury 56-21}}]
+
+Nearest service centre [{{STAY_TOWN:slot23}}]
+
+NO ANSWER AT {{ADDRESS_SHORT:61 Stemcross 2}}
+
+NO ANSWER AT {{STAY_ROOM:slot24}}
+
+In case the label tears, the delivery point is {{ADDRESS_SHORT:A. Kept 36, 90}}.
+
+In case the label tears, the delivery point is {{STAY_TOWN:slot25}}.

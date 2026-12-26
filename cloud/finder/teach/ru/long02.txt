@@ -1,0 +1,179 @@
+Расписание билетных касс
+пункт | будни | выходные | место
+{{STAY_TOWN:slot1}} | 07–21 | 09–15 | {{STAY_ROOM:slot2}}
+{{STAY_TOWN:slot3}} | 08–17 | 08–18 | {{STAY_ROOM:slot4}}
+{{STAY_TOWN:slot5}} | 06–22 | закрыто | {{STAY_ROOM:slot6}}
+{{STAY_TOWN:slot7}} | 10–18 | 11–14 | {{STAY_ROOM:slot8}}
+В канун праздника рабочий день короче на час. Время в таблице местное.
+
+Автобусы на каникулы
+17: {{STAY_TOWN:slot9}} → {{STAY_TOWN:slot10}}, выезд {{STAY_DATE:slot11}}, билет {{STAY_COST:slot12}}
+18: {{STAY_TOWN:slot13}} → {{STAY_TOWN:slot14}}, выезд {{STAY_DATE:slot15}}, билет {{STAY_COST:slot16}}
+19: {{STAY_TOWN:slot17}} → {{STAY_TOWN:slot18}}, выезд {{STAY_DATE:slot19}}, билет {{STAY_COST:slot20}}
+По единому билету разрешена одна пересадка. Музыкальные инструменты в жёстких футлярах сдаются в багаж без доплаты.
+
+Площадки открытого урока
+{{STAY_ORG:slot21}} / {{STAY_TOWN:slot22}} / {{STAY_ROOM:slot23}} / {{STAY_DATE:slot24}}
+{{STAY_ORG:slot25}} / {{STAY_TOWN:slot26}} / {{STAY_ROOM:slot27}} / {{STAY_DATE:slot28}}
+{{STAY_ORG:slot29}} / {{STAY_TOWN:slot30}} / {{STAY_ROOM:slot31}} / {{STAY_DATE:slot32}}
+{{STAY_ORG:slot33}} / {{STAY_TOWN:slot34}} / {{STAY_ROOM:slot35}} / {{STAY_DATE:slot36}}
+Программа на всех площадках одна. Выберите удобную и захватите сменную обувь. В мастерской нельзя есть и пить. Рядом есть буфет.
+
+Временное закрытие отделений
+Территория   Дата начала   Пересылка
+{{STAY_TOWN:slot37}}       {{STAY_DATE:slot38}}              {{STAY_TOWN:slot39}}
+{{STAY_TOWN:slot40}}       {{STAY_DATE:slot41}}              {{STAY_TOWN:slot42}}
+{{STAY_TOWN:slot43}}       {{STAY_DATE:slot44}}              {{STAY_TOWN:slot45}}
+{{STAY_TOWN:slot46}}       {{STAY_DATE:slot47}}              {{STAY_TOWN:slot48}}
+Красный флажок на почтовом ящике означает, что сегодняшнюю почту уже увезли.
+
+Неделя научного кино, организатор {{STAY_ORG:slot49}}
+{{STAY_DATE:slot50}} | {{STAY_ROOM:slot51}} | {{STAY_THING:slot52}} | 48 мин
+{{STAY_DATE:slot53}} | {{STAY_ROOM:slot54}} | {{STAY_THING:slot55}} | 57 мин
+{{STAY_DATE:slot56}} | {{STAY_ROOM:slot57}} | {{STAY_THING:slot58}} | 81 мин
+{{STAY_DATE:slot59}} | {{STAY_ROOM:slot60}} | {{STAY_THING:slot61}} | 64 мин
+Пропуск по бесплатным билетам. Последний фильм идёт с субтитрами. В фойе выдаются наушники для звукового описания.
+
+Морское сообщение, порт отправления {{STAY_TOWN:slot62}}
+понедельник 05:45 пункт {{STAY_TOWN:slot63}} без остановок
+вторник 07:10 пункт {{STAY_TOWN:slot64}} с заходом в бухту
+пятница 19:20 пункт {{STAY_TOWN:slot65}} экспресс
+суббота 09:00 пункт {{STAY_TOWN:slot66}} по заявкам
+Погрузка автомобилей начинается за полчаса до отхода.
+
+Пункты проведения олимпиады
+Регион   Учреждение   Шифр   Начало
+{{STAY_TOWN:slot67}}   {{STAY_ORG:slot68}}   {{STAY_WORD:slot69}}   {{STAY_DATE:slot70}}
+{{STAY_TOWN:slot71}}   {{STAY_ORG:slot72}}   {{STAY_WORD:slot73}}   {{STAY_DATE:slot74}}
+{{STAY_TOWN:slot75}}   {{STAY_ORG:slot76}}   {{STAY_WORD:slot77}}   {{STAY_DATE:slot78}}
+{{STAY_TOWN:slot79}}   {{STAY_ORG:slot80}}   {{STAY_WORD:slot81}}   {{STAY_DATE:slot82}}
+Возьмите мягкий карандаш для бланка ответов. Результаты вывешиваются на стенде по номерам рабочих мест.
+
+Тарифы автовокзала
+Пункт / взрослый / детский / велосипед
+{{STAY_TOWN:slot83}} / {{STAY_COST:slot84}} / {{STAY_COST:slot85}} / бесплатно
+{{STAY_TOWN:slot86}} / {{STAY_COST:slot87}} / {{STAY_COST:slot88}} / {{STAY_COST:slot89}}
+{{STAY_TOWN:slot90}} / {{STAY_COST:slot91}} / {{STAY_COST:slot92}} / бесплатно
+{{STAY_TOWN:slot93}} / {{STAY_COST:slot94}} / {{STAY_COST:slot95}} / {{STAY_COST:slot96}}
+Обратный билет действует две недели. Место для велосипеда в выходной лучше забронировать заранее.
+
+Кольцевой трамвай по часовой стрелке
+08:10 площадь Мира
+08:15 улица Труда
+08:19 проспект Победы
+08:24 Ратуша
+08:32 парк Дружбы
+Зона {{STAY_TOWN:slot97}}, рейс {{STAY_REF:slot98}}, дата изменений {{STAY_DATE:slot99}}, проездной {{STAY_COST:slot100}}
+Остановка на Липовой улице отменена на время укладки рельсов.
+
+Сеть читальных залов
+{{STAY_TOWN:slot101}} — {{STAY_ORG:slot102}} — 45 мест — {{STAY_ROOM:slot103}}
+{{STAY_TOWN:slot104}} — {{STAY_ORG:slot105}} — 16 мест — {{STAY_ROOM:slot106}}
+{{STAY_TOWN:slot107}} — {{STAY_ORG:slot108}} — 28 мест — {{STAY_ROOM:slot109}}
+{{STAY_TOWN:slot110}} — {{STAY_ORG:slot111}} — 75 мест — {{STAY_ROOM:slot112}}
+Редкие издания выдаются по записи. Один час работы за компьютером предоставляется бесплатно при наличии читательского билета.
+
+Расписание практики, поток В
+{{STAY_DATE:slot113}}  {{STAY_ROOM:slot114}}  {{STAY_ROLE:slot115}}  знакомство
+{{STAY_DATE:slot116}}  {{STAY_ROOM:slot117}}  {{STAY_ROLE:slot118}}  техника безопасности
+{{STAY_DATE:slot119}}  {{STAY_ROOM:slot120}}  {{STAY_ROLE:slot121}}  работа в парах
+{{STAY_DATE:slot122}}  {{STAY_ROOM:slot123}}  {{STAY_ROLE:slot124}}  устный зачёт
+Ведущие указаны по должностям. Все замены и переносы вывешиваются на доске у входа до начала первой пары.
+
+Железнодорожные пересадки
+Откуда | Узел | Куда | Начало продаж
+{{STAY_TOWN:slot125}} | {{STAY_TOWN:slot126}} | {{STAY_TOWN:slot127}} | {{STAY_DATE:slot128}}
+{{STAY_TOWN:slot129}} | прямой | {{STAY_TOWN:slot130}} | {{STAY_DATE:slot131}}
+{{STAY_TOWN:slot132}} | {{STAY_TOWN:slot133}} | {{STAY_TOWN:slot134}} | {{STAY_DATE:slot135}}
+{{STAY_TOWN:slot136}} | прямой | {{STAY_TOWN:slot137}} | {{STAY_DATE:slot138}}
+На коротких стоянках выход только через первый вагон. Перенос багажа на другую платформу по запросу.
+
+Туристический форум, зоны выставки
+А {{STAY_TOWN:slot139}} · {{STAY_ROOM:slot140}} · билет {{STAY_COST:slot141}}
+Б {{STAY_TOWN:slot142}} · {{STAY_ROOM:slot143}} · билет {{STAY_COST:slot144}}
+В {{STAY_TOWN:slot145}} · {{STAY_ROOM:slot146}} · билет {{STAY_COST:slot147}}
+Г {{STAY_TOWN:slot148}} · {{STAY_ROOM:slot149}} · свободный вход
+Касса открывается в девять утра. Браслет позволяет выйти на обед и вернуться к началу вечернего показа слайдов.
+
+График сбора вторсырья
+{{STAY_TOWN:slot150}}: бумага {{STAY_DATE:slot151}}, стекло {{STAY_DATE:slot152}}
+{{STAY_TOWN:slot153}}: металл {{STAY_DATE:slot154}}, мебель {{STAY_DATE:slot155}}
+{{STAY_TOWN:slot156}}: ветки {{STAY_DATE:slot157}}, картон {{STAY_DATE:slot158}}
+{{STAY_TOWN:slot159}}: батарейки {{STAY_DATE:slot160}}, ткань {{STAY_DATE:slot161}}
+Контейнеры выставляйте с закрытой крышкой. Картон свяжите в пачки, которые можно поднять одной рукой. Верёвки выдаём на месте.
+
+Авиагруз. Приём перед вылетом
+Регион / окно / крайний срок / сбор
+{{STAY_TOWN:slot162}} / {{STAY_ROOM:slot163}} / {{STAY_DATE:slot164}} / {{STAY_COST:slot165}}
+{{STAY_TOWN:slot166}} / {{STAY_ROOM:slot167}} / {{STAY_DATE:slot168}} / {{STAY_COST:slot169}}
+{{STAY_TOWN:slot170}} / {{STAY_ROOM:slot171}} / {{STAY_DATE:slot172}} / {{STAY_COST:slot173}}
+{{STAY_TOWN:slot174}} / {{STAY_ROOM:slot175}} / {{STAY_DATE:slot176}} / {{STAY_COST:slot177}}
+О скоропортящемся грузе предупредите при бронировании. Место в холодильнике выделяется только по предварительной заявке.
+
+Справочник представительств
+{{STAY_ORG:slot178}} — {{STAY_TOWN:slot179}} — {{STAY_TECH:slot180}}
+{{STAY_ORG:slot181}} — {{STAY_TOWN:slot182}} — {{STAY_TECH:slot183}}
+{{STAY_ORG:slot184}} — {{STAY_TOWN:slot185}} — {{STAY_TECH:slot186}}
+{{STAY_ORG:slot187}} — {{STAY_TOWN:slot188}} — {{STAY_TECH:slot189}}
+{{STAY_ORG:slot190}} — {{STAY_TOWN:slot191}} — {{STAY_TECH:slot192}}
+Справа указан электронный ресурс округа. Если время начала занятий в печатной версии отличается, уточните его на стойке информации до выезда.
+
+Экскурсии выходного дня • {{STAY_TOWN:slot193}}
+09:45 Старые мельницы {{STAY_ROOM:slot194}} {{STAY_COST:slot195}}
+10:20 Музейные фонды {{STAY_ROOM:slot196}} {{STAY_COST:slot197}}
+12:00 Южная гавань {{STAY_ROOM:slot198}} {{STAY_COST:slot199}}
+14:15 Сад роз {{STAY_ROOM:slot200}} {{STAY_COST:slot201}}
+Только прогулка по гавани включает переправу на катере. Номерок на посадку выдаётся вместе с билетом в кассе.
+
+Вместимость складов
+{{STAY_TOWN:slot202}} север {{STAY_ROOM:slot203}} 800 ящиков
+{{STAY_TOWN:slot204}} запад {{STAY_ROOM:slot205}} 1460 ящиков
+{{STAY_TOWN:slot206}} восток {{STAY_ROOM:slot207}} 340 ящиков
+{{STAY_TOWN:slot208}} побережье {{STAY_ROOM:slot209}} 96 ящиков
+{{STAY_TOWN:slot210}} центр {{STAY_ROOM:slot211}} 510 ящиков
+Объём указан для стандартной тары при укладке в три ряда. Один отсек оставляйте под возврат товара.
+
+Конференция, языки секций
+{{STAY_DATE:slot212}} | {{STAY_TOWN:slot213}} | {{STAY_ORG:slot214}} | английский
+{{STAY_DATE:slot215}} | {{STAY_TOWN:slot216}} | {{STAY_ORG:slot217}} | русский
+{{STAY_DATE:slot218}} | {{STAY_TOWN:slot219}} | {{STAY_ORG:slot220}} | немецкий
+{{STAY_DATE:slot221}} | {{STAY_TOWN:slot222}} | {{STAY_ORG:slot223}} | испанский
+Выдача наушников {{STAY_ROOM:slot224}}. На перерыве сдайте их на зарядку. Бумажные программы на столе в холле перед входом.
+
+Сбор посылок, {{STAY_TOWN:slot225}}
+{{STAY_ROOM:slot226}}  синий     06:14  11:16  17:02
+{{STAY_ROOM:slot227}}  красный   06:29  12:07  17:35
+{{STAY_ROOM:slot228}}  зелёный   07:00  13:15  18:00
+{{STAY_ROOM:slot229}}  местный   07:10  14:50  18:30
+В праздничные дни один рейс ровно в полдень по всем направлениям без исключения.
+
+Занятия для взрослых
+Тема | город | сеанс | взнос
+{{STAY_THING:slot230}} | {{STAY_TOWN:slot231}} | {{STAY_DATE:slot232}} | {{STAY_COST:slot233}}
+{{STAY_THING:slot234}} | {{STAY_TOWN:slot235}} | {{STAY_DATE:slot236}} | {{STAY_COST:slot237}}
+{{STAY_THING:slot238}} | {{STAY_TOWN:slot239}} | {{STAY_DATE:slot240}} | {{STAY_COST:slot241}}
+{{STAY_THING:slot242}} | {{STAY_TOWN:slot243}} | {{STAY_DATE:slot244}} | {{STAY_COST:slot245}}
+С собой тетрадь и большой конверт. Взнос включает материалы и почтовые расходы на отправку образца после встречи.
+
+Открытие новых отделов
+{{STAY_TOWN:slot246}}, {{STAY_ORG:slot247}}, запуск {{STAY_DATE:slot248}}, этаж второй
+{{STAY_TOWN:slot249}}, {{STAY_ORG:slot250}}, запуск {{STAY_DATE:slot251}}, первый этаж
+{{STAY_TOWN:slot252}}, {{STAY_ORG:slot253}}, запуск {{STAY_DATE:slot254}}, третий этаж
+Даты примерные, зависят от готовности помещений к приёмке. Услуги по почте продолжаем оказывать в прежнем объёме.
+
+Табло прилёта, {{STAY_TOWN:slot255}}
+Рейс   Откуда   Время   Выход
+АЗ 365   {{STAY_TOWN:slot256}}   07:34   {{STAY_ROOM:slot257}}
+БТ 108   {{STAY_TOWN:slot258}}   08:15   {{STAY_ROOM:slot259}}
+ЛО 942   {{STAY_TOWN:slot260}}   08:45   {{STAY_ROOM:slot261}}
+АК 672   {{STAY_TOWN:slot262}}   09:10   {{STAY_ROOM:slot263}}
+Данные обновляются каждые пять минут. Переход на платформу электрички по жёлтой линии.
+
+График выездов по регионам
+{{STAY_TRIP:slot264}} | {{STAY_ORG:slot265}} | {{STAY_REF:slot266}} | {{STAY_DATE:slot267}}
+{{STAY_TRIP:slot268}} | {{STAY_ORG:slot269}} | {{STAY_REF:slot270}} | {{STAY_DATE:slot271}}
+{{STAY_TRIP:slot272}} | {{STAY_ORG:slot273}} | {{STAY_REF:slot274}} | {{STAY_DATE:slot275}}
+{{STAY_TRIP:slot276}} | {{STAY_ORG:slot277}} | {{STAY_REF:slot278}} | {{STAY_DATE:slot279}}
+Последняя графа — дата выезда. Учебные пособия отправим почтой заранее, чтобы на месте не тратить время на сортировку и выдачу комплектов.
+
+Велопробег, участок {{STAY_TOWN:slot280}}. Старт {{STAY_DATE:slot281}}. Закрыто движение по Полевой улице и Гончарному переулку с семи утра до полудня. Объезд через площадь Мира и улицу Мостовую. Зона финиша {{STAY_ROOM:slot282}}. Основание {{STAY_REF:slot283}}. Въезд на парковку со стороны реки сохраняется.

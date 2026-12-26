@@ -1,0 +1,199 @@
+story.add(title="{{STAY_THING:slot1}}", credit="{{PERSON:N. K. Frost}}", region="{{STAY_TOWN:slot2}}")
+# print proof from {{STAY_TECH:slot3}}
+layout = "spread_{{PERSON_SLUG:maggiebell}}.pdf"
+# Send the large type edition to {{STAY_ORG:slot4}} once all four pictures are in place.
+release_at = "{{STAY_DATE:slot5}}"
+copies = 600
+
+{{STAY_DATE:slot6}} import results for {{STAY_ORG:slot7}}, {{STAY_TOWN:slot8}}
+field "{{STAY_FORM:slot9}}" read as plain text
+field "{{STAY_FORM:slot10}}" unexpectedly blank
+field "legal name" reads {{PERSON:C. Maddox}}
+field "home" reads {{ADDRESS_SHORT:27 Locketberry 32}}
+record held for correction
+trace: import_{{PERSON_SLUG:glenterry}}.txt
+Remove extra tab after date.
+
+[account settings]
+nick = "staff-{{PERSON_SLUG:lilahunt}}"
+supervisor = "{{PERSON:L. R. Huntley}}"
+branch = "{{STAY_TOWN:slot11}}"
+delegate = "staff-{{PERSON_SLUG:roybaker}}"
+type = "{{STAY_ROLE:slot12}}"
+expiry = "{{STAY_DATE:slot13}}"
+# Keep the old login for the first payroll period to allow time for filing the expenses from {{STAY_REF:slot14}}.
+
+class: {{STAY_WORD:slot15}}
+date: {{STAY_DATE:slot16}}
+host: {{STAY_ORG:slot17}}
+locality: {{STAY_TOWN:slot18}}
+content:
+  audio: {{PERSON_SLUG:milesday}}-demo.wav
+  slides: {{STAY_TECH:slot19}}
+  note: Slides by {{PERSON:Jan Rowan}}, demo recording courtesy of the local science club.
+  rights: Do not lend the large scale diagrams until the class has finished.
+
+queue.peek(3)
+[0] {{STAY_REF:slot20}} {{STAY_TOWN:slot21}} who={{PERSON:bryan porter}} fee={{STAY_COST:slot22}}
+[1] {{STAY_REF:slot23}} {{STAY_TOWN:slot24}} who=guest fee={{STAY_COST:slot25}}
+[2] {{STAY_REF:slot26}} {{STAY_TOWN:slot27}} who={{PERSON:elle newman}} fee={{STAY_COST:slot28}}
+queue.close()
+# The district column is copied from the original form. The district where payment was recorded is in the audit file {{STAY_TECH:slot29}}.
+
+Filter rule in {{STAY_TECH:slot30}}
+accept if office == "{{STAY_TOWN:slot31}}"
+skip if status == "closed"
+assign to "desk.{{PERSON_SLUG:nickcord}}" for {{STAY_REF:slot32}}
+assign to "desk.{{PERSON_SLUG:pippahale}}" for {{STAY_REF:slot33}}
+all others go to the central group {{STAY_ORG:slot34}}
+NOTE: supervisor {{PERSON:B. V. Stone}} can move a ticket if the branch is closed for training.
+
+DECLARE titles CURSOR FOR SELECT writer, topic, site FROM publications;
+-- samples from {{STAY_DATE:slot35}}
+-- {{PERSON:S. Grantley}} | {{STAY_THING:slot36}} | {{STAY_TOWN:slot37}}
+-- {{PERSON:D. Dye}} | {{STAY_THING:slot38}} | {{STAY_TOWN:slot39}}
+-- {{PERSON:K. L. Pippin}} | {{STAY_THING:slot40}} | {{STAY_TOWN:slot41}}
+-- Expected order by title. The contributor index should ignore the middle initial when sorting.
+
+Client report {{STAY_TECH:slot42}}
+01:08 opened by operator @{{PERSON_SLUG:victoriafox}}
+01:09 set invoice {{STAY_REF:slot43}} to {{STAY_COST:slot44}}
+01:12 corrected currency in {{STAY_TECH:slot45}}
+01:14 exported record for {{STAY_TOWN:slot46}}
+01:15 session ended
+Requested by {{PERSON:A. B. Moore}}. Check whether the paper invoice still shows the original total in the footer.
+
+Lesson board export
+title {{STAY_THING:slot47}}
+published {{STAY_DATE:slot48}} from {{STAY_TOWN:slot49}}
+teacher {{PERSON:Evie Moor}}
+course {{STAY_REF:slot50}}
+download /assignments/{{PERSON_SLUG:tomcase}}/{{STAY_TECH:slot51}}
+feedback /notes/{{PERSON_SLUG:georgelynch}}/review.txt
+Both students can see the public notes. The individual worksheets are available only in the class folder.
+
+# List of passes due for inspection
+passes = [
+ ("{{PERSON:Owen Pike}}","{{DOC:X614035}}","{{STAY_TOWN:slot52}}","{{STAY_DATE:slot53}}"),
+ ("{{PERSON:T. Greaves}}","{{DOC:SL893564}}","{{STAY_TOWN:slot54}}","{{STAY_DATE:slot55}}")
+]
+# Second field is passport number. Fourth is date last checked. Use a yellow sticker for any record with no scan of the inside cover.
+
+client: {{STAY_TECH:slot56}}
+profile: /members/{{PERSON_SLUG:finnlark}}/
+sponsor: {{PERSON:finn larson}}
+billing region: {{STAY_TOWN:slot57}}
+address input: {{ADDRESS_SHORT:Fairbreak 33/2}}
+reference {{STAY_REF:slot58}}
+[notice] Tag "{{STAY_WORD:slot59}}" has been removed from the product.
+The form will remain open until all required delivery options are selected.
+
+[mailing]
+campaign="{{STAY_THING:slot60}}"
+district="{{STAY_TOWN:slot61}}"
+dispatch="{{STAY_DATE:slot62}}"
+mailing_list="{{STAY_TECH:slot63}}"
+reply_to="{{EMAIL:clubs@pitch.example}}"
+signature="{{PERSON:D. Early}}"
+# Wrap at 75 characters. Replace the image at the top of the second page with the small logo supplied by {{STAY_ORG:slot64}}.
+
+temp files after export on {{STAY_TECH:slot65}}
+1. {{STAY_TECH:slot66}} 03:15 561 bytes
+2. result_{{PERSON_SLUG:haleywinn}}.dat 03:16 26018 bytes
+3. {{STAY_TECH:slot67}} 03:16 421 bytes
+4. log_{{PERSON_SLUG:philrover}}.txt 03:17 4000 bytes
+Report generation completed for {{STAY_ORG:slot68}}. Small files stay in the staging area until the next run on {{STAY_DATE:slot69}}.
+
+activity 4081: volunteer directory
+{{STAY_DATE:slot70}} {{PERSON:mae bishop}} moved from {{STAY_TOWN:slot71}} to {{STAY_TOWN:slot72}}
+{{STAY_DATE:slot73}} {{PERSON:ernie tate}} changed role to {{STAY_ROLE:slot74}}
+{{STAY_DATE:slot75}} {{EMAIL:games@work.example}} listed as event mailbox
+{{STAY_DATE:slot76}} changed duty location to {{STAY_ROOM:slot77}}
+Export to {{STAY_TECH:slot78}} accepted. No change to public contact card until it is approved.
+
+shipments.push({
+    item: "{{STAY_REF:slot79}}",
+    insured: "{{STAY_COST:slot80}}",
+    contact: "{{PERSON:A. Q. Dear}}",
+    delivery: "{{ADDRESS_SHORT:95 Sweetpine, 11}}",
+    hub: "{{STAY_TOWN:slot81}}",
+    eta: "{{STAY_DATE:slot82}}"
+})
+// For three or more packages create a new shipment after printing a separate customs slip for each group.
+
+Public reading feed
+event: {{STAY_THING:slot83}}
+institution: {{STAY_ORG:slot84}}
+date: {{STAY_DATE:slot85}}
+reader: {{PERSON:S. G. Vane}}
+sound: clip-{{PERSON_SLUG:maywright}}-01.mp3
+poster: {{STAY_TECH:slot86}}
+transcript: {{STAY_TECH:slot87}}
+source note: The short excerpt is repeated at half speed for the spelling exercise. Keep the two sound files in the same folder.
+
+Data import warning on {{STAY_TECH:slot88}}
+Bad line near row 18 in {{STAY_TECH:slot89}}
+{{STAY_TOWN:slot90}} | {{STAY_ROOM:slot91}} | {{PERSON:J. A. Ashley}} | DOB {{DOB:1982-03-19}} | enrolled {{STAY_DATE:slot92}}
+{{STAY_TOWN:slot93}} | {{STAY_ROOM:slot94}} | {{PERSON:Lina Hart}} | DOB {{DOB:3 Jan 1995}} | enrolled {{STAY_DATE:slot95}}
+The two rows contain different date formats. Set the birth column to text for the preview.
+
+# Report
+build log for {{STAY_ORG:slot96}}
+operator_login: usr_{{PERSON_SLUG:lenharper}}
+branch: {{STAY_TOWN:slot97}}
+preview: {{STAY_TECH:slot98}}
+final: {{STAY_TECH:slot99}}
+reviewer: {{PERSON:J. Quill}}
+error: Could not package drawings. The plan in {{STAY_TECH:slot100}} includes one detached caption that no longer has a matching picture.
+status: draft
+
+worksheet = "{{STAY_TECH:slot101}}"
+# email from {{PERSON:N. W. Ayre}}, {{STAY_DATE:slot102}}
+totals = ["{{STAY_AMT:slot103}}", "{{STAY_AMT:slot104}}", "{{STAY_AMT:slot105}}"]
+office = "{{STAY_TOWN:slot106}}"
+archive = "totals_{{PERSON_SLUG:mikebenn}}.ods"
+# The sum of the first column includes tax. Mark the top row as text while preparing the copy for colleagues abroad.
+
+time={{STAY_DATE:slot107}} route=/orders receiver={{PERSON:O. Denton}}
+name_on_receipt={{PERSON:Reva Porth}}
+billing={{STAY_TOWN:slot108}} price={{STAY_COST:slot109}} ref={{STAY_REF:slot110}}
+transaction cancelled at review stage
+refund account {{BANK:630758445090}}
+notify order desk {{EMAIL:cancel@bay.example}}
+No delivery requested. Customer wants to pick up next week.
+
+File access list, desk {{STAY_ROOM:slot111}}
+{{STAY_DATE:slot112}} | group {{STAY_ORG:slot113}} | {{STAY_TECH:slot114}} | view
+{{STAY_DATE:slot115}} | user {{PERSON_SLUG:lottiefox}} | {{STAY_TECH:slot116}} | view
+{{STAY_DATE:slot117}} | user {{PERSON_SLUG:artiebird}} | {{STAY_TECH:slot118}} | print
+{{STAY_DATE:slot119}} | group {{STAY_ORG:slot120}} | {{STAY_TECH:slot121}} | view
+Authorisation by {{PERSON:H. Scottfield}} expires at end of course. Remove paper copies from the machine after use.
+
+# {{STAY_TOWN:slot122}} parking desk
+vehicles["blue"] = ("{{PERSON:S. Summer}}", "{{STAY_ROOM:slot123}}", "{{STAY_REF:slot124}}")
+vehicles["red"] = ("{{PERSON:M. Yates}}", "{{STAY_ROOM:slot125}}", "{{STAY_REF:slot126}}")
+vehicles["green"] = ("visitor", "{{STAY_ROOM:slot127}}", "{{STAY_REF:slot128}}")
+# Confirm the current permit at the gate. If colour differs from the list look up the registration in {{STAY_TECH:slot129}}.
+
+{{STAY_TECH:slot130}} // event editor
+photo="{{STAY_TECH:slot131}}"
+article="{{STAY_THING:slot132}}"
+caption="Demonstration by {{PERSON:joyce grant}}, {{STAY_ROLE:slot133}} at {{STAY_ORG:slot134}}"
+credit="{{PERSON:b. king}}"
+backup="{{PERSON_SLUG:jameslow}}_photo.png"
+Portrait format detected. Select a smaller crop for the gallery so that the caption remains below the picture.
+
+channel=#workshop
+{{STAY_DATE:slot135}} @{{PERSON_SLUG:vicpenn}} pinned {{STAY_TECH:slot136}}
+{{STAY_DATE:slot137}} @{{PERSON_SLUG:lenagreen}} added directions for {{STAY_TOWN:slot138}}
+{{STAY_DATE:slot139}} @{{PERSON_SLUG:jackreed}} set topic "{{STAY_THING:slot140}}"
+{{STAY_DATE:slot141}} archive created by {{PERSON:E. Hills}}
+This channel is open to registered participants only. The directions are also available at the ticket counter.
+
+Help request attached to {{STAY_REF:slot142}}
+App {{STAY_TECH:slot143}} office {{STAY_TOWN:slot144}}
+Current text "Changes pending for {{PERSON:L. G. Fuller}}"
+Expected text "Booking changed to {{STAY_DATE:slot145}}"
+screenshot capture_{{PERSON_SLUG:gilroyden}}.png
+contact {{PHONE:+1 212 555 0172}}
+It happens when I paste a time from the old diary into the end date box.

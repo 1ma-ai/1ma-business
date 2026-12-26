@@ -1,0 +1,52 @@
+The binder from {{STAY_ORG:slot1}} is for {{STAY_ROLE:slot2}} {{PERSON:Fiona Tunstall}}. Please read the label before you send it on. The cover says {{STAY_TOWN:slot3}} but the delivery slip says {{ADDRESS_SHORT:37 Cranebill 6}}. Mark the return as {{STAY_REF:slot4}}, due {{STAY_DATE:slot5}}. No signature needed this time.
+
+The repair quote came to {{STAY_COST:slot6}}, including transport within {{STAY_TOWN:slot7}}. I spoke to {{PERSON:Daryl Watts}} in {{STAY_ROOM:slot8}} and asked for a copy for my records. Their calendar still shows {{STAY_DATE:slot9}} against the old pickup at {{ADDRESS_SHORT:15 Saxonwell Road, Flat 8}}. Can you change it?
+
+who's taking the new shift? {{STAY_ROLE:slot10}} {{PERSON:Corrine Tucker}} has the blue keys. find the spare set in {{STAY_ROOM:slot11}}, you will need both to start. if the van says {{STAY_TOWN:slot12}} don't panic, it's rented. drive to {{ADDRESS_SHORT:rouse hill 7-11}}. i wrote down {{STAY_REF:slot13}} for fuel.
+
+NOTICE OF MOVEMENT — {{STAY_ORG:slot14}}
+Register entry {{STAY_REF:slot15}} dated {{STAY_DATE:slot16}}. Custodian {{PERSON:Norman Gill}}. From {{STAY_TOWN:slot17}} to storage at {{ADDRESS_SHORT:44/7 Mariner Blvd}}. Contents remain sealed. Use the freight lift for all loads and hand the case straight to the custodian.
+
+{{STAY_TOWN:slot18}}   |   {{STAY_ORG:slot19}}   |   {{STAY_ROOM:slot20}}
+The finance team has posted a payment of {{STAY_COST:slot21}} to the account of {{PERSON:Carla Greaves}}. If your statement still shows {{STAY_REF:slot22}} as outstanding please email {{EMAIL:spring.81@example.net}} with the month and date. Do not send the original.
+
+Do I need my passport for this? The list says “{{STAY_FORM:slot23}}” followed by a blank and something about {{STAY_TOWN:slot24}}. I have ID {{DOC:FC748125}}. {{STAY_ROLE:slot25}} {{PERSON:Clive Fenton}} said that would do at the desk in {{STAY_ROOM:slot26}}. They are closing early so I'd like to know now.
+
+I looked through the {{STAY_DATE:slot27}} bookings for {{STAY_ORG:slot28}}. Only {{PERSON:Coral Brink}} has two beds reserved, one in {{STAY_ROOM:slot29}} and a backup in {{STAY_ROOM:slot30}}. The full stay was paid for in {{STAY_TOWN:slot31}}. Please send both invoices together to {{ADDRESS_SHORT:7B Fiddle St apt 30}}.
+
+{{STAY_ROLE:slot32}} {{PERSON:Diane Norman}} reviewed application {{STAY_REF:slot33}} for the team in {{STAY_TOWN:slot34}}. Please see the last page of {{STAY_TECH:slot35}}, including the text in blue. In the box marked “home”, the entry reads {{ADDRESS_SHORT:89 Bluffside, 2}}. Use that for the next renewal.
+
+Cake for twenty. Engraving reads “{{PERSON:Annie Sweet}}”. The theme in the photo is {{STAY_THING:slot36}}, but this order should have green trim instead of red. Total {{STAY_COST:slot37}} paid. Collection notice {{STAY_REF:slot38}}. Pick up in {{STAY_TOWN:slot39}} or deliver to {{ADDRESS_SHORT:57 W Carillon Rd #6}}.
+
+From {{STAY_ORG:slot40}}, {{STAY_TOWN:slot41}}. I can't attend the meeting pencilled in for {{STAY_DATE:slot42}} at {{STAY_ROOM:slot43}}. Would you ask {{PERSON:Tess Ford}} to bring the plans along instead? My copy went to {{ADDRESS_SHORT:18 Millfern 24}} with the engineer's notes attached, so there's only one left.
+
+The return window for {{STAY_REF:slot44}} closes soon. We have the pickup point as {{ADDRESS_SHORT:8 Shear Close flat 6}}, your billing region as {{STAY_TOWN:slot45}} and the name on the parcel as {{PERSON:Leonard Silver}}. The charge will be {{STAY_COST:slot46}}. If that looks wrong call {{PHONE:202-555-0164}} by {{STAY_DATE:slot47}}.
+
+Lost property log • opened {{STAY_DATE:slot48}} • station {{STAY_TOWN:slot49}} • desk {{STAY_ROOM:slot50}}
+Recovered bag with tag {{PERSON:Debbie Sparks}}. Contents include a page headed {{STAY_THING:slot51}}, a yellow glove and three keys. Left a message on {{PHONE:(412) 555-0118}} asking for the colour of the bag.
+
+The school office at {{STAY_ORG:slot52}} asks that you check the contact list for your class. {{STAY_ROLE:slot53}} {{PERSON:Colin Ward}} can change the details for {{STAY_TOWN:slot54}} until {{STAY_DATE:slot55}}. For mail use {{ADDRESS_SHORT:Halloran Road 61-4}}. For class updates use {{EMAIL:lantern.76@example.org}}.
+
+Cancel just the first stop. The driver has a ticket for {{STAY_TOWN:slot56}}, code {{STAY_REF:slot57}}, but the desk at {{STAY_ORG:slot58}} sent the case back. The next stops are still {{ADDRESS_SHORT:134 Hart Willow, unit 7}} and {{ADDRESS_SHORT:32 Daisy Bank, 6}}. {{PERSON:Maura Cain}} has receipts for both worth {{STAY_COST:slot59}}.
+
+We have kept your appointment on {{STAY_DATE:slot60}}. Your file number is {{STAY_REF:slot61}}. Please go to {{STAY_ROOM:slot62}} and give your name to the {{STAY_ROLE:slot63}}. Your date of birth is shown as {{DOB:8 March 1987}}. If it is wrong bring a correction signed by {{PERSON:Jonah Little}}.
+
+This is {{PERSON:Neil Conway}} from the {{STAY_TOWN:slot64}} branch. My screen is stuck on {{STAY_TECH:slot65}}. The line just above the error reads {{STAY_REF:slot66}}, then a link to {{STAY_ORG:slot67}}, then our depot address {{ADDRESS_SHORT:417 E Netting Ave Apt 8}}. It's happened twice since yesterday.
+
+The label on the case is {{STAY_THING:slot68}}. The person to contact is {{PERSON:Dora Bloom}}. I've seen these reversed on several slips from {{STAY_TOWN:slot69}} this week. Please check the attached {{STAY_TECH:slot70}} before releasing the case to {{ADDRESS_LONG:the lodge behind 5 Cistern Court, top landing}}. Deposit {{STAY_COST:slot71}}.
+
+No forwarding possible from {{STAY_ROOM:slot72}}. All staff at {{STAY_ORG:slot73}} have now left for the summer. Please mail the badge of {{STAY_ROLE:slot74}} {{PERSON:Luther Parks}} directly to {{ADDRESS_SHORT:30 Wrenbank 14}}. If it comes back, the office in {{STAY_TOWN:slot75}} will open a fresh ticket.
+
+Heard from {{PERSON:Luke Ambrose}} at the fair. The sign by {{STAY_ROOM:slot76}} had {{STAY_WORD:slot77}} in big letters, the badge underneath said {{STAY_TOWN:slot78}}. They thought we were closed. Please ask the {{STAY_ROLE:slot79}} to put our real opening times back up and add {{PHONE:+1 415 555 0186}} for enquiries.
+
+Records released to {{STAY_ROLE:slot80}} {{PERSON:Joni Cole}} under ticket {{STAY_REF:slot81}}. Source: branch {{STAY_TOWN:slot82}}. Copy sent {{STAY_DATE:slot83}} to {{ADDRESS_LONG:Suite 6 over the blue door at 93 Pilot Row, Glassmouth TX 77021}}. Red folder remains with the office until the appeal period expires.
+
+Try clearing the last entry in {{STAY_TECH:slot84}}. Where the guide says {{STAY_FORM:slot85}}, leave the cell blank. Put {{PERSON:Alan Pratt}} in the next one and {{ADDRESS_SHORT:Beehive 10/8}} under location. {{STAY_TOWN:slot86}} belongs on the cover sheet next to {{STAY_ORG:slot87}}. That fixed it on my machine.
+
+We still owe {{STAY_COST:slot88}} for the tour of {{STAY_ORG:slot89}}. The only name I see is {{PERSON:Amanda Bridge}} and the only reference is {{STAY_REF:slot90}}. The bank details come up as {{BANK:740981258730}}. Please double check this with the office in {{STAY_TOWN:slot91}} before sending funds.
+
+Dear {{PERSON:Kate Hunter}}, our centre has moved to {{ADDRESS_SHORT:102 Windlass Street, Flat 12}}. Your registration in {{STAY_TOWN:slot92}} remains active. All sessions listed against {{STAY_DATE:slot93}} will be held in {{STAY_ROOM:slot94}}. Contact the {{STAY_ROLE:slot95}} on site to arrange a wheelchair if required.
+
+Final call for forms. On {{STAY_DATE:slot96}} the {{STAY_TOWN:slot97}} team will archive {{STAY_TECH:slot98}} with all the missing signatures. Two left on the list: {{PERSON:Lori Shepherd}} and {{PERSON:Geoff Tanner}}. Please report to {{STAY_ROOM:slot99}} or write to {{EMAIL:trellis86@example.org}} if you're out of town.
+
+Sale agreed between {{PERSON:Eva Downs}} and {{PERSON:Kerry Arnett}}. Collection by hand in {{STAY_TOWN:slot100}} or by courier at {{ADDRESS_LONG:No. 31 Sunhill Arcade, north stairs, after the ramps}}. Value {{STAY_COST:slot101}}, catalogue {{STAY_THING:slot102}}, sale registered as {{STAY_REF:slot103}}. No changes after the first payment.

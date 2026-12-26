@@ -1,0 +1,103 @@
+voice message mentions passport {{DOC:B6840168}}
+
+voice message mentions {{STAY_REF:slot1}}
+
+Expense details (account {{BANK:130566019712}})
+
+Expense details ({{STAY_COST:slot2}})
+
+Next to the logo is a line reading “Phone {{PHONE:+1 508 555 0117}}”.
+
+Next to the logo is a line reading “{{STAY_REF:slot3}}”.
+
+Check for changes to licence no. {{DOC:UV780301}} before filing.
+
+Check for changes to {{STAY_REF:slot4}} before filing.
+
+The faded stamp says account {{BANK:976350082152}}.
+
+The faded stamp says {{STAY_REF:slot5}}.
+
+Index card 72 / passport {{DOC:E6709914}} / copy only
+
+Index card 72 / {{STAY_REF:slot6}} / copy only
+
+It came back marked CALL {{PHONE:+44 7700 900118}}.
+
+It came back marked {{STAY_REF:slot7}}.
+
+I've already typed in my bank account {{BANK:320971470168}} twice.
+
+I've already typed in my {{STAY_REF:slot8}} twice.
+
+Search suggestions: [ID card {{DOC:FH805716}}]
+
+Search suggestions: [{{STAY_REF:slot9}}]
+
+Account details on the bill: account no. {{BANK:912064158372}}
+
+Account details on the bill: {{STAY_COST:slot10}}
+
+Follow up by Friday — phone {{PHONE:+1 920 555 0171}}
+
+Follow up by Friday — {{STAY_REF:slot11}}
+
+Proof attached for passport {{DOC:880320056}}.
+
+Proof attached for {{STAY_REF:slot12}}.
+
+Which line is incorrect?
+> driving licence {{DOC:YR840065}}
+
+Which line is incorrect?
+> {{STAY_REF:slot13}}
+
+MEMO from the garage | mobile {{PHONE:020 7946 0375}}
+
+MEMO from the garage | {{STAY_REF:slot14}}
+
+In my saved copy I see "bank account {{BANK:591137002845}}".
+
+In my saved copy I see "{{STAY_COST:slot15}}".
+
+postscript: tel. {{PHONE:+1 507 555 0139}}
+
+postscript: {{STAY_REF:slot16}}
+
+The payment advice has account {{BANK:407390538160}} in the left column.
+
+The payment advice has {{STAY_REF:slot17}} in the left column.
+
+Third line from the top – passport no {{DOC:A8809417}}
+
+Third line from the top – {{STAY_REF:slot18}}
+
+Return envelope printed with phone {{PHONE:+1 360 555 0107}}
+
+Return envelope printed with {{STAY_REF:slot19}}
+
+add a footnote about ID {{DOC:XL660712}}
+
+add a footnote about {{STAY_REF:slot20}}
+
+Document search: passport {{DOC:961470305}} not found
+
+Document search: {{STAY_REF:slot21}} not found
+
+An arrow points to savings account {{BANK:117833680129}}.
+
+An arrow points to {{STAY_COST:slot22}}.
+
+The label on the key ring says tel {{PHONE:+44 1632 960142}}.
+
+The label on the key ring says {{STAY_REF:slot23}}.
+
+Before the signature please add “passport {{DOC:W1360955}}”.
+
+Before the signature please add “{{STAY_REF:slot24}}”.
+
+Card on display
+Mobile {{PHONE:+1 214 555 0168}}
+
+Card on display
+{{STAY_REF:slot25}}

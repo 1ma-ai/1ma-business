@@ -41,23 +41,29 @@ def fill(body, changes):
     return dict(text=text, marks=marks, **rows)
 
 
-def samples(bodies, check):
+def samples(bodies, check, draws=5, pools=None):
     groups = defaultdict(dict)
     reserved = {r["value"] for item in check for key in score.LISTS for r in item[key]}
     for body in bodies:
         for m in score.MARK.finditer(body):
+            if m[1].startswith("STAY_"):
+                continue
             if m[3] in reserved:
                 raise ValueError("check value in training")
             groups[m[1]][m[3]] = None
-    rng, changes = random.Random(SEED), [{} for _ in range(5)]
+    rng, changes = random.Random(SEED), [{} for _ in range(draws)]
     for name, group in groups.items():
         values = list(group)
         rng.shuffle(values)
-        if len(values) < 5:
+        if len(values) < draws:
             raise ValueError(name)
         for shift, mapping in enumerate(changes):
             mapping.update({(name, x): values[(i + shift) % len(values)] for i, x in enumerate(values)})
-    return [fill(body, change) for body in bodies for change in changes]
+    data = []
+    for body in bodies:
+        slots = {(m[1], m[3]): rng.sample(pools[m[1]], draws) for m in score.MARK.finditer(body) if m[1].startswith("STAY_")}
+        data.extend(fill(body, change | {k: v[i] for k, v in slots.items()}) for i, change in enumerate(changes))
+    return data
 
 
 def read(lang):
@@ -67,6 +73,10 @@ def read(lang):
     check = [dict(fill(s, {}), kind=f.stem.split("-")[1]) for f in sorted(path.glob("check*"))
              for s in f.read_text().strip().split("\n\n")]
     data = samples(records("[0-9]*"), check) + [fill(s, {}) for s in records("clean*")]
+    pools = {p.stem: p.read_text().splitlines() for p in path.glob("STAY_*.txt")}
+    reserved = {r["value"].casefold() for item in check for key in score.LISTS for r in item[key]}
+    assert all(len(set(v)) == len(v) >= 60 and reserved.isdisjoint(x.casefold() for x in v) for v in pools.values())
+    data += samples(records("mix*"), check, 5, pools) + samples(records("pair*") + records("long*"), check, 2, pools)
     if len(set(x["text"] for x in data + check)) != len(data + check):
         raise ValueError("duplicate")
     return data, [dict(item, lang=lang, id=i) for i, item in enumerate(check)]

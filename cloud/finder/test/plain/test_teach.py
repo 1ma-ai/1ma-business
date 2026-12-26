@@ -32,6 +32,14 @@ class Marks(unittest.TestCase):
         self.assertEqual(row["labels"], [-100, 0, LABELS.index("B-ADDRESS"), LABELS.index("I-ADDRESS"),
                                          -100, LABELS.index("I-ADDRESS"), -100, 0, 0, -100])
 
+    def test_redraw_visible_slot_without_a_label(self):
+        towns = [f"Town {i}" for i in range(60)]
+        items = samples(["Branch {{STAY_TOWN:a}}"], [], 2, {"STAY_TOWN": towns})
+        self.assertEqual(len({x["text"] for x in items}), 2)
+        for x in items:
+            self.assertIn(x["stay"][0]["value"], towns)
+            self.assertEqual(x["marks"], {})
+
     def test_fills_are_disjoint_from_check(self):
         examples = ["от {{PERSON_GEN:" + value + "}}" for value in ("Нины", "Яны", "Аллы", "Ивы", "Зои")]
         with self.assertRaises(ValueError):

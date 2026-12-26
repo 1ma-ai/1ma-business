@@ -1,0 +1,64 @@
+account manager
+Director
+cashier
+student
+sales representative
+shipping clerk
+Senior Adviser
+trustee
+warehouse supervisor
+operator
+volunteer
+nurse
+department head
+guard
+intern
+consultant
+trainee
+Chair
+president
+attendant
+counsellor
+host
+team leader
+employee
+lead designer
+moderator
+welder
+merchant
+doctor
+receptionist
+teller
+attorney
+secretary
+trainer
+superintendent
+facility manager
+general assistant
+technician
+mechanic
+librarian
+storekeeper
+baker
+mediator
+analyst
+artist
+duty officer
+dispatcher
+logistics planner
+coordinator
+courier
+assistant
+auditor
+support worker
+night manager
+pilot
+engineer
+lab assistant
+assistant editor
+translator
+accountant
+delegate
+driver
+designer
+administrator

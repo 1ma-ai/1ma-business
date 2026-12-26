@@ -1,0 +1,109 @@
+Date of birth — {{DOB:25.03.1957}}
+
+Date of delivery — {{STAY_DATE:slot1}}
+
+Born: {{DOB:7 May 1986}}
+
+Died: {{STAY_DATE:slot2}}
+
+DOB,site
+"{{DOB:1993-07-12}}",E
+
+ETA,site
+"{{STAY_DATE:slot3}}",E
+
+"birth_date":"{{DOB:08/16/1972}}"
+
+"dispatch_date":"{{STAY_DATE:slot4}}"
+
+On file under Birth • {{DOB:15 Aug 1969}}
+
+On file under Booking • {{STAY_DATE:slot5}}
+
+Member since birth ({{DOB:10 September 2003}})
+
+Member since opening ({{STAY_DATE:slot6}})
+
+Please amend the birth record. Date should read {{DOB:22-04-1991}}.
+
+Please amend the delivery record. Date should read {{STAY_DATE:slot7}}.
+
+Show date of birth [{{DOB:28/03/1998}}]
+
+Show date of sale [{{STAY_DATE:slot8}}]
+
+Passport details > born > {{DOB:10.10.1979}}
+
+Passport details > issued > {{STAY_DATE:slot9}}
+
+when were you born?
+{{DOB:2 Dec 1966}}
+
+when did you leave?
+{{STAY_DATE:slot10}}
+
+birthdate={{DOB:1999/05/22}}
+
+timestamp={{STAY_DATE:slot11}}
+
+First column, birthday: {{DOB:14.11.2010}}
+
+First column, departure: {{STAY_DATE:slot12}}
+
+Add infant. Born: {{DOB:June 26, 2019}}.
+
+Add infant. Seen: {{STAY_DATE:slot13}}.
+
+The index card lists date of birth as {{DOB:07 07 1984}}.
+
+The index card lists date of admission as {{STAY_DATE:slot14}}.
+
+| DOB | Group |
+| {{DOB:1961-06-30}} | Blue |
+
+| Visit | Group |
+| {{STAY_DATE:slot15}} | Blue |
+
+My birth certificate says born {{DOB:16 January 1980}}.
+
+My birth certificate says issued {{STAY_DATE:slot16}}.
+
+child.birth = "{{DOB:20/08/2013}}"
+
+child.checkup = "{{STAY_DATE:slot17}}"
+
+Date requested (birth) ........ {{DOB:25.12.1941}}
+
+Date requested (renewal) ........ {{STAY_DATE:slot18}}
+
+new hire / dob / {{DOB:1994.02.09}}
+
+new hire / start / {{STAY_DATE:slot19}}
+
+Tick if correct
+[ ] Born {{DOB:5 Apr 2000}}
+
+Tick if correct
+[ ] Signed {{STAY_DATE:slot20}}
+
+Birth entry, original date: {{DOB:17-03-1967}}
+
+Order entry, original date: {{STAY_DATE:slot21}}
+
+patient DOB corrected to {{DOB:11/27/1976}}
+
+patient appointment corrected to {{STAY_DATE:slot22}}
+
+Receipt of papers confirmed. Date of birth quoted as {{DOB:9 Oct 1982}}.
+
+Receipt of papers confirmed. Date of receipt quoted as {{STAY_DATE:slot23}}.
+
+Category: birth
+Date: {{DOB:1 July 1974}}
+
+Category: shipment
+Date: {{STAY_DATE:slot24}}
+
+A copy of the page with my date of birth, {{DOB:1988-12-17}}, is attached.
+
+A copy of the page with my date of travel, {{STAY_DATE:slot25}}, is attached.

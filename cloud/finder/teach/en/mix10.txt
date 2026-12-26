@@ -1,0 +1,109 @@
+Can we split the grocery order? The heavy bags go to {{ADDRESS_SHORT:Rushcroft 47-3}} and the rest to {{ADDRESS_POST:18 S Dockpine 3, Candon MA 01918}}. I can collect the bread from {{STAY_TOWN:slot1}} on {{STAY_DATE:slot2}}. The voucher for {{STAY_COST:slot3}} has already been used against {{STAY_REF:slot4}}. Thanks, {{PERSON:Helen Swale}}.
+
+Bicycle club dynamo repairs
+Unit A: {{ADDRESS_SHORT:Bristlefen 39-2}}, {{STAY_REF:slot5}}, {{STAY_COST:slot6}}
+Unit B: {{STAY_TOWN:slot7}}, {{STAY_REF:slot8}}, {{STAY_COST:slot9}}
+Unit C: {{ADDRESS_SHORT:6 Glintwood 18}}, {{STAY_REF:slot10}}, {{STAY_COST:slot11}}
+Return wheel and lamp together in the original bag with tag showing the invoice reference. The central shop at {{STAY_TOWN:slot12}} has the extra bulbs.
+
+The bakery moved in May. Old invoices carry {{ADDRESS_SHORT:Turnmill 56 7}} and the new ones show {{ADDRESS_POST:Bakerfen 99-2, Dale TX 79513}}. For the fair in {{STAY_TOWN:slot13}} please use our new letterhead {{STAY_TECH:slot14}}. Event {{STAY_REF:slot15}}. Contact {{PERSON:Hazel Peat}} during opening hours, otherwise leave a note with {{STAY_ORG:slot16}}.
+
+Copy for the tour office in {{STAY_TOWN:slot17}}
+• Collect flute stands: {{ADDRESS_SHORT:18 Reedwick 56}} / {{STAY_DATE:slot18}} / {{STAY_REF:slot19}}
+• Collect scores: {{STAY_TOWN:slot20}} / {{STAY_DATE:slot21}} / {{STAY_REF:slot22}}
+• Collect music folders: {{ADDRESS_SHORT:19 Dishacre 7}} / {{STAY_DATE:slot23}} / {{STAY_REF:slot24}}
+Leave the empty cases with {{PERSON:Will Palmer}}. The last coach is taking the spare seating.
+
+To renew your parking pass send the old disc to {{PERSON:Gail Merry}} at {{ADDRESS_POST:6 Coalreed, 12, Sutton SM1 7QL}}. Please use a return envelope marked {{STAY_REF:slot25}}. Car park {{STAY_ROOM:slot26}}. Season charge {{STAY_COST:slot27}}. The new disc is valid for both {{STAY_TOWN:slot28}} and {{STAY_TOWN:slot29}}, even if only one is named on the letter.
+
+Guest book lost at {{STAY_ORG:slot30}}. Last seen {{STAY_ROOM:slot31}} about closing time. It has a green label with “{{PERSON:Geoff Wardle}}, {{ADDRESS_SHORT:Lowbark 96/1}}” inside the cover and a separate note for {{ADDRESS_SHORT:44 Tindale 19}}. Finder's reward {{STAY_COST:slot32}}. Please hand it to the {{STAY_ROLE:slot33}} on duty, reference {{STAY_REF:slot34}}.
+
+Call queue | mobile tyre service
+{{STAY_DATE:slot35}} | {{STAY_TOWN:slot36}} | {{PERSON:Pen Gleeson}} | {{ADDRESS_SHORT:firpath 41 2}} | car
+{{STAY_DATE:slot37}} | {{STAY_TOWN:slot38}} | road crew | {{STAY_TOWN:slot39}} | van
+{{STAY_DATE:slot40}} | {{STAY_TOWN:slot41}} | {{PERSON:Lyle Grange}} | {{ADDRESS_SHORT:80 Treerow, 27}} | bike
+The dispatch board groups requests by the size of the replacement wheel. Check the notes before leaving.
+
+Youth hostel card exchange
+Swap 1 {{STAY_TOWN:slot42}} ↔ {{ADDRESS_SHORT:Hatfield Vale 68-3}} / {{STAY_REF:slot43}}
+Swap 2 {{STAY_TOWN:slot44}} ↔ {{STAY_TOWN:slot45}} / {{STAY_REF:slot46}}
+Swap 3 {{ADDRESS_POST:Woodlark 27/4, Brent MO 63318}} ↔ {{STAY_TOWN:slot47}} / {{STAY_REF:slot48}}
+Swap 4 {{ADDRESS_SHORT:22 Stander 16}} ↔ {{ADDRESS_SHORT:22 Glister 40}} / {{STAY_REF:slot49}}
+One stamped card per direction. Post before the winter term begins.
+
+Notice of office relocation — {{STAY_ORG:slot600}}. The claims desk for {{STAY_TOWN:slot50}} now accepts visitors at {{ADDRESS_SHORT:D. Talbot 50-2}}. Registered mail still goes to {{ADDRESS_POST:9 Redshore Unit 2, Leven KY8 2JW}}. Reception is marked {{STAY_ROOM:slot51}} on the building map. Manager {{PERSON:Dora Sheen}}. New hours from {{STAY_DATE:slot52}}.
+
+Wanted, cardboard tubes from the fabric sale. Leave tied bundles at {{STAY_ROOM:slot53}} or bring them to {{ADDRESS_SHORT:32 Splitberry 54}} after the show. {{PERSON:Linnea Holder}} will take them to {{STAY_ORG:slot54}} in {{STAY_TOWN:slot55}} for a model bridge. Ignore the collection date {{STAY_DATE:slot56}} on the original request, it's been extended.
+
+Stop list | library trolley
+day 1 | {{STAY_TOWN:slot57}} | {{STAY_ROOM:slot58}} | {{STAY_REF:slot59}}
+day 2 | {{STAY_TOWN:slot60}} | {{ADDRESS_SHORT:wall fern 34-1}} | {{STAY_REF:slot61}}
+day 3 | {{STAY_TOWN:slot62}} | {{ADDRESS_SHORT:Hardrift 95/8}} | {{STAY_REF:slot63}}
+day 4 | {{STAY_TOWN:slot64}} | {{STAY_ROOM:slot65}} | {{STAY_REF:slot66}}
+day 5 | {{STAY_TOWN:slot67}} | {{ADDRESS_SHORT:9 Copper Finch 51}} | {{STAY_REF:slot68}}
+Each bag has a label for one day only. Return unsorted books to the loading bay.
+
+Order for a gold frame, {{STAY_REF:slot69}}, total {{STAY_COST:slot70}}. The workshop in {{STAY_TOWN:slot71}} asked me to post the canvas to {{ADDRESS_SHORT:Bridgehopper 71-5}} but the prepaid label reads {{ADDRESS_POST:91 North Clip 6, Sedge PA 16067}}. Which should I use? The file {{STAY_TECH:slot72}} shows both. Please check with {{PERSON:Alfie Vale}}.
+
+Courier slips found in the drawer
+{{STAY_REF:slot73}} | {{STAY_COST:slot74}} | {{ADDRESS_SHORT:52 Braybelt Rd, 6}} | paid
+{{STAY_REF:slot75}} | {{STAY_COST:slot76}} | {{STAY_TOWN:slot77}} | paid
+{{STAY_REF:slot78}} | {{STAY_COST:slot79}} | {{ADDRESS_SHORT:N. Quill 6-84}} | unpaid
+{{STAY_REF:slot80}} | {{STAY_COST:slot81}} | {{STAY_TOWN:slot82}} | returned
+For the unpaid one we need a copy of the receipt from the firm listed in the dispatch register as {{STAY_ORG:slot83}}.
+
+{{PERSON:Seth Coburn}} here. We're exchanging the hired chairs with the shop at {{ADDRESS_SHORT:16 pebbleside 14}}. Could you pick up the first load from {{STAY_TOWN:slot84}}? The store has it marked {{STAY_ROOM:slot601}}. {{STAY_REF:slot85}} covers one trip only so we've set aside {{STAY_COST:slot86}} in cash. If there's room, drop off the bent frames at {{ADDRESS_SHORT:Arrowtide 77-6}} on the way back.
+
+Volunteer watering list, {{STAY_DATE:slot87}}
+{{STAY_TOWN:slot88}} | {{STAY_ROOM:slot89}} | morning | {{STAY_ORG:slot90}}
+{{STAY_TOWN:slot91}} | {{ADDRESS_SHORT:4 Minecroft 62}} | noon | {{PERSON:Agnes Ellett}}
+{{STAY_TOWN:slot92}} | {{STAY_ROOM:slot93}} | evening | {{STAY_ORG:slot94}}
+{{STAY_TOWN:slot95}} | {{ADDRESS_SHORT:Peabank 5/17}} | late | {{PERSON:Clive Graff}}
+Only the seedlings under glass need checking. The sprinkler outside is on a timer.
+
+The replacement cover for {{STAY_REF:slot96}} has been cut to fit. Deliver it flat to {{ADDRESS_POST:F. Warden 63-4, Doleton OR 97419}}, attention {{PERSON:Gareth Blackwell}}. Let the {{STAY_ROLE:slot97}} know when you are leaving {{STAY_TOWN:slot98}}. The agreed price {{STAY_COST:slot99}} is for fit and finish including the small eyelets.
+
+Picture rail fitting
+{{STAY_DATE:slot100}}: {{ADDRESS_SHORT:88 Shalepark 1}}, three lengths {{STAY_COST:slot101}}
+{{STAY_DATE:slot102}}: {{ADDRESS_SHORT:Honeytop 47 8}}, two hooks {{STAY_COST:slot103}}
+{{STAY_DATE:slot104}}: {{STAY_TOWN:slot105}}, show stand {{STAY_COST:slot106}}
+{{STAY_DATE:slot107}}: {{ADDRESS_SHORT:Barren Gate 60-7}}, wall repair {{STAY_COST:slot108}}
+Check the length of the longest piece against the inside of the van before taking the roof rack off.
+
+Request a correction to the contact book from {{STAY_ORG:slot109}}. Under {{PERSON:Alma Barn}} change {{ADDRESS_SHORT:Tidewharf 84 19}} to {{ADDRESS_POST:31 Bramleycott 16, Leeds LS7 8ZQ}}. Keep the date {{STAY_DATE:slot110}} for the move and the note {{STAY_ROOM:slot111}} under the access heading. The copy at {{STAY_TOWN:slot112}} still has last year's telephone list.
+
+Found in the returns bin, five undelivered flower boxes
+{{STAY_REF:slot113}} · {{STAY_TOWN:slot114}} · {{STAY_COST:slot115}}
+{{STAY_REF:slot116}} · {{ADDRESS_SHORT:Pennywake 74-8}} · {{STAY_COST:slot117}}
+{{STAY_REF:slot118}} · {{ADDRESS_SHORT:Mapleclasp 5, 28}} · {{STAY_COST:slot119}}
+{{STAY_REF:slot120}} · {{STAY_TOWN:slot121}} · {{STAY_COST:slot122}}
+{{STAY_REF:slot123}} · {{ADDRESS_SHORT:9 Elmspice 6}} · {{STAY_COST:slot124}}
+Dispose of cut stems today. Reuse the ribbon if the colour has not run onto the white paper.
+
+I put in a forwarding request at {{STAY_TOWN:slot125}} when we moved out of {{ADDRESS_SHORT:Alderheath 26-9}}. Most letters arrive at {{ADDRESS_SHORT:92 Lintbay Apt 41}} now, but the bill for {{STAY_COST:slot126}} from {{STAY_ORG:slot127}} went to the old place. Could you check the start date? My copy of {{STAY_REF:slot128}} is stamped {{STAY_DATE:slot129}}. {{PERSON:Frances Cove}}.
+
+Saturday produce share
+Place | destination | order | pickup
+{{STAY_TOWN:slot130}} | {{STAY_ROOM:slot131}} | {{STAY_REF:slot132}} | {{STAY_DATE:slot133}}
+{{STAY_TOWN:slot134}} | {{ADDRESS_SHORT:Tinriver 93/61}} | {{STAY_REF:slot135}} | {{STAY_DATE:slot136}}
+{{STAY_TOWN:slot137}} | {{ADDRESS_SHORT:9 Vineplait 2}} | {{STAY_REF:slot138}} | {{STAY_DATE:slot139}}
+{{STAY_TOWN:slot140}} | {{ADDRESS_POST:36 Quincewick 12, Etley GA 30111}} | {{STAY_REF:slot141}} | {{STAY_DATE:slot142}}
+Onions in the striped sacks, salad greens in the shallow trays.
+
+A blue envelope for {{PERSON:Olive Barton}} is mixed in with the maps from {{STAY_TOWN:slot143}}. It was sent from {{ADDRESS_POST:Schoolbend 82-6, Derwent DE7 1LQ}} to {{STAY_ORG:slot144}}. The corner says {{STAY_ROOM:slot145}} and the back says {{STAY_REF:slot146}}. Can we put it in the regular mail bag or does it need a signature on delivery?
+
+Change notes for property inspection {{STAY_REF:slot147}}
+Remove {{ADDRESS_SHORT:Hazelcloud 22-38}} from {{STAY_TOWN:slot148}} list
+Insert {{ADDRESS_SHORT:brook spray 4 5}} on {{STAY_TOWN:slot149}} list
+Reassign {{ADDRESS_SHORT:Sunberry 75/14}} to {{PERSON:Jasper Flint}}
+Move next visit to {{STAY_DATE:slot150}}
+Notify the site manager once the missing key has been replaced and tested on both doors.
+
+My order {{STAY_REF:slot151}} was for a dark oak desk from {{STAY_TOWN:slot152}}. Someone delivered a white one to {{ADDRESS_SHORT:Bowerbank 17-11}}. Its label has {{PERSON:Henry Holm}} and {{ADDRESS_SHORT:39 Bellmoor 14}}. Please arrange the exchange without charging the extra {{STAY_COST:slot153}} for delivery. Receipt {{STAY_TECH:slot154}} has a picture of the right desk.
+
+Emergency supply run, marked crates only
+red | {{PERSON:Eli Brooke}} | {{ADDRESS_SHORT:Oakbrim 34-18}} | {{STAY_REF:slot155}}
+blue | {{STAY_ORG:slot156}} | {{STAY_TOWN:slot157}} | {{STAY_REF:slot158}}
+gold | {{STAY_ORG:slot159}} | {{STAY_TOWN:slot160}} | {{STAY_REF:slot161}}
+white | {{PERSON:Amy Porter}} | {{ADDRESS_SHORT:28 Millclay, 9}} | {{STAY_REF:slot162}}
+There's a loading diagram in {{STAY_TECH:slot163}} with one row per colour. Blocks in grey are spaces for the straps.

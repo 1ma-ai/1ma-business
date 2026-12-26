@@ -1,0 +1,290 @@
+Amateur radio club • request a portable kit
+Centre {{STAY_TOWN:slot1}} | Session {{STAY_DATE:slot2}}
+Applicant [          ]
+Call sign [          ] Year licensed [     ]
+Loan period [      ]
+Deposit {{STAY_COST:slot3}}
+Officer on duty {{STAY_ROLE:slot4}}
+Check aerial, charger and two printed guides before taking the box away.
+
+Railway season ticket replacement
+Type {{STAY_REF:slot5}}
+Travel from {{STAY_TOWN:slot6}} to {{STAY_TOWN:slot7}}
+Price paid {{STAY_COST:slot8}}
+Pass number ______
+Full name ______
+Photograph attached [  ]
+Lost on ______
+Found on ______
+{{STAY_FORM:slot9}} ______
+The original ticket will no longer open the barriers once a replacement has been printed.
+
+Day nursery register for occasional care
+Group {{STAY_WORD:slot10}} • Playroom {{STAY_ROOM:slot11}}
+Opening {{STAY_DATE:slot12}}
+Child's name:
+Born:
+Adult collecting:
+Emergency phone:
+Dietary needs:
+{{STAY_FORM:slot13}}:
+{{STAY_FORM:slot14}}:
+For more than one child, fill out a separate card for each. Print the collection code on both copies.
+
+COPYRIGHT PERMISSION
+Organisation {{STAY_ORG:slot15}}
+Material relating to {{STAY_THING:slot16}}
+Archive code {{STAY_REF:slot17}}
+Licence fee {{STAY_COST:slot18}}
+Author _____________
+Work title _____________
+Publisher _____________
+Year of first issue ______
+Signature _____
+Permission sought for one edition only. Complete both sides for worldwide use.
+
+Boat hire declaration
+Boat type rowing / sailing / motor
+Mooring {{STAY_ROOM:slot19}}
+Booking {{STAY_REF:slot20}}
+Start {{STAY_DATE:slot21}}
+Loss waiver {{STAY_COST:slot22}}
+Skipper ____________
+Permit ____________
+{{STAY_FORM:slot23}} ____________
+Experience in years ______
+Number aboard ______
+Tick to confirm that paddles and buoyancy aids have been counted [ ]
+
+Parade application for {{STAY_TOWN:slot24}}
+Group name ____
+Participation [ ] float [ ] band [ ] on foot
+Formation width ____ metres
+Entry {{STAY_COST:slot25}}
+Assembly {{STAY_ROOM:slot26}}
+Briefing {{STAY_DATE:slot27}}
+Responsible adult ______
+Signature ______
+List any vehicles on an extra sheet. A route map will be sent with confirmation.
+
+Deposit slip • weekend counter
+Branch {{STAY_TOWN:slot28}}, batch {{STAY_REF:slot29}}, till {{STAY_ROOM:slot30}}
+Notes     count _____ amount _____
+Coins     count _____ amount _____
+Vouchers  count _____ amount _____
+Depositor ____________________
+Bank account __________________
+{{STAY_FORM:slot31}} _____
+Teller stamp [       ]
+Count coins by denomination first.
+
+Court equipment reservation at {{STAY_ORG:slot32}}
+Sport ________
+Group size ________ Age range ________
+Contact ________
+Phone ________ Email ________
+[ ] balls {{STAY_COST:slot33}}
+[ ] nets {{STAY_COST:slot34}}
+[ ] racquets {{STAY_COST:slot35}}
+{{STAY_FORM:slot36}} ________
+Collect return slip at {{STAY_ROOM:slot37}} after the kit has been checked back into the store.
+
+Training dog registration
+Scheme {{STAY_REF:slot38}}
+Testing centre {{STAY_TOWN:slot39}}
+Assessment {{STAY_DATE:slot40}}
+Handler name __________________
+Handler date of birth ________
+Animal age ____ Breed ____
+{{STAY_FORM:slot41}} ___
+{{STAY_FORM:slot42}} ___
+Instructor signature _______
+Leave the strip at the right blank for the results stamp.
+
+Survey of public benches, district {{STAY_TOWN:slot43}}
+Survey pack {{STAY_TECH:slot44}}
+Street ____________ Park ____________
+Seat count ____ With backs ___
+Condition good / repair / remove
+Cost band {{STAY_COST:slot45}} to {{STAY_COST:slot46}}
+Volunteer _______
+Sketch position on the reverse. Only enter the street name if it is printed on the sign.
+
+Editorial checklist {{STAY_ORG:slot47}} • edition {{STAY_DATE:slot48}}
+Story title __________
+Byline __________
+Photographer __________
+Page count ____
+[ ] Checked rights for {{STAY_THING:slot49}}
+[ ] Approved typeface
+[ ] Caption proof from {{STAY_TECH:slot50}}
+[ ] Date and place checked
+Sign off __________
+Use one sheet for every main feature.
+
+REQUEST A PARKING REFUND
+Car park {{STAY_ROOM:slot51}}
+Machine code {{STAY_REF:slot52}}
+Date {{STAY_DATE:slot53}}
+Fee {{STAY_COST:slot54}}
+Registration ______
+Cardholder ______
+Last four digits ____
+Cause of fault __________________
+Put unused ticket here. For a cash refund bring both parts of the ticket to the office before the end of the month.
+
+Youth camp • equipment issue
+District {{STAY_TOWN:slot55}}
+Store {{STAY_ROOM:slot56}}
+Leader role {{STAY_ROLE:slot57}}
+Size XS S M L XL
+Camper ___________
+Date of birth ___________
+Tent number ___________
+{{STAY_FORM:slot58}} ___________
+[ ] mat [ ] stove [ ] mug [ ] torch
+Issue date _______ Return date _______ Circle any missing pieces.
+
+Examination appeal form
+Board {{STAY_ORG:slot59}}, reference {{STAY_REF:slot60}}
+Paper number _____
+Centre {{STAY_TOWN:slot61}}
+Candidate no. _____
+Date sat _____
+Review requested [ ] marks [ ] procedure
+Review fee {{STAY_COST:slot62}}
+Applicant _____
+{{STAY_FORM:slot63}} _____
+Give reasons in fewer than two hundred words on the blank page at the back.
+
+Register of borrowed instruments
+Location {{STAY_ROOM:slot64}} | office {{STAY_TOWN:slot65}}
+Instrument ______________________
+Make and model __________________
+Inventory tag ___________________
+Value on loan {{STAY_COST:slot66}}
+Borrowed by _____________________
+School {{STAY_ORG:slot67}}
+{{STAY_FORM:slot68}} _____
+Note any scratches or loose fittings on the outline below.
+
+APPLICATION FOR A STREET STALL
+Market {{STAY_TOWN:slot69}}
+Permit period {{STAY_DATE:slot70}}
+Licence {{STAY_REF:slot71}}
+Weekly rate {{STAY_COST:slot72}}
+Applicant _____
+Trading name _____
+Tax reference _____
+Products for sale _____
+Power needed yes / no
+Insurance _____
+Include a scaled drawing if the stall is wider than three metres.
+
+Heritage trail volunteer interest slip
+Area {{STAY_TOWN:slot73}}
+Project {{STAY_WORD:slot74}}
+Briefing {{STAY_DATE:slot75}}
+Preferred duty {{STAY_ROLE:slot76}}
+Full name:
+Year joined:
+Training completed:
+{{STAY_FORM:slot77}}:
+Available on weekdays [ ] on weekends [ ]
+Please fold with writing inside and post in the box beneath the map at the library.
+
+Ferry booking declaration
+Route {{STAY_TOWN:slot78}} to {{STAY_TOWN:slot79}}
+Deck {{STAY_ROOM:slot80}}
+Ticket {{STAY_REF:slot81}}
+Vessel name _____
+Passenger surname _____
+Given names _____
+Nationality _____
+Passport no. _____
+Place of issue _____
+{{STAY_FORM:slot82}} _____
+One copy travels with the boat. Keep the receipt until your luggage has been returned.
+
+Fine art auction • bid by post
+Lot {{STAY_REF:slot83}}
+Catalogue description {{STAY_THING:slot84}}
+Estimate {{STAY_COST:slot85}}
+Top bid ____
+Buyer name ____
+Billing details ____
+Payment method ____
+{{STAY_FORM:slot86}} ____
+Deliver to the auction desk in a sealed envelope before {{STAY_DATE:slot87}}. Do not write a bid on the outside of the envelope.
+
+Press pass for {{STAY_ORG:slot88}}
+Festival {{STAY_TOWN:slot89}}
+Day {{STAY_DATE:slot90}}
+Reporter _____
+Outlet _____
+Photographer _____
+Equipment _____
+Card series _____ issued _____
+{{STAY_FORM:slot91}} _____
+{{STAY_FORM:slot92}} _____
+Access [ ] lobby [ ] outdoor stage [ ] studio
+Collect a coloured wristband with the badge. Old badges expire after the last show.
+
+Clinic referral to the optical shop
+Office {{STAY_ROOM:slot93}}, region {{STAY_TOWN:slot94}}
+Charge band {{STAY_COST:slot95}}
+Patient ________
+Born ________
+Voucher number ________
+{{STAY_FORM:slot96}} ________
+{{STAY_FORM:slot97}} ________
+Approved by ________
+The lower panel is for the supplier's stamp. Keep spare copies of the prescription in the wallet provided.
+
+Rental deposit statement
+Lease ref {{STAY_REF:slot98}}
+Deposit {{STAY_COST:slot99}}
+Balance {{STAY_COST:slot100}}
+Payment due {{STAY_DATE:slot101}}
+Tenant ___________________
+Property ___________________
+Owner ___________________
+Account for refund ___________________
+{{STAY_FORM:slot102}} ___________________
+List charges for cleaning and minor repairs on the itemised schedule.
+
+Temporary export of sports equipment
+Authority {{STAY_ORG:slot103}}
+From {{STAY_TOWN:slot104}} via {{STAY_TOWN:slot105}}
+Carrier _________
+Day of departure _______
+Number of cases ___
+Estimated value {{STAY_COST:slot106}}
+Delegate _________
+ID card series _____ issued _____
+{{STAY_FORM:slot107}} _____
+Place a duplicate inventory inside each case before sealing.
+
+REQUEST A SCHOOL MEAL CREDIT
+School district {{STAY_TOWN:slot108}}
+Term starts {{STAY_DATE:slot109}}
+Rate {{STAY_COST:slot110}}
+Pupil ________
+Class ________
+DOB ________
+Guardian ________
+Benefit evidence attached [ ]
+{{STAY_FORM:slot111}} ________
+{{STAY_FORM:slot112}} ________
+The school will keep the lower part and return the upper portion after checking the evidence.
+
+Insurance inventory for volunteer drivers
+Project {{STAY_REF:slot113}}
+Coordinator title {{STAY_ROLE:slot114}}
+Inspection {{STAY_DATE:slot115}}
+Region {{STAY_TOWN:slot116}}
+Name _____ Licence _____ Valid through _____
+{{STAY_FORM:slot117}} _____
+Make _____ Model _____ Registration _____
+Mileage _____
+State the number of belted seats separately from the space for baggage.

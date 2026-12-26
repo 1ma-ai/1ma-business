@@ -1,0 +1,94 @@
+Hi, this is {{PERSON:Marie Topper}} from the west coast office ({{STAY_TOWN:slot1}}). That label still goes to {{ADDRESS_SHORT:56 Newdrop 17}}. We only want the town on the outside of the box. Can you reprint? Job {{STAY_REF:slot2}}, print queue {{STAY_TECH:slot3}}, charge {{STAY_COST:slot4}}. Second copy by {{STAY_DATE:slot5}} please.
+
+[{{STAY_DATE:slot6}}] Can you get the new file to {{PERSON:Jack Pears}}? The link in {{STAY_TECH:slot7}} is dead.
+[{{STAY_DATE:slot8}}] Which one? {{STAY_TECH:slot9}} or {{STAY_TECH:slot10}}?
+[staff] The one with the blue cover, on the conference in {{STAY_TOWN:slot11}}. Email it to {{EMAIL:talks@blue.example}} and keep a copy for the interpreters.
+
+we had a puncture on the way back from {{STAY_TOWN:slot12}} and missed the last collection. could you hold it till tomorrow? {{STAY_REF:slot13}} / paid {{STAY_COST:slot14}} / delivery {{ADDRESS_SHORT:oilfield 26-9}} / contact {{PERSON:Iman Bell}}. i have the pickup slip, it says {{STAY_ROOM:slot15}} in pencil on the back
+
+Who's on for the early shift?
+— {{STAY_ROLE:slot16}} {{PERSON:Thea Holm}}, at {{STAY_ROOM:slot17}}. There's also a relief crew in {{STAY_TOWN:slot18}}.
+— I thought the booking had expired.
+— No, they extended it over the phone. Check the email headed "{{STAY_REF:slot19}}" from {{STAY_ORG:slot20}}, sent {{STAY_DATE:slot21}}.
+
+The admission page at {{STAY_ORG:slot600}} still shows my birth date as {{DOB:01/24/1970}}. It was the admission field I asked you to fix! Arrival should say {{STAY_DATE:slot22}}. Site {{STAY_TOWN:slot23}}, internal location {{STAY_ROOM:slot24}}. Can you send the new copy to {{ADDRESS_SHORT:Millchalk 61, 3}}? Signed {{PERSON:Irma Ford}}.
+
+Did you get the tickets?
+✓ {{STAY_ORG:slot25}}, {{STAY_TOWN:slot26}}. Opening {{STAY_DATE:slot27}}. Two at {{STAY_COST:slot28}}, one at {{STAY_COST:slot29}}.
+Why two different prices?
+✓ {{PERSON:Greta Reynolds}} gets the student rate. We need to show the original pass at the ticket counter or pay the full amount there.
+
+hey we're lost. the map just says {{STAY_TOWN:slot30}}
+> look up {{ADDRESS_SHORT:92 Featherton 3}}. two stone lions on the gate.
+what's the room code?
+> the note says {{STAY_ROOM:slot31}}, workshop by {{STAY_ORG:slot32}}. ask for {{PERSON:Rex Sefton}} if the light is out. there's a spare key with the {{STAY_ROLE:slot33}} on duty
+
+Please read this back before placing the order
+Model number: {{STAY_REF:slot34}}
+Quantity: two dozen
+Required by: {{STAY_DATE:slot601}}
+Town for tax: {{STAY_TOWN:slot35}}
+Send samples to: {{ADDRESS_SHORT:APT 6 38 Briercoat}}
+Postage: {{STAY_COST:slot36}}
+Buyer: {{PERSON:Flora Feen}}
+The order needs a receipt for the school, even if the postage is waived.
+
+Could somebody check the postcard marked "{{STAY_THING:slot37}}"? One copy went to {{STAY_TOWN:slot38}} without any street, the other has {{ADDRESS_SHORT:A. Mayor 36-8}} in the first line. They both have {{STAY_REF:slot39}} stamped in blue. Ask {{PERSON:Giles Little}} at {{STAY_ORG:slot40}} if the second one was returned.
+
+FYI last night's import put {{STAY_TECH:slot41}} in a box called "{{STAY_FORM:slot42}}".
+— Can you attach the export and circle it?
+— Yep. {{STAY_TECH:slot43}} attached. The next line is my passport number {{DOC:G6412638}}. Please don't send the picture to everyone in {{STAY_TOWN:slot44}}. Reference {{STAY_REF:slot45}}.
+
+Found a folder under the counter, it's got {{STAY_ORG:slot46}} and {{STAY_TOWN:slot47}} on the cover. Inside are forms signed by {{PERSON:Bev Moon}} and {{PERSON:Roger Fauld}}. There's a note with "{{STAY_ROOM:slot48}}" and the word "{{STAY_WORD:slot49}}" in red. Does that sound like your lot or should I call security?
+
+I paid {{STAY_COST:slot50}} on {{STAY_DATE:slot51}}. Even with the surcharge to {{STAY_TOWN:slot52}} I think I'm owed some change. It was {{STAY_REF:slot53}}, the recipient was {{PERSON:Nel Bellamy}} at {{ADDRESS_SHORT:corner reed 84/3}}. How do you want the bank details? The little form freezes every time I get to the last box.
+
+{{PERSON:Max Lake}} here, I sent the spare pedal with the driver. On the sheet he had {{STAY_TOWN:slot54}} followed by {{ADDRESS_SHORT:Sootgate 17 2}}. I put {{STAY_REF:slot55}} on both sides of the envelope. Should be there by the time the {{STAY_ROLE:slot56}} comes in. Pick it up at the desk marked {{STAY_ROOM:slot57}}.
+
+Did they print my full name on the badge?
+— it reads {{STAY_ROLE:slot58}} {{PERSON:Evelyn March}} / {{STAY_ORG:slot59}} / {{STAY_TOWN:slot60}}. There is a little square below with {{STAY_REF:slot61}}.
+— all good then. I'll wear the green ribbon so the new volunteers can spot me in the crowd after the doors open.
+
+why have i been charged {{STAY_COST:slot62}} twice?
+support: please send the transaction reference and billing location
+me: {{STAY_REF:slot63}}, {{ADDRESS_SHORT:65 Saddlebank 23}}, {{STAY_TOWN:slot64}} is the branch. payment date {{STAY_DATE:slot65}}. i only bought one table and it still hasn't come. call {{PHONE:(617) 555-0151}}
+
+Is that today's list of talks?
+— {{STAY_DATE:slot66}} | {{STAY_THING:slot67}} | {{PERSON:Hettie Gale}}
+— {{STAY_DATE:slot68}} | {{STAY_THING:slot69}} | {{PERSON:Lew Keene}}
+— {{STAY_DATE:slot70}} | {{STAY_THING:slot71}} | open discussion
+Yes. The one in the middle needs a sound check, the other speaker has a recording. The desk at {{STAY_ORG:slot72}} knows about it.
+
+My application came back with a question mark next to "{{STAY_FORM:slot73}}". The stamp says {{STAY_TOWN:slot74}} and {{STAY_DATE:slot75}}. My date of birth is {{DOB:30 April 1987}}, ID {{DOC:K7261085}}. I'd appreciate a call before I pay the extra {{STAY_COST:slot76}} to send it all over again. Thank you!
+
+just to keep you posted, {{PERSON:Alec Lane}} will get off at {{STAY_TOWN:slot77}} and join the crew heading for {{ADDRESS_SHORT:Shovel Row 50 flat 2}}. the rest stay on till {{STAY_TOWN:slot78}}. one picnic box hasn't been paid for ({{STAY_COST:slot79}}). ask the {{STAY_ROLE:slot80}} to put it on the final bill please
+
+— Any news of the missing cartons? {{STAY_REF:slot81}}
+— I found two in {{STAY_TOWN:slot82}} and a third with a torn slip for {{ADDRESS_SHORT:Willowpike 4-36}}.
+— What about the others?
+— {{PERSON:Janet Dock}} sent them on {{STAY_DATE:slot83}}. Check with {{STAY_ORG:slot84}} before you open a dispute, it might take a week.
+
+Can the {{STAY_ROLE:slot85}} check the folder {{STAY_TECH:slot86}} on the shared drive? It lists {{PERSON:Piers Flint}} as my emergency contact but the number should be {{PHONE:+44 1632 960717}}. Use the record for {{STAY_TOWN:slot87}}. There is also one under {{STAY_TOWN:slot88}} from an earlier course. That one is closed.
+
+the checkout has no space for my flat. i typed {{ADDRESS_SHORT:105 Honeyford 9}} in the street field but the system keeps turning it into just the town. order {{STAY_REF:slot89}}. shop {{STAY_TOWN:slot90}}. total shown {{STAY_COST:slot91}}. attached screenshot {{STAY_TECH:slot92}} if that helps you find the error
+
+Great news, they accepted the proposal!
++ Who signed off?
++ {{PERSON:Cassie Foreman}}, {{STAY_ROLE:slot93}} at {{STAY_ORG:slot94}}. The email says {{STAY_DATE:slot95}}.
++ Full amount?
++ {{STAY_COST:slot96}} for the event in {{STAY_TOWN:slot97}} and {{STAY_COST:slot98}} for travel, with the option of sending a second presenter if seats are still available.
+
+I tried the number on {{STAY_REF:slot99}}. It rings out.
+→ Try {{PHONE:+1 206 555 0142}} instead, and ask for {{PERSON:Rose Pellam}}.
+→ Are they based in {{STAY_TOWN:slot100}}?
+→ Yes, but the service desk is in {{STAY_TOWN:slot101}}. Ask when they open. On the site it says {{STAY_DATE:slot102}}, might be out of date.
+
+one more little correction for the list. {{PERSON:Edie Plum}} is collecting from {{ADDRESS_SHORT:Grosset 94-1}} now. the stop in {{STAY_TOWN:slot103}} can come off the run sheet. the driver has {{STAY_ROOM:slot104}} on a sticky note from the {{STAY_ROLE:slot105}} in {{STAY_TOWN:slot106}}, that belongs to a different job altogether
+
+Look what came out of the printer!
+{{STAY_ORG:slot107}} — {{STAY_TOWN:slot108}}
+Certificate for {{PERSON:Andre Mill}}
+Awarded {{STAY_DATE:slot109}}
+Subject {{STAY_THING:slot110}}
+Serial {{STAY_REF:slot111}}
+The silver border is a little crooked on the right, but if you trim it down to the guide marks it fits the standard frame perfectly.

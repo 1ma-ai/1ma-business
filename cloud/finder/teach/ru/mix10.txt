@@ -1,0 +1,166 @@
+Маршрутный лист водителя. Выезд {{STAY_DATE:slot1}}
+{{STAY_REF:slot2}} / {{STAY_TOWN:slot3}} / 4 мешка / {{STAY_COST:slot4}}
+{{STAY_REF:slot5}} / {{ADDRESS_SHORT:ванильная 48-5}} / 2 мешка / {{STAY_COST:slot6}}
+{{STAY_REF:slot7}} / {{ADDRESS_SHORT:Сквозная 17-11}} / 6 мешков / {{STAY_COST:slot8}}
+{{STAY_REF:slot9}} / {{STAY_TOWN:slot10}} / 9 мешков / {{STAY_COST:slot11}}
+Последний груз сдать под подпись. Пустую тару забрать с собой.
+
+На конверте три строки
+{{PERSON:Леонид Прудков}}
+{{ADDRESS_POST:164208, Сосновец, П. Клёна 19-4}}
+{{STAY_REF:slot12}}
+В углу синим штампом {{STAY_TOWN:slot13}} и {{STAY_DATE:slot14}}. Если будете переклеивать ярлык, добавьте сумму страховки {{STAY_COST:slot15}}. Почтовый сбор уплачен ещё при отправке, второй раз брать не надо.
+
+График обслуживания
+участок | вызов | место | дата
+{{STAY_TOWN:slot16}} | {{STAY_REF:slot17}} | {{ADDRESS_SHORT:медовая 17-69}} | {{STAY_DATE:slot18}}
+{{STAY_TOWN:slot19}} | {{STAY_REF:slot20}} | {{STAY_ROOM:slot21}} | {{STAY_DATE:slot22}}
+{{STAY_TOWN:slot23}} | {{STAY_REF:slot24}} | {{ADDRESS_SHORT:Е. Короткова 13-27}} | {{STAY_DATE:slot25}}
+{{STAY_TOWN:slot26}} | {{STAY_REF:slot27}} | {{STAY_ROOM:slot28}} | {{STAY_DATE:slot29}}
+Список передать бригадиру под роспись. Первыми проверить счётчики в подвале.
+
+Заказ на доставку воды
+— {{STAY_REF:slot30}}, {{ADDRESS_SHORT:Фартучная 23-68}}, {{STAY_COST:slot31}}
+— {{STAY_REF:slot32}}, {{ADDRESS_SHORT:Пороховая 19/42}}, {{STAY_COST:slot33}}
+— {{STAY_REF:slot34}}, {{ADDRESS_SHORT:мыльная 84 17}}, {{STAY_COST:slot35}}
+— {{STAY_REF:slot36}}, {{STAY_TOWN:slot37}}, {{STAY_COST:slot38}}
+Кто принимает пустые бутыли: {{PERSON:Фёдор Чистов}}, {{STAY_ROLE:slot39}}. В машине ещё две полные упаковки стаканов для офиса.
+
+Просьба сверить перед выездом
+Получатель {{PERSON:Надежда Мысова}}
+Адрес {{ADDRESS_POST:Каргополь, ул. Ситниковая 36-14, 164507}}
+Прошлый пункт {{STAY_TOWN:slot40}}
+Дата передачи {{STAY_DATE:slot41}}
+Стоимость {{STAY_COST:slot42}}
+Машина {{STAY_REF:slot43}}
+Вторая коробка стоит отдельно на стойке с маркировкой {{STAY_ROOM:slot44}}. Захватите обе сразу.
+
+Раздел получателей
+{{STAY_ORG:slot45}} | {{STAY_TOWN:slot46}} | {{STAY_REF:slot47}} | оплачено
+{{PERSON:Валерия Севастьянова}} | {{ADDRESS_SHORT:Прибрежный тупик 9-34}} | {{STAY_REF:slot48}} | {{STAY_COST:slot49}}
+{{STAY_ORG:slot50}} | {{STAY_TOWN:slot51}} | {{STAY_REF:slot52}} | {{STAY_COST:slot53}}
+{{PERSON:Елена Меловая}} | {{ADDRESS_SHORT:Косая падь 22-4}} | {{STAY_REF:slot54}} | оплачено
+Уточнения по накладным сообщать диспетчеру в конце рейса.
+
+Письма до востребования. Сортировать по месту отправки
+{{STAY_TOWN:slot55}}	{{STAY_DATE:slot56}}	{{STAY_REF:slot57}}	{{STAY_TOWN:slot58}}
+{{STAY_TOWN:slot59}}	{{STAY_DATE:slot60}}	{{STAY_REF:slot61}}	{{ADDRESS_POST:398106 Липецк Гусяная 46-5}}
+{{STAY_TOWN:slot62}}	{{STAY_DATE:slot63}}	{{STAY_REF:slot64}}	{{STAY_TOWN:slot65}}
+{{STAY_TOWN:slot66}}	{{STAY_DATE:slot67}}	{{STAY_REF:slot68}}	{{ADDRESS_SHORT:Шпажная 61-20}}
+Поля идут в порядке: откуда, отметка отделения, номер квитанции, обратный адрес.
+
+Сколько будет стоить объехать три точки за смену? {{ADDRESS_SHORT:Пильная 49-9}}, {{ADDRESS_SHORT:Розовый Луг 70-18}} и {{ADDRESS_SHORT:Н. Пенькова 35-1}}. Начало {{STAY_TOWN:slot69}}, конец {{STAY_TOWN:slot70}}. Сейчас берут {{STAY_COST:slot71}} за машину и {{STAY_COST:slot72}} за подъём. Смету вышлите на {{EMAIL:road@wheels.example}}, укажите {{STAY_REF:slot73}} в теме.
+
+ОБМЕН КНИГ
+Номер, где забрать, читатель, дата
+{{STAY_REF:slot74}}, {{STAY_TOWN:slot75}}, {{STAY_ORG:slot76}}, {{STAY_DATE:slot77}}
+{{STAY_REF:slot78}}, {{ADDRESS_SHORT:ситная 4-83}}, {{PERSON:Светлана Горшкова-Синица}}, {{STAY_DATE:slot79}}
+{{STAY_REF:slot80}}, {{STAY_TOWN:slot81}}, {{STAY_ORG:slot82}}, {{STAY_DATE:slot83}}
+{{STAY_REF:slot84}}, {{ADDRESS_SHORT:Подпольная 3-76}}, {{PERSON:Андрей Столбов}}, {{STAY_DATE:slot85}}
+Сверить последние страницы и наличие вклеек. Оценку состояния вписать на обороте.
+
+Схема выдачи питания, район {{STAY_TOWN:slot86}}
+Север → {{STAY_ROOM:slot87}}, {{STAY_COST:slot88}}
+Юг → {{ADDRESS_SHORT:Плавучая 7-17}}, {{STAY_COST:slot89}}
+Запад → {{STAY_ROOM:slot90}}, {{STAY_COST:slot91}}
+Восток → {{ADDRESS_SHORT:Высокая Сопка 45-62}}, {{STAY_COST:slot92}}
+Ответственный за льготные обеды {{PERSON:Степан Куренной}}. На каждой точке по три запасных комплекта без молока.
+
+Приём багажа к отправке
+Пункт {{STAY_TOWN:slot93}}, время {{STAY_DATE:slot94}}
+Квитанции:
+{{STAY_REF:slot95}} — {{PERSON:Юрий Лётчиков}}, {{ADDRESS_POST:Мичуринск, Злачная 7-24, 393762}}
+{{STAY_REF:slot96}} — {{STAY_ORG:slot97}}, {{STAY_TOWN:slot98}}
+{{STAY_REF:slot99}} — {{PERSON:Евгения Мыльникова}}, {{STAY_TOWN:slot100}}
+Бирки крепить за ручку, а если её нет — за шнур, которым обёрнут чемодан.
+
+Помощь на дому
+время | адрес или район | что привезти
+{{STAY_DATE:slot101}} | {{STAY_TOWN:slot102}} | крупы
+{{STAY_DATE:slot103}} | {{ADDRESS_SHORT:Брусчатая 84-59}} | настольную лампу
+{{STAY_DATE:slot104}} | {{ADDRESS_SHORT:Войлочная 16-23}} | одеяло
+{{STAY_DATE:slot105}} | {{STAY_TOWN:slot106}} | кошачий корм
+{{STAY_DATE:slot107}} | {{ADDRESS_SHORT:Рыбьи пруды 39-2}} | чайник
+За расходы отвечает {{STAY_ROLE:slot108}} {{PERSON:Мирон Кочетов}}.
+
+Сведения о точках обслуживания «{{STAY_ORG:slot109}}»
+Центр {{STAY_TOWN:slot110}}
+Филиал {{STAY_TOWN:slot111}}
+Приём {{ADDRESS_LONG:посёлок Белые Тени, участок сто три, за цехом над аркой, вход со двора}}
+Письма {{ADDRESS_POST:127603, Москва, Малая Крупная 14-1}}
+Ключи {{STAY_ROOM:slot112}}
+Вопросы по пропускам решает {{PERSON:Ярослав Костров}}, {{STAY_ROLE:slot113}}.
+
+Список на развоз прессы
+{{STAY_TOWN:slot114}} / {{STAY_REF:slot115}} / 300 номеров
+{{ADDRESS_SHORT:Л. Тихова 67-8}} / {{STAY_REF:slot116}} / 3 номера
+{{ADDRESS_SHORT:кирпичная 53-6}} / {{STAY_REF:slot117}} / 1 номер
+{{STAY_TOWN:slot118}} / {{STAY_REF:slot119}} / 100 номеров
+{{ADDRESS_SHORT:Молодой проезд 44-1}} / {{STAY_REF:slot120}} / 6 номеров
+Вложить в каждую пачку приложение с календарём на следующий год.
+
+Найти, куда ушёл образец по заявке {{STAY_REF:slot121}}. В отделении {{STAY_TOWN:slot122}} называют адрес {{ADDRESS_SHORT:Тигровая 56-3}}, в приложении стоит {{ADDRESS_SHORT:Складская 21-4}}. Фото {{STAY_TECH:slot123}} сделано в помещении с табличкой {{STAY_ROOM:slot124}}. Получатель {{PERSON:Алевтина Южная}} не отвечает. Вернуть до конца дня.
+
+Рейс 7, направление «{{STAY_TRIP:slot125}}»
+{{ADDRESS_POST:160091 Вологда Литейная Дуга 4-53}} — 2 букета {{STAY_COST:slot126}}
+{{ADDRESS_SHORT:Тополиная 27-75}} — набор для чая {{STAY_COST:slot127}}
+{{STAY_TOWN:slot128}} — забрать оплату
+{{ADDRESS_SHORT:Маковая 54-1}} — отвезти пряники {{STAY_COST:slot129}}
+Визитки в боковом кармане сумки, вложите одну в каждый пакет.
+
+Пункт назначения | номер | страховка | вес
+{{STAY_TOWN:slot130}} | {{STAY_REF:slot131}} | {{STAY_COST:slot132}} | 7 кг
+{{STAY_TOWN:slot133}} | {{STAY_REF:slot134}} | {{STAY_COST:slot135}} | 12 кг
+{{ADDRESS_SHORT:крутая 33-14}} | {{STAY_REF:slot136}} | {{STAY_COST:slot137}} | 200 г
+{{STAY_TOWN:slot138}} | {{STAY_REF:slot139}} | {{STAY_COST:slot140}} | 3 кг
+{{ADDRESS_SHORT:Пышная 42-69}} | {{STAY_REF:slot141}} | {{STAY_COST:slot142}} | 8 кг
+Правила упаковки на стенде. Скотч можно взять у весов.
+
+У водителя в телефоне {{STAY_TOWN:slot143}} ({{STAY_REF:slot144}}), {{ADDRESS_SHORT:Кисельная 24/3}} ({{STAY_REF:slot145}}) и {{STAY_TOWN:slot146}} ({{STAY_REF:slot147}}). По факту ему надо ещё на один адрес, {{ADDRESS_SHORT:Полузимняя 76-5}}. Позвоните в центральный офис и уточните, за чей счёт будет крюк. На бланке подпись {{PERSON:Павел Козловский}}, {{STAY_ROLE:slot148}}.
+
+Новые адреса для рассылки дипломов
+{{STAY_ORG:slot149}} / {{STAY_TOWN:slot150}} / {{STAY_ROOM:slot151}}
+{{PERSON:Кристина Толмачева}} / {{ADDRESS_SHORT:Ивняк 9-61}} / лично
+{{STAY_ORG:slot152}} / {{STAY_TOWN:slot153}} / {{STAY_ROOM:slot154}}
+{{PERSON:Руслан Сливин}} / {{ADDRESS_POST:Бирск, ул Нарядная 26-61, 452456}} / почтой
+Номер группы {{STAY_REF:slot155}} написать карандашом, чтобы потом можно было стереть.
+
+Выездная служба, перечень объектов
+{{STAY_TOWN:slot156}} | {{STAY_ROOM:slot157}} | {{STAY_COST:slot158}}
+{{STAY_TOWN:slot159}} | {{ADDRESS_SHORT:Колокольная 4-28}} | {{STAY_COST:slot160}}
+{{STAY_TOWN:slot161}} | {{STAY_ROOM:slot162}} | {{STAY_COST:slot163}}
+{{STAY_TOWN:slot164}} | {{ADDRESS_SHORT:Домотканая 41-15}} | {{STAY_COST:slot165}}
+Цены действуют в пределах города и для рейсов без напарника. Вызов оформляет {{STAY_ROLE:slot166}} {{PERSON:Валерий Сокольский}}.
+
+Квартирный переезд, прошу просчитать
+Текущий адрес {{ADDRESS_SHORT:Потешная 15-72}}
+Новый {{ADDRESS_POST:442036 Пенза Меловой пр 52-5}}
+Отделение {{STAY_TOWN:slot167}}
+Метка {{STAY_ROOM:slot168}}
+Дата {{STAY_DATE:slot169}}
+Бюджет {{STAY_COST:slot170}}
+Лифт маленький, шкаф придётся разобрать и вынести по частям. Инструмент есть на месте. {{PERSON:Майя Ковина}}.
+
+Исправления со слов заказчиков
+{{STAY_REF:slot171}} добавили индекс → {{ADDRESS_POST:Алтайск, Золотая Чаша 25-43, 649076}}
+{{STAY_REF:slot172}} другой город → {{STAY_TOWN:slot173}}
+{{STAY_REF:slot174}} ошибка квартиры → {{ADDRESS_SHORT:Ситцевая 13-4}}
+{{STAY_REF:slot175}} самовывоз → {{STAY_TOWN:slot176}}
+Время печати {{STAY_DATE:slot177}}. Сравнить новую партию ярлыков с образцом в файле {{STAY_TECH:slot178}}.
+
+Вложить в папку по одной копии на склад
+{{STAY_ROOM:slot179}} | {{STAY_REF:slot180}} | {{STAY_THING:slot181}} | {{STAY_COST:slot182}}
+{{ADDRESS_SHORT:Деловая 97-12}} | {{STAY_REF:slot183}} | {{STAY_THING:slot184}} | {{STAY_COST:slot185}}
+{{STAY_ROOM:slot186}} | {{STAY_REF:slot187}} | {{STAY_THING:slot188}} | {{STAY_COST:slot189}}
+{{ADDRESS_SHORT:Дымчатая 36/17}} | {{STAY_REF:slot190}} | {{STAY_THING:slot191}} | {{STAY_COST:slot192}}
+Названия в точности по входящим письмам. Ответственный за проверку {{PERSON:Иван Проталин}}, {{STAY_ROLE:slot193}}.
+
+Кто едет на концерт от группы «{{STAY_ORG:slot194}}»? Сначала {{PERSON:Инна Вестова}}, {{ADDRESS_SHORT:Ледовая 32-37}}, потом {{PERSON:Фёдор Ковалёв}}, {{ADDRESS_SHORT:Марсовая 27 6}}. Автобус ждёт в точке {{STAY_TOWN:slot195}}, время {{STAY_DATE:slot196}}. Предъявить {{STAY_REF:slot197}} и назвать число участников. Большие чехлы с инструментами сдаём в багаж.
+
+Журнал обратной тары
+{{STAY_DATE:slot198}}    {{STAY_REF:slot199}}    {{ADDRESS_SHORT:Полынный мыс 5-43}}    4 шт.
+{{STAY_DATE:slot200}}    {{STAY_REF:slot201}}    {{STAY_TOWN:slot202}}    8 шт.
+{{STAY_DATE:slot203}}    {{STAY_REF:slot204}}    {{ADDRESS_SHORT:Кованая 19-11}}    5 шт.
+{{STAY_DATE:slot205}}    {{STAY_REF:slot206}}    {{STAY_TOWN:slot207}}    13 шт.
+{{STAY_DATE:slot208}}    {{STAY_REF:slot209}}    {{ADDRESS_SHORT:Кленовая Падь 5-7}}    9 шт.
+Пересчитать крышки отдельно, треснувшие в зачёт не идут.

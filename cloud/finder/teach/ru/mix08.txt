@@ -1,0 +1,205 @@
+[обмен] {{STAY_DATE:slot1}} запуск {{STAY_TECH:slot2}}
+[источник] {{STAY_ORG:slot3}} / {{STAY_TOWN:slot4}} / {{STAY_ROOM:slot5}}
+[пользователь] {{PERSON:Илья Мирошкин}}, {{STAY_ROLE:slot6}}
+[ошибка] не найдена колонка «{{STAY_FORM:slot7}}»
+[действие] импорт остановлен на записи {{STAY_REF:slot8}}
+[повтор] вручную после проверки порядка полей в исходной таблице
+
+Касса 04 • журнал смены
+{{STAY_DATE:slot9}} Открытие. {{STAY_ROLE:slot10}} {{PERSON:Инга Петрова}}
+{{STAY_DATE:slot11}} Оплата {{STAY_REF:slot12}} сумма {{STAY_COST:slot13}}
+{{STAY_DATE:slot14}} Возврат на счёт {{BANK:40817810952863140921}} сумма {{STAY_COST:slot15}}
+{{STAY_DATE:slot16}} Сверка: нет подтверждения банка
+{{STAY_DATE:slot17}} Закрытие. Отчёт {{STAY_TECH:slot18}} отправлен в отделение {{STAY_TOWN:slot19}}
+Чек в принтере.
+
+Транспорт | маршрут {{STAY_TRIP:slot20}} | задание {{STAY_REF:slot21}}
+{{STAY_DATE:slot22}} выезд {{STAY_TOWN:slot23}}
+{{STAY_DATE:slot24}} {{ADDRESS_SHORT:Радужный Мост 13-27}} выдача 3 ед.
+{{STAY_DATE:slot25}} {{ADDRESS_SHORT:дальняя 79-32}} приём 11 ед.
+{{STAY_DATE:slot26}} {{STAY_TOWN:slot27}} мойка кузова
+{{STAY_DATE:slot28}} возврат без груза
+Сдаёт {{PERSON:Григорий Томский}}, принимает {{PERSON:Дмитрий Росин}}. Остаток топлива по датчику.
+
+audit.change {{STAY_TECH:slot29}} | {{STAY_DATE:slot30}}
+Кто: {{PERSON:Зинаида Сотова}}
+Группа: {{STAY_ORG:slot31}}
+Регион: {{STAY_TOWN:slot32}}
+Поле: домашний адрес
+Было: {{ADDRESS_SHORT:Брусничная 19/24}}
+Стало: {{ADDRESS_SHORT:Зимний проезд 95-5}}
+Примечание: Правка по письменному заявлению, номер в архиве {{STAY_REF:slot33}}
+Результат: сохранено, копия {{STAY_TECH:slot34}}
+
+События поста {{STAY_ROOM:slot35}}
+{{STAY_DATE:slot36}} вход {{STAY_ROLE:slot37}} {{PERSON:Алевтина Петровская}}
+{{STAY_DATE:slot38}} выход по разовому пропуску {{STAY_REF:slot39}}
+{{STAY_DATE:slot40}} дверь не закрыта
+{{STAY_DATE:slot41}} тревога снята вручную, {{STAY_ROLE:slot42}} {{PERSON:Артём Глебов}}
+{{STAY_DATE:slot43}} смена караула
+Видео с первой камеры отправлено по требованию в учреждение «{{STAY_ORG:slot44}}».
+
+DEBUG проверка заявки
+file={{STAY_TECH:slot45}} region="{{STAY_TOWN:slot46}}" request="{{STAY_REF:slot47}}"
+получатель="{{PERSON:Андрей Прутов}}" тел="{{PHONE:8 924 758 12 23}}"
+сумма="{{STAY_COST:slot48}}" время="{{STAY_DATE:slot49}}"
+код ответа 422
+текст="В поле «{{STAY_FORM:slot50}}» обнаружен перенос строки"
+попытка исправления отменена оператором
+
+Архив звонков {{STAY_TOWN:slot51}}
+Входящий {{PHONE:+7 931 479 26 10}} ({{STAY_DATE:slot52}})
+Ответ {{PERSON:Олеся Врубель}}, {{STAY_ROLE:slot53}}
+Тема {{STAY_REF:slot54}}
+Повторное соединение с центральным офисом {{STAY_TOWN:slot55}}
+Абонент положил трубку в момент перевода
+Время ожидания 00:01:47
+Запись разговора находится в папке {{STAY_TECH:slot56}}
+
+{{STAY_DATE:slot57}} INFO Отправка сведений в {{STAY_ORG:slot58}}
+Запрос {{STAY_REF:slot59}}
+ФИО {{PERSON:Данил Кротков}}
+Дата рождения {{DOB:26.07.1977}}
+Место рождения {{STAY_TOWN:slot60}}
+Паспорт {{DOC:72 06 481593}}
+Выдан {{STAY_DATE:slot61}}
+WARN необязательная графа «{{STAY_FORM:slot62}}» пропущена
+INFO сформирована печатная версия {{STAY_TECH:slot63}}, страниц 3
+
+Печать наклеек / {{STAY_TECH:slot64}}
+1. {{STAY_REF:slot65}} — {{ADDRESS_SHORT:М. Новикова 60-7}} — {{STAY_COST:slot66}}
+2. {{STAY_REF:slot67}} — {{STAY_TOWN:slot68}} — {{STAY_COST:slot69}}
+3. {{STAY_REF:slot70}} — {{ADDRESS_SHORT:Ножовая 92 41}} — {{STAY_COST:slot71}}
+4. {{STAY_REF:slot72}} — {{STAY_TOWN:slot73}} — {{STAY_COST:slot74}}
+ВНИМАНИЕ: последняя этикетка не отделилась от рулона. Проверьте подачу и нажмите «Повтор». Нумерацию не сбрасывать.
+
+История выдачи ключей
+{{STAY_DATE:slot75}} {{STAY_ROOM:slot76}} {{PERSON:Глеб Иванцов}} +1
+{{STAY_DATE:slot77}} {{STAY_ROOM:slot78}} {{PERSON:Ирина Скворцова}} -1
+{{STAY_DATE:slot79}} {{STAY_ROOM:slot80}} {{PERSON:Полина Рулева}} +2
+{{STAY_DATE:slot81}} {{STAY_ROOM:slot82}} {{PERSON:Наталья Полевая}} -1
+Проверка по отделу {{STAY_TOWN:slot83}}: в наличии меньше комплектов, чем числится на балансе. Составить акт до окончания смены.
+
+[search] термин="{{STAY_THING:slot84}}" где="{{STAY_TOWN:slot85}}" когда="{{STAY_DATE:slot86}}"
+[cache] {{STAY_TECH:slot87}} нет записи
+[remote] {{STAY_TECH:slot88}} получено 148 результатов
+[filter] организация="{{STAY_ORG:slot89}}" осталось 3
+[export] инициатор {{PERSON:Аким Буров}} -> {{EMAIL:report@look.example}}
+[done] отправлено без приложений
+
+Регистрация изменений по карте пациента
+Версия {{STAY_TECH:slot90}}
+Сотрудник {{PERSON:Степан Дубров}}, {{STAY_ROLE:slot91}}
+Объект {{PERSON:Алла Маякова}}, дата рождения {{DOB:1990-04-15}}
+Запись {{STAY_DATE:slot92}}
+Размещение {{STAY_ROOM:slot93}}
+Отметка «переведён» удалена, место в очереди восстановлено
+Учреждение {{STAY_ORG:slot94}}
+Подтверждено {{STAY_DATE:slot95}}
+
+LOG доставки
+Водитель {{PERSON:Михаил Протоков}}
+{{STAY_DATE:slot96}} отправление {{STAY_TOWN:slot97}}, {{STAY_REF:slot98}}
+{{STAY_DATE:slot99}} сообщение «Уточните номер дома»
+{{STAY_DATE:slot100}} ответ «{{ADDRESS_SHORT:Вокзальный сад 38-16}}»
+{{STAY_DATE:slot101}} закрыто без подписи
+Поступила жалоба, сумма {{STAY_COST:slot102}}. Историю перемещений сохранить до ответа получателю.
+
+Сервис пропусков {{STAY_TECH:slot103}}
+Чтение паспорта {{DOC:16 03 562031}}: успешно
+Место выдачи {{STAY_TOWN:slot104}}
+Дата выдачи {{STAY_DATE:slot105}}
+Фамилия и имя {{PERSON:Ева Фокина}}
+Сверка ({{STAY_TECH:slot106}}): фото отсутствует
+Запрос отправлен повторно
+Результат {{STAY_DATE:slot107}}: требуется сверка у отметки «{{STAY_ROOM:slot108}}»
+
+Наименование процесса: переоценка
+Филиал: {{STAY_TOWN:slot109}}
+Документ: {{STAY_REF:slot110}}
+Позиция 1: {{STAY_THING:slot111}} / {{STAY_COST:slot112}}
+Позиция 2: {{STAY_THING:slot113}} / {{STAY_COST:slot114}}
+Кто менял: {{PERSON:Арсений Травин}}
+Кто утвердил: {{STAY_ROLE:slot115}} {{PERSON:Ирина Ляпина}}
+Остатки пересчитаны, старые значения сохранены в журнале за {{STAY_DATE:slot116}}.
+
+Выгрузка командировок
+{{STAY_DATE:slot117}} | {{PERSON:Клара Пряжина}} | {{STAY_TRIP:slot118}} | {{STAY_COST:slot119}} | {{STAY_REF:slot120}}
+{{STAY_DATE:slot121}} | {{PERSON:Юрий Липатов}} | {{STAY_TRIP:slot122}} | {{STAY_COST:slot123}} | {{STAY_REF:slot124}}
+{{STAY_DATE:slot125}} | {{PERSON:Аркадий Дёмин}} | {{STAY_TRIP:slot126}} | {{STAY_COST:slot127}} | {{STAY_REF:slot128}}
+Итоговые суммы не заполнены. Для расчёта дождитесь ввода курсов на все даты и обновите отчёт.
+
+{{STAY_DATE:slot129}} запись на занятие принята
+Площадка {{STAY_ORG:slot130}} / {{STAY_TOWN:slot131}}
+Тема {{STAY_THING:slot132}}
+Ведущий {{PERSON:Варвара Домова}}
+{{STAY_DATE:slot133}} уведомление по адресу {{EMAIL:lesson@nut.example}}
+{{STAY_DATE:slot134}} перенос в другое помещение ({{STAY_ROOM:slot135}})
+{{STAY_DATE:slot136}} повтор отправки: сервер временно занят
+Время следующей попытки не определено.
+
+Операция: замена реквизитов
+{{STAY_DATE:slot137}} инициатор {{PERSON:Богдан Росин}}
+Подразделение {{STAY_TOWN:slot138}}
+Старый счёт {{BANK:40817810423560981352}}
+Новый счёт {{BANK:40817810649152678314}}
+Остаток {{STAY_COST:slot139}}
+Подтверждение {{STAY_REF:slot140}}
+Статус: отказ, требуется подпись ещё одного представителя.
+Журнал {{STAY_TECH:slot141}}
+
+Сканер багажа • {{STAY_TOWN:slot142}} • {{STAY_ROOM:slot143}}
+{{STAY_DATE:slot144}} объект {{STAY_REF:slot145}}, масса 17 кг
+{{STAY_DATE:slot146}} владелец {{PERSON:Сергей Яковцев}}
+{{STAY_DATE:slot147}} замечание: нарушена упаковка
+{{STAY_DATE:slot148}} переупаковка за счёт перевозчика {{STAY_COST:slot149}}
+{{STAY_DATE:slot150}} выдано в пункте {{ADDRESS_SHORT:Ручейная 48-5}}
+Изображение повреждения добавлено в архив {{STAY_TECH:slot151}}.
+
+[form.open] {{STAY_DATE:slot152}} {{STAY_TECH:slot153}}
+[form.submit] {{STAY_ROLE:slot154}} {{PERSON:Валерия Кравцова}}, {{STAY_ORG:slot155}}
+[check] поле «{{STAY_FORM:slot156}}» не заполнено
+[check] поле «{{STAY_FORM:slot157}}» не требуется
+[check] почта {{EMAIL:apply@unit.example}} подтверждена
+[save] создан черновик {{STAY_REF:slot158}}
+До публикации осталось приложить справку о доходах.
+
+Платформа консультаций
+Запрос {{STAY_REF:slot159}} / {{STAY_TOWN:slot160}}
+{{STAY_DATE:slot161}} участник {{PERSON:Мария Сойкина}} в очереди
+{{STAY_DATE:slot162}} подключение {{STAY_ROLE:slot163}} {{PERSON:Руслан Мирный}}
+{{STAY_DATE:slot164}} смена устройства на {{STAY_TECH:slot165}}
+{{STAY_DATE:slot166}} обсуждение записи «{{STAY_THING:slot167}}»
+{{STAY_DATE:slot168}} завершено участником
+Оценка качества не оставлена. Запись недоступна.
+
+[DEBUG] host {{STAY_TECH:slot169}}
+[INFO] сборка {{STAY_TECH:slot170}}
+[INFO] образец {{STAY_REF:slot171}}
+[READ] откуда: {{STAY_TOWN:slot172}}
+[READ] куда: {{ADDRESS_SHORT:Холодный 3-72}}
+[READ] получатель: {{PERSON:Эмма Сомова}}
+[WARN] символ переноса заменён пробелом
+[INFO] акт проверки успешно сохранён и передан в головной офис {{STAY_TOWN:slot173}}
+
+Сводка работы архива
+Запрос {{STAY_REF:slot174}} от {{STAY_DATE:slot175}}
+Автор запроса {{PERSON:Николай Гревцев}}, {{STAY_ROLE:slot176}}
+Поиск по словам «{{STAY_WORD:slot177}}», «{{STAY_WORD:slot178}}»
+Найдена единица хранения: {{STAY_ROOM:slot179}}
+Файл описания: {{STAY_TECH:slot180}}
+На выдаче отказано. Требуется отдельное письмо на имя руководителя учреждения «{{STAY_ORG:slot181}}».
+
+router=west ts={{STAY_DATE:slot182}}
+город="{{STAY_TOWN:slot183}}" зона="{{STAY_ROOM:slot184}}" номер="{{STAY_REF:slot185}}"
+водитель="{{PERSON:Лариса Речная}}" права="{{DOC:32 70 429156}}"
+ошибка="Разрешение для поездки по маршруту «{{STAY_TRIP:slot186}}» не загружено"
+диспетчер="{{PERSON:Олег Метлов}}"
+статус="Ожидание документа от перевозчика"
+
+История объекта {{STAY_TECH:slot187}}
+{{STAY_DATE:slot188}} загрузка {{STAY_ORG:slot189}}
+{{STAY_DATE:slot190}} автор {{PERSON:Алина Янковская}} добавляет описание «{{STAY_THING:slot191}}»
+{{STAY_DATE:slot192}} редактор {{PERSON:Пётр Куликов}} меняет регион на {{STAY_TOWN:slot193}}
+{{STAY_DATE:slot194}} публикация приостановлена
+Причина: в итоговой версии нет перевода примечаний к рисункам на второй странице.

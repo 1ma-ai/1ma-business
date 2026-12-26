@@ -1,0 +1,101 @@
+Send the brochure to {{ADDRESS_SHORT:18 Pinwheel Close flat 6}}.
+
+Send the brochure to {{STAY_TOWN:slot1}}.
+
+Shipping address: {{ADDRESS_SHORT:Claywick 94-12}}
+
+Shipping address: {{STAY_TOWN:slot2}}
+
+The last item on the route sheet says {{ADDRESS_SHORT:Boathook Street 16/5}}.
+
+The last item on the route sheet says {{STAY_TOWN:slot3}}.
+
+where are you now? {{ADDRESS_SHORT:lambent row 3 21}}
+
+where are you now? {{STAY_TOWN:slot4}}
+
+| Location | Slots |
+| {{ADDRESS_SHORT:39 S Cloverhill Rd Unit 3}} | 19 |
+
+| Location | Slots |
+| {{STAY_TOWN:slot5}} | 19 |
+
+Pickup changed to {{ADDRESS_SHORT:Cypress Ring 27, apt 6}}. Please reply.
+
+Pickup changed to {{STAY_TOWN:slot6}}. Please reply.
+
+Our northern depot is in {{ADDRESS_SHORT:Building A, 74 Strandlight}}.
+
+Our northern depot is in {{STAY_TOWN:slot7}}.
+
+{"billTo":"{{ADDRESS_SHORT:15 Cormorant St #2}}","renew":true}
+
+{"billTo":"{{STAY_TOWN:slot8}}","renew":true}
+
+Next stop → {{ADDRESS_SHORT:66 Twin Chimes 10}} → end of shift
+
+Next stop → {{STAY_TOWN:slot9}} → end of shift
+
+He left for {{ADDRESS_SHORT:W. Fells Ave 72-8}} without the blue folder.
+
+He left for {{STAY_TOWN:slot10}} without the blue folder.
+
+Area covered by this estimate	{{ADDRESS_SHORT:1/9 Old Apricot Rd}}
+
+Area covered by this estimate	{{STAY_TOWN:slot11}}
+
+They've moved our entire department to {{ADDRESS_SHORT:the offices at 65 Nightjar}}.
+
+They've moved our entire department to {{STAY_TOWN:slot12}}.
+
+Car hire drop-off (no fee) {{ADDRESS_SHORT:92 Ashmill Road Flat 4}}
+
+Car hire drop-off (no fee) {{STAY_TOWN:slot13}}
+
+Confirmed site for the shoot: {{ADDRESS_SHORT:Port Orange St 14B, 8}}
+
+Confirmed site for the shoot: {{STAY_TOWN:slot14}}
+
+My new home is in {{ADDRESS_SHORT:flat 19 at 7 Claypen Street}}. Want to visit?
+
+My new home is in {{STAY_TOWN:slot15}}. Want to visit?
+
+cancelled | {{ADDRESS_SHORT:18A Marywell 8}} | 4 cases returned
+
+cancelled | {{STAY_TOWN:slot16}} | 4 cases returned
+
+Last seen near {{ADDRESS_SHORT:10 Coracle Grove unit 5}} about noon.
+
+Last seen near {{STAY_TOWN:slot17}} about noon.
+
+offsite=true location="{{ADDRESS_SHORT:Sevenstar Lane 82/4}}"
+
+offsite=true location="{{STAY_TOWN:slot18}}"
+
+Any seats left on the van to {{ADDRESS_SHORT:21 Sawtooth Drive flat 2}}?
+
+Any seats left on the van to {{STAY_TOWN:slot19}}?
+
+Notice of departure from {{ADDRESS_SHORT:64 Harp Rise 31}}, 6 am.
+
+Notice of departure from {{STAY_TOWN:slot20}}, 6 am.
+
+I left my coat in {{ADDRESS_SHORT:suite 9 at 345 Reef Parade}} while travelling.
+
+I left my coat in {{STAY_TOWN:slot21}} while travelling.
+
+Summer residence __________ {{ADDRESS_SHORT:Little Finch 27 9}}
+
+Summer residence __________ {{STAY_TOWN:slot22}}
+
+This receipt is for repairs in {{ADDRESS_SHORT:unit three at 58 Midport}}.
+
+This receipt is for repairs in {{STAY_TOWN:slot23}}.
+
+Guests arriving from {{ADDRESS_SHORT:77 Mistford Lane apt 5}} should book ahead.
+
+Guests arriving from {{STAY_TOWN:slot24}} should book ahead.
+
+What should go in the address box? Just put {{ADDRESS_SHORT:120 Buckhorn, 73}}.
+
+What should go in the address box? Just put {{STAY_TOWN:slot25}}.

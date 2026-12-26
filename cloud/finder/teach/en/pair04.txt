@@ -1,0 +1,101 @@
+My clue for round five was {{PERSON:Cora Goldwin}}.
+
+My clue for round five was {{STAY_THING:slot1}}.
+
+Latest article title | {{PERSON:Bert Stilton}}
+
+Latest article title | {{STAY_THING:slot2}}
+
+We spent a week reading about {{PERSON:Kit Heddon}}.
+
+We spent a week reading about {{STAY_THING:slot3}}.
+
+Index entry for {{PERSON:Lin Hopkin}} missing
+
+Index entry for {{STAY_THING:slot4}} missing
+
+The first slide shows {{PERSON:Treena Mossop}}.
+
+The first slide shows {{STAY_THING:slot5}}.
+
+select topic = "{{PERSON:Art Kelso}}"
+
+select topic = "{{STAY_THING:slot6}}"
+
+They are writing a book on {{PERSON:Jesse Pikeley}}!
+
+They are writing a book on {{STAY_THING:slot7}}!
+
+Spelling to verify → {{PERSON:Margo Kelton}}
+
+Spelling to verify → {{STAY_THING:slot8}}
+
+The winning photo of {{PERSON:Saul Tilman}} is on display upstairs.
+
+The winning photo of {{STAY_THING:slot9}} is on display upstairs.
+
+Why was {{PERSON:Joni Happer}} left out of the tour notes?
+
+Why was {{STAY_THING:slot10}} left out of the tour notes?
+
+Research subject (optional): {{PERSON:Iva Torley}}
+
+Research subject (optional): {{STAY_THING:slot11}}
+
+Please tag this post with “{{PERSON:Nora Cliss}}”.
+
+Please tag this post with “{{STAY_THING:slot12}}”.
+
+Word puzzle answer
+12 across: {{PERSON:Wes Strayn}}
+
+Word puzzle answer
+12 across: {{STAY_THING:slot13}}
+
+The entry about {{PERSON:Rudy Platt}} needs two sources.
+
+The entry about {{STAY_THING:slot14}} needs two sources.
+
+Has anybody mentioned {{PERSON:Farah Hinton}} today?
+
+Has anybody mentioned {{STAY_THING:slot15}} today?
+
+Heading on page 73 — {{PERSON:Jade Romer}}
+
+Heading on page 73 — {{STAY_THING:slot16}}
+
+Try searching the archive for {{PERSON:Billy Wenrick}}.
+
+Try searching the archive for {{STAY_THING:slot17}}.
+
+Morning broadcast segment on {{PERSON:Dean Niles}} (11 min)
+
+Morning broadcast segment on {{STAY_THING:slot18}} (11 min)
+
+I sent you a clipping about {{PERSON:Joan Peller}}.
+
+I sent you a clipping about {{STAY_THING:slot19}}.
+
+quiz/prompt: Identify {{PERSON:Rosalind Tanker}}.
+
+quiz/prompt: Identify {{STAY_THING:slot20}}.
+
+Put the note on {{PERSON:Vic Townes}} in the next edition.
+
+Put the note on {{STAY_THING:slot21}} in the next edition.
+
+The exhibit covers {{PERSON:Gita Lowick}} in detail.
+
+The exhibit covers {{STAY_THING:slot22}} in detail.
+
+Someone crossed out {{PERSON:Lorie Mercer}} in red.
+
+Someone crossed out {{STAY_THING:slot23}} in red.
+
+Please translate the passage on {{PERSON:Egan Skell}}.
+
+Please translate the passage on {{STAY_THING:slot24}}.
+
+Text found in scan: [{{PERSON:Otto Ridler}}]
+
+Text found in scan: [{{STAY_THING:slot25}}]

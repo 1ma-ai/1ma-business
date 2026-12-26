@@ -1,0 +1,84 @@
+Minutes of the workshop committee, {{STAY_TOWN:slot1}}. Chair {{PERSON:Aubrey Dean}} opened the session at {{STAY_DATE:slot2}}. The figures {{STAY_AMT:slot3}} and {{STAY_AMT:slot4}} in {{STAY_TECH:slot5}} were accepted subject to checking the units. {{STAY_ROLE:slot6}} {{PERSON:Faye Heath}} will collect the original slips from {{STAY_ORG:slot7}} and report back at the next meeting.
+
+SECTION 4. Custody of exhibits
+On receipt of {{STAY_REF:slot8}}, {{PERSON:Joel Simons}} shall arrange transport from {{STAY_TOWN:slot9}} to {{ADDRESS_SHORT:Weatherford 36/4}}. The agreed rates are {{STAY_COST:slot10}} for packing and {{STAY_COST:slot11}} for carriage. No item may be loaned to {{STAY_ORG:slot12}} without a separate written amendment.
+
+Decision recorded {{STAY_DATE:slot13}} / {{STAY_ORG:slot14}}
+The panel selected “{{STAY_THING:slot15}}” for next year's series. Prof. {{PERSON:Della Monck}} will supply notes and {{STAY_ROLE:slot16}} {{PERSON:Roy Finchley}} will supervise printing. Estimated cost {{STAY_COST:slot17}}. The laboratory report for {{STAY_TOWN:slot18}} remains attached under the heading {{STAY_WORD:slot19}}.
+
+The lessee, {{PERSON:Morris Grant}}, confirms that goods listed under {{STAY_REF:slot20}} are now stored at {{ADDRESS_SHORT:Shovelcross 34 8}}. Monthly charge {{STAY_COST:slot21}}. Deposit {{STAY_COST:slot22}}. For collection outside the published hours please contact the site in {{STAY_TOWN:slot23}} first. Special access may incur a charge.
+
+AGM 12, item 6. Objection from the floor
+{{STAY_ROLE:slot24}} {{PERSON:Leo Kay}} asked why the budget for {{STAY_TOWN:slot25}} showed {{STAY_COST:slot26}} when {{STAY_ORG:slot27}} had already paid {{STAY_COST:slot28}}. The secretary read out {{STAY_REF:slot29}}. The motion to suspend payment carried by 23 votes to 14 with three abstentions. Review on {{STAY_DATE:slot30}}.
+
+Subcontract to {{STAY_REF:slot31}}
+Between {{STAY_ORG:slot32}} and {{PERSON:Manny Portland}}, {{STAY_ROLE:slot33}}, based in {{STAY_TOWN:slot34}}. Scope includes all original drawings for the stand marked {{STAY_ROOM:slot35}} and one set of replacements. Payment {{STAY_COST:slot36}} within ten working days of the final inspection. Signatures held in the main office.
+
+Technical note from {{PERSON:Jamie Watter}}, {{STAY_DATE:slot37}}
+Source {{STAY_TECH:slot38}} | Site {{STAY_TOWN:slot39}} | Readings {{STAY_AMT:slot40}}, {{STAY_AMT:slot41}}, {{STAY_AMT:slot42}}
+The middle entry came from a different worksheet and cannot be compared directly. Retain all three in the ledger. Post a copy of the marked sheet to {{ADDRESS_SHORT:79 Twin Cup 4}}.
+
+Item 3: training day
+Venue {{STAY_ORG:slot43}}, {{STAY_ROOM:slot44}}
+Local lead {{PERSON:Mara Page}}, {{STAY_ROLE:slot45}}
+Booking {{STAY_REF:slot46}}
+Agreed to move the presentation on {{STAY_THING:slot47}} after lunch to allow time for travel from {{STAY_TOWN:slot48}}. A bus will collect visitors from the hotel entrance at nine and return after the closing remarks.
+
+Both parties accept the attached valuation from {{PERSON:Jem Broome}}, trading in {{STAY_TOWN:slot49}}. First parcel {{STAY_REF:slot50}}, {{STAY_COST:slot51}}. Second parcel {{STAY_REF:slot52}}, {{STAY_COST:slot53}}. Sale proceeds after expenses are payable to {{PERSON:April Grove}}, bank account {{BANK:321988340274}}, within five business days of the auction.
+
+Meeting with district staff
+{{STAY_TOWN:slot54}} | {{STAY_DATE:slot55}} | {{STAY_ROOM:slot56}}
+{{PERSON:Kate Folly}} proposes to change the title of the fair from “{{STAY_WORD:slot57}}” to “{{STAY_WORD:slot58}}”. {{STAY_ROLE:slot59}} {{PERSON:Noel Peake}} opposes the change because the signs have already been ordered. Vote deferred until the invoice for lettering is received.
+
+Lease rider / signed {{STAY_DATE:slot60}}
+Owner {{PERSON:Iris Freeley}} retains access to {{ADDRESS_SHORT:Heatherstalk 42, 3}} for annual maintenance. Keys kept at {{STAY_ORG:slot61}}, marked {{STAY_ROOM:slot62}}. Copies cost {{STAY_COST:slot63}} each. Twenty-four hours' notice is required except when water or gas is escaping into a neighbouring unit.
+
+The committee heard two reports about damage in {{STAY_TOWN:slot64}}. The first, by Dr {{PERSON:Lionel Hobbs}}, is filed as {{STAY_TECH:slot65}}. The second, from {{STAY_ORG:slot66}}, uses the word “{{STAY_WORD:slot67}}” for both categories. Resolve this before attaching the table with totals {{STAY_AMT:slot68}} and {{STAY_AMT:slot69}} to the annual statement.
+
+Handover {{STAY_DATE:slot70}}
+Incoming {{STAY_ROLE:slot71}} {{PERSON:Allan Yorke}}
+Outgoing {{STAY_ROLE:slot72}} {{PERSON:Violet Fincham}}
+Office {{STAY_TOWN:slot73}}
+Keys to {{STAY_ROOM:slot74}} returned against receipt {{STAY_REF:slot75}}. There is still a box of stationery in transit from {{STAY_ORG:slot76}}. Sign the second page only after counting the unopened packets in the storeroom.
+
+Under this agreement {{STAY_ORG:slot77}} provides studio time to {{PERSON:Holly Bale}} for the project “{{STAY_THING:slot78}}”. Location {{STAY_TOWN:slot79}}, booth {{STAY_ROOM:slot80}}. Session fee {{STAY_COST:slot81}} includes the engineer's time, one uncompressed master and three small files for review. Delivery to {{EMAIL:sound@drum.example}}.
+
+Committee for public walks, report by {{PERSON:Lily Saxon}}. Road works on Pottery Street require a diversion via Kingfisher Square. The {{STAY_TOWN:slot82}} map held by {{STAY_ORG:slot83}} is correct. Please ask the {{STAY_ROLE:slot84}} to replace {{STAY_TECH:slot85}} in the download area before the outing listed for {{STAY_DATE:slot86}}.
+
+Regional order for measuring equipment
+{{STAY_TOWN:slot87}} / {{STAY_REF:slot88}} / account manager {{PERSON:Eric Winch}}
+Items on the packing list with readings {{STAY_AMT:slot89}} and {{STAY_AMT:slot90}} require new certificates. The box for {{ADDRESS_SHORT:Moorbend 14-7}} may leave today. Hold the others until the replacement labels arrive from {{STAY_ORG:slot91}}.
+
+The name to be engraved is {{PERSON:Willa Barnes}}, followed by the title “{{STAY_THING:slot92}}” in smaller type. Quantity 16, price per plate {{STAY_COST:slot93}}. The contract {{STAY_REF:slot94}} covers delivery to {{STAY_TOWN:slot95}}. Collect the first sample in person from {{STAY_ROOM:slot96}} to confirm the lettering before continuing.
+
+{{STAY_DATE:slot97}}. Meeting chaired by {{STAY_ROLE:slot98}} {{PERSON:Leon Pym}}.
+Motion 12, submitted by {{STAY_ORG:slot99}}, to open a lending desk in {{STAY_TOWN:slot100}}. Rent capped at {{STAY_COST:slot101}} a week. The library may supply one member of staff. Decision carried unanimously. Secretary to write to {{PERSON:Cole Matson}} at {{ADDRESS_SHORT:13 Saltgreen Flat 15}}.
+
+Clause 11: corrections
+If {{STAY_REF:slot102}} is cancelled, the buyer {{PERSON:Ben Harrow}} shall give notice to {{STAY_ORG:slot103}} in {{STAY_TOWN:slot104}} within 48 hours. Messages to {{EMAIL:bills@tile.example}} must quote the amount {{STAY_COST:slot105}} and date of issue {{STAY_DATE:slot106}}. A separate receipt is required for every item returned.
+
+Field notes for the hearing
+Location {{STAY_ROOM:slot107}}, region {{STAY_TOWN:slot108}}, case {{STAY_REF:slot109}}
+Witness {{PERSON:Jean Compton}} confirms the sign on Market Street was visible from both directions. The original photograph ({{STAY_TECH:slot110}}) was taken before the scaffolding went up. A second photograph is requested.
+
+At the request of {{PERSON:Paul Keyes}}, {{STAY_ROLE:slot111}}, the figures from {{STAY_TOWN:slot112}} were read into the minutes exactly as submitted.
+{{STAY_WORD:slot113}} | {{STAY_AMT:slot114}}
+{{STAY_WORD:slot115}} | {{STAY_AMT:slot116}}
+{{STAY_WORD:slot117}} | {{STAY_AMT:slot118}}
+No rounding was applied. A footnote on the final page explains why different units were used for each line.
+
+The delivery clause now reads “Place of supply: {{ADDRESS_SHORT:70 Pittcone 16}}. Price {{STAY_COST:slot119}}, including insurance to {{STAY_TOWN:slot120}}. Forwarding to a second site requires consent.” Signed by {{PERSON:Neve Bay}}, {{STAY_ROLE:slot121}}, under authority of {{STAY_ORG:slot122}}. A certified copy is attached as {{STAY_TECH:slot123}} for the records.
+
+Briefing for the relief team {{STAY_DATE:slot124}}
+Floor plan {{STAY_TECH:slot125}}
+Meet {{STAY_ROOM:slot126}}, look for {{STAY_ROLE:slot127}} {{PERSON:Ruby Underwood}}. Leave one copy of {{STAY_REF:slot128}} with the clerk in {{STAY_TOWN:slot129}}. The next group expects a demonstration of the alarm system. Please make sure the external siren is isolated before the drill.
+
+By agreement, the bank will use the details supplied in {{STAY_REF:slot130}}.
+Holder {{PERSON:Hope Taylor}}
+Current account {{BANK:719022371852}}
+Currency and limit {{STAY_COST:slot131}}
+Branch {{STAY_TOWN:slot132}}
+Effective {{STAY_DATE:slot133}}
+Signing officers must confirm any future changes in writing. Original instructions remain on file.
+
+{{STAY_ORG:slot134}}, closing session. {{PERSON:Margo Klein}} read the shortlist for “{{STAY_THING:slot135}}”. Each of the three finalists will receive {{STAY_COST:slot136}} for travel to {{STAY_TOWN:slot137}} and one night's accommodation. {{STAY_ROLE:slot138}} {{PERSON:Glen Hopper}} requested accessible rooms and a quiet area for interviews. Decision entered {{STAY_DATE:slot139}}.

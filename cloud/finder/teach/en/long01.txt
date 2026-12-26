@@ -1,0 +1,169 @@
+What's in the beach hut today?
+Corn on the cob {{STAY_PRICE:slot1}} | Salted pretzels {{STAY_PRICE:slot2}} | Fries {{STAY_PRICE:slot3}}
+Pink Lady apple slices {{STAY_PRICE:slot4}} | Granny Smith juice {{STAY_PRICE:slot5}}
+Water to refill bottles is free. Please keep sand off the tables and put spent corn cobs in the green bucket for compost.
+
+Tasting flight, afternoon sitting {{STAY_DATE:slot6}}
+Tea 1 Lady Grey with citrus {{STAY_PRICE:slot7}}
+Tea 2 English Breakfast {{STAY_PRICE:slot8}}
+Tea 3 Prince of Wales blend {{STAY_PRICE:slot9}}
+For a blind tasting turn the card face down. Write down any flavours you notice before comparing notes. One refill per pot included.
+
+Today's catches | market {{STAY_TOWN:slot10}}
+John Dory {{STAY_PRICE:slot11}} per kg
+red emperor {{STAY_PRICE:slot12}} per kg
+St Peter's fish {{STAY_PRICE:slot13}} per kg
+lemon sole {{STAY_PRICE:slot14}} per kg
+whole trout {{STAY_PRICE:slot15}} each
+Order before ten for same day cleaning. Ice is included. Smoked fillets in the refrigerated cabinet opposite the till.
+
+Upstairs bar, non-alcoholic specials
+Shirley Temple, cherry and lime {{STAY_PRICE:slot16}}
+Arnold Palmer, black tea and lemon {{STAY_PRICE:slot17}}
+Virgin Mary, spicy tomato juice {{STAY_PRICE:slot18}}
+Rose lemonade {{STAY_PRICE:slot19}}
+Drinks are mixed to order. Specify still or sparkling water when buying the refillable pitcher.
+
+Sweet counter
+{{STAY_REF:slot20}} | assorted Dolly Mixture | 200 g | {{STAY_PRICE:slot21}}
+{{STAY_REF:slot22}} | Percy pig biscuits | 8 pcs | {{STAY_PRICE:slot23}}
+{{STAY_REF:slot24}} | Victoria creams | tin | {{STAY_PRICE:slot25}}
+{{STAY_REF:slot26}} | Jack Frost mints | bag | {{STAY_PRICE:slot27}}
+Empty tins make good sewing boxes. Hand packed on the premises. Best before date stamped inside the lid.
+
+Herbs for a shaded window box
+Sweet Cicely {{STAY_PRICE:slot28}}   sorrel {{STAY_PRICE:slot29}}   lemon balm {{STAY_PRICE:slot30}}
+Sweet Alice {{STAY_PRICE:slot31}}   creeping Jenny {{STAY_PRICE:slot32}}
+Allow a hand's breadth between seedlings. Collect {{STAY_DATE:slot33}} at the courtyard gate. Free drainage grit with orders of more than ten rooted plugs.
+
+New to the orchard this month
+{{STAY_TOWN:slot34}} warehouse | Cox's Orange Pippin 6 kg {{STAY_PRICE:slot35}}
+{{STAY_TOWN:slot36}} warehouse | Jonathan apples 8 kg {{STAY_PRICE:slot37}}
+{{STAY_TOWN:slot38}} warehouse | Bartlett pears 4 kg {{STAY_PRICE:slot39}}
+Crates on loan. Marked fruit sold in bags for cooking. The orchard shop takes payment by card only until the end of the season.
+
+Nursery clearance • article {{STAY_REF:slot40}}
+Hydrangea Annabelle 40 cm {{STAY_PRICE:slot41}}
+Rose Gertrude Jekyll 50 cm {{STAY_PRICE:slot42}}
+Rose Graham Thomas 35 cm {{STAY_PRICE:slot43}}
+Aster Lady in Blue 20 cm {{STAY_PRICE:slot44}}
+These plants have already flowered this year. A care card is tucked into the rim of each pot. Bare stems are normal.
+
+{{STAY_ORG:slot45}} school canteen, week commencing {{STAY_DATE:slot46}}
+Monday: jacket potato and cheese {{STAY_PRICE:slot47}}
+Tuesday: Caesar salad or rice {{STAY_PRICE:slot48}}
+Wednesday: lentil soup and toast {{STAY_PRICE:slot49}}
+Thursday: fish pie {{STAY_PRICE:slot50}}
+Friday: tomato pasta {{STAY_PRICE:slot51}}
+One piece of fruit per meal. Tokens sold in strips of five each Monday.
+
+Pick your picnic bag
+A  egg sandwich, Bakewell tart, pear {{STAY_PRICE:slot52}}
+B  ploughman's roll, fruit cake, apple {{STAY_PRICE:slot53}}
+C  hummus, carrot sticks, oat flapjack {{STAY_PRICE:slot54}}
+D  Waldorf salad, cheese, crackers {{STAY_PRICE:slot55}}
+Order at the ferry terminal. Bags marked A and D must be kept cool until opened.
+
+Pottery glaze cards, sample tiles from {{STAY_TOWN:slot56}}
+Willow Blue {{STAY_REF:slot57}} {{STAY_PRICE:slot58}}
+Emma Green {{STAY_REF:slot59}} {{STAY_PRICE:slot60}}
+Robin Red {{STAY_REF:slot61}} {{STAY_PRICE:slot62}}
+Pearl White {{STAY_REF:slot63}} {{STAY_PRICE:slot64}}
+Prices for half litre jars. Brush on three coats and let each layer dry before adding the next. Test tiles have a white clay body.
+
+Late summer rose walk
+Bed A Lady Emma rose | 4 shrubs | {{STAY_PRICE:slot65}}
+Bed B Lady of Shalott rose | 6 shrubs | {{STAY_PRICE:slot66}}
+Bed C Princess Alexandra rose | 3 shrubs | {{STAY_PRICE:slot67}}
+Bed D Queen Elizabeth rose | 8 shrubs | {{STAY_PRICE:slot68}}
+Donation values represent the cost to replace a single plant, excluding soil preparation.
+
+Catalogue for the charity bake-off at {{STAY_ORG:slot69}}
+Entry 14 Queen of Puddings {{STAY_PRICE:slot70}}
+Entry 21 Banoffee pie {{STAY_PRICE:slot71}}
+Entry 37 Victoria sandwich {{STAY_PRICE:slot72}}
+Entry 51 lemon drizzle {{STAY_PRICE:slot73}}
+All cakes sold by the slice after the judging. Leave the paper ticket in the jar beside your favourite entry.
+
+Concert instruments, hourly hire
+Baldwin upright, black, 88 keys, {{STAY_PRICE:slot74}}
+Fender bass, sunburst, with case, {{STAY_PRICE:slot75}}
+Gibson mandolin, repair to neck, {{STAY_PRICE:slot76}}
+Marshall amplifier, two inputs, {{STAY_PRICE:slot77}}
+Trial session {{STAY_DATE:slot78}}. Plug in one item at a time. Replacement cords at the sound desk.
+
+Ribbon book {{STAY_TECH:slot79}}
+shade 18 Heather 12 mm {{STAY_PRICE:slot80}}
+shade 32 Dawn 10 mm {{STAY_PRICE:slot81}}
+shade 55 Rose 8 mm {{STAY_PRICE:slot82}}
+shade 60 Hazel 30 mm {{STAY_PRICE:slot83}}
+Prices per ten metres. Samples are woven in cotton. Silk in the same shade reflects more light and appears paler in photographs.
+
+Warehouse tasting, {{STAY_DATE:slot84}}
+Jar 1 Granny Smith chutney / {{STAY_REF:slot85}} / {{STAY_PRICE:slot86}}
+Jar 2 Jane's Kitchen pickle / {{STAY_REF:slot87}} / {{STAY_PRICE:slot88}}
+Jar 3 Brown & Bell mustard / {{STAY_REF:slot89}} / {{STAY_PRICE:slot90}}
+Each jar labelled with ingredients and lot number. Take a clean spoon for every sample. Refill packs available beside the exit.
+
+{{STAY_TOWN:slot91}} boating pool charges
+Rowboat Alice, two adults {{STAY_PRICE:slot92}}
+Canoe George, one adult {{STAY_PRICE:slot93}}
+Pedal boat Daisy, family {{STAY_PRICE:slot94}}
+Pedal boat Violet, family {{STAY_PRICE:slot95}}
+Price covers twenty minutes with a buoyancy aid for each passenger. Last launch half an hour before dusk. Dogs remain ashore.
+
+Choose a gift basket
+Little Robin {{STAY_PRICE:slot96}}: cocoa, shortbread and a mug
+Merry Rose {{STAY_PRICE:slot97}}: jam, honey and scones
+The Oliver {{STAY_PRICE:slot98}}: olives, oil and sea salt
+Packing fee {{STAY_PRICE:slot99}}. We can include a blank card. The wicker tray may differ from the photograph in the winter edition.
+
+Dairy at {{STAY_TOWN:slot100}}
+Stilton blue 150 g {{STAY_PRICE:slot101}}
+Monterey Jack block 250 g {{STAY_PRICE:slot102}}
+Brie wheel 500 g {{STAY_PRICE:slot103}}
+Red Leicester wedge 300 g {{STAY_PRICE:slot104}}
+Three cheeses on a board {{STAY_PRICE:slot105}}
+Cheese selected by weight may vary slightly in price. Keep the waxed paper for wrapping leftovers after serving.
+
+Species list for pollinator plots
+{{STAY_ROOM:slot106}} | Joe Pye weed | 8 pots | {{STAY_PRICE:slot107}}
+{{STAY_ROOM:slot108}} | sweet William | 2 trays | {{STAY_PRICE:slot109}}
+{{STAY_ROOM:slot110}} | bee balm | 5 plugs | {{STAY_PRICE:slot111}}
+{{STAY_ROOM:slot112}} | love lies bleeding | 6 packets | {{STAY_PRICE:slot113}}
+Avoid mowing the marked patches until seed heads turn brown. Return unused seed to the shed.
+
+Outdoor gear, fall colours
+{{STAY_REF:slot114}} Grace jacket / moss / {{STAY_PRICE:slot115}}
+{{STAY_REF:slot116}} Tom fleece / ash / {{STAY_PRICE:slot117}}
+{{STAY_REF:slot118}} Lewis trousers / stone / {{STAY_PRICE:slot119}}
+{{STAY_REF:slot120}} Willow scarf / sky / {{STAY_PRICE:slot121}}
+Matching gloves sold individually to replace lost ones. Sleeve length measured from the centre of the collar. See sizing chart {{STAY_TECH:slot122}}.
+
+Bistro dinner service {{STAY_DATE:slot123}}
+Set one: French onion soup, steak Diane, seasonal greens {{STAY_PRICE:slot124}}
+Set two: Caesar salad, trout, steamed rice {{STAY_PRICE:slot125}}
+Set three: carrot soup, lentil bake, roast roots {{STAY_PRICE:slot126}}
+Add dessert {{STAY_PRICE:slot127}}. The chalkboard near the stairs lists substitutions if the catch is late.
+
+Bicycle repair counter
+Brooks saddle {{STAY_REF:slot128}} {{STAY_PRICE:slot129}}
+Allen key set {{STAY_REF:slot130}} {{STAY_PRICE:slot131}}
+Phillips screwdriver {{STAY_REF:slot132}} {{STAY_PRICE:slot133}}
+Campagnolo chain {{STAY_REF:slot134}} {{STAY_PRICE:slot135}}
+Bring the original bolt for comparison. All tool kits carry a lifetime guarantee against defects in the steel. Oil and grease sold separately.
+
+Bird feeder supplies at {{STAY_ORG:slot136}}
+Robin mix 1 kg {{STAY_PRICE:slot137}}
+Jay blend 2 kg {{STAY_PRICE:slot138}}
+Dove seed 5 kg {{STAY_PRICE:slot139}}
+Sunflower hearts 12 kg {{STAY_PRICE:slot140}}
+Suet blocks six for {{STAY_PRICE:slot141}}
+Preorders for winter close {{STAY_DATE:slot142}}. Use the scoop hanging beside the sacks and give the empty bucket back at checkout.
+
+Limited edition toy trains
+Flying Scotsman {{STAY_REF:slot143}} scale OO {{STAY_PRICE:slot144}}
+Sir Nigel Gresley {{STAY_REF:slot145}} scale N {{STAY_PRICE:slot146}}
+Mallard {{STAY_REF:slot147}} scale OO {{STAY_PRICE:slot148}}
+Thomas tank wagon {{STAY_REF:slot149}} scale HO {{STAY_PRICE:slot150}}
+Items in sealed boxes, instructions in English. Track and transformer available as a starter set on the opposite page.

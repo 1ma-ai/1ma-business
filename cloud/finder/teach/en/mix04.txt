@@ -1,0 +1,49 @@
+{"event":"change of address","subscriber":"{{PERSON:Hugo Willett}}","postal":"{{ADDRESS_SHORT:71 Scissor Hill 4}}","branch":"{{STAY_TOWN:slot1}}","operatorTitle":"{{STAY_ROLE:slot2}}","ref":"{{STAY_REF:slot3}}","due":"{{STAY_DATE:slot4}}","keep":"Previous subscription and any credit for missed editions"}
+
+{"type":"volunteer","badge":"{{PERSON:Ron Milton}}","work":"{{STAY_ORG:slot5}}","station":"{{STAY_ROOM:slot6}}","class":"{{STAY_WORD:slot7}}","training":"{{STAY_DATE:slot8}}","mentor":"{{PERSON:Natalie Wall}}","notes":["No evening shifts until trained","Will travel as far as the county boundary"]}
+
+{"transport":{"driver":"{{PERSON:Lucas Warren}}","licence":"{{DOC:HA7036198}}","base":"{{STAY_TOWN:slot9}}","departure":"{{STAY_DATE:slot10}}"},"van":{"contents":"{{STAY_THING:slot11}}","drop":"{{ADDRESS_SHORT:blind alley 12-24}}","code":"{{STAY_REF:slot12}}"},"instructions":"Unpack in order of delivery, keep the empty frames for reuse."}
+
+{"action":"reverse","bill":"{{STAY_REF:slot13}}","buyer":"{{PERSON:Dawn Lyons}}","origin":"{{STAY_TOWN:slot14}}","debit":"{{STAY_COST:slot15}}","credit":"{{STAY_COST:slot16}}","acct":"{{BANK:720816937455}}","reason":"Two different transactions have been posted under one reference. Return the second payment."}
+
+{"lastLogin":"{{STAY_DATE:slot17}}","client":"{{STAY_TECH:slot18}}","hostname":"{{STAY_TECH:slot19}}","salesRep":"{{PERSON:Milo Lane}}","countryOrRegion":"{{STAY_TOWN:slot20}}","office":"{{STAY_ROOM:slot21}}","errors":["Unexpected end of list","Cannot update preferred delivery point"],"requestedLocation":"{{ADDRESS_SHORT:91 Alderbar apt A}}"}
+
+{"festival":"Winter Reads","venue":"{{STAY_ORG:slot22}}","town":"{{STAY_TOWN:slot23}}","sessions":[{"host":"{{PERSON:Tim Ray}}","room":"{{STAY_ROOM:slot24}}","title":"{{STAY_WORD:slot25}}"},{"host":"{{PERSON:Pamela Bishop}}","room":"{{STAY_ROOM:slot26}}","title":"{{STAY_WORD:slot27}}"}],"admission":"Bring this programme to the admissions desk."}
+
+{"alert":"Please review the patient's details before treatment. Correct the insurance card if needed.","checkIn":"{{STAY_DATE:slot28}}","dateOfBirth":"{{DOB:1/17/1994}}","nurse":"{{PERSON:Katherine Niles}}","location":"{{STAY_ROOM:slot29}}","provider":"{{STAY_ORG:slot30}}","printQueue":"{{STAY_TECH:slot31}}"}
+
+{"where":"{{STAY_TOWN:slot32}}","sendTo":{"name":"{{PERSON:Daniel Hardy}}","street":"{{ADDRESS_SHORT:2 Stork Ct Apt 95}}","email":"{{EMAIL:gate3@example.com}}"},"invoiceCode":"{{STAY_REF:slot33}}","rate":"{{STAY_COST:slot34}}","subtotal":"{{STAY_COST:slot35}}","memo":"Display currency on both halves of the invoice."}
+
+{"test":"The address field must be copied exactly as printed. The row above should retain the name of the region.","example":["{{STAY_TOWN:slot36}}","{{ADDRESS_SHORT:Dewside St 33/2}}","{{PERSON:Ellen Knox}}"],"sourceFile":"{{STAY_TECH:slot37}}","label":"{{STAY_FORM:slot38}}","team":"{{STAY_ORG:slot39}}"}
+
+{"details":"Replacement badge requested because plastic card is scratched","old_status":"worn","id_document":"{{DOC:YZ8730490}}","issued":"{{STAY_DATE:slot40}}","place":"{{STAY_TOWN:slot41}}","holder":"{{PERSON:Julian Fuller}}","department":"{{STAY_ORG:slot42}}","delivery":"{{STAY_ROOM:slot43}}"}
+
+{"auction":{"entry":"{{STAY_REF:slot44}}","lotName":"{{STAY_THING:slot45}}","value":"{{STAY_COST:slot46}}","contact":"{{PERSON:Heidi King}}"},"display":{"description":"Handle delicately. This exhibit is on loan for the duration of the fair.","hall":"{{STAY_ROOM:slot47}}","provider":"{{STAY_ORG:slot48}}","label":"{{STAY_WORD:slot49}}"} }
+
+{"desk":"{{STAY_ROOM:slot50}}","switchboard":"{{PHONE:+1 212 555 0175}}","extension":"233","opening":"{{STAY_DATE:slot51}}","campus":"{{STAY_TOWN:slot52}}","manager":"{{PERSON:Laura Rye}}","official":"{{STAY_ROLE:slot53}}","announcement":"The main line has been redirected until the new handset arrives."}
+
+{"screen":"benefit review","applicant":"{{PERSON:Timothy Blue}}","DOB":"{{DOB:01-10-1969}}","town":"{{STAY_TOWN:slot54}}","sponsor":"{{STAY_ORG:slot55}}","empty":["{{STAY_FORM:slot56}}","{{STAY_FORM:slot57}}"],"status":"Waiting for the applicant to fill in the remaining fields using permanent ink."}
+
+{"change":"Tuesday classes postponed to allow painting and minor repairs.","oldSite":"{{STAY_ROOM:slot58}}","replacement":"{{ADDRESS_SHORT:8 Grey Moss 12}}","teacher":"{{PERSON:Megan Holmes}}","newStart":"{{STAY_DATE:slot59}}","attachments":["{{STAY_TECH:slot60}}","{{STAY_TECH:slot61}}"],"branch":"{{STAY_TOWN:slot62}}"}
+
+{"agent":"{{PERSON:Morris Drake}}","location":"{{STAY_TOWN:slot63}}","status":"manual","previous":"{{STAY_REF:slot64}}","related":"{{STAY_REF:slot65}}","files":["{{STAY_TECH:slot66}}"],"address":"{{ADDRESS_LONG:distillery at 41 Bitter Row, freight door below ramp}}","comment":"Leave two unopened boxes with the day supervisor."}
+
+{"filedBy":"{{PERSON:Veronica East}}","claim":"{{STAY_REF:slot67}}","subject":"An undelivered flat pack cabinet","totalCharged":"{{STAY_COST:slot68}}","region":"{{STAY_TOWN:slot69}}","photo":"{{STAY_TECH:slot70}}","callAfter":"{{STAY_DATE:slot71}}","deliveries":["{{ADDRESS_SHORT:63 Starfish Lane 6}}","{{ADDRESS_SHORT:Gold Kite 9-27}}"]}
+
+{"assignment":{"from":"{{STAY_TOWN:slot72}}","to":"{{STAY_TOWN:slot73}}","office":"{{STAY_ORG:slot74}}","priority":2},"traveller":{"name":"{{PERSON:Linda Reid}}","passport":"{{DOC:H84519072}}"},"extra":"No baggage allowance on either connecting flight. Arrange ground transport.","pickup":"{{STAY_ROOM:slot75}}"}
+
+{"subject":"correction to the spelling of a name","customer":"{{PERSON:Claire Butler}}","handler":"{{PERSON:Archie Reed}}","product":"{{STAY_THING:slot76}}","ticket":"{{STAY_REF:slot77}}","log":"{{STAY_TECH:slot78}}","operator":"{{STAY_ROLE:slot79}}","request":"Use the full form of the name on all external correspondence."}
+
+{"safety":"This unit was returned for a wiring inspection. Do not assign to the next job.","stockroom":"{{STAY_ROOM:slot80}}","asset":"{{STAY_REF:slot81}}","technician":"{{PERSON:Marvin Dean}}","estimatedCost":"{{STAY_COST:slot82}}","workshop":"{{ADDRESS_SHORT:74 W Upper Fold #3}}","warehouseCity":"{{STAY_TOWN:slot83}}"}
+
+{"birth":"{{DOB:1992-09-10}}","permitValidFrom":"{{STAY_DATE:slot84}}","licence":"{{DOC:WZ0618742}}","applicant":"{{PERSON:Ella Blair}}","signatureRole":"{{STAY_ROLE:slot85}}","submittedIn":"{{STAY_TOWN:slot86}}","fee":"{{STAY_COST:slot87}}","exception":"Exempt from the written section by prior assessment"}
+
+{"notice":"Special orders must be signed for by the person who paid for them.","catalogue":"{{STAY_THING:slot88}}","amount":"{{STAY_COST:slot89}}","recipient":"{{PERSON:Annie Hollis}}","location":"{{ADDRESS_SHORT:Flat 17 68 Lacy Rd}}","distribution":"{{STAY_ORG:slot90}}","receipt":"{{STAY_REF:slot91}}"}
+
+{"record":19,"requester":"{{PERSON:Phoebe Howard}}","preferredContact":"{{EMAIL:reed23@example.net}}","return_address":"{{ADDRESS_SHORT:merryplace 61 48}}","open":"{{STAY_DATE:slot92}}","version":"{{STAY_TECH:slot93}}","department":"{{STAY_ORG:slot94}}","extraFields":["{{STAY_FORM:slot95}}","{{STAY_FORM:slot96}}"],"requestedAction":"send paper copy"}
+
+{"organisation":"{{STAY_ORG:slot97}}","office":"{{STAY_ROOM:slot98}}","board":[{"role":"{{STAY_ROLE:slot99}}","person":"{{PERSON:David Clough}}"},{"role":"{{STAY_ROLE:slot100}}","person":"{{PERSON:Rebecca Fielding}}"}],"summary":"No outstanding decisions. Schedule another inspection before the winter term."}
+
+{"order":{"number":"{{STAY_REF:slot101}}","sku":"{{STAY_REF:slot102}}","product":"{{STAY_THING:slot103}}","gross":"{{STAY_COST:slot104}}"},"payee":"{{PERSON:Julia Holt}}","account":"{{BANK:673184051629}}","region":"{{STAY_TOWN:slot105}}","instruction":"Prepare an itemised receipt showing sales tax and the discount applied."}
+
+{"where":"{{STAY_TOWN:slot106}}","assignee":"{{PERSON:Patrick Gray}}","note":"Voice messages are disabled outside office hours. Leave a note with security if the line is busy.","landline":"{{PHONE:8185550183}}","building":"{{STAY_ROOM:slot107}}","agency":"{{STAY_ORG:slot108}}","staffId":"{{STAY_REF:slot109}}"}

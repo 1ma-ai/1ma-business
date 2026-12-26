@@ -1,0 +1,157 @@
+Archive spreadsheet. Cells coloured grey have been verified against the delivery book. If the recipient has moved please use a second line.
+town | delivery | contact | fee
+{{STAY_TOWN:slot1}} | {{ADDRESS_SHORT:Dunehill 48-5}} | {{PERSON:Rory Telford}} | {{STAY_COST:slot2}}
+{{STAY_TOWN:slot3}} | {{ADDRESS_SHORT:61 Tradegate 3}} | {{PERSON:Frances Flynn}} | {{STAY_COST:slot4}}
+Total not carried forward.
+
+Date printed {{STAY_DATE:slot5}}. Clerk {{PERSON:David Joyner}}, {{STAY_ORG:slot6}}.
+FROM            TO             SERVICE
+{{STAY_TOWN:slot7}}              {{STAY_TOWN:slot8}}             economy
+{{STAY_TOWN:slot9}}              {{ADDRESS_SHORT:82 Tartan St 1}}    door
+{{ADDRESS_SHORT:W Mainridge 6-7}}    {{STAY_TOWN:slot10}}             return
+Checked bags only on this service. Quotes expire 48 hours after printing.
+
+id,kind,entity,place,amount
+84,company,"{{STAY_THING:slot11}}","{{STAY_TOWN:slot12}}","{{STAY_COST:slot13}}"
+85,individual,"{{PERSON:Norma Shine}}","{{ADDRESS_SHORT:35 Rosehip Road Apt 14}}","{{STAY_COST:slot14}}"
+86,public body,"{{STAY_ORG:slot15}}","{{STAY_TOWN:slot16}}","{{STAY_COST:slot17}}"
+Note for audit: retain the type column when copying details into the new system or the invoice will be addressed incorrectly.
+
+{{STAY_ORG:slot18}} — weekly visitor sheet
+{{STAY_ROLE:slot19}}	{{PERSON:Kevin Harrow}}	{{STAY_TOWN:slot20}}	{{STAY_ROOM:slot21}}
+{{STAY_ROLE:slot22}}	{{PERSON:Greg Hughes}}	{{STAY_TOWN:slot23}}	{{STAY_ROOM:slot24}}
+{{STAY_ROLE:slot25}}	{{PERSON:Melody Watson}}	{{STAY_TOWN:slot26}}	{{STAY_ROOM:slot27}}
+Key collection is by prior appointment. Temporary building passes are not valid in the car park. For late access use the intercom.
+
+| Venue | Item on display | Lender |
+|---|---|---|
+| {{STAY_ORG:slot28}} | {{STAY_THING:slot29}} | {{PERSON:Greg Gray}} |
+| {{STAY_ORG:slot30}} | {{STAY_THING:slot31}} | {{PERSON:Neil Locke}} |
+The catalogue editor assigned to these two entries will be at {{STAY_ROOM:slot32}} after lunch. The remaining photographs must be sent to {{EMAIL:pearlmark77@example.net}} in colour.
+
+First aid log for site {{STAY_TOWN:slot33}}. Consolidated records from two shifts.
+ Arrival | Patient | Date of birth | Location
+ {{STAY_DATE:slot34}} | {{PERSON:Cora West}} | {{DOB:02-21-76}} | {{STAY_ROOM:slot35}}
+ {{STAY_DATE:slot36}} | {{PERSON:Lyle Turner}} | {{DOB:1990/10/22}} | {{STAY_ROOM:slot37}}
+Follow-up by the clinic only. Keep the date of the visit separate from the date supplied by the patient.
+
+Invoice roll as exported from {{STAY_TECH:slot38}}
+station       clerk      register       deposit
+{{STAY_TOWN:slot39}}       {{PERSON:Dean Page}}      {{STAY_REF:slot40}}      {{STAY_COST:slot41}}
+{{STAY_TOWN:slot42}}       {{PERSON:Margot Lee}}      {{STAY_REF:slot43}}      {{STAY_COST:slot44}}
+Cash goes to the bank on the next working day. Do not mix the deposits even if both clerks used the same terminal.
+
+Product returns to {{STAY_ORG:slot45}}
+Account owner: {{PERSON:Jay Fisher}}
+Billing account: {{BANK:231062495509}}
+Reason / receipt / credit
+Wrong colour / {{STAY_REF:slot46}} / {{STAY_COST:slot47}}
+Damaged seam / {{STAY_REF:slot48}} / {{STAY_COST:slot49}}
+Credit after the parcel has been scanned into the warehouse. Contact {{EMAIL:ripple.15@example.org}} for a copy of the receipt.
+
+{{STAY_TOWN:slot50}} event programme • speakers in order
+Speaker                 Role                  Topic
+{{PERSON:Ronald Harding}}            {{STAY_ROLE:slot51}}                   {{STAY_WORD:slot52}}
+{{PERSON:Carmen Welsh}}              {{STAY_ROLE:slot53}}                   {{STAY_WORD:slot54}}
+{{PERSON:Kathy Grove}}               {{STAY_ROLE:slot55}}                   {{STAY_WORD:slot56}}
+Seating is limited. The overflow area in {{STAY_ROOM:slot57}} has a video link to the main stage.
+
+Route stop register: sign in blue ink.
+1 | {{STAY_TOWN:slot58}} | {{PERSON:Eleanor Glass}} | {{STAY_REF:slot59}}
+2 | {{ADDRESS_SHORT:80b Stirrup Road, suite 2}} | {{PERSON:Connor Mason}} | {{STAY_REF:slot60}}
+3 | {{STAY_TOWN:slot61}} | awaiting details | {{STAY_REF:slot62}}
+Keep the second delivery on the same van for the entire journey. Damaged parts are to be returned to {{STAY_ORG:slot63}}.
+
+Amended list of applicants from {{STAY_ORG:slot64}}.
+Surname and given name | identity document | issued
+{{PERSON:Christian Lott}} | {{DOC:ZU2487163}} | {{STAY_DATE:slot65}}
+{{PERSON:Lisa Newman}} | {{DOC:KG8391025}} | {{STAY_DATE:slot66}}
+Office {{STAY_TOWN:slot67}}. The original issue dates were cut off by the scanner and have now been typed in by hand.
+
+Today the display should read as follows. The label {{STAY_FORM:slot68}} on the printed form is a mistake.
+Centre {{STAY_ORG:slot69}}; desk {{STAY_ROOM:slot70}}
+Collection district: {{STAY_TOWN:slot71}}
+Final destination: {{ADDRESS_SHORT:17 Green Jib St apt 503}}
+Driver: {{PERSON:Rita North}}
+Callout: {{PHONE:+1 978 555 0134}}
+Details valid until {{STAY_DATE:slot72}} or next dispatch.
+
+-- Transfer ledger / {{STAY_TOWN:slot73}} --
+ payee | bank acct | gross amount | voucher
+ {{PERSON:Ivor Croft}} | {{BANK:180297504631}} | {{STAY_COST:slot74}} | {{STAY_REF:slot75}}
+ {{PERSON:Mabel Cain}} | {{BANK:670382894152}} | {{STAY_COST:slot76}} | {{STAY_REF:slot77}}
+Rows have already been submitted for review. A new copy will be generated when the amounts are released.
+
+What I see in the system:
+updated          {{STAY_DATE:slot600}}
+branch           {{STAY_TOWN:slot78}}
+home address     {{ADDRESS_SHORT:11 Clementine Pl Flat 9}}
+local office     {{STAY_ORG:slot79}}
+agent            {{PERSON:Rita Ross}}
+team mailbox     {{EMAIL:seam23@example.net}}
+If the {{STAY_ROLE:slot80}} has already signed, the details can only be edited by opening a new case.
+
+School transport roster. Please keep a copy on the bus.
+{{STAY_TOWN:slot81}} | morning | {{ADDRESS_SHORT:92 Footlight 19}} | {{PERSON:Calvin Vaughn}}
+{{STAY_TOWN:slot82}} | evening | {{ADDRESS_SHORT:70 Tumblebank Street unit 1}} | {{PERSON:Beth Moran}}
+No unattended bags after the second stop. Forms are in {{STAY_TECH:slot83}} under the tab marked “{{STAY_WORD:slot84}}”.
+
+Exhibition report copied from {{STAY_TECH:slot85}}. Entries in the middle column are exhibit names and should match the list held at {{STAY_ORG:slot86}}.
+From / exhibit / inspector
+{{STAY_TOWN:slot87}} / {{STAY_THING:slot88}} / {{PERSON:Austin Green}}
+{{STAY_TOWN:slot89}} / {{STAY_THING:slot90}} / {{PERSON:Ginny Lee}}
+Both inspected in daylight. One label was replaced before opening.
+
+Page two — printed passes
+Ref                Name                    Entrance
+{{STAY_REF:slot91}}                {{PERSON:Olga Quinn}}             {{STAY_ROOM:slot92}}
+{{STAY_REF:slot93}}                {{PERSON:Marty Cole}}             {{STAY_ROOM:slot94}}
+The code above each photo must match the one on the list. Ask for the {{STAY_ROLE:slot95}} if a name is missing. Replacement fee {{STAY_COST:slot96}}.
+
+Delivery notes, folded inside the lid
+Quantity	Item	Requested by	Ship to
+{{STAY_AMT:slot97}}	{{STAY_THING:slot98}}	{{PERSON:Jean Rhodes}}	{{ADDRESS_SHORT:Lee Orchard 1-15}}
+{{STAY_AMT:slot99}}	{{STAY_THING:slot100}}	{{PERSON:Ben Parish}}	{{ADDRESS_SHORT:448 Poppy Vale Flat 10}}
+Keep dry in transit. Both customers have requested that the boxes be placed inside the porch if it is raining.
+
+Publication log / last change {{STAY_DATE:slot101}}
+Page | author | working file | contact
+01 | {{PERSON:Diana Connolly}} | {{STAY_TECH:slot102}} | {{EMAIL:vault.56@example.org}}
+04 | {{PERSON:Carl Fields}} | {{STAY_TECH:slot103}} | {{EMAIL:sage16@example.com}}
+The first page needs a new title. The copyright line on page four has been approved by {{STAY_ORG:slot104}}.
+
+Branch directory update
+Area | line | extension | lead
+{{STAY_TOWN:slot105}} | {{PHONE:2025550122}} | 23 | {{PERSON:Emily Nicholson}}
+{{STAY_TOWN:slot106}} | {{PHONE:+1 818 555 0161}} | 18 | {{PERSON:Jeremy Power}}
+Mailing list {{STAY_ORG:slot107}}. Valid from {{STAY_DATE:slot108}}. Keep the old lines open for incoming calls until next month and discard all earlier printed copies.
+
+Please check the column headed “{{STAY_FORM:slot109}}” against the original. It should be empty in both entries.
+Case: {{STAY_REF:slot110}}	Origin: {{STAY_TOWN:slot111}}	Owner: {{PERSON:Dale Dawson}}
+Case: {{STAY_REF:slot112}}	Origin: {{STAY_TOWN:slot113}}	Owner: {{PERSON:Lillian Brady}}
+The post room at {{STAY_ORG:slot114}} only needs the reference and the owner's name on the outside.
+
+Lunch service, {{STAY_ORG:slot115}}, {{STAY_DATE:slot116}}
+Item: {{STAY_THING:slot117}} / invoice {{STAY_REF:slot118}} / paid {{STAY_COST:slot119}}
+Deliver to: {{PERSON:Aaron Kidd}} at {{ADDRESS_SHORT:Oakmint Ave 14-9}}
+Item: {{STAY_THING:slot120}} / invoice {{STAY_REF:slot121}} / paid {{STAY_COST:slot122}}
+Deliver to: {{PERSON:Sue Lark}} at {{ADDRESS_SHORT:17 Mallard Rise 12}}
+Drivers must collect the empty trays before the end of the shift.
+
+Ticket queue for area {{STAY_TOWN:slot123}}. Unassigned lines should remain in the queue until an operator becomes available.
+ code | contact | attachment
+ {{STAY_REF:slot124}} | {{PERSON:Gareth Short}} | {{STAY_TECH:slot125}}
+ {{STAY_REF:slot126}} | {{PERSON:Grace Boyd}} | {{STAY_TECH:slot127}}
+ {{STAY_REF:slot128}} | {{PERSON:Iris Swift}} | {{STAY_TECH:slot129}}
+Escalation mailbox {{EMAIL:docks.99@example.com}}.
+
+Roll call | {{STAY_ORG:slot130}} | training day
+{{STAY_ROLE:slot131}}   {{PERSON:Gail Whitney}}    from {{STAY_TOWN:slot132}}
+{{STAY_ROLE:slot133}}   {{PERSON:Evan Dunn}}       from {{STAY_TOWN:slot134}}
+{{STAY_ROLE:slot135}}   {{PERSON:Roger Maple}}     from {{STAY_TOWN:slot136}}
+Registration moved to {{STAY_ROOM:slot137}}. Each visitor will receive a printed badge and a lunch ticket. Late arrivals must sign a separate sheet.
+
+Cost centre reconciliation
+{{STAY_TOWN:slot138}}: {{STAY_COST:slot139}}, signed {{PERSON:Charlie Knight}}, {{STAY_REF:slot140}}
+{{STAY_TOWN:slot141}}: {{STAY_COST:slot142}}, signed {{PERSON:Lynn James}}, {{STAY_REF:slot143}}
+Personal correspondence for the second signatory should still go to {{ADDRESS_SHORT:Darnel Lane 8/7}}. All other mail can be sent in bulk to the office at {{STAY_ORG:slot144}}.

@@ -1,0 +1,177 @@
+Service changes for station repairs
+{{STAY_TOWN:slot1}} — platform 1 only — start {{STAY_DATE:slot2}}
+{{STAY_TOWN:slot3}} — use side entrance — start {{STAY_DATE:slot4}}
+{{STAY_TOWN:slot5}} — step free route — start {{STAY_DATE:slot6}}
+{{STAY_TOWN:slot7}} — ticket machine out of use — start {{STAY_DATE:slot8}}
+Weekly passes valid on all connecting buses. Allow extra time for the temporary walkway.
+
+National choir heats | booking sheet
+Area {{STAY_TOWN:slot9}}   host {{STAY_ORG:slot10}}   day {{STAY_DATE:slot11}}   limit 16 groups
+Area {{STAY_TOWN:slot12}}   host {{STAY_ORG:slot13}}   day {{STAY_DATE:slot14}}   limit 28 groups
+Area {{STAY_TOWN:slot15}}   host {{STAY_ORG:slot16}}   day {{STAY_DATE:slot17}}   limit 14 groups
+Rehearsal slots drawn on arrival. Bring a paper copy of the running order for the stage crew.
+
+Fresh bread round / east
+van no. 5, {{STAY_TOWN:slot18}}, shop opens 07:25
+van no. 6, {{STAY_TOWN:slot19}}, shop opens 06:10
+van no. 7, {{STAY_TOWN:slot20}}, shop opens 06:55
+van no. 8, {{STAY_TOWN:slot21}}, shop opens 09:00
+Early orders can be left in the heated cabinet. The timer switches off thirty minutes after opening.
+
+{{STAY_ORG:slot22}} funding deadlines
+Region • Round one • Round two
+{{STAY_TOWN:slot23}} • {{STAY_DATE:slot24}} • {{STAY_DATE:slot25}}
+{{STAY_TOWN:slot26}} • {{STAY_DATE:slot27}} • {{STAY_DATE:slot28}}
+{{STAY_TOWN:slot29}} • {{STAY_DATE:slot30}} • {{STAY_DATE:slot31}}
+{{STAY_TOWN:slot32}} • {{STAY_DATE:slot33}} • {{STAY_DATE:slot34}}
+Application forms must reach the office before the time shown for the relevant area. Postmarks will be considered for island communities.
+
+Swimming timetable
+Lane hire {{STAY_COST:slot35}}, family swim {{STAY_COST:slot36}}
+06:30 adults only
+08:00 beginners
+10:15 school booking {{STAY_ORG:slot37}}
+12:00 training for ages 9 to 13
+13:30 water exercise
+16:40 instructor course {{STAY_ORG:slot38}}
+Pool closed during cleaning. Next maintenance day {{STAY_DATE:slot39}}.
+
+Delivery estimates for heavy books
+from {{STAY_TOWN:slot40}} to {{STAY_TOWN:slot41}} • 6 days • {{STAY_COST:slot42}}
+from {{STAY_TOWN:slot43}} to {{STAY_TOWN:slot44}} • 4 days • {{STAY_COST:slot45}}
+from {{STAY_TOWN:slot46}} to {{STAY_TOWN:slot47}} • 9 days • {{STAY_COST:slot48}}
+from {{STAY_TOWN:slot49}} to {{STAY_TOWN:slot50}} • 2 days • {{STAY_COST:slot51}}
+Overland only. Estimates are for one package below 14 kg. Boxes over the limit must be split.
+
+Correspondence course calendar {{STAY_TECH:slot52}}
+Question sheets issued {{STAY_DATE:slot53}}
+Practice essays due {{STAY_DATE:slot54}}
+Broadcast from {{STAY_TOWN:slot55}} {{STAY_DATE:slot56}}
+Regional seminars in {{STAY_TOWN:slot57}} and {{STAY_TOWN:slot58}}
+Final results posted {{STAY_DATE:slot59}}
+The recording of the broadcast is available for two weeks. Please return any borrowed books by the last seminar.
+
+Test matches, preliminary draw
+{{STAY_TOWN:slot60}} v {{STAY_TOWN:slot61}} | kickoff 13:15 | pitch 2
+{{STAY_TOWN:slot62}} v {{STAY_TOWN:slot63}} | kickoff 15:10 | pitch 4
+{{STAY_TOWN:slot64}} v {{STAY_TOWN:slot65}} | kickoff 17:00 | pitch 2
+{{STAY_TOWN:slot66}} v {{STAY_TOWN:slot67}} | kickoff 18:25 | pitch 1
+The winner of each match goes through to the evening round. Extra time limited to ten minutes.
+
+Where to change foreign coins
+location, partner, handling fee
+"{{STAY_TOWN:slot68}}","{{STAY_ORG:slot69}}","{{STAY_COST:slot70}}"
+"{{STAY_TOWN:slot71}}","{{STAY_ORG:slot72}}","{{STAY_COST:slot73}}"
+"{{STAY_TOWN:slot74}}","{{STAY_ORG:slot75}}","{{STAY_COST:slot76}}"
+"{{STAY_TOWN:slot77}}","{{STAY_ORG:slot78}}","{{STAY_COST:slot79}}"
+Discounts for pre-sorted bags of at least 100 pieces. Exchange rates displayed on the overhead screen are updated throughout the day.
+
+The mobile library
+{{STAY_DATE:slot80}}: {{STAY_TOWN:slot81}}, market day, 2 hours
+{{STAY_DATE:slot82}}: {{STAY_TOWN:slot83}}, station forecourt, 90 minutes
+{{STAY_DATE:slot84}}: {{STAY_TOWN:slot85}}, sports field, 1 hour
+{{STAY_DATE:slot86}}: {{STAY_TOWN:slot87}}, river landing, 3 hours
+One stop per day during the school break. Use the book bins at the town hall to return large items.
+
+National science fair, key dates for entrants
+{{STAY_DATE:slot88}} | applications open in {{STAY_TOWN:slot89}}
+{{STAY_DATE:slot90}} | applications close in {{STAY_TOWN:slot91}}
+{{STAY_DATE:slot92}} | models to be packed by {{STAY_ORG:slot93}}
+{{STAY_DATE:slot94}} | exhibition opens in {{STAY_TOWN:slot95}}
+Late changes to the size or power requirements of an exhibit must be confirmed by the organising committee.
+
+Laundry lockers, collection windows
+{{STAY_ROOM:slot96}} | 07:00 to 10:30 | service {{STAY_REF:slot97}}
+{{STAY_ROOM:slot98}} | 10:45 to 14:15 | service {{STAY_REF:slot99}}
+{{STAY_ROOM:slot100}} | 14:30 to 17:00 | service {{STAY_REF:slot101}}
+{{STAY_ROOM:slot102}} | 17:30 to 21:00 | service {{STAY_REF:slot103}}
+A green light means a bag is ready. Towels and bed linen may arrive in separate bags.
+
+Regional editions of the yearbook
+{{STAY_TOWN:slot104}} | red cover | editor {{STAY_ORG:slot105}} | {{STAY_COST:slot106}}
+{{STAY_TOWN:slot107}} | violet cover | editor {{STAY_ORG:slot108}} | {{STAY_COST:slot109}}
+{{STAY_TOWN:slot110}} | blue cover | editor {{STAY_ORG:slot111}} | {{STAY_COST:slot112}}
+{{STAY_TOWN:slot113}} | white cover | editor {{STAY_ORG:slot114}} | {{STAY_COST:slot115}}
+Availability from {{STAY_DATE:slot116}}. Bound copies can be exchanged for spiral versions at no extra cost.
+
+Winter route alterations, publication {{STAY_DATE:slot117}}
+The 12:45 from {{STAY_TOWN:slot118}} will stop at {{STAY_TOWN:slot119}} and {{STAY_TOWN:slot120}} before continuing to {{STAY_TOWN:slot121}}. The connecting service to {{STAY_TOWN:slot122}} will wait up to ten minutes. In the event of ice on the pass, passengers will receive vouchers for the following day's route.
+
+Who runs the advice desk this week?
+Mon {{STAY_ORG:slot123}}, {{STAY_ROOM:slot124}}
+Tue {{STAY_ORG:slot125}}, {{STAY_ROOM:slot126}}
+Wed closed for cleaning
+Thu {{STAY_ORG:slot127}}, {{STAY_ROOM:slot128}}
+Fri {{STAY_ORG:slot129}}, {{STAY_ROOM:slot130}}
+Doors open at 08:40 for collection of numbered slips. Each slot lasts fifteen minutes. If you have more than one query, ask for a double slip.
+
+Cargo sailings for the northern route
+ship | loading at | sailing | calls at
+Sea Rose | {{STAY_TOWN:slot131}} | {{STAY_DATE:slot132}} | {{STAY_TOWN:slot133}}
+Princess Kate | {{STAY_TOWN:slot134}} | {{STAY_DATE:slot135}} | {{STAY_TOWN:slot136}}
+Jasper | {{STAY_TOWN:slot137}} | {{STAY_DATE:slot138}} | {{STAY_TOWN:slot139}}
+Lady Agnes | {{STAY_TOWN:slot140}} | {{STAY_DATE:slot141}} | {{STAY_TOWN:slot142}}
+A star by the ship's name indicates space for a refrigerated container.
+
+Instrument practice bookings
+{{STAY_DATE:slot143}} / drums / {{STAY_ROOM:slot144}} / 90 minutes
+{{STAY_DATE:slot145}} / brass / {{STAY_ROOM:slot146}} / 45 minutes
+{{STAY_DATE:slot147}} / strings / {{STAY_ROOM:slot148}} / 60 minutes
+{{STAY_DATE:slot149}} / piano / {{STAY_ROOM:slot150}} / 15 minutes
+The last five minutes of each booking are for putting equipment away. Use the wall clock in the corridor.
+
+Sunday market sellers by area
+{{STAY_TOWN:slot151}} fresh produce 8 stalls
+{{STAY_TOWN:slot152}} books and records 12 stalls
+{{STAY_TOWN:slot153}} ceramics 7 stalls
+{{STAY_TOWN:slot154}} secondhand clothes 18 stalls
+{{STAY_TOWN:slot155}} tools 3 stalls
+The centre aisle is kept clear for handcarts until the opening bell. Food stalls stay open until four.
+
+Teacher exchange board
+Origin {{STAY_TOWN:slot156}}  exchange {{STAY_TOWN:slot157}}  language French  term {{STAY_DATE:slot158}}
+Origin {{STAY_TOWN:slot159}}  exchange {{STAY_TOWN:slot160}}  language Welsh  term {{STAY_DATE:slot161}}
+Origin {{STAY_TOWN:slot162}}  exchange {{STAY_TOWN:slot163}}  language English  term {{STAY_DATE:slot164}}
+Subsidy {{STAY_COST:slot165}}. Schools seeking a different language may apply for an additional place in the next round.
+
+{{STAY_TOWN:slot166}} airport shuttle • fares {{STAY_COST:slot167}} one way, {{STAY_COST:slot168}} return
+Early: 04:32 05:12 05:52 06:32
+Daytime: every 20 minutes
+Evening: 20:40 21:20 22:00
+Last departure at midnight from {{STAY_ROOM:slot169}}. Small children travel free. Leave space by the doors for folded buggies.
+
+Regional club affiliations, current term
+{{STAY_ORG:slot170}} represents {{STAY_TOWN:slot171}}
+{{STAY_ORG:slot172}} represents {{STAY_TOWN:slot173}}
+{{STAY_ORG:slot174}} represents {{STAY_TOWN:slot175}}
+{{STAY_ORG:slot176}} represents {{STAY_TOWN:slot177}}
+The committee for each region takes one meeting a year. A new committee can change the order only by agreement with the two clubs scheduled immediately before and after it.
+
+Class times at {{STAY_ORG:slot178}}
+{{STAY_ROOM:slot179}} | drawing 06:45 | clay 12:10
+{{STAY_ROOM:slot180}} | charcoal 09:00 | oil 16:00
+{{STAY_ROOM:slot181}} | sewing 10:45 | dye 15:30
+{{STAY_ROOM:slot182}} | paper 08:35 | ink 19:45
+Students stay at the same table for both classes. Place wet work on the racks outside during the meal break.
+
+Local radio relay stations
+{{STAY_TOWN:slot183}} | 97.4 MHz | news on the hour
+{{STAY_TOWN:slot184}} | 102.3 MHz | news at half past
+{{STAY_TOWN:slot185}} | 89.2 MHz | live sport
+{{STAY_TOWN:slot186}} | 98.8 MHz | night service
+Start of new schedule {{STAY_DATE:slot187}}. A short test tone will be heard on each frequency while the studios switch over.
+
+Bell tower visiting dates
+{{STAY_TOWN:slot188}} {{STAY_DATE:slot189}} access by staircase {{STAY_COST:slot190}}
+{{STAY_TOWN:slot191}} {{STAY_DATE:slot192}} access by lift {{STAY_COST:slot193}}
+{{STAY_TOWN:slot194}} {{STAY_DATE:slot195}} courtyard only free
+{{STAY_TOWN:slot196}} {{STAY_DATE:slot197}} short guided tour {{STAY_COST:slot198}}
+Access may be suspended during services. Photographs are welcome from ground level. Put large bags in the lockers by the entrance.
+
+Community theatre circuit | spring
+week 1 {{STAY_TOWN:slot199}} opens {{STAY_DATE:slot200}}
+week 2 {{STAY_TOWN:slot201}} opens {{STAY_DATE:slot202}}
+week 3 {{STAY_TOWN:slot203}} opens {{STAY_DATE:slot204}}
+week 4 {{STAY_TOWN:slot205}} opens {{STAY_DATE:slot206}}
+finale {{STAY_TOWN:slot207}} opens {{STAY_DATE:slot208}}
+A weekly ticket covers a dress rehearsal and both performances of the play. A limited number of standing places are sold on the day.

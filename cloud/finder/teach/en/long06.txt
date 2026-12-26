@@ -1,0 +1,159 @@
+Hospital information
+Ward 21 has moved to floor 7. Ward 8 is back on floor 3. The visiting desk has three windows: {{STAY_ROOM:slot1}} for weekend passes, {{STAY_ROOM:slot2}} for extension forms, {{STAY_ROOM:slot3}} for questions. Cafeteria vouchers cost {{STAY_COST:slot4}}. Ask before bringing a large group into the waiting area.
+
+Available land, round two
+Plot 18B, 160 square metres, year {{STAY_COST:slot5}}
+Plot 20A, 120 square metres, year {{STAY_COST:slot6}}
+Plot 43C, 185 square metres, year {{STAY_COST:slot7}}
+Drained plots marked blue. Allocation meeting at {{STAY_ORG:slot8}}, {{STAY_DATE:slot9}}. Tool storage and parking spaces are drawn separately from the growing plots.
+
+This year's field guide
+Butterflies: red admiral, painted lady, small copper
+Birds: robin, jay, wren, reed warbler
+Suggested walks: {{STAY_TOWN:slot10}} and {{STAY_TOWN:slot11}}
+Illustrations supplied by {{STAY_ORG:slot12}}
+Download {{STAY_TECH:slot13}} or pick up the waterproof edition for {{STAY_COST:slot14}} from a participating bookshop.
+
+Which of the four totals is the official one?
+Budget paper {{STAY_TECH:slot15}} | {{STAY_AMT:slot16}}
+Notes for the hearing {{STAY_TECH:slot17}} | {{STAY_AMT:slot18}}
+Town newsletter {{STAY_TECH:slot19}} | {{STAY_AMT:slot20}}
+Final proposal {{STAY_TECH:slot21}} | {{STAY_AMT:slot22}}
+It looks as though the last two reports give the overall amount and the first two cover only part of the project.
+
+Vendor approval register
+Coast & Son Ltd / company ID 4672130598 / {{STAY_TOWN:slot23}} / {{STAY_REF:slot24}}
+Dawson Music Inc / company ID 3509627181 / {{STAY_TOWN:slot25}} / {{STAY_REF:slot26}}
+Mayflower Print LLC / company ID 8993250431 / {{STAY_TOWN:slot27}} / {{STAY_REF:slot28}}
+The reference after each territory is the most recent signed supply document.
+
+DEATH REGISTER INDEX. No entries in the surname column on this page.
+Date of death | archive | image
+25 July 1931 | {{STAY_ORG:slot29}} | {{STAY_TECH:slot30}}
+18 March 1929 | {{STAY_ORG:slot31}} | {{STAY_TECH:slot32}}
+11 April 1925 | {{STAY_ORG:slot33}} | {{STAY_TECH:slot34}}
+Dates have been transcribed exactly as filed. Page numbers restart each calendar year.
+
+Building letters, conference signs
+B — {{STAY_THING:slot35}}, lecture starts {{STAY_DATE:slot36}}
+D — {{STAY_THING:slot37}}, panel opens {{STAY_DATE:slot38}}
+F — {{STAY_THING:slot39}}, book launch {{STAY_DATE:slot40}}
+K — {{STAY_THING:slot41}}, discussion {{STAY_DATE:slot42}}
+Look at the letter on the pass before joining a queue. The catering tent takes vouchers from every building until the last break.
+
+Coach 1 seats 6 and 7 reserved for folding wheelchairs
+Coach 2 seats 21 to 29 reserved by {{STAY_ORG:slot43}}
+Coach 3 seats 18 to 33 reserved by {{STAY_ORG:slot44}}
+Coach 4 seat 9 out of service
+Remaining places {{STAY_COST:slot45}} per adult on route {{STAY_TOWN:slot46}} to {{STAY_TOWN:slot47}}. Seat reservations released five minutes before departure.
+
+Quarterly payments {{STAY_TOWN:slot48}}
+Invoice 7102794139 / {{STAY_DATE:slot49}} / {{STAY_COST:slot50}}
+Invoice 5326841348 / {{STAY_DATE:slot51}} / {{STAY_COST:slot52}}
+Invoice 7714308602 / {{STAY_DATE:slot53}} / {{STAY_COST:slot54}}
+Invoice 3297640051 / {{STAY_DATE:slot55}} / {{STAY_COST:slot56}}
+Each amount includes the small levy for recycling. An updated statement is available after the final payment clears.
+
+Route code | allowable load | bridge clearance
+{{STAY_REF:slot57}} | 14.8 tonnes | 4.12 m
+{{STAY_REF:slot58}} | 7.5 tonnes | 3.28 m
+{{STAY_REF:slot59}} | 8.0 tonnes | 3.37 m
+{{STAY_REF:slot60}} | 9.2 tonnes | 4.02 m
+Columns in the printed edition use a decimal point. The height includes roof racks and any load strapped on top.
+
+Quick reference for a measuring cup
+1 tablespoon 15 ml
+1 teaspoon 5 ml
+1 large cup 250 ml
+1 small cup 180 ml
+Available sets: {{STAY_REF:slot61}} at {{STAY_COST:slot62}} and {{STAY_REF:slot63}} at {{STAY_COST:slot64}}. Measurements stamped into the plastic will stay visible after the coloured markings wear off in the wash.
+
+List of shared tools at {{STAY_ORG:slot65}}
+Shelf 31 | Phillips drivers | 8 | {{STAY_REF:slot66}}
+Shelf 32 | Stanley knives | 11 | {{STAY_REF:slot67}}
+Shelf 33 | Allen keys | 19 | {{STAY_REF:slot68}}
+Shelf 34 | Mason jars | 40 | {{STAY_REF:slot69}}
+Return tools to the outlined spot. Jars are used to keep small loose parts together during repairs.
+
+Holiday timetable by age
+3 to 5 years — puppets {{STAY_ROOM:slot70}} {{STAY_DATE:slot71}}
+6 to 9 years — shadow theatre {{STAY_ROOM:slot72}} {{STAY_DATE:slot73}}
+10 to 13 years — model building {{STAY_ROOM:slot74}} {{STAY_DATE:slot75}}
+14 to 18 years — lighting workshop {{STAY_ROOM:slot76}} {{STAY_DATE:slot77}}
+Each activity runs twice. The second session is for returning participants who want a longer project.
+
+Street survey, {{STAY_TOWN:slot78}}. The footpath along Grace Street is 1.4 m wide, along James Street 1.8 m. A section of Rose Avenue slopes sharply towards the road. Photos {{STAY_TECH:slot79}} and {{STAY_TECH:slot80}} show the narrowest points. The report goes before {{STAY_ORG:slot81}} at the next transport meeting.
+
+Admission to the upper gallery
+Stair A reaches floor 3
+Stair B reaches floor 6
+Lift C stops on floors 1, 4 and 7
+Information {{STAY_ROOM:slot82}}
+Headset rental {{STAY_COST:slot83}}
+Lost tickets {{STAY_ROOM:slot84}}
+Group bookings handled by {{STAY_ORG:slot85}} on weekdays. After the evening show every exit leads to the main concourse.
+
+Science club vocabulary
+{{STAY_WORD:slot86}} • unit 1 • page 42
+{{STAY_WORD:slot87}} • unit 2 • page 51
+{{STAY_WORD:slot88}} • unit 3 • page 98
+{{STAY_WORD:slot89}} • unit 4 • page 101
+See also the Doppler effect, Newton's laws and the Faraday constant in appendix B. Spelling exercises and word origins follow the index.
+
+Book distribution, cartons by week
+{{STAY_TOWN:slot90}} | 07/03/2024 | 1,260 copies | {{STAY_REF:slot91}}
+{{STAY_TOWN:slot92}} | 14/03/2024 | 723 copies | {{STAY_REF:slot93}}
+{{STAY_TOWN:slot94}} | 21/03/2024 | 980 copies | {{STAY_REF:slot95}}
+{{STAY_TOWN:slot96}} | 28/03/2024 | 432 copies | {{STAY_REF:slot97}}
+Spare copies remain with the wholesaler for six months and may be ordered in packs of twelve.
+
+Naming conventions in the weather archive
+Hurricane Grace: file {{STAY_TECH:slot98}}
+Hurricane Michael: file {{STAY_TECH:slot99}}
+Hurricane Ian: file {{STAY_TECH:slot100}}
+Storm Agnes: file {{STAY_TECH:slot101}}
+The folder name uses the year of the storm, followed by the ocean basin. Forecast charts use the time of issue in UTC.
+
+Ticket upgrades at {{STAY_ORG:slot102}}
+Balcony to stalls {{STAY_COST:slot103}}
+Stalls to box {{STAY_COST:slot104}}
+Single show to day pass {{STAY_COST:slot105}}
+Day pass to weekend {{STAY_COST:slot106}}
+Weekend to season {{STAY_COST:slot107}}
+The difference is payable before the first performance. Show the previous ticket at entrance 4 and wait for a new seat assignment.
+
+Venue measurements {{STAY_TOWN:slot108}}
+Entrance 6 | width 110 cm | height 216 cm | {{STAY_ROOM:slot109}}
+Entrance 8 | width 240 cm | height 319 cm | {{STAY_ROOM:slot110}}
+Entrance 9 | width 96 cm | height 210 cm | {{STAY_ROOM:slot111}}
+The last column is where the access ramp is stored. Sizes were checked with the doors fully open.
+
+Statement of areas
+Hall {{STAY_ROOM:slot112}}: 61 sq m, capacity 75
+Hall {{STAY_ROOM:slot113}}: 135 sq m, capacity 120
+Hall {{STAY_ROOM:slot114}}: 22 sq m, capacity 15
+Hall {{STAY_ROOM:slot115}}: 48 sq m, capacity 50
+Values are for theatre seating. Leave one metre clear behind the last row when setting up a screen at the rear.
+
+Terms in the catalogue that often get confused
+{{STAY_THING:slot116}} — main entry {{STAY_REF:slot117}}
+{{STAY_THING:slot118}} — main entry {{STAY_REF:slot119}}
+{{STAY_THING:slot120}} — main entry {{STAY_REF:slot121}}
+{{STAY_THING:slot122}} — main entry {{STAY_REF:slot123}}
+Find entries under the full name first. Common abbreviations and variant spellings are listed in smaller print beneath the cross references.
+
+Club finances for the quarter
+Room hire {{STAY_COST:slot124}}, funded by {{STAY_ORG:slot125}}
+Postage {{STAY_COST:slot126}}, funded by {{STAY_ORG:slot127}}
+Refreshments {{STAY_COST:slot128}}, funded by {{STAY_ORG:slot129}}
+Stationery {{STAY_COST:slot130}}, funded by {{STAY_ORG:slot131}}
+The remaining cash comes from entrance fees and the sale of programmes. Figures rounded to the nearest whole unit for display.
+
+Locker 126 opens with a four digit code from the receipt. Locker 233 is held for bulky items and locker 419 is out of service. New keys {{STAY_ROOM:slot132}}. Lost key fee {{STAY_COST:slot133}}. Report a jammed lock under {{STAY_REF:slot134}}. A list of spare lockers is posted at {{STAY_ROOM:slot135}} each afternoon.
+
+Standby list at closing time
+{{STAY_ROOM:slot136}}, ten seats, rate {{STAY_COST:slot137}}
+{{STAY_ROOM:slot138}}, three seats, rate {{STAY_COST:slot139}}
+{{STAY_ROOM:slot140}}, eleven seats, rate {{STAY_COST:slot141}}
+{{STAY_ROOM:slot142}}, two seats, rate {{STAY_COST:slot143}}
+When the bell rings the doors close. Unused seats will be offered to the next group in the order shown on the board by the ticket office.

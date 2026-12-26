@@ -1,0 +1,247 @@
+APPLICATION TO REPLACE A LOST PASS
+Holder {{PERSON:Caleb Westall}}
+Position {{STAY_ROLE:slot1}}
+Site {{STAY_ORG:slot2}}, {{STAY_TOWN:slot3}}
+Previous issue {{STAY_DATE:slot4}}
+Proof of identity: passport {{DOC:B680137}}
+{{STAY_REF:slot5}}
+Reason: the magnetic strip came away from the plastic and the gate swallowed the card.
+
+Overnight visitor record
+Host {{STAY_ROLE:slot6}} {{PERSON:Elise Drum}}
+Origin {{STAY_TOWN:slot7}}
+Arrival {{STAY_DATE:slot8}}
+Allocation {{STAY_ROOM:slot9}}
+Usual residence {{ADDRESS_SHORT:18 Redthimble 19}}
+Name on travel document {{PERSON:Gina Pool}}
+Key deposit {{STAY_COST:slot10}}
+Please put the signed receipt and visitor pass in the envelope on departure.
+
+Course registration • autumn intake
+Participant: {{PERSON:Jill Corwin}}
+Date of birth: {{DOB:31 Oct 1982}}
+Session: {{STAY_DATE:slot11}}
+Course provider: {{STAY_ORG:slot12}}
+Chosen centre: {{STAY_TOWN:slot13}}
+Workshop topic: {{STAY_THING:slot14}}
+Leave "{{STAY_FORM:slot15}}" blank if applying by post. Wheelchair space requested near the door.
+
+Part B. Referee details
+Name (block letters) {{PERSON:KEN HUDSON}}
+Profession {{STAY_ROLE:slot16}}
+Where based {{STAY_TOWN:slot17}}
+Email {{EMAIL:tools@studio.example}}
+Institution {{STAY_ORG:slot18}}
+Signed on {{STAY_DATE:slot19}}
+For office use only | {{STAY_FORM:slot20}}: ______ | {{STAY_FORM:slot21}}: ______
+Keep a copy of the report for the annual review.
+
+Return of faulty goods
+Authorisation {{STAY_REF:slot22}}
+Cost {{STAY_COST:slot23}}
+Proof attached {{STAY_TECH:slot24}}
+Collect from {{ADDRESS_SHORT:Waterspin 91/7}}
+Replacement to {{ADDRESS_SHORT:31 Hollowpear 51}}
+Area office {{STAY_TOWN:slot25}}
+Reason: rear axle detached within ten minutes of assembly. Original packaging is still available.
+
+Apprentice assessment
+Student {{PERSON:Mika Faber}}  Examiner Dr {{PERSON:Harriet Lowe}}
+Centre {{STAY_ORG:slot26}}  Town {{STAY_TOWN:slot27}}
+Session {{STAY_DATE:slot28}}  Workshop {{STAY_ROOM:slot29}}
+Task 1: safe use of tools — satisfactory
+Task 2: drawing to scale — repeat
+Comments: allow an extra sheet of graph paper for corrections.
+
+Archive request
+Which item? {{STAY_REF:slot30}}
+Filed under {{STAY_WORD:slot31}}
+Place of publication {{STAY_TOWN:slot32}}
+Search term {{STAY_THING:slot33}}
+Delivery: paper copy to {{ADDRESS_SHORT:65 Matting Rd Unit 72}}
+Applicant {{PERSON:Jude Greeney}}
+Limit per page {{STAY_COST:slot34}}
+If the binding is fragile, send a photograph of the spine first.
+
+Labelling instructions for the reception desk
+First line {{STAY_ROLE:slot35}} {{PERSON:Terry Klint}}
+Next line {{STAY_ORG:slot36}}
+Below that {{STAY_TOWN:slot37}}
+Right corner {{STAY_DATE:slot38}}
+Reverse {{STAY_REF:slot39}}
+Do not print the delivery address {{ADDRESS_SHORT:Fjordside 13-84}} on the badge. That goes on the outer mailing sleeve.
+
+MEDICAL HISTORY • section 2
+Patient {{PERSON:Gill Drake}}
+Born {{DOB:17/02/1980}}
+Admission {{STAY_DATE:slot40}}
+Ward assignment {{STAY_ROOM:slot41}}
+Transfer from {{STAY_ORG:slot42}}
+Region {{STAY_TOWN:slot43}}
+Previous fractures none
+Mobility: walking stick outdoors
+Contact at discharge {{PHONE:+1 305 555 0162}}
+Signature on separate sheet.
+
+Consent for photography
+Signed by {{PERSON:Neil Candle}}
+For {{STAY_ORG:slot44}}
+At {{STAY_TOWN:slot45}}
+Event date {{STAY_DATE:slot46}}
+File {{STAY_TECH:slot47}}
+Display title {{STAY_THING:slot48}}
+Use limited to the annual catalogue in print. Please send one complimentary copy to {{ADDRESS_SHORT:42 Cattlehook, 18}} when the proofs have been approved.
+
+Bank transfer instruction
+Account holder {{PERSON:Ali Pennell}}
+Debit account {{BANK:991035627841}}
+Pay {{STAY_ORG:slot49}}
+Reason {{STAY_REF:slot50}}
+Amount {{STAY_COST:slot51}}
+Requested date {{STAY_DATE:slot52}}
+Issuing centre {{STAY_TOWN:slot53}}
+Any wire charges should come out of the balance owing on the second invoice for equipment.
+
+Staff parking survey (one reply per household)
+Employee: {{PERSON:Gus Prior}}
+Home: {{ADDRESS_SHORT:Elmchase 17/9}}
+Office region: {{STAY_TOWN:slot54}}
+Role: {{STAY_ROLE:slot55}}
+Parking allocation: {{STAY_ROOM:slot56}}
+Monthly cost: {{STAY_COST:slot57}}
+Preferred alternative: secure bicycle parking under cover with access before the early shift.
+
+Certification checklist
+Applicant {{PERSON:Jean Leith}} / {{STAY_ROLE:slot58}}
+Training provider {{STAY_ORG:slot59}}
+Licence number {{DOC:VA990627}}
+Issued {{STAY_DATE:slot60}}
+Place {{STAY_TOWN:slot61}}
+Additional fields
+{{STAY_FORM:slot62}} ..................
+{{STAY_FORM:slot63}} ..................
+[ ] Stamp missing
+[x] Photograph checked against original
+Clerk {{PERSON:Frank Shorter}}
+
+Order amendment, pending approval
+Line reference {{STAY_REF:slot64}}
+Name on door {{PERSON:Zelda Bolt}}
+Old destination {{ADDRESS_SHORT:Hearth Brook 29-8}}
+New destination {{ADDRESS_SHORT:7 penny drum 40}}
+Depot stays {{STAY_TOWN:slot65}}
+Rate {{STAY_COST:slot66}}
+Action from {{STAY_DATE:slot67}}
+No change to the Saturday collection or the number of crates.
+
+REQUEST FOR FEE RELIEF
+Student details
+Full name {{PERSON:Anne Kipper}}
+DOB {{DOB:1 May 1991}}
+Permanent address {{ADDRESS_SHORT:95 Lowspin apt 3}}
+Teaching site {{STAY_ORG:slot68}}, {{STAY_TOWN:slot69}}
+Application received {{STAY_DATE:slot70}}
+Course balance {{STAY_COST:slot71}}
+Category: return to study after a prolonged break for family care
+
+Visitor badge | one day only
+Issued to Prof. {{PERSON:Jill Rothwell}}
+Visiting {{STAY_ROLE:slot72}} {{PERSON:Gem West}}
+Location {{STAY_ROOM:slot73}}
+Branch {{STAY_TOWN:slot74}}
+Pass {{STAY_REF:slot75}}
+Issued {{STAY_DATE:slot76}}
+Not valid in production areas. Escort required in the archive and reading room. Return lanyard to security before boarding the bus.
+
+Sample submission
+Petitioner {{PERSON:Glenn Oxley}}
+Specimen label {{STAY_THING:slot77}}
+Collected at {{STAY_TOWN:slot78}}
+Submitted {{STAY_DATE:slot79}}
+Cold store {{STAY_ROOM:slot80}}
+Report to {{EMAIL:quality@sprig.example}}
+Test requested: surface residue following transport in unsealed container
+Supporting documents {{STAY_TECH:slot81}} and {{STAY_TECH:slot82}}
+
+Loss report - library use
+Member {{PERSON:Abby Flight}}
+Loan point {{STAY_ORG:slot83}}
+Catalogue entry {{STAY_THING:slot84}}
+Copy code {{STAY_REF:slot85}}
+Last seen {{STAY_ROOM:slot86}}
+Value {{STAY_COST:slot87}}
+How did it happen? Left the study table to use the printer and slipped the wrong book into my bag when I came back. Found out at home.
+
+DECLARATION BY DRIVER
+I, {{PERSON:Todd Sayer}}, driving licence {{DOC:R43109826}}, collected the empty drums at {{ADDRESS_SHORT:Duneford 72, 81}}.
+Vehicle base {{STAY_TOWN:slot88}}
+Collection stamp {{STAY_DATE:slot89}}
+Job {{STAY_REF:slot90}}
+Seal intact YES
+Location on return {{STAY_ROOM:slot91}}
+The yard attendant checked the count against the dispatch list.
+
+Community garden membership
+Secretary {{PERSON:Faye Newman}}
+Site {{STAY_TOWN:slot92}}
+Allocated area {{STAY_ROOM:slot93}}
+Annual rent {{STAY_COST:slot94}}
+Tools available {{STAY_DATE:slot95}}
+Applicant {{PERSON:Leo Finchley}}
+Mailing label {{ADDRESS_SHORT:Flat B 82 Oddmint Lane}}
+Any changes to the shed lock must be agreed with the two neighbouring tenants.
+
+Exhibitor details
+Trading as {{STAY_ORG:slot96}}
+Representative {{PERSON:May Roseby}}
+Job {{STAY_ROLE:slot97}}
+Section {{STAY_ROOM:slot98}}
+Transport from {{STAY_TOWN:slot99}}
+Return unsold items to {{ADDRESS_SHORT:Mapleknoll 72-8}}
+Publicity file {{STAY_TECH:slot100}}
+[ ] electrical supply
+[x] double table
+[x] assistance with carrying boxes at the end of the show
+
+New starter setup
+Name {{PERSON:Theo Harness}}
+Position {{STAY_ROLE:slot101}}
+Department {{STAY_ORG:slot102}}
+Regional hub {{STAY_TOWN:slot103}}
+Start {{STAY_DATE:slot104}}
+Workstation {{STAY_ROOM:slot105}}
+Temporary contact {{EMAIL:kit@beam.example}}
+Action: copy the standard folder layout from the training suite and grant access to the shared calendar only.
+
+Invoice enquiry
+Statement {{STAY_REF:slot106}}
+Submitted by {{PERSON:Dora Kettle}}
+Branch {{STAY_TOWN:slot107}}
+Line amount {{STAY_COST:slot108}}
+Tax {{STAY_COST:slot109}}
+Date of charge {{STAY_DATE:slot110}}
+Disputed reason: a weekend fee was added on a weekday.
+Bank account for refund {{BANK:137440286755}}
+Attach proof of payment and the original quotation.
+
+Request for certified extract
+Subject {{PERSON:Tessa Northam}}
+Place of birth {{STAY_TOWN:slot111}}
+Date of birth {{DOB:17 November 1961}}
+Date of registration {{STAY_DATE:slot112}}
+Collection office {{STAY_ORG:slot113}}
+Desk {{STAY_ROOM:slot114}}
+Fee paid {{STAY_COST:slot115}}
+Please include handwritten amendments on the margin and the seal at the foot of the page.
+
+Form 8 – delivery of keys
+Contract {{STAY_REF:slot116}}
+Key holder {{PERSON:Van Dale}}
+Property {{ADDRESS_SHORT:R. Fielding 66 12}}
+Town office {{STAY_TOWN:slot117}}
+Received {{STAY_DATE:slot118}}
+Number of sets 2
+Deposit {{STAY_COST:slot119}}
+State of keys: one worn, both tested
+Witness {{STAY_ROLE:slot120}} {{PERSON:Eli Yard}}
+If returned by post use the enclosed padded envelope.

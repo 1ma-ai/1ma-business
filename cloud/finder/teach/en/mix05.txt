@@ -1,0 +1,168 @@
+Route card | stop | item | ref | quoted | due
+A | {{ADDRESS_SHORT:Brindle 51-9}} | tub | {{STAY_REF:slot1}} | {{STAY_COST:slot2}} | {{STAY_DATE:slot3}}
+B | {{STAY_TOWN:slot4}} | gas | {{STAY_REF:slot5}} | {{STAY_COST:slot6}} | {{STAY_DATE:slot7}}
+C | {{ADDRESS_SHORT:14 Marshnut 11}} | water | {{STAY_REF:slot8}} | {{STAY_COST:slot9}} | {{STAY_DATE:slot10}}
+D | {{STAY_TOWN:slot11}} | parts | {{STAY_REF:slot12}} | {{STAY_COST:slot13}} | {{STAY_DATE:slot14}}
+Keep cold loads in front.
+
+Reader,Title,Branch,Due,Renewal
+"{{PERSON:Emma Jakes}}","{{STAY_THING:slot15}}","{{STAY_TOWN:slot16}}","{{STAY_DATE:slot17}}","yes"
+"{{PERSON:Glenn Vale}}","{{STAY_THING:slot18}}","{{STAY_TOWN:slot19}}","{{STAY_DATE:slot20}}","yes"
+"{{PERSON:Oli Cross}}","{{STAY_THING:slot21}}","{{STAY_TOWN:slot22}}","{{STAY_DATE:slot23}}","no"
+Materials with yellow stickers must go back to the issuing branch in person.
+
+Payment summary for goods in transit
+Invoice | From | To | Packing | Transport
+{{STAY_REF:slot24}} | {{STAY_TOWN:slot25}} | {{ADDRESS_SHORT:74 Minorfern}} | {{STAY_COST:slot26}} | {{STAY_COST:slot27}}
+{{STAY_REF:slot28}} | {{STAY_TOWN:slot29}} | {{STAY_TOWN:slot30}} | {{STAY_COST:slot31}} | {{STAY_COST:slot32}}
+{{STAY_REF:slot33}} | {{STAY_TOWN:slot34}} | {{ADDRESS_SHORT:58 Whistledown 21}} | {{STAY_COST:slot35}} | {{STAY_COST:slot36}}
+Figures include ice packs and customs charges.
+
+Unit	Staff member	Role	Duty station	Last change
+A	{{PERSON:Della Marsh}}	{{STAY_ROLE:slot37}}	{{STAY_ROOM:slot38}}	{{STAY_DATE:slot39}}
+B	{{PERSON:Roman Gill}}	{{STAY_ROLE:slot40}}	{{STAY_ROOM:slot41}}	{{STAY_DATE:slot42}}
+C	vacancy	{{STAY_ROLE:slot43}}	{{STAY_ROOM:slot44}}	{{STAY_DATE:slot45}}
+D	{{PERSON:Val Foley}}	{{STAY_ROLE:slot46}}	{{STAY_ROOM:slot47}}	{{STAY_DATE:slot48}}
+Only the first two posts are eligible for the evening allowance.
+
+Name of exhibit; lender; insured value; travel destination
+{{STAY_THING:slot49}}; {{STAY_ORG:slot50}}; {{STAY_COST:slot51}}; {{STAY_TOWN:slot52}}
+{{STAY_THING:slot53}}; {{PERSON:Ronnie Wilkes}}; {{STAY_COST:slot54}}; {{STAY_TOWN:slot55}}
+{{STAY_THING:slot56}}; {{STAY_ORG:slot57}}; {{STAY_COST:slot58}}; {{STAY_TOWN:slot59}}
+{{STAY_THING:slot60}}; {{PERSON:Peggy Lawry}}; {{STAY_COST:slot61}}; {{STAY_TOWN:slot62}}
+Do not put the insurance page into the crates. Mail separately to {{ADDRESS_SHORT:12 Browbend/5}}.
+
+ID   Base    Name on permit    Date of birth   Start date   Clearance
+211  {{STAY_TOWN:slot63}}    {{PERSON:Flora Bench}}   {{DOB:1968-01-19}}    {{STAY_DATE:slot64}}   temporary
+216  {{STAY_TOWN:slot65}}    {{PERSON:Jenna Pines}}   {{DOB:26 April 1989}}    {{STAY_DATE:slot66}}   full
+225  {{STAY_TOWN:slot67}}    vacant   -    {{STAY_DATE:slot68}}   pending
+End of district report.
+
+Request | current location | courier | cost | when
+{{STAY_REF:slot69}} | {{STAY_ROOM:slot70}} | {{PERSON:Morgan Rusk}} | {{STAY_COST:slot71}} | {{STAY_DATE:slot72}}
+{{STAY_REF:slot73}} | {{ADDRESS_SHORT:K. Roland 85-1}} | unassigned | {{STAY_COST:slot74}} | {{STAY_DATE:slot75}}
+{{STAY_REF:slot76}} | {{STAY_TOWN:slot77}} | {{PERSON:Nancy Bellis}} | {{STAY_COST:slot78}} | {{STAY_DATE:slot79}}
+Confirm arrival by tapping the blue button.
+
+Table 4. Payment corrections
+Office   Document   Recipient   Account   Balance
+{{STAY_TOWN:slot80}}   {{STAY_REF:slot81}}   {{PERSON:Troy Keels}}  {{BANK:906631909614}}   {{STAY_COST:slot82}}
+{{STAY_TOWN:slot83}}   {{STAY_REF:slot84}}   {{STAY_ORG:slot85}}  —  {{STAY_COST:slot86}}
+{{STAY_TOWN:slot87}}   {{STAY_REF:slot88}}   {{STAY_ORG:slot89}}  —  {{STAY_COST:slot90}}
+The bank returned the first transfer with a note about the account currency.
+
+BULK PURCHASES (delivery included)
+Ref / item or sample / charge / destination
+{{STAY_REF:slot91}} / {{STAY_THING:slot92}} / {{STAY_COST:slot93}} / {{ADDRESS_SHORT:56 Bushpond Flat 8}}
+{{STAY_REF:slot94}} / {{STAY_THING:slot95}} / {{STAY_COST:slot96}} / {{STAY_TOWN:slot97}}
+{{STAY_REF:slot98}} / {{STAY_THING:slot99}} / {{STAY_COST:slot100}} / {{ADDRESS_SHORT:water wick 95 1}}
+Sample names are copied from enquiry slips, including spelling mistakes.
+
+Team directory
+Partner • Contact • Channel • Region
+{{STAY_ORG:slot101}} • {{PERSON:Nila Chase}} • {{EMAIL:guild@pin.example}} • {{STAY_TOWN:slot102}}
+{{STAY_ORG:slot103}} • {{PERSON:Albert Greave}} • {{EMAIL:group@box.example}} • {{STAY_TOWN:slot104}}
+{{STAY_ORG:slot105}} • front office • switchboard • {{STAY_TOWN:slot106}}
+Please circulate the new roster after today's debriefing.
+
+case; owner; asset; release; last visit
+{{STAY_REF:slot107}}; {{PERSON:Clay Emmet}}; {{STAY_TECH:slot108}}; {{STAY_TECH:slot109}}; {{STAY_DATE:slot110}}
+{{STAY_REF:slot111}}; {{STAY_ORG:slot112}}; {{STAY_TECH:slot113}}; {{STAY_TECH:slot114}}; {{STAY_DATE:slot115}}
+{{STAY_REF:slot116}}; {{PERSON:June Bevan}}; {{STAY_TECH:slot117}}; {{STAY_TECH:slot118}}; {{STAY_DATE:slot119}}
+Escalate only if the release still fails after the file is opened on a second device.
+
+Sale | Author | Lot title | Buyer | Reserve
+{{STAY_REF:slot120}} | {{PERSON:Orla Fleet}} | {{STAY_WORD:slot121}} | {{STAY_ORG:slot122}} | {{STAY_COST:slot123}}
+{{STAY_REF:slot124}} | {{PERSON:Ben Flute}} | {{STAY_WORD:slot125}} | {{STAY_ORG:slot126}} | {{STAY_COST:slot127}}
+{{STAY_REF:slot128}} | {{PERSON:Maya Bland}} | {{STAY_WORD:slot129}} | {{STAY_ORG:slot130}} | {{STAY_COST:slot131}}
+Printed copies at the door give only the number of the lot. Reserve prices stay in this book.
+
+Project sites, in order of approval
+Region   Site   Review date   Funding source
+{{STAY_TOWN:slot132}}   {{STAY_ROOM:slot133}}   {{STAY_DATE:slot134}}   {{STAY_ORG:slot135}}
+{{STAY_TOWN:slot136}}   {{ADDRESS_SHORT:35 Littlebrook Dr apt. 14}}   {{STAY_DATE:slot137}}   {{STAY_ORG:slot138}}
+{{STAY_TOWN:slot139}}   {{ADDRESS_SHORT:heather fold 8-7}}   {{STAY_DATE:slot140}}   {{STAY_ORG:slot141}}
+Consult the local map before setting out for the second stop.
+
+No.  Address as supplied | next scan | package | COD
+01   {{ADDRESS_SHORT:Wishmill 90/14}} | {{STAY_TOWN:slot142}} | {{STAY_REF:slot143}} | {{STAY_COST:slot144}}
+02   {{ADDRESS_SHORT:Barrowcup 35-2}} | {{STAY_TOWN:slot145}} | {{STAY_REF:slot146}} | {{STAY_COST:slot147}}
+03   {{ADDRESS_SHORT:108 R. Yu, 47}} | {{STAY_TOWN:slot148}} | {{STAY_REF:slot149}} | {{STAY_COST:slot150}}
+04   {{STAY_TOWN:slot151}} | {{STAY_TOWN:slot152}} | {{STAY_REF:slot153}} | {{STAY_COST:slot154}}
+One line per package, even when two go to the same block.
+
+Seminar schedule
+{{STAY_DATE:slot155}}	{{STAY_ORG:slot156}}	{{STAY_ROOM:slot157}}	Guest: {{PERSON:Ada Combe}}
+{{STAY_DATE:slot158}}	{{STAY_ORG:slot159}}	{{STAY_ROOM:slot160}}	Guest: {{PERSON:Ted Greenley}}
+{{STAY_DATE:slot161}}	{{STAY_ORG:slot162}}	{{STAY_ROOM:slot163}}	Guest: {{PERSON:Vivian Roth}}
+{{STAY_DATE:slot164}}	{{STAY_ORG:slot165}}	{{STAY_ROOM:slot166}}	open floor
+Anyone who needs a large-print handout should tick the appropriate box in the registration form.
+
+branch | inspector | permit number | expiry | vehicle
+{{STAY_TOWN:slot167}} | {{PERSON:Arlo Dent}} | driving licence {{DOC:LT581052}} | {{STAY_DATE:slot168}} | van
+{{STAY_TOWN:slot169}} | {{PERSON:Lois Swift}} | driving licence {{DOC:RK667981}} | {{STAY_DATE:slot170}} | bike
+{{STAY_TOWN:slot171}} | vacant | — | {{STAY_DATE:slot172}} | van
+A photocopy is sufficient for the field office.
+
+Specimen record: potential new suppliers
+Firm | contact | quoted | conditions
+{{STAY_ORG:slot173}} | {{PERSON:Anya Curl}} | {{STAY_COST:slot174}} | collection at {{ADDRESS_SHORT:8 Lintwick unit 4}}
+{{STAY_ORG:slot175}} | front desk | {{STAY_COST:slot176}} | collection in {{STAY_TOWN:slot177}}
+{{STAY_ORG:slot178}} | {{PERSON:Karl Swift}} | {{STAY_COST:slot179}} | freight included up to the nearest port
+
+TERM FEES
+Campus,Student,Tuition,Meals,Due
+"{{STAY_TOWN:slot180}}","{{PERSON:Walter Flagg}}","{{STAY_COST:slot181}}","{{STAY_COST:slot182}}","{{STAY_DATE:slot183}}"
+"{{STAY_TOWN:slot184}}","{{PERSON:Elaine Hartell}}","{{STAY_COST:slot185}}","{{STAY_COST:slot186}}","{{STAY_DATE:slot187}}"
+"{{STAY_TOWN:slot188}}","anonymous grant","{{STAY_COST:slot189}}","{{STAY_COST:slot190}}","{{STAY_DATE:slot191}}"
+The last line is included for comparison only.
+
+Unclaimed equipment
+description  place found  report  claimant
+compass  {{STAY_ROOM:slot192}}  {{STAY_REF:slot193}}  {{PERSON:Zoe Laird}}
+backpack  {{STAY_ROOM:slot194}}  {{STAY_REF:slot195}}  none
+seal kit  {{ADDRESS_SHORT:15 Holder Rd 3}}  {{STAY_REF:slot196}}  {{PERSON:Adam Wort}}
+binder  {{STAY_ROOM:slot197}}  {{STAY_REF:slot198}}  none
+After a month all outstanding items will go to the repair shop.
+
+Speaker   affiliation    venue    session   topic
+{{PERSON:Neve Aster}}   {{STAY_ORG:slot199}}   {{STAY_TOWN:slot200}}   {{STAY_DATE:slot201}}   {{STAY_THING:slot202}}
+{{PERSON:Grant Rook}}   {{STAY_ORG:slot203}}   {{STAY_TOWN:slot204}}   {{STAY_DATE:slot205}}   {{STAY_THING:slot206}}
+{{PERSON:Cleo Nyall}}   {{STAY_ORG:slot207}}   {{STAY_TOWN:slot208}}   {{STAY_DATE:slot209}}   {{STAY_THING:slot210}}
+The organiser will supply slides and a lectern. There is no budget for simultaneous translation.
+
+Roster from the stage door
+Badge | Cue word | Legal name | Dressing area
+{{STAY_REF:slot211}} | {{STAY_WORD:slot212}} | {{PERSON:Lionel Hare}} | {{STAY_ROOM:slot213}}
+{{STAY_REF:slot214}} | {{STAY_WORD:slot215}} | {{PERSON:Finn Grim}} | {{STAY_ROOM:slot216}}
+{{STAY_REF:slot217}} | {{STAY_WORD:slot218}} | {{PERSON:Amy Rill}} | {{STAY_ROOM:slot219}}
+All passes expire at the end of the last performance. Return keys before leaving.
+
+Daily journal of teaching aids
+Object in lesson / file / prepared by / site
+{{STAY_THING:slot220}} / {{STAY_TECH:slot221}} / {{STAY_ORG:slot222}} / {{STAY_TOWN:slot223}}
+{{STAY_THING:slot224}} / {{STAY_TECH:slot225}} / {{PERSON:Teo Nunn}} / {{STAY_TOWN:slot226}}
+{{STAY_THING:slot227}} / {{STAY_TECH:slot228}} / {{STAY_ORG:slot229}} / {{STAY_TOWN:slot230}}
+{{STAY_THING:slot231}} / {{STAY_TECH:slot232}} / {{PERSON:Colette Nass}} / {{STAY_TOWN:slot233}}
+Blank worksheets go in the brown folder, with the key in a sealed envelope.
+
+LOAD FOR EXCHANGE
+Package no. | Address or town | Pieces | Rate
+{{STAY_REF:slot234}} | {{STAY_TOWN:slot235}} | 2 | {{STAY_COST:slot236}}
+{{STAY_REF:slot237}} | {{ADDRESS_SHORT:J. Starling 69, 4}} | 19 | {{STAY_COST:slot238}}
+{{STAY_REF:slot239}} | {{STAY_TOWN:slot240}} | 64 | {{STAY_COST:slot241}}
+{{STAY_REF:slot242}} | {{ADDRESS_SHORT:6 Bushray St apt 1}} | 31 | {{STAY_COST:slot243}}
+Reject parcels with staples in the base or water marks on the labels.
+
+Expense review: transfers made in cash
+Payee     Paid on     Received at    Amount     Sign
+{{STAY_ORG:slot244}}   {{STAY_DATE:slot245}}   {{STAY_TOWN:slot246}}   {{STAY_COST:slot247}}   ok
+{{PERSON:Abel Fincham}}   {{STAY_DATE:slot248}}   {{STAY_ROOM:slot249}}   {{STAY_COST:slot250}}   missing
+{{PERSON:Gwen Stoneby}}   {{STAY_DATE:slot251}}   {{STAY_ROOM:slot252}}   {{STAY_COST:slot253}}   ok
+The yellow copy must be countersigned by the branch manager.
+
+Examination centre | code | contact | call | allocation
+{{STAY_ORG:slot254}} | {{STAY_REF:slot255}} | {{PERSON:Gene Teller}} | {{PHONE:+1 415 555 0143}} | {{STAY_ROOM:slot256}}
+{{STAY_ORG:slot257}} | {{STAY_REF:slot258}} | {{PERSON:Bea Kenton}} | {{PHONE:+1 312 555 0119}} | {{STAY_ROOM:slot259}}
+{{STAY_ORG:slot260}} | {{STAY_REF:slot261}} | pending | - | {{STAY_ROOM:slot262}}
+Do not reassign any spaces reserved for extra time.

@@ -1,0 +1,70 @@
+issued
+form no.
+series
+date of birth
+DOB
+ID
+ID card
+given name
+address
+residence
+issue date
+nationality
+born
+current address
+position
+e-mail
+employer
+passport number
+authorised by
+signature
+stamped
+home town
+identity document
+mobile phone
+birthday
+application form
+post code
+person in charge
+first name
+surname
+card number
+registration address
+full name
+document ID
+house number
+billing address
+date signed
+county
+business title
+ID issued
+insured person
+day of birth
+family name
+place of issue
+account
+card expiry
+phone
+previous surname
+signed by
+series and number
+delivery address
+date of issue
+recipient
+telephone
+serial no.
+initials
+account number
+name in full
+address line two
+country of birth
+contact person
+applicant
+guardian
+driver licence
+issue authority
+account holder
+address of record
+postcode
+born on
+issued on

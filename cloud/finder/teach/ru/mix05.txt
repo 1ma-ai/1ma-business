@@ -1,0 +1,178 @@
+Реестр принятых ящиков
+Тара | откуда | куда | провоз | ответственный
+{{STAY_REF:slot1}} | {{STAY_TOWN:slot2}} | {{ADDRESS_SHORT:Восточная Дуга 15-1}} | {{STAY_COST:slot3}} | {{PERSON:Егор Флягин}}
+{{STAY_REF:slot4}} | {{STAY_TOWN:slot5}} | {{STAY_TOWN:slot6}} | {{STAY_COST:slot7}} | дежурный
+{{STAY_REF:slot8}} | {{STAY_TOWN:slot9}} | {{ADDRESS_SHORT:ситная 6/9}} | {{STAY_COST:slot10}} | {{PERSON:Михаил Глыбов}}
+Вскрывали только вторую партию.
+
+Филиал	Окно	Документ	Клиент	Время приёма
+{{STAY_TOWN:slot11}}	{{STAY_ROOM:slot12}}	{{STAY_REF:slot13}}	{{PERSON:Наталья Рыбкина}}	{{STAY_DATE:slot14}}
+{{STAY_TOWN:slot15}}	{{STAY_ROOM:slot16}}	{{STAY_REF:slot17}}	{{PERSON:Тимур Белянов}}	{{STAY_DATE:slot18}}
+{{STAY_TOWN:slot19}}	{{STAY_ROOM:slot20}}	{{STAY_REF:slot21}}	{{PERSON:Иван Северин}}	{{STAY_DATE:slot22}}
+{{STAY_TOWN:slot23}}	{{STAY_ROOM:slot24}}	{{STAY_REF:slot25}}	без записи	{{STAY_DATE:slot26}}
+Кого не оказалось в зале, отмечаем простым карандашом.
+
+План поездок на лето / предварительный
+Маршрут | участник | взнос | сбор
+{{STAY_TRIP:slot27}} | {{PERSON:Раиса Третьякова}} | {{STAY_COST:slot28}} | {{STAY_ROOM:slot29}}
+{{STAY_TRIP:slot30}} | {{PERSON:Илья Озёрцев}} | {{STAY_COST:slot31}} | {{STAY_ROOM:slot32}}
+{{STAY_TRIP:slot33}} | группа | {{STAY_COST:slot34}} | {{STAY_ROOM:slot35}}
+{{STAY_TRIP:slot36}} | {{PERSON:Ида Рыжова}} | {{STAY_COST:slot37}} | {{STAY_ROOM:slot38}}
+Распечатать без колонки взносов и раздать по автобусам.
+
+Где искать курьера
+Точка|машина|телефон|стоимость разгрузки
+{{STAY_TOWN:slot39}}|малая|{{PHONE:8 (902) 624-35-81}}|{{STAY_COST:slot40}}
+{{ADDRESS_SHORT:Тесовая 86-27}}|средняя|по рации|{{STAY_COST:slot41}}
+{{STAY_TOWN:slot42}}|большая|{{PHONE:+7 930 518 16 24}}|{{STAY_COST:slot43}}
+Пишите за час до приезда, на дальнем участке почти нет связи.
+
+площадка;событие;тема;ведущий;вход
+{{STAY_ORG:slot44}};{{STAY_DATE:slot45}};{{STAY_THING:slot46}};{{PERSON:Оксана Лёгкая}};{{STAY_COST:slot47}}
+{{STAY_ORG:slot48}};{{STAY_DATE:slot49}};{{STAY_THING:slot50}};{{PERSON:Марк Скатов}};{{STAY_COST:slot51}}
+{{STAY_ORG:slot52}};{{STAY_DATE:slot53}};{{STAY_THING:slot54}};весь зал;бесплатно
+Для школьных групп действуют льготы. Список слушателей можно принести с собой на бумаге.
+
+Учёт выдачи спецодежды
+Сотрудник / должность / место работы / размер / срок
+{{PERSON:Регина Долина}} / {{STAY_ROLE:slot55}} / {{STAY_TOWN:slot56}} / 42 / {{STAY_DATE:slot57}}
+{{PERSON:Лука Ежов}} / {{STAY_ROLE:slot58}} / {{STAY_TOWN:slot59}} / 52 / {{STAY_DATE:slot60}}
+{{PERSON:Инга Лаврова}} / {{STAY_ROLE:slot61}} / {{STAY_TOWN:slot62}} / 46 / {{STAY_DATE:slot63}}
+Подписи получателей собраны на обороте листа.
+
+Почтовый обход, нечётная сторона
+№  Адрес  Отправление   Вручить до
+1  {{ADDRESS_SHORT:Ткацкая 31-5}}  {{STAY_REF:slot64}}  {{STAY_DATE:slot65}}
+2  {{ADDRESS_SHORT:Боковой пр 3-66}}  {{STAY_REF:slot66}}  {{STAY_DATE:slot67}}
+3  {{ADDRESS_SHORT:Р. Бекова 91-116}}  {{STAY_REF:slot68}}  {{STAY_DATE:slot69}}
+4  {{ADDRESS_SHORT:окружная 9-27}}  {{STAY_REF:slot70}}  {{STAY_DATE:slot71}}
+Пакеты с красной маркой возвращаются в отделение в тот же день.
+
+Из сводки дежурного
+где | что случилось | кто принял | карточка
+{{STAY_ROOM:slot72}} | течь | {{PERSON:Роман Кунаев}} | {{STAY_REF:slot73}}
+{{STAY_TOWN:slot74}} | нет света | {{PERSON:Тамара Игольная}} | {{STAY_REF:slot75}}
+{{ADDRESS_SHORT:Сенной лог 19/7}} | пахнет гарью | {{PERSON:Павел Спичкин}} | {{STAY_REF:slot76}}
+После выезда бригады обязательно указать причину.
+
+Платёжные реквизиты
+Кому;банк или город;лицевой счёт;назначение;к оплате
+{{PERSON:Софья Кленовская}};{{STAY_TOWN:slot77}};{{BANK:40817810317420953746}};{{STAY_REF:slot78}};{{STAY_COST:slot79}}
+{{PERSON:Игорь Блинов}};{{STAY_TOWN:slot80}};{{BANK:40817810912483665027}};{{STAY_REF:slot81}};{{STAY_COST:slot82}}
+Копии чеков подшить к авансовому отчёту отдельной пачкой.
+
+Запись на осмотр: в списке только те, кто подтвердил визит
+ФИО | дата рождения | приём | место
+{{PERSON:Ульяна Лунова}} | {{DOB:16.05.1988}} | {{STAY_DATE:slot83}} | {{STAY_ROOM:slot84}}
+{{PERSON:Вадим Куренный}} | {{DOB:1980-11-09}} | {{STAY_DATE:slot85}} | {{STAY_ROOM:slot86}}
+Место хранения карт: {{STAY_ROOM:slot87}}. Выдача через регистратуру с восьми.
+
+Загрузка иллюстраций в альбом
+Файл	Автор	Ключевое слово	Права
+{{STAY_TECH:slot88}}	{{PERSON:Валерия Книжная}}	{{STAY_WORD:slot89}}	{{STAY_ORG:slot90}}
+{{STAY_TECH:slot91}}	{{PERSON:Яков Глинистый}}	{{STAY_WORD:slot92}}	{{STAY_ORG:slot93}}
+{{STAY_TECH:slot94}}	архив	{{STAY_WORD:slot95}}	{{STAY_ORG:slot96}}
+{{STAY_TECH:slot97}}	{{PERSON:Клара Подкова}}	{{STAY_WORD:slot98}}	{{STAY_ORG:slot99}}
+Оригиналы поместить в каталог с годом съёмки. Не сжимать.
+
+Продажа старых инструментов
+Лот | продавец | откуда везти | оценка
+{{STAY_REF:slot100}} | {{STAY_ORG:slot101}} | {{STAY_TOWN:slot102}} | {{STAY_COST:slot103}}
+{{STAY_REF:slot104}} | {{PERSON:Виталий Шорохов}} | {{ADDRESS_SHORT:Еловая 69 75}} | {{STAY_COST:slot105}}
+{{STAY_REF:slot106}} | {{PERSON:Анна Хуторова}} | {{ADDRESS_SHORT:ул Снежковая 17 кв 4}} | {{STAY_COST:slot107}}
+Объявления без фото пока снять с публикации.
+
+Комиссия по грантам
+Проект / заявитель / база / запрошено / решение
+{{STAY_WORD:slot108}} / {{PERSON:Ирина Бусова}} / {{STAY_TOWN:slot109}} / {{STAY_COST:slot110}} / отказ
+{{STAY_WORD:slot111}} / {{STAY_ORG:slot112}} / {{STAY_TOWN:slot113}} / {{STAY_COST:slot114}} / отложить
+{{STAY_WORD:slot115}} / {{PERSON:Олег Простов}} / {{STAY_TOWN:slot116}} / {{STAY_COST:slot117}} / одобрено
+Письма об отказе отправить заказным с уведомлением.
+
+Проверка пропусков
+Форма | кем выдан | паспорт | срок | участок
+А | {{STAY_ORG:slot118}} | {{DOC:24 17 683406}} | {{STAY_DATE:slot119}} | {{STAY_ROOM:slot120}}
+Б | {{STAY_ORG:slot121}} | {{DOC:4582 169030}} | {{STAY_DATE:slot122}} | {{STAY_ROOM:slot123}}
+В | {{STAY_ORG:slot124}} | ожидаем | {{STAY_DATE:slot125}} | {{STAY_ROOM:slot126}}
+При расхождении номеров заполнить новый бланк. Старый погасить штампом.
+
+У кого ключи?
+метка;где;хранитель;связь
+{{STAY_WORD:slot127}};{{STAY_ROOM:slot128}};{{PERSON:Татьяна Бережковская}};{{EMAIL:hall@icehall.example}}
+{{STAY_WORD:slot129}};{{STAY_ROOM:slot130}};вахта;внутренний
+{{STAY_WORD:slot131}};{{STAY_ROOM:slot132}};{{PERSON:Глеб Новицкий}};{{EMAIL:dock@park.example}}
+{{STAY_WORD:slot133}};{{STAY_ROOM:slot134}};охрана;по рации
+Вторая связка в сейфе, журнал выдачи на проходной.
+
+Ночной рейс №14. Пункты по ходу движения
+— {{STAY_TOWN:slot135}} | {{STAY_DATE:slot136}} | стоянка 5 минут
+— {{ADDRESS_SHORT:Кукольный тупик 40-3}} | {{STAY_DATE:slot137}} | по требованию
+— {{STAY_TOWN:slot138}} | {{STAY_DATE:slot139}} | смена водителя
+— {{ADDRESS_SHORT:Б. Левитина 5/10}} | {{STAY_DATE:slot140}} | выгрузка
+В случае тумана диспетчер предупредит о задержке.
+
+Титры к серии очерков
+Сюжет	Герой	Место записи	Заказчик
+{{STAY_THING:slot141}}	{{PERSON:Юлия Веселова}}	{{STAY_TOWN:slot142}}	{{STAY_ORG:slot143}}
+{{STAY_THING:slot144}}	{{PERSON:Павел Мартов}}	{{STAY_TOWN:slot145}}	{{STAY_ORG:slot146}}
+{{STAY_THING:slot147}}	{{PERSON:Виктор Топилин}}	{{STAY_TOWN:slot148}}	{{STAY_ORG:slot149}}
+Для показа на фестивале первые и последние титры переводим, промежуточные оставляем.
+
+Талон выдачи заказов со склада
+кому | где | товар | место в зале
+{{PERSON:Зоя Каштанова}} | {{STAY_TOWN:slot150}} | {{STAY_REF:slot151}} | {{STAY_ROOM:slot152}}
+{{PERSON:Борис Колокольцев}} | {{STAY_TOWN:slot153}} | {{STAY_REF:slot154}} | {{STAY_ROOM:slot155}}
+{{PERSON:Иван Цибин}} | {{STAY_TOWN:slot156}} | {{STAY_REF:slot157}} | {{STAY_ROOM:slot158}}
+Въезд по номеру машины, на выезде проверяют подпись кладовщика и количество мест.
+
+Незакрытые работы по филиалам
+Основание — участок — мастер — остаток
+{{STAY_REF:slot159}} — {{STAY_TOWN:slot160}} — {{PERSON:Николай Груздев}} — {{STAY_COST:slot161}}
+{{STAY_REF:slot162}} — {{ADDRESS_SHORT:Латунная ул. 89, кв. 2}} — {{PERSON:Элина Чащина}} — {{STAY_COST:slot163}}
+{{STAY_REF:slot164}} — {{STAY_TOWN:slot165}} — выездная группа — {{STAY_COST:slot166}}
+Работы с подъёмником считать по отдельной ведомости.
+
+Сетка трансляций
+Дата и время | студия | гость | тема | файл
+{{STAY_DATE:slot167}} | {{STAY_TOWN:slot168}} | {{PERSON:Мира Купцова}} | {{STAY_THING:slot169}} | {{STAY_TECH:slot170}}
+{{STAY_DATE:slot171}} | {{STAY_TOWN:slot172}} | {{PERSON:Вячеслав Кутов}} | {{STAY_THING:slot173}} | {{STAY_TECH:slot174}}
+{{STAY_DATE:slot175}} | {{STAY_TOWN:slot176}} | редакция | {{STAY_THING:slot177}} | {{STAY_TECH:slot178}}
+Повтор в субботу. Две минуты перед новостями оставить свободными.
+
+Протокол приёмки упаковки
+Исполнитель | место контроля | образец | цена | отметка
+{{STAY_ORG:slot179}} | {{STAY_ROOM:slot180}} | {{STAY_REF:slot181}} | {{STAY_COST:slot182}} | принят
+{{PERSON:Кирилл Грушев}} | {{ADDRESS_SHORT:Гладильная 6-84}} | {{STAY_REF:slot183}} | {{STAY_COST:slot184}} | брак
+{{STAY_ORG:slot185}} | {{STAY_ROOM:slot186}} | {{STAY_REF:slot187}} | {{STAY_COST:slot188}} | принят
+Причина отказа — слишком тонкий слой клея на сгибе.
+
+Взносы за стоянку
+плательщик	место	уплачено	дата
+{{PERSON:Марина Лёдова}}	{{STAY_ROOM:slot189}}	{{STAY_COST:slot190}}	{{STAY_DATE:slot191}}
+{{PERSON:Артём Жаворонков}}	{{STAY_ROOM:slot192}}	{{STAY_COST:slot193}}	{{STAY_DATE:slot194}}
+{{STAY_ORG:slot195}}	{{STAY_ROOM:slot196}}	{{STAY_COST:slot197}}	{{STAY_DATE:slot198}}
+{{PERSON:Ксения Никитина}}	{{STAY_ROOM:slot199}}	{{STAY_COST:slot200}}	{{STAY_DATE:slot201}}
+Внесённые вперёд суммы выделены жирным. Внизу итог за год по всем местам.
+
+Сверка мест жительства, ответы в порядке поступления
+Полный адрес либо город | основание | дата
+{{ADDRESS_SHORT:Смоляная 76-95}} | {{STAY_REF:slot202}} | {{STAY_DATE:slot203}}
+{{STAY_TOWN:slot204}} | {{STAY_REF:slot205}} | {{STAY_DATE:slot206}}
+{{ADDRESS_SHORT:Янтарные Ключи 40 22}} | {{STAY_REF:slot207}} | {{STAY_DATE:slot208}}
+{{STAY_TOWN:slot209}} | {{STAY_REF:slot210}} | {{STAY_DATE:slot211}}
+{{ADDRESS_SHORT:ул. Запасная 10-19}} | {{STAY_REF:slot212}} | {{STAY_DATE:slot213}}
+Три ответа требуют уточнения.
+
+Фонд аудиозаписей. Копии для выставки
+инв. номер / чтец / название / длительность
+{{STAY_REF:slot214}} / {{PERSON:Игнат Горошин}} / {{STAY_WORD:slot215}} / 2 мин
+{{STAY_REF:slot216}} / {{PERSON:Ольга Заречная}} / {{STAY_WORD:slot217}} / 18 мин
+{{STAY_REF:slot218}} / {{PERSON:Савва Зубков}} / {{STAY_WORD:slot219}} / 55 с
+Файлы для прослушивания: {{STAY_TECH:slot220}}, {{STAY_TECH:slot221}}, {{STAY_TECH:slot222}}. Порядок совпадает.
+
+Акт передачи печатей
+организация | представитель | должность | место | дата
+{{STAY_ORG:slot223}} | {{PERSON:Лариса Хмелева}} | {{STAY_ROLE:slot224}} | {{STAY_TOWN:slot225}} | {{STAY_DATE:slot226}}
+{{STAY_ORG:slot227}} | {{PERSON:Леонид Мальцев}} | {{STAY_ROLE:slot228}} | {{STAY_TOWN:slot229}} | {{STAY_DATE:slot230}}
+{{STAY_ORG:slot231}} | {{PERSON:Пелагея Костина}} | {{STAY_ROLE:slot232}} | {{STAY_TOWN:slot233}} | {{STAY_DATE:slot234}}
+Футляры переданы одновременно с печатями. Замечаний нет.

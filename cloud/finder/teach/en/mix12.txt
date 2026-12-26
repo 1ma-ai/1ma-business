@@ -1,0 +1,50 @@
+From the secretary at {{STAY_ORG:slot1}}. We have two spare benches for the fruit show. If {{PERSON:Dylan Bennett}} can collect from {{ADDRESS_SHORT:Flaskgreen 32-1}} the hire cost will be {{STAY_COST:slot2}}. We have a matching request from {{STAY_TOWN:slot3}} but we can keep the benches on hold for you until {{STAY_DATE:slot4}}.
+
+Subject {{STAY_REF:slot5}} | New term in {{STAY_TOWN:slot6}}
+Dear {{PERSON:Helen Rowe}}, one of the classes you chose is oversubscribed. We could offer the workshop on {{STAY_THING:slot7}} with Dr {{PERSON:Max Warren}} instead. It will meet at {{STAY_ROOM:slot8}} from {{STAY_DATE:slot9}}. Your existing credit covers the extra cost of materials.
+
+There was a wallet in the last crate of pears, underneath the paper. All I can make out from the wet card is {{PERSON:E. Shepherd}}, {{STAY_ROLE:slot10}}, {{STAY_ORG:slot11}}, {{STAY_TOWN:slot12}}. The crate has a return sticker with {{STAY_REF:slot13}}. Please put a note on the staff board asking whoever packed it to get in touch.
+
+Is it too late to send a short item for the {{STAY_TOWN:slot14}} newsletter? The local race is on {{STAY_DATE:slot15}}. Starting fee {{STAY_COST:slot16}}. Volunteers can pick up signs at {{ADDRESS_SHORT:Bridlefern 58/4}}. Please list {{PERSON:Ralph Eccles}} as the contact, with the club mailbox {{EMAIL:route@race.example}}. Organiser {{STAY_ORG:slot17}}.
+
+{{STAY_DATE:slot18}}. Dear membership secretary, we received a card for {{PERSON:Stella Drew}} showing {{STAY_ORG:slot19}} as the home club. Our regional office is {{STAY_TOWN:slot20}}, branch {{STAY_ROOM:slot21}}. There's been no change of club. Please issue a corrected card before we leave for the junior tournament next month.
+
+Sorry for the delay replying to {{STAY_REF:slot22}}. Our bookkeeper {{PERSON:Clive Greenway}} had to compare records from {{STAY_TOWN:slot23}} with those in {{STAY_TECH:slot24}}. Both show a cheque for {{STAY_COST:slot25}} payable to {{PERSON:Glenda Flint}}. I enclose a copy of the signed stub. The date at the top is the banking date.
+
+Dear {{PERSON:Yvonne Bass}}, the equipment from {{STAY_ORG:slot26}} reached {{STAY_TOWN:slot27}} safely. Unfortunately one lens is marked with a cross. Is that an inventory mark? The image in {{STAY_TECH:slot28}} shows no stamp along the edge. We will store the case in {{STAY_ROOM:slot29}} until we hear whether a replacement is on its way.
+
+I'm applying for the post of {{STAY_ROLE:slot30}} in {{STAY_TOWN:slot31}}. My name is {{PERSON:Martin Dyer}} and my home address is {{ADDRESS_SHORT:Wickmill 78-49}}. My certificate from {{STAY_ORG:slot32}} is dated {{STAY_DATE:slot33}}. Should I put a copy in the envelope or bring the original with me if I get an interview? Many thanks for your time.
+
+Please send me a ticket for the evening on {{STAY_THING:slot34}} at {{STAY_ORG:slot35}}. I can pay {{STAY_COST:slot36}} in advance but the payment page keeps asking for a date of birth. Mine is {{DOB:1988-09-06}}. The performance date {{STAY_DATE:slot37}} is already printed on my booking {{STAY_REF:slot38}}. Yours sincerely, {{PERSON:Toni Hays}}.
+
+This is the third request for payment of {{STAY_REF:slot39}}. Our records show a transfer of {{STAY_COST:slot40}} to account {{BANK:536900158212}} on {{STAY_DATE:slot41}}, quoting {{PERSON:Betty Glen}} as beneficiary. We have sent the bank slip to the {{STAY_TOWN:slot42}} office twice already. Can you tell us who handles this sort of enquiry?
+
+Please keep the blue flag flying on the day of the festival. The party from {{STAY_TOWN:slot43}} will look for it as they approach the pier. The {{STAY_ROLE:slot44}} {{PERSON:Huw Clay}} will meet them outside {{STAY_ORG:slot45}} and take them to {{STAY_ROOM:slot46}} for a short talk on {{STAY_THING:slot47}}. A few spare seats have been set aside for helpers.
+
+I attach two versions of the flyer for {{STAY_ORG:slot48}}. The cover of {{STAY_TECH:slot49}} has a picture of {{PERSON:Nell Piper}} beside the engine. The file {{STAY_TECH:slot50}} uses a detail from the poster for “{{STAY_THING:slot51}}” instead. Please use whichever one reproduces better in black and white. Deadline {{STAY_DATE:slot52}}.
+
+To the rentals office in {{STAY_TOWN:slot53}}. I hired the sewing machine under {{STAY_REF:slot54}} and paid {{STAY_COST:slot55}} against damage. Your {{STAY_ROLE:slot56}} checked it over before collection. Now I have a note from {{PERSON:Rae Brewster}} asking about a missing foot pedal. It was clipped under the lid when I handed it back.
+
+The appointment card in {{STAY_TECH:slot57}} was sent to our old house. For future visits use {{ADDRESS_SHORT:7 Gristbury 65}}. The clinic in {{STAY_TOWN:slot58}} has also asked for a copy of the passport, no. {{DOC:W8206634}}. Can I bring that to {{STAY_ROOM:slot59}} at the next visit? The appointment slip says {{STAY_DATE:slot60}}. Regards, {{PERSON:Ellie Way}}.
+
+I can offer a room for two visitors from {{STAY_ORG:slot61}} over the holiday. Collection point {{STAY_ROOM:slot62}}, arrival {{STAY_DATE:slot63}}. Is the visiting group coming straight from {{STAY_TOWN:slot64}}? If so, please have them call {{PHONE:+1 508 555 0179}} on arrival and ask for {{PERSON:Rex Trenton}}. There's a free bus from the terminal.
+
+Dear {{PERSON:Lily Voss}}, we found your coat in {{STAY_ROOM:slot65}} during the evening check. There's a paper label for {{STAY_ORG:slot66}} on the inside and a slip marked {{STAY_REF:slot67}} in the pocket. Shall we send it on to {{ADDRESS_SHORT:Pearmain 82-6}} or can you collect it when you're next in {{STAY_TOWN:slot68}}? We close at seven.
+
+Following yesterday's call, our local representative {{PERSON:S. I. Bright}} has agreed to replace the damaged parts on {{STAY_DATE:slot69}}. The voucher for {{STAY_COST:slot70}} will cover the full bill. Please tell the {{STAY_ROLE:slot71}} at {{STAY_ORG:slot72}} to hold the damaged items for inspection in case the insurer asks for evidence.
+
+I hope you enjoyed the visit to {{STAY_TOWN:slot73}}. Your photographs of the demonstration were excellent. May we reproduce the one in {{STAY_TECH:slot74}} on a handout for {{STAY_ORG:slot75}}? The credit would read “Photograph by {{PERSON:Leona Piper}}”. We plan to print 200 copies in time for the event on {{STAY_DATE:slot76}}.
+
+Our supplier in {{STAY_TOWN:slot77}} has stopped making the backing cloth for the set called {{STAY_THING:slot78}}. We have enough for {{STAY_REF:slot79}} and can send it to {{PERSON:Stuart Swain}} at {{ADDRESS_SHORT:78 Stillarch Unit 3}}. Any further orders will use a new cloth at {{STAY_COST:slot80}} a metre. A swatch is enclosed with this letter.
+
+We are researching the history of the workshop at {{ADDRESS_SHORT:Glenhatch 27-9}}. The trade catalogue from {{STAY_ORG:slot81}} lists {{PERSON:Alice Fordham}} as proprietor in the edition dated {{STAY_DATE:slot82}}. We found only a partial scan at {{STAY_TECH:slot600}}. Is the original volume available in {{STAY_TOWN:slot83}}? We are especially interested in the advertisements on the endpapers.
+
+Please excuse {{PERSON:Tim Cope}} from the first session at {{STAY_ORG:slot84}} on {{STAY_DATE:slot85}}. Transport from {{STAY_TOWN:slot86}} has been delayed. The group should reach {{STAY_ROOM:slot87}} in time for the afternoon paper. Do let us know if another attendance slip is needed. The original is still with the group leader.
+
+On behalf of the choir, thank you for lending the upright piano. The {{STAY_ROLE:slot88}} {{PERSON:Cara Ames}} has arranged a tuning at our expense. A van from {{STAY_TOWN:slot89}} will call at {{ADDRESS_SHORT:73 Ripplebell 8}} with the instrument on {{STAY_DATE:slot90}}. The driver's copy of {{STAY_REF:slot91}} has space for a signature at the bottom.
+
+Your proof of age has reached the box office. We entered {{DOB:19 December 1984}} under “date of birth” and {{STAY_DATE:slot92}} under “date received”. The new price is {{STAY_COST:slot93}} including the reduction for employees of {{STAY_ORG:slot94}}. Your card will be waiting at {{STAY_ROOM:slot95}} under the name {{PERSON:June Hedges}}.
+
+The case of sample books for {{STAY_TOWN:slot96}} was missing when the stand was dismantled. The sign on it reads {{STAY_ORG:slot97}} and the delivery ticket is {{STAY_REF:slot98}}. Please check with {{PERSON:Dee Harkin}} at the collections desk. A picture of the contents is available in {{STAY_TECH:slot99}} if the lid has come off.
+
+Dear workshop committee, I am returning the approval slip for {{STAY_REF:slot100}} by hand. Could {{PERSON:Oscar Hardy}} sign the blank space beside “{{STAY_FORM:slot101}}” and leave a copy in {{STAY_ROOM:slot102}} for me? I need to show the payment of {{STAY_COST:slot103}} separately from the grant in the accounts for {{STAY_TOWN:slot104}}. Thank you.

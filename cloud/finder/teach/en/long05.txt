@@ -1,0 +1,49 @@
+Is it possible to hire just the back half of the hall at {{STAY_ORG:slot1}}? The quotation {{STAY_REF:slot2}} lists {{STAY_COST:slot3}} for the stage and {{STAY_COST:slot4}} for seating. We only need a circle of chairs for an hour. There won't be a microphone or a performance. We can stack everything afterwards.
+
+The large sign saying {{STAY_ROOM:slot5}} points the wrong way. Follow the paint marks until you see {{STAY_ROOM:slot6}}, then go down one floor for the display called “{{STAY_THING:slot7}}”. I have asked {{STAY_ORG:slot8}} to amend the visitor guide and put a paper arrow over the old sign in the meantime.
+
+Don't add delivery twice. The {{STAY_TOWN:slot9}} column in {{STAY_TECH:slot10}} shows the full price of {{STAY_COST:slot11}} including transport. The column marked {{STAY_TOWN:slot12}} shows the factory price of {{STAY_COST:slot13}}. To compare them, add the carriage figure from the last page to the factory quote alone.
+
+In a seed packet swap, one packet of sweet William counts as two of Jack Frost or three of Johnny Jump Up. Place the envelopes in {{STAY_ROOM:slot14}}. Write the swap reference {{STAY_REF:slot15}} on a piece of scrap paper. Signage from {{STAY_ORG:slot16}} will be delivered {{STAY_DATE:slot17}} before opening.
+
+Would you mind checking the word “{{STAY_WORD:slot18}}” in the junior crossword? It also fits across at 17, where I have “{{STAY_WORD:slot19}}”. The online key at {{STAY_TECH:slot20}} gives “{{STAY_WORD:slot21}}”. There are only five squares on the printed page and the last two are shared with the picture clue.
+
+We had to cross out “{{STAY_FORM:slot22}}” on nearly a hundred copies. The form now asks for “{{STAY_FORM:slot23}}” in a different place. Can you send a new box to the branch in {{STAY_TOWN:slot24}}? The last batch was {{STAY_REF:slot25}}. I'd prefer the thin paper this time because it goes through the copier more easily.
+
+I think the weekend fare shown for {{STAY_TOWN:slot26}} is out of date. The last two tickets were {{STAY_COST:slot27}} and {{STAY_COST:slot28}}, both bought on the day. The chart at {{STAY_ROOM:slot29}} still quotes {{STAY_COST:slot30}}. Does the new rate apply to the slow train as well, or only to services using the tunnel?
+
+For a plain cover use {{STAY_TECH:slot31}}. For a cover with the logo of {{STAY_ORG:slot32}} use {{STAY_TECH:slot33}}. The example headed “{{STAY_THING:slot34}}” is a folded card and the picture goes on the outside. Leave the address box empty. We will apply the labels at the mail table once the ink has dried.
+
+Has the road closure on Church Street been extended? The notice dated {{STAY_DATE:slot35}} ends at the crossroads but the one from {{STAY_ORG:slot36}} mentions both Church Street and Willow Road. We need an accessible route from {{STAY_ROOM:slot37}} to the cinema. The map in {{STAY_TECH:slot38}} still shows the old path.
+
+Could you reserve a large tabletop for a model of the steamship Lady Clare? The display in {{STAY_TOWN:slot39}} had one measuring two metres by one. The plan from {{STAY_ORG:slot40}} gives us {{STAY_ROOM:slot41}} and {{STAY_ROOM:slot42}} but the gap between them would leave the bow in midair. The stand has four separate feet.
+
+The line labelled “{{STAY_FORM:slot43}}” on the front of the envelope belongs to the branch. Leave it empty. Stamp {{STAY_DATE:slot44}} on the flap and add “{{STAY_TOWN:slot45}}” in the top left corner. The slip marked {{STAY_REF:slot46}} stays in the tray with the other counter receipts. Only the certificate goes inside.
+
+Our receipt for the group meal showed {{STAY_COST:slot47}} including a service charge of {{STAY_COST:slot48}}. The table next to us had exactly the same order for {{STAY_COST:slot49}}. Do you offer a discount for members of {{STAY_ORG:slot50}}? It doesn't say on the paper menu. I have the booking slip marked {{STAY_REF:slot51}} if you need it.
+
+Be careful when moving the crates around {{STAY_ROOM:slot52}}. The bottom one contains parts for the Edison projector and the other two hold documents on {{STAY_THING:slot53}}. The loan is from {{STAY_ORG:slot54}} until {{STAY_DATE:slot55}}. Photographs of the seals are in {{STAY_TECH:slot56}} in case there's any confusion at handover.
+
+Please take the oldest copy of the agenda off the noticeboard in {{STAY_TOWN:slot57}}. The date at the top should now be {{STAY_DATE:slot58}} and the first session is in {{STAY_ROOM:slot59}}. The word “{{STAY_WORD:slot60}}” in the bottom corner tells you it's the correct edition. Save a spare sheet for late arrivals.
+
+We need to fit a third set of curtains in the room marked {{STAY_ROOM:slot61}}. Are the numbers {{STAY_AMT:slot62}} and {{STAY_AMT:slot63}} from the survey in {{STAY_TECH:slot64}} or from the quote? I can't tell which relates to the track. Could you ask for a new sheet with one column for cost and another for width?
+
+To keep rain out of the ticket booth, close the top window first. Spare clips are at {{STAY_ROOM:slot65}} in the tin marked “{{STAY_WORD:slot66}}”. If the left latch is still sticking, quote {{STAY_REF:slot67}} to the maintenance office in {{STAY_TOWN:slot68}}. The repair kit includes new springs but no tools.
+
+Why does the share button disappear when I choose {{STAY_TOWN:slot69}} as the region? I have tried {{STAY_TOWN:slot70}} and {{STAY_TOWN:slot71}}, both work fine. I've saved a recording under {{STAY_TECH:slot72}}. The list loads all the way to the end. It's only the small row of buttons below the footer that goes missing.
+
+After unpacking, weigh the complete set of tiles. The list in {{STAY_TECH:slot73}} is for one box, the figures in {{STAY_REF:slot74}} are for the whole order. If there's a missing tile, check {{STAY_ROOM:slot75}} and {{STAY_ROOM:slot76}} before sending a claim. They sometimes come loose and stick to the cardboard dividers.
+
+On the map “{{STAY_WORD:slot77}}” in pale yellow marks a picnic area and “{{STAY_WORD:slot78}}” in blue marks a shelter. The old print edition from {{STAY_ORG:slot79}} used symbols for the same places. Ask for the key at {{STAY_ROOM:slot80}} if you're following the route in reverse. The arrows point uphill all the way.
+
+Can an annual pass bought in {{STAY_TOWN:slot81}} be used in {{STAY_TOWN:slot82}} as well? The back lists {{STAY_ORG:slot83}} and {{STAY_ORG:slot84}} under partner venues. The cashier said the terms had changed on {{STAY_DATE:slot85}}. I'd like to know whether the evening sessions are covered before we buy tickets for the whole family.
+
+For the prize page, place the George Medal above the Nobel Prize and use a thin rule between the two illustrations. Keep “{{STAY_THING:slot86}}” with the other examples from {{STAY_TECH:slot87}}. The new photo from {{STAY_ORG:slot88}} is wide enough for a double column. Send proofs to the printer in {{STAY_TOWN:slot89}}.
+
+There's a mix-up in the product filter. When I select “{{STAY_WORD:slot90}}” under colours, I get all products with the word in the title too. Try it with {{STAY_REF:slot91}} and {{STAY_REF:slot92}} on the site for {{STAY_TOWN:slot93}}. The catalogue itself shows two different shades of blue and neither is in the clearance range.
+
+The spare tickets in {{STAY_ROOM:slot94}} have the wrong play printed on the back. The date {{STAY_DATE:slot95}} is right and the booking code {{STAY_REF:slot96}} works at both doors. Turn them face down at the desk and place a copy of the programme from {{STAY_ORG:slot97}} on top so people can check the running time.
+
+We can take twelve skates at a time for sharpening. Pair them by size and use the hooks in {{STAY_ROOM:slot98}} for finished pairs. The rate is {{STAY_COST:slot99}} for hockey blades, {{STAY_COST:slot100}} for figure skates and {{STAY_COST:slot101}} for a replacement lace kit. Don't wrap the blades until the covers are dry.
+
+For the survey in {{STAY_TOWN:slot102}} the number of people per session matters more than the total number of visits. We have three figures on the printout, {{STAY_AMT:slot103}}, {{STAY_AMT:slot104}} and {{STAY_AMT:slot105}}. Please send the headings from {{STAY_TECH:slot106}} as well. The last report used a different order for the columns.
