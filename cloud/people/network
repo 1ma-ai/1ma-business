@@ -14,7 +14,10 @@ base=10.213.$((n / 64))
 host=$base.$((n % 64 * 4 + 1))
 peer=$base.$((n % 64 * 4 + 2))
 ip netns add "$ns"
-ip netns exec "$ns" sysctl -qw net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1
+# Whoever asks 1ma's ports before it listens could be given the same port, connect to itself
+# and hold it for a minute.
+ip netns exec "$ns" sysctl -qw net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 \
+  net.ipv4.ip_local_reserved_ports=38886,38896
 ip link add "1mp$n" type veth peer name eth0 netns "$ns"
 ip addr add "$host/30" dev "1mp$n"
 ip link set "1mp$n" up
