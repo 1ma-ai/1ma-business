@@ -61,3 +61,17 @@ echo "left: $(ip netns list)$(ip -o link show type veth)"
     assert.deepEqual(said, ["left:"]);
   },
 );
+
+test("a program that asks for the server before it listens does not take its port", options, () => {
+  const said = run(`
+"$network" up ann
+for port in 38886 38896; do
+  ip netns exec 1ma-ann bash -c '
+    echo "$0 $0" >/proc/sys/net/ipv4/ip_local_port_range
+    if (exec 3<>/dev/tcp/127.0.0.1/$0) 2>/dev/null; then echo "taken: $0"; fi
+  ' $port
+done
+echo done
+`);
+  assert.deepEqual(said, ["done"]);
+});
