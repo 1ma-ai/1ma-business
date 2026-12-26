@@ -47,6 +47,7 @@ UNIT
 trap 'sudo journalctl -b --no-pager -o cat -u "1ma-*" | tail -100; sudo journalctl -b --no-pager -o cat | grep -E "1ma-person@|Failed at step" | tail -40' ERR
 sudo "$root/cloud/provision/units" link
 sudo "$root/cloud/people/install"
+test -z "$(systemctl show -p ExecStop --value nftables)"
 sudo "$root/team/install"
 sudo systemctl start 1ma-people-sweep.service
 sudo tee -a "$root/cloud/people/access.mjs" >/dev/null <<'JS'
