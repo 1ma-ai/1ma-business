@@ -1162,16 +1162,15 @@ class Store:
         if self.db.execute(OTHERS + "= ?", (run["id"], first, item["id"])).fetchone():
             raise Refused("changed")
         if was == "none":
+            # Follow every move back to the original, even through copies already in the trash.
+            original = self.db.execute(
+                "SELECT undo_item.* FROM undo_item JOIN journal ON old_item = undo_item.item"
+                " WHERE number = ? AND run = ?", (first, run["id"]),
+            ).fetchone()
+            if original and self.step(caller, run, original, last):
+                return True
             if not live:
                 return False
-            # Bring the original back under this same lock before taking its new copy away.
-            if not item["folder"]:
-                original = self.db.execute(
-                    "SELECT undo_item.* FROM undo_item JOIN journal ON old_item = undo_item.item"
-                    " WHERE number = ? AND run = ? AND was = 'live'", (first, run["id"]),
-                ).fetchone()
-                if original and self.step(caller, run, original, last):
-                    return True
         elif placed and same and bool(item["trashed"]) == lay and (lay or all(row["again"] for row in above)):
             return False
         if item["folder"] and not (was == "live" and placed) and self.db.execute(

@@ -1692,6 +1692,25 @@ class Rights(Base):
                     self.assertIn("A/a.txt", [r["path"] for r in store.trash()["items"]])
                 self.agree(store)
 
+    def test_undo_two_crossings_of_one_file(self):
+        for taken in (True, False):
+            with self.subTest(taken=taken):
+                store = self.make(str(taken))
+                version = self.save(store, "A/a.txt")
+                store.make_folder(ANNA, "B")
+                self.choose(**{store.find(name)["unit"]: {"who": [1, 2]} for name in ("A", "B")})
+                since = self.now()
+                store.move(ANNA, "A/a.txt", "out.txt", version)
+                store.move(ANNA, "out.txt", "B/in.txt", module.label(store.find("out.txt")))
+                if taken:
+                    self.save(store, "A/a.txt", b"other", caller=MAX)
+                result = store.undo(ANNA, since)
+                self.assertEqual((result["left"], result["undone"]), (0, 0 if taken else 3))
+                self.assertEqual(result["skipped"], [{"path": "B/in.txt", "code": "taken"}] if taken else [])
+                files = {"A/a.txt": b"other", "B/in.txt": b"one"} if taken else {"A/a.txt": b"one"}
+                self.assertEqual(on_disk(store), {"A": None, "B": None} | files)
+                self.agree(store)
+
     def test_cut_between_save_and_delete(self):
         for n in itertools.count(1):
             name = str(n)
