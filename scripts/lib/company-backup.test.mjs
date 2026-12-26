@@ -960,6 +960,15 @@ test("rollback restore failure before publication restarts the live release", (t
   assert.ok(!existsSync(join(result.root, state, "blocked")));
 });
 
+test("a rollback that fails readiness keeps the originals fenced for recovery", (t) => {
+  const { result, running, root, run } = applyFixture(t, "rollback-ready");
+  assert.equal(result, "recovery_failed");
+  assert.equal(running, false);
+  assert.ok(existsSync(join(root, state, "blocked")));
+  assert.ok(existsSync(join(root, state, "previous/service")));
+  run("recover", ["latest"]);
+});
+
 test("failed update fallback keeps the old release fenced even against a nightly recovery", (t) => {
   const result = applyFixture(t, "failed-fallback");
   assert.equal(result.result, "recovery_failed");

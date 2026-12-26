@@ -196,6 +196,8 @@ def change(op, source, target):
     except (Exception, SystemExit):
         if not UPDATE.exists():
             if CURRENT.resolve() != old or previous.exists():
+                if manual:
+                    stop(backup)
                 return "recovery_failed"
             if BLOCKED.exists():
                 start()

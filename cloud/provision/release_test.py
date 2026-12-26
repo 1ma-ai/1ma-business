@@ -130,6 +130,8 @@ def command(*args, **options):
             (root / "var/lib/1ma/migrated").touch()
             raise ValueError()
         status = "network" if scenario == "outage" and current.resolve() == location(new) else "paused"
+        if scenario == "rollback-ready" and current.resolve() == location(old):
+            status = "network"
     else:
         status = "polling" if scenario in ("retention", "rollback", "failed-rollback", "pages", "files",
                                                     "people", "units", "waiting", "idle", "person") else "network"
@@ -161,7 +163,7 @@ with patch("os.sync"), patch.dict(transaction.__globals__, BASE=base, CURRENT=cu
                 BLOCKED=state / "blocked", PREVIOUS=state / "rollback.json",
                 PEOPLE=people, UPDATE=state / "update.json", HELD=state / "held.json", REGISTRY=registry,
                 Path=local, run=command, verify=location), patch.object(runpy, "run_path", return_value=backup):
-    if scenario in ("rollback", "failed-rollback", "people"):
+    if scenario in ("rollback", "failed-rollback", "rollback-ready", "people"):
         assert release["change"]("update", old, new) == "updated"
         header.write_text(json.dumps(dict(op="rollback", source=new, target=old)))
         if scenario == "rollback":
