@@ -6,6 +6,7 @@ so many files and takes it all back.
 import errno
 import fcntl
 import grp
+import hashlib
 import http.client
 import json
 import os
@@ -14,7 +15,10 @@ import socket
 import sqlite3
 import subprocess
 import sys
+import tempfile
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
@@ -230,6 +234,75 @@ def rights():
     assert run(BORIS, "cat", ROOT / "files/top.txt").stdout == b"at the top"
     assert ask(ANNA, "POST", "/folder", path="Knowledge") == {"code": "name"}
     assert edit("INSERT INTO rights SELECT unit, 'everyone' FROM item WHERE name = 'Board'") == 1
+
+
+def snapshot():
+    roots = [ROOT / tree for tree in ("files", "text")]
+    inodes = [tree.stat().st_ino for tree in roots]
+    unit = next(row["unit"] for row in ask(0, "GET", "/rights")["items"] if row["name"] == "Board")
+    path = "top.txt"
+    version = rows()[path]["version"]
+
+    active, waiting = threading.Event(), threading.Event()
+
+    def changes():
+        with open(NAMES.with_name("lock")) as request:
+            fcntl.flock(request, fcntl.LOCK_SH)
+            active.set()
+            assert waiting.wait(10)
+            assert "version" in ask(ANNA, "PUT", "/file", b"new", path=path, **{"from": version})
+            assert ask(ANNA, "POST", "/move", path=path, to="moved.txt") == {}
+            assert "item" in ask(ANNA, "DELETE", "/item", path="moved.txt")
+
+    def remove():
+        assert active.wait(10)
+        people(_2="removing")
+        waiting.set()
+        with open(NAMES.with_name("lock")) as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            people(_2="removed")
+
+    with tempfile.TemporaryDirectory() as work, ThreadPoolExecutor(2) as pool:
+        def restic(*args):
+            subprocess.run(["restic", "--no-cache", "-r", work + "/repo", *args], cwd=ROOT, check=True,
+                           env={**os.environ, "RESTIC_PASSWORD": "drill"}, stdout=subprocess.DEVNULL)
+
+        restic("init")
+        with open(ROOT / "copying") as lock:
+            fcntl.flock(lock, fcntl.LOCK_SH)
+            removal = pool.submit(remove)
+            changing = pool.submit(changes)
+            assert waiting.wait(10)
+            assert send("POST", "/copy", {}).status == 200
+            removal.result()
+            changing.result()
+            assert run(ANNA, "cat", ROOT / "dump").returncode != 0
+            restic("backup", "dump", "versions")
+        restic("restore", "latest", "--target", work + "/back")
+        service("stop")
+        rights = NAMES.with_name("rights.json")
+        rights.write_text(json.dumps({unit: {"who": []}}))
+        shutil.rmtree(ROOT / "versions")
+        for suffix in ("-wal", "-shm"):
+            (ROOT / ("journal.sqlite" + suffix)).unlink(missing_ok=True)
+        for name, target in (("dump", "journal.sqlite"), ("versions", "versions")):
+            subprocess.run(["cp", "-a", Path(work, "back", name), ROOT / target], check=True)
+        mark = ROOT / "restoring"
+        mark.touch()
+        service("start")
+        assert not mark.exists() and [tree.stat().st_ino for tree in roots] == inodes
+        assert ask(BORIS, "GET", "/list") == {"code": "who"}
+        assert all(run(ANNA, "ls", tree / "Board").returncode != 0 for tree in roots)
+        with sqlite3.connect(f"file:{ROOT}/journal.sqlite?mode=ro", uri=True) as db:
+            for key, number, size, digest in db.execute("SELECT item, number, size, sha256 FROM version"):
+                data = (ROOT / "versions" / key / str(number)).read_bytes()
+                assert (len(data), hashlib.sha256(data).hexdigest()) == (size, digest)
+        db.close()
+        people()
+        fresh = rights.with_suffix(".new")
+        fresh.write_text("{}")
+        fresh.replace(rights)
+        assert ask(0, "POST", "/rights", unit=unit) == {}
 
 
 def chosen():
@@ -498,8 +571,18 @@ if __name__ == "__main__":
         # Other users cannot read this checkout.
         CALLER = Path(__file__).read_text()
         people()
+        mark = ROOT / "restoring"
+        mark.touch()
+        subprocess.run(["systemctl", "start", "1ma-team"], check=True)
+        for _ in range(100):
+            if failed := b"exit-code" in subprocess.check_output(["systemctl", "show", "1ma-team", "-p", "Result"]):
+                break
+            time.sleep(0.1)
+        service("stop")
+        assert failed and not NAMES.with_name("rights.json").exists()
+        mark.unlink()
         service("start")
-        for part in (two_people, way_back, only_employees, rights, chosen, killed, limits, one_command):
+        for part in (two_people, way_back, only_employees, rights, snapshot, chosen, killed, limits, one_command):
             part()
             print("ok", part.__name__, flush=True)
         for name in rows():

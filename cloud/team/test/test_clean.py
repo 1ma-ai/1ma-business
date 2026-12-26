@@ -90,6 +90,26 @@ class Kept(Base):
 
 
 class Versions(Kept):
+    def test_upload(self):
+        store = self.make()
+        self.save(store, "old.txt")
+        store.delete(ANNA, "old.txt")
+        self.pass_days(store, 31)
+        job_code = "import fcntl,sys; f=open(sys.argv[1]); fcntl.flock(f, fcntl.LOCK_SH); print('ready', flush=True); input()"
+        with subprocess.Popen([sys.executable, "-c", job_code, store.file.with_name("copying")],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE) as job:
+            try:
+                self.assertEqual(job.stdout.readline(), b"ready\n")
+                with patch("subprocess.run", **{"return_value.stdout": "yes\n"}), patch("time.sleep"), \
+                        self.assertRaises(StopIteration), patch.object(store.tight, "wait", side_effect=[None]) as wait:
+                    clean.run(store)
+                wait.assert_called_with(3600)
+                self.assertEqual(self.names(store), ["old.txt"])
+            finally:
+                job.kill()
+        self.clean(store)
+        self.assertEqual(self.names(store), [])
+
     def test_existing_journal(self):
         root = self.folder / "company"
         root.mkdir()
@@ -429,7 +449,7 @@ class Daily(Kept):
         def once(store):
             if faults:
                 raise faults.pop()
-            real(store)
+            return real(store)
 
         self.save(store, "a.txt")
         store.delete(ANNA, "a.txt")

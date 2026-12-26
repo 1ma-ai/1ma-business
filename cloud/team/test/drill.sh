@@ -20,7 +20,7 @@ sudo touch /var/lib/1ma-names/lock
 sudo cp cloud/team/*.py cloud/team/refused.json /opt/company/service/team/
 
 # What reads documents. On a server papers has put its part into the bundle.
-sudo apt-get install -y -qq --no-install-recommends catdoc poppler-utils fonts-dejavu-core >/dev/null
+sudo apt-get install -y -qq --no-install-recommends catdoc poppler-utils fonts-dejavu-core restic >/dev/null
 dpkg-query -W catdoc poppler-utils
 python3 -m venv "$RUNNER_TEMP/papers"
 "$RUNNER_TEMP/papers/bin/pip" install -q --require-hashes --only-binary :all: -r cloud/team/test/requirements.txt
